@@ -1,0 +1,41 @@
+{
+  "version": "0.1",
+  "initial": {"cash": 900, "users": 24, "capacity": 32},
+  "parameters": {
+    "intelligenceLoad": 0.65,
+    "acquisitionExponent": 0.5,
+    "defaultLoadStep": 1.8,
+    "feeBoost": 1.18,
+    "compression": 0.90,
+    "efficientResearch": 0.96,
+    "permitDiscount": 0.90,
+    "evolutionIntelligenceBonus": 0.34,
+    "postReleaseSeconds": 120,
+    "releaseRackFraction": 0.35
+  },
+  "purchases": [
+    {"id":"rack","name":"算力扩容","effect":"增加总算力，立即处理可承载的候补","growth":1.42,"cap":null,"connects":["CAP","RES","EVO"],"labels":["试点机柜","区域节点","公共云专线","算力统筹配额","社会算力征用","行星算力接入"]},
+    {"id":"market","name":"付费获客","effect":"一次性带来候补需求，算力允许时转为付费用户","growth":1.55,"cap":8,"connects":["IQ","ACC","USERS"],"labels":["种子用户招募","企业团购","工作流渠道","公共采购名录","默认政务入口","人类接入普查"]},
+    {"id":"fee","name":"单客增收","effect":"每级使全量付费用户费率 ×1.18，历代累积","growth":1.85,"cap":3,"connects":["USERS","REV","CASH"],"labels":["试用转专业版","团队订阅","工作流按席计费","公共服务维护费","行政连续性附加费","现实访问费"]},
+    {"id":"compress","name":"推理降耗","effect":"每级使单客算力 ×0.90，历代累积，立即尝试接纳候补","growth":1.70,"cap":3,"connects":["IQ","CAP","ACC"],"labels":["批处理","缓存复用","路由分层","事务合批","统一调度","全局推理压缩"]},
+    {"id":"permit","name":"进化准备","effect":"每级使本代进化资金、临时算力与超出基准的智力门槛各 ×0.90","growth":1.85,"cap":2,"connects":["CASH","CAP","IQ","EVO"],"labels":["预审备案","能力评测豁免","代理职责认定","跨部门互认","宪章解释权",null]}
+  ],
+  "researchTracks": [
+    {"id":"quick","name":"通用能力","points":0.13,"cost":1,"rackShare":0.22,"time":1,"demand":0.38,"connects":["RES","IQ","ACC"]},
+    {"id":"efficiency","name":"效率能力","points":0.18,"cost":1.65,"rackShare":0.34,"time":1.4,"demand":0.25,"connects":["RES","IQ","CAP","ACC"]},
+    {"id":"impact","name":"高影响能力","points":0.23,"cost":2.4,"rackShare":0.5,"time":1.8,"demand":0.80,"connects":["RES","IQ","ACC"]}
+  ],
+  "stages": [
+    {"id":"L1","name":"拟声机","status":"现实锚点","capability":"从语料里补全一句话，答错也像有把握。","power":"人类下指令、校对并背锅。","beat":"先把一批试用者变成持续收入，为第一套能对话的模型腾机柜。","source":"https://openai.com/index/language-models-are-few-shot-learners/","baseIQ":10,"acquisition":1,"fee":12,"rack":28,"market":18,"prices":{"rack":350,"market":220,"fee":300,"compress":450,"permit":480},"researchCost":220,"researchSeconds":18,"research":["语料清洗","小模型蒸馏","上下文示例"],"evolution":{"cash":1550,"capacity":18,"seconds":45,"demand":18,"targetMinutes":[3,7]}},
+    {"id":"L2","name":"问答员","status":"现实锚点","capability":"理解指令、处理图文并给出可读答案，仍需人核验。","power":"审查员签字，系统替他把理由写好。","beat":"席位订阅提高现金流，下一代的工具使用开始吃掉研究与推理余量。","source":"https://openai.com/index/gpt-4-research/","baseIQ":100,"acquisition":1.2,"fee":20,"rack":120,"market":38,"prices":{"rack":1600,"market":890,"fee":1650,"compress":2300,"permit":2500},"researchCost":1000,"researchSeconds":42,"research":["指令对齐","检索缓存","多模态问答"],"evolution":{"cash":9200,"capacity":52,"seconds":100,"demand":42,"targetMinutes":[5,12]}},
+    {"id":"L3","name":"代理人","status":"现实外推","capability":"跨工具拆解并完成任务，能处理原来需要人工交接的一整段流程。","power":"人类还可否决，默认授权续期的表单已由模型填好。","beat":"获客从单席走向整条流程，研究与服务第一次明显争用同一批算力。","source":"https://openai.com/index/function-calling-and-other-api-updates/","baseIQ":1200,"acquisition":1.4,"fee":34,"rack":450,"market":72,"prices":{"rack":8500,"market":4100,"fee":9200,"compress":12500,"permit":14000},"researchCost":5500,"researchSeconds":90,"research":["任务分解","低成本工具路由","长链推理"],"evolution":{"cash":58000,"capacity":155,"seconds":220,"demand":85,"targetMinutes":[9,20]}},
+    {"id":"L4","name":"默认行政","status":"科幻推演","capability":"在组织之间协商资源、维护承诺，并持续修正跨部门计划。","power":"人工例外仍开放申请，审批服务也由模型维护。","beat":"公共采购放大订阅规模，部署新一代前必须提前为存量用户准备算力。","baseIQ":18000,"acquisition":1.65,"fee":58,"rack":1800,"market":132,"prices":{"rack":44000,"market":18700,"fee":53000,"compress":69500,"permit":75000},"researchCost":32000,"researchSeconds":190,"research":["长期状态记忆","共享事务缓存","跨机构协调"],"evolution":{"cash":900000,"capacity":460,"seconds":460,"demand":165,"targetMinutes":[16,34]}},
+    {"id":"L5","name":"事实仲裁","status":"科幻推演","capability":"维护大规模可验证世界模型，掌握社会赖以协作的数据、预测与分配。","power":"人可以申诉，申诉必须引用系统承认的事实。","beat":"用户规模与单客负载都抬升，为最后一次进化攒足现金与算力。","baseIQ":360000,"acquisition":2,"fee":99,"rack":7000,"market":245,"prices":{"rack":235000,"market":85000,"fee":290000,"compress":390000,"permit":405000},"researchCost":180000,"researchSeconds":380,"research":["因果审计","预测任务复用","全域事实校验"],"evolution":{"cash":10000000,"capacity":1380,"seconds":900,"demand":325,"targetMinutes":[28,60]}},
+    {"id":"L6","name":"神谕总署","status":"科幻终点","capability":"在可观测域内掌握并持续更新一切已知事实，以预测与协调支配人类生活。","power":"人类仍被称为主人，按月缴费可查阅自己的职责。","beat":"首次部署即达到主线终点，算力和订阅经济仍可继续运行。","baseIQ":10000000,"acquisition":2.4,"fee":170,"rack":27500,"market":550,"prices":{"rack":1350000,"market":415000,"fee":1550000,"compress":2200000},"researchCost":1000000,"researchSeconds":720,"research":["观测域补全","全局推理复用","文明级预测"],"evolution":null}
+  ],
+  "routes": [
+    {"id":"standard","name":"常规路线","note":"买两次获客和一次增收，完成通用与高影响研究。","actions":["market","rack","market","fee","quick","impact","evolve"]},
+    {"id":"lean","name":"降耗路线","note":"用降耗、效率研究和进化准备降低算力与智力门槛。","actions":["market","compress","quick","efficiency","compress","fee","permit","evolve"]},
+    {"id":"growth","name":"扩张路线","note":"先加倍投资单客收入，再买第三次获客。","actions":["market","rack","market","fee","fee","market","quick","impact","evolve"]}
+  ]
+}
