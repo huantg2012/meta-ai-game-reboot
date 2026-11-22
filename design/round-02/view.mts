@@ -1,6 +1,6 @@
 type Named = {id:string;name:string};
 type NodeInfo = Named & {unit?:string;definition:string;inputs?:string;scope?:string};
-type Stage = Named & {cap:number;iq:number;fee:number;unit:number;pack:number;acquisition:number;capability:string;power:string;horizon:string;source?:string;
+type Stage = Named & {meaning:{gloss:string;origin:string;connection:string;source:string};cap:number;iq:number;fee:number;unit:number;pack:number;acquisition:number;capability:string;power:string;horizon:string;source?:string;
   evolution:{cash:number;capacity:number;seconds:number;iqBonus:number;targets:number[]}|null};
 type Directory = Named & {level:number;kind:string;group:string;effect:string;values:string;targets:string[]};
 type Shot = {time:number;cash:number;humans:number;humanSeats:number;pending:number;agents:number[];potential:number[];ratios:number[];work:{earnings:number;operating:number;subscription:number;retained:number}[];total:number;revenue:number;iq:number;fee:number;capacity:number;occupied:number;locked:number;free:number;unit:number};
@@ -26,7 +26,7 @@ const timeText = (value:number) => {
   return parts.slice(0,2).join(' ')||'0 秒';
 };
 const seats = (s:Shot) => s.total-s.humans;
-const tabNames = ['系统画布','进化推演','购买与研究','结算规则'];
+const tabNames = ['系统画布','进化推演','购买与研究','结算规则','模型代号'];
 const lenses = ['核心经济','算力约束','Agent 派生','全部关系'];
 const layout:Record<string,[number,number]> = {
   BUY:[104,112],RES:[104,245],EVO:[104,378],POL:[104,511],LIC:[104,644],
@@ -130,7 +130,7 @@ function progression(data:Report,run:Run) {
   const {ending,endgame,chapters,events}=run;
   const route=data.routes.find(x=>x.id===run.route)!, scenario=data.scenarios.find(x=>x.id===run.scenario)!;
   const formatShot=(label:string,s:Shot)=>[label,timeText(s.time),num(s.humans),num(seats(s)),num(s.total),num(s.revenue,1),num(s.iq,1),num(s.cash),num(s.capacity,1),num(s.occupied,1),num(s.locked),num(s.free,1),num(s.unit,3)];
-  const stats='<div class="stats">'+stat('首次部署全知债主',timeText(ending.time),'从开局累计的现实经过时间')+
+  const stats='<div class="stats">'+stat('首次部署 '+data.stages.at(-1)!.name,timeText(ending.time),'从开局累计的现实经过时间')+
     stat('人类覆盖',compact(ending.humans)+' / 80 亿','实际付费人类')+
     stat('发布时付费订阅',compact(ending.total),compact(seats(ending))+' 付费 Agent')+
     stat('递归扩容后付费订阅',compact(endgame.total),timeText(endgame.time)+' 时点 · 非上限')+'</div>';
@@ -152,7 +152,7 @@ function progression(data:Report,run:Run) {
     const [lo,hi]=a.evolution!.targets;
     return '<details class="phase" id="phase-'+a.id+'"'+(x.level===0?' open':'')+'><summary>'+a.id+' '+a.name+' → '+b.name+
       ' <span>即时收入 ×'+num(m,2)+' · 时长 '+timeText(x.after.time-x.entry.time)+'</span></summary>'+
-      '<p>'+esc(b.capability)+' '+esc(b.power)+'</p><p class="muted">连续操作目标 '+timeText(lo*3600)+'–'+timeText(hi*3600)+
+      '<p><b>'+esc(b.name+' · '+b.meaning.gloss)+'</b>。'+esc(b.meaning.connection)+'</p><p>'+esc(b.capability)+' '+esc(b.power)+'</p><p class="muted">连续操作目标 '+timeText(lo*3600)+'–'+timeText(hi*3600)+
       '。本次门槛：'+num(x.gate.cash)+' 钱，'+num(x.gate.capacity)+' 研究算力，'+num(x.gate.iq,2)+' 智力，训练 '+timeText(x.gate.duration)+'。</p>'+
       table(['采样点','累计时间','付费人类','付费 Agent','订阅合计','钱 / 分','智力点','持有钱','总算力','服务占用','研究锁定','空闲算力','单客算力'],[
         formatShot('进入本代',x.entry),formatShot('进化启动 · 扣款后',x.launch),formatShot('发布前一刻',x.before),formatShot('发布即刻',x.after),formatShot('发布后 +10 分钟',x.followup)])+
@@ -172,7 +172,12 @@ function progression(data:Report,run:Run) {
     '<details><summary>展开终局扩容与新增协议</summary>'+
     table(['动作','累计时间','付费人类','付费 Agent','钱 / 分','持有钱','空闲算力'],events.slice(run.tail.first).map(e=>[e[0],timeText(e[2]),num(e[3]),num(e[4]),num(e[5],1),num(e[6]),num(e[7],1)]))+'</details></section>'+
     '<section><h2>进化前后的数值对比</h2>'+phases+'</section>'+
-    '<section><h2>十代能力与人类地位的变化</h2><div class="ladder">'+data.stages.map(s=>'<article><small>'+s.id+' · '+s.horizon+'</small><h3>'+s.name+'</h3><p>'+s.capability+'</p><p class="muted">'+s.power+'</p>'+
+    modelIndex(data);
+}
+
+function modelIndex(data:Report) {
+  return '<section><h2>十代模型代号与含义</h2><div class="ladder">'+data.stages.map(s=>'<article><small>'+s.id+' · '+s.horizon+ '</small><h3>'+s.name+' · '+esc(s.meaning.gloss)+'</h3><p>'+esc(s.meaning.origin)+'</p><p>'+esc(s.meaning.connection)+'</p><p class="muted">'+s.power+'</p>'+
+      '<p><a href="'+esc(s.meaning.source)+'" target="_blank" rel="noreferrer">代号出处</a></p>'+
       (s.source?'<a href="'+esc(s.source)+'" target="_blank" rel="noreferrer">历史技术锚点</a>':'')+'</article>').join('')+'</div></section>';
 }
 
@@ -249,7 +254,7 @@ function mount(root:HTMLElement,data:Report) {
         select('类别','kind',[{id:'',name:'全部类别'},...named(kinds)],state.kind)+select('影响属性或手段','target',names,state.target)+
         '<label>检索<input type="search" name="query" aria-label="检索" value="'+esc(state.query)+'" placeholder="名称、编号、效果"></label></div><div class="results"></div>';
       drawResults();
-    } else pane().innerHTML=rules(data);
+    } else pane().innerHTML=state.tab===4?modelIndex(data):rules(data);
   }
   root.id='design';
   root.innerHTML='<header><div><div class="kicker">第一轮设计修订 · 0.2</div><h1>AI 模型公司｜系统设计与经济推演</h1>'+

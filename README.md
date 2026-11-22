@@ -6,7 +6,7 @@
 
 [0.2 交互设计页](design/round-02/review.html)可直接在浏览器离线打开。系统画布支持拖移和缩放，点击属性可查看定义、输入、输出和相关目录；进化推演包含分代付费人口、时间构成与逐笔结算。
 
-- `design/round-02/economy.mjs` 是数值及内容源，包含模型代际、属性和关系、购买项、研究及路线。
+- `design/round-02/economy.mjs` 是数值及内容源，包含模型代际、属性和关系、购买项、研究及路线。每一代的模型代号、中文释义、出处和对应能力统一保存在代际数据的 `name` 与 `meaning` 中，后续调整沿用这组字段。
 - `design/round-02/simulate.mjs` 负责现金、服务容量、Agent 递归与事件结算。
 - 用 `node design/round-02/verify.mjs` 复验，再用 `node --no-warnings design/round-02/build.mjs` 生成交互页。可向生成脚本传入 Canvas 输出绝对路径。
 - 主线以 L10 第一次上线为结束；参考推演分别比较连续操作、8 小时回访、12 小时回访和算力翻倍。人类封顶 80 亿，L10 的递归扩容样本保留五代 Agent 的实付与潜在规模，便于继续调参。

@@ -36,7 +36,7 @@ for(const [level,stage] of stages.entries()) {
   if(!evo)continue;
   const next=stages[level+1];
   directory.push({id:stage.id+'/EVO/'+next.id,name:stage.name+' → '+next.name,level,kind:'进化',group:'主线进化',
-    effect:'解锁 '+next.id+'。可达人口 '+n(next.cap)+'，智力基准 '+n(next.iq)+'，单客基础订阅费 '+n(next.fee)+' 钱/分。到账 '+n(Math.ceil(next.pack*parameters.launchGrant))+' 算力，进入下一代招募区间。',
+    effect:'解锁 '+next.id+' '+next.name+'（'+next.meaning.gloss+'）。'+next.meaning.connection+' 可达人口 '+n(next.cap)+'，智力基准 '+n(next.iq)+'，单客基础订阅费 '+n(next.fee)+' 钱/分。到账 '+n(Math.ceil(next.pack*parameters.launchGrant))+' 算力，进入下一代招募区间。',
     values:n(evo.cash)+' 钱 · '+n(evo.capacity)+' 研究算力 · '+n(stage.iq*(1+evo.iqBonus))+' 智力 · '+n(evo.seconds)+' 秒。存量服务迁移量随当时负载计算。',
     targets:['EVO','LV','IQ','MKT','CAP','FEE','LOAD','WAIT','LOCK'],
   });

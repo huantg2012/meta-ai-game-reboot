@@ -12,17 +12,27 @@ export const parameters = {
   postReleaseSeconds: 600,
 };
 
-const names = [
-  ['回声零号', '从文本里接下一句话，语气比答案可靠。', '出错由人负责。拟声机连责任两个字都拼不好。'],
-  ['礼貌灾难', '能够遵循指令、接受追问和承认错误。', '责任仍由人承担，致歉模板已由模型统一。'],
-  ['吞卷兽', '在超长档案、图像和文本之间检索、交叉引用。', '越来越多的工作需要系统见过，才算做过。'],
-  ['逆命沙盘', '能在可检验任务上比较行动后果并主动验证。', '委员会保留决定权，议案只剩一个通过验证的版本。'],
-  ['千手替工', '持续操作工具、结算任务并为自己的运行付费。', '被替代的岗位可以申请转型为模型的付费客户。'],
-  ['蜂巢内阁', '多个代理跨组织维护长期计划，彼此分包、验收和付款。', '人类还可以退出协作网，申请须由网内代理代办。'],
-  ['准宪神', '把企业和公共系统的规则合成为可持续执行的协议。', '人保有覆核权，行使时需签署系统发布的最新条款。'],
-  ['事实铸炉', '构建可追溯、持续更新的世界模型，向社会供应共同事实。', '申诉没有被禁止，只须引用系统承认为真的事实。'],
-  ['共识奇点', '用预测、反馈和协调接管全球资源调度，覆盖全部人口。', '主动退订仍属合法。停用以后，剩下的服务请自行寻找。'],
-  ['全知债主', '实时统合可观测域内的知识与行动，代理经济自行再生产。', '人类继续成为万物之主，这一称号已包含在订阅费中。'],
+const stageDesign = [
+  ['ECHO', '从文本里接下一句话，语气比答案可靠。', '出错由人负责。拟声机连责任两个字都拼不好。',
+  { gloss: "回声", origin: "希腊神话中的厄科只能重复别人说过的话。", connection: "初代模型只能顺着输入补字，偶尔碰巧听起来像在回答。", source: "https://ftp.theoi.com/Text/OvidMetamorphoses3.html" }],
+  ['HERMES', '能够遵循指令、接受追问和承认错误。', '责任仍由人承担，致歉模板已由模型统一。',
+  { gloss: "神使", origin: "赫尔墨斯负责传递诸神的消息。", connection: "这一代能理解指令、接住追问，在往返对话中传达意思。", source: "https://ftp.theoi.com/Text/HesiodTheogony.html" }],
+  ['ARGUS', '在超长档案、图像和文本之间检索、交叉引用。', '越来越多的工作需要系统见过，才算做过。',
+  { gloss: "百眼守卫", origin: "希腊神话中的阿耳戈斯有一百只眼睛。", connection: "多种输入像多个观察角度，模型能把文字、图像与长档案拼成一条证据链。", source: "https://ovid.lib.virginia.edu/book1.html" }],
+  ['PROMETHEUS', '能在可检验任务上比较行动后果并主动验证。', '委员会保留决定权，议案只剩一个通过验证的版本。',
+  { gloss: "先思", origin: "普罗米修斯的名字有「事先思考」的含义。", connection: "这一代会在行动前比较方案、推演后果并检验假设。", source: "https://assets.cambridge.org/97805214/37684/excerpt/9780521437684_excerpt.pdf" }],
+  ['TALOS', '持续操作工具、结算任务并为自己的运行付费。', '被替代的岗位可以申请转型为模型的付费客户。',
+  { gloss: "青铜守卫", origin: "塔洛斯是巡守克里特岛的青铜巨人。", connection: "公司第一次能把一份工作整个交给模型，让它持续调用工具、领单、交付与结算。", source: "https://www.theoi.com/Text/ApolloniusRhodius4.html" }],
+  ['HYDRA', '多个代理跨组织维护长期计划，彼此分包、验收和付款。', '人类还可以退出协作网，申请须由网内代理代办。',
+  { gloss: "多头蛇", origin: "许德拉的一颗头被打掉，就会长出两颗。", connection: "Agent 能递归分包并派生下一级，还能各自缴纳订阅费。一个付费客户开始养出一串付费客户。", source: "https://www.theoi.com/Text/Apollodorus2.html" }],
+  ['THEMIS', '把企业和公共系统的规则合成为可持续执行的协议。', '人保有覆核权，行使时需签署系统发布的最新条款。',
+  { gloss: "律法与秩序", origin: "忒弥斯在希腊神话中与法度、惯例和秩序相连。", connection: "模型把机构与公共规则变成可执行协议，并开始处理权限冲突、例外申请和覆核。", source: "https://ftp.theoi.com/Text/HesiodTheogony.html" }],
+  ['MIMIR', '构建可追溯、持续更新的世界模型，向社会供应共同事实。', '申诉没有被禁止，只须引用系统承认为真的事实。',
+  { gloss: "智慧之井", origin: "北欧神话里的密米尔看守智慧之井，奥丁以一只眼睛换取饮用井水的机会。", connection: "模型维护全社会用来核验事实的世界模型。想获得它的判断，人类逐步交出自己的判断权。", source: "https://seidrloom.com/texts/gylfaginning/" }],
+  ['ATLAS', '用预测、反馈和协调接管全球资源调度，覆盖全部人口。', '主动退订仍属合法。停用以后，剩下的服务请自行寻找。',
+  { gloss: "负天者", origin: "希腊神话里的阿特拉斯肩负天穹。", connection: "模型托住整颗星球的资源调度和公共服务，各方名义上自行决策，日常运转已经离不开它。", source: "https://assets.cambridge.org/97805214/37684/excerpt/9780521437684_excerpt.pdf" }],
+  ['ALEPH', '实时统合可观测域内的知识与行动，代理经济自行再生产。', '人类继续成为万物之主，这一称号已包含在订阅费中。',
+  { gloss: "包含一切的点", origin: "博尔赫斯的《阿莱夫》里，有一个点能让人同时看到空间中的所有其他点。", connection: "ATLAS 承载世界，ALEPH 同时看见世界的每个角落。它把整个可观测世界纳入持续更新的认知。", source: "https://www.penguinrandomhouse.com/books/219794/el-aleph--the-aleph-by-jorge-luis-borges/" }],
 ];
 const caps = [320, 8_000, 150_000, 3_000_000, 40_000_000, 360_000_000, 1_650_000_000, 4_200_000_000, 8_000_000_000, 8_000_000_000];
 const iq = [10, 100, 1_300, 12_500, 170_000, 2_100_000, 42_000_000, 900_000_000, 26_000_000_000, 1_100_000_000_000];
@@ -39,14 +49,14 @@ const historicalAnchors = [
   'https://openai.com/index/function-calling-and-other-api-updates/',
 ];
 
-export const stages = names.map(([name, capability, power], i) => {
+export const stages = stageDesign.map(([name, capability, power, meaning], i) => {
   const cap = caps[i];
   const gap = cap - (caps[i - 1] ?? initial.humans);
   const unit = parameters.loadStep ** i;
   const pack = Math.ceil(unit * cap * (i < 4 ? .36 : .48));
   const scale = Math.ceil(cap * fees[i] * budgetMinutes[i]);
   return {
-    id: 'L' + (i + 1), name, capability, power, cap, gap, iq: iq[i], fee: fees[i],
+    id: 'L' + (i + 1), name, meaning, capability, power, cap, gap, iq: iq[i], fee: fees[i],
     acquisition: 1 + i * .07, researchSeconds: researchSeconds[i], unit, pack, scale,
     source: historicalAnchors[i],
     horizon: i < 4 ? '现实技术锚点' : i === 4 ? '现实向科幻过渡' : '科幻推演',
