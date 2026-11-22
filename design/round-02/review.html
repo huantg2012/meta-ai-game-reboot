@@ -36,7 +36,7 @@ const timeText = (value       ) => {
   return parts.slice(0,2).join(' ')||'0 秒';
 };
 const seats = (s     ) => s.total-s.humans;
-const tabNames = ['系统画布','进化推演','购买与研究','结算规则','模型代号','进化玩法'];
+const tabNames = ['系统画布','进化推演','购买与研究','结算规则','进化玩法'];
 const lenses = ['核心经济','算力约束','Agent 派生','全部关系'];
 const layout                                = {
   BUY:[104,112],RES:[104,245],EVO:[104,378],POL:[104,511],LIC:[104,644],
@@ -292,8 +292,8 @@ function mount(root            ,data       ) {
         select('类别','kind',[{id:'',name:'全部类别'},...named(kinds)],state.kind)+select('影响属性或手段','target',names,state.target)+
         '<label>检索<input type="search" name="query" aria-label="检索" value="'+esc(state.query)+'" placeholder="名称、编号、效果"></label></div><div class="results"></div>';
       drawResults();
-    } else if(state.tab===5) pane().innerHTML=gameplayProgression(data);
-    else pane().innerHTML=state.tab===4?modelIndex(data):rules(data);
+    } else if(state.tab===4) pane().innerHTML=gameplayProgression(data);
+    else pane().innerHTML=rules(data);
   }
   root.id='design';
   root.innerHTML='<header><div><div class="kicker">第一轮设计修订 · 0.2</div><h1>AI 模型公司｜系统设计与经济推演</h1>'+
