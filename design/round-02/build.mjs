@@ -2,6 +2,8 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 import {attributes,methods,relationships,stages,purchases,research,agentRules,routes,scenarios,parameters} from './economy.mjs';
 import {allRuns} from './simulate.mjs';
+import {continuityCase,progressionDesign} from './progression.mjs';
+import assert from 'node:assert/strict';
 
 const n=value=>new Intl.NumberFormat('zh-CN',{maximumFractionDigits:3}).format(value);
 const effects={
@@ -42,8 +44,20 @@ for(const [level,stage] of stages.entries()) {
   });
 }
 
+const entries=new Map(directory.map(entry=>[entry.id,entry]));
+assert.deepEqual(progressionDesign.map(step=>step.level),stages.map(stage=>stage.id));
+for(const step of progressionDesign) {
+  for(const [id] of step.research) {
+    assert(id.startsWith(step.level+'/RES/')&&entries.get(id)?.kind==='能力研究',id);
+  }
+  for(const [id] of step.purchases) {
+    assert(id.startsWith(step.level+'/BUY/')&&entries.has(id),id);
+  }
+}
+assert.deepEqual(continuityCase.steps.map(step=>step.level),stages.slice(6).map(stage=>stage.id));
+
 const runs=allRuns().map(({events,...run})=>({...run,events:events.map(e=>[e.name,e.kind,e.time,e.humans,e.total-e.humans,e.revenue,e.cash,e.free,e.unit])}));
-const dataset=JSON.stringify({attributes,methods,relationships,stages,directory,agentRules,routes,scenarios,parameters,runs},
+const dataset=JSON.stringify({attributes,methods,relationships,stages,directory,agentRules,routes,scenarios,parameters,runs,progressionDesign,continuityCase},
   (_,value)=>typeof value==='number'&&!Number.isInteger(value)?+value.toFixed(6):value).replaceAll('<','\\u003c');
 const view=readFileSync(new URL('view.mts',import.meta.url),'utf8');
 const css=readFileSync(new URL('style.css',import.meta.url),'utf8');

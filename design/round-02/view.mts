@@ -9,8 +9,16 @@ type Phase = {level:number;entry:Shot;launch:Shot;before:Shot;after:Shot;followu
 type EventRow = [name:string,kind:string,time:number,humans:number,agents:number,revenue:number,cash:number,free:number,unit:number];
 type Run = {route:string;scenario:string;chapters:Phase[];ending:Shot;endgame:Shot;events:EventRow[];tail:{first:number}};
 type Agent = {generation:number;unlock:number;max:number;load:number;fee:number;jobYield:number;work:string};
+type DesignStep = {
+  level:string;status:string;action:string;unlock:string;
+  research:[id:string,role:string][];purchases:[id:string,role:string][];
+  feedback:string;inherits:string;
+};
+type Continuity = {
+  title:string;setup:string;steps:{level:string;question:string;action:string;result:string}[];
+};
 type Report = {stages:Stage[];directory:Directory[];attributes:NodeInfo[];methods:NodeInfo[];relationships:[string,string,string][];
-  agentRules:Agent[];runs:Run[];routes:(Named & {description:string})[];scenarios:(Named & {interval:number;load:number})[];parameters:Record<string,number>};
+  agentRules:Agent[];runs:Run[];routes:(Named & {description:string})[];scenarios:(Named & {interval:number;load:number})[];parameters:Record<string,number>;progressionDesign:DesignStep[];continuityCase:Continuity};
 
 const esc = (value:string) => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const num = (value:number, decimals=0) => new Intl.NumberFormat('zh-CN',{maximumFractionDigits:decimals}).format(value);
@@ -26,7 +34,7 @@ const timeText = (value:number) => {
   return parts.slice(0,2).join(' ')||'0 秒';
 };
 const seats = (s:Shot) => s.total-s.humans;
-const tabNames = ['系统画布','进化推演','购买与研究','结算规则','模型代号'];
+const tabNames = ['系统画布','进化推演','购买与研究','结算规则','模型代号','进化玩法'];
 const lenses = ['核心经济','算力约束','Agent 派生','全部关系'];
 const layout:Record<string,[number,number]> = {
   BUY:[104,112],RES:[104,245],EVO:[104,378],POL:[104,511],LIC:[104,644],
@@ -181,6 +189,34 @@ function modelIndex(data:Report) {
       (s.source?'<a href="'+esc(s.source)+'" target="_blank" rel="noreferrer">历史技术锚点</a>':'')+'</article>').join('')+'</div></section>';
 }
 
+function gameplayProgression(data:Report) {
+  const entries=new Map(data.directory.map(entry=>[entry.id,entry]));
+  const stages=new Map(data.stages.map(stage=>[stage.id,stage]));
+  const example=data.continuityCase;
+  const refs=(items:[string,string][])=>'<ul class="linked-items">'+items.map(([id,role])=>
+    '<li><button data-entry="'+esc(id)+'">'+esc(entries.get(id)!.name)+'</button><span>'+esc(role)+'</span></li>').join('')+'</ul>';
+  const jump=(level:string,title:string)=>'<button data-step="'+esc(level)+'">'+esc(title)+'</button>';
+  const route=data.progressionDesign.map(step=>{
+    const stage=stages.get(step.level)!;
+    return '<li>'+jump(step.level,stage.id+' '+stage.name)+'<small>'+esc(step.action)+'</small></li>';
+  }).join('');
+  const cards=data.progressionDesign.map((step,i)=>{
+    const stage=stages.get(step.level)!;
+    const gate=i ? data.directory.find(entry=>entry.id===data.stages[i-1].id+'/EVO/'+stage.id) : undefined;
+    return '<article class="play-stage" id="play-'+stage.id+'"><header><div><small>'+stage.id+' · '+step.status+'</small><h3>'+esc(stage.name+' · '+stage.meaning.gloss)+'</h3></div>'+
+      (gate?'<button data-entry="'+esc(gate.id)+'">查看进化门槛</button>':'')+'</header>'+
+      '<p class="muted">'+esc(stage.meaning.connection)+'</p><h4>'+esc(step.action)+'</h4><p>'+esc(step.unlock)+'</p>'+
+      '<div class="play-links"><div><h4>用什么研究做成</h4>'+refs(step.research)+'</div><div><h4>玩家买什么</h4>'+refs(step.purchases)+'</div></div>'+
+      '<dl class="play-result"><dt>怎么玩出差异</dt><dd>'+esc(step.feedback)+'</dd><dt>给下一代留下什么</dt><dd>'+esc(step.inherits)+'</dd></dl></article>';
+  }).join('');
+  const late=example.steps.map(step=>'<article><small>'+step.level+' · '+stages.get(step.level)!.name+'</small><h3>'+esc(step.question)+'</h3><p>'+esc(step.action)+
+    '</p><p class="muted">'+esc(step.result)+'</p>'+jump(step.level,'查看本代玩法')+'</article>').join('');
+  return '<h2>每次进化，玩家能做什么</h2><p class="muted">「已推演」沿用现有结算规则。「玩法提案」描述待评审的新增操作，对应的购买价格与研究耗时仍引用现有目录。</p>'+
+    '<ol class="play-route" aria-label="十代玩法跳转">'+route+'</ol>'+
+    '<section><h2>'+esc(example.title)+'</h2><p>'+esc(example.setup)+'</p><div class="late-case">'+late+'</div></section>'+
+    '<section><h2>十代解锁、研究与购买</h2>'+cards+'</section>';
+}
+
 function directory(data:Report,keyword:string,level:string,kind:string,target:string) {
   const terms=keyword.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const rows=data.directory.filter(row=>(!level||data.stages[row.level].id===level)&&(!kind||row.kind===kind)&&(!target||row.targets.includes(target))
@@ -254,7 +290,8 @@ function mount(root:HTMLElement,data:Report) {
         select('类别','kind',[{id:'',name:'全部类别'},...named(kinds)],state.kind)+select('影响属性或手段','target',names,state.target)+
         '<label>检索<input type="search" name="query" aria-label="检索" value="'+esc(state.query)+'" placeholder="名称、编号、效果"></label></div><div class="results"></div>';
       drawResults();
-    } else pane().innerHTML=state.tab===4?modelIndex(data):rules(data);
+    } else if(state.tab===5) pane().innerHTML=gameplayProgression(data);
+    else pane().innerHTML=state.tab===4?modelIndex(data):rules(data);
   }
   root.id='design';
   root.innerHTML='<header><div><div class="kicker">第一轮设计修订 · 0.2</div><h1>AI 模型公司｜系统设计与经济推演</h1>'+
@@ -267,7 +304,7 @@ function mount(root:HTMLElement,data:Report) {
   }
   let drag:null|{pointer:number;x:number;y:number;oldX:number;oldY:number;ratio:number}=null;
   const onClick=(event:MouseEvent)=>{
-    const button=(event.target as Element).closest<HTMLElement>('[data-tab],[data-zoom],[data-lens],[data-node],[data-dir],[data-phase],[data-inspect]');
+    const button=(event.target as Element).closest<HTMLElement>('[data-tab],[data-zoom],[data-lens],[data-node],[data-dir],[data-phase],[data-inspect],[data-step],[data-entry]');
     if(!button)return;
     if(button.dataset.tab!==undefined) {state.tab=Number(button.dataset.tab);draw();return;}
     if(button.dataset.zoom) {
@@ -281,6 +318,13 @@ function mount(root:HTMLElement,data:Report) {
       map();return;
     }
     if(button.dataset.node!==undefined){state.current=button.dataset.node;map(event.detail===0);return;}
+    if(button.dataset.step){
+      root.querySelector('#play-'+button.dataset.step)?.scrollIntoView({block:'start'});return;
+    }
+    if(button.dataset.entry){
+      state.tab=2;state.target='';state.level='';state.kind='';state.query=button.dataset.entry;
+      draw();pane().scrollIntoView({block:'start'});return;
+    }
     if(button.dataset.dir) {state.tab=2;state.target=button.dataset.dir;state.query='';state.level='';state.kind='';draw();return;}
     if(button.hasAttribute('data-inspect')){root.querySelector('.inspect')?.scrollIntoView({block:'nearest'});return;}
     if(button.dataset.phase) {
