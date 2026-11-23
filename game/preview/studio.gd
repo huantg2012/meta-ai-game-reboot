@@ -19,7 +19,7 @@ const PAPER := Color("#d3c29e")
 const PRINT := Color("#263638")
 const DIM_INK := Color("#475556")
 const SPEEDS := [1,10,60,600,3600]
-const PLACES := ["临街出租屋","露天接线台","机械总账","城区试验场","青铜船坞","分包港湾","冲积平原","大陆档案井","地球轨道","恒星透镜"]
+const PLACES := ["临街出租屋","接线交换台","双轨校勘线","并行预测台","自主生产单元","分包工作站","协议执行中枢","大陆档案井","地球轨道","恒星透镜"]
 const FOCUS_BUYS := ["market","egg","strike","meter","agent1","agent2","charter","audit","census","agent5"]
 const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智力不足","learned":"已完成","slot_busy":"实验席占用","ratio_cap":"比例已满","purchase_cap":"已购满","policy_active":"恢复中"}
 const ROW_TOP := 151
@@ -62,10 +62,10 @@ var pending_income := 0.0
 var next_payout := 0.0
 var popup := ""
 # Anchors in the scene's native 400 × 230 camera.
-const TILLS := [Vector2(214,122),Vector2(217,162),Vector2(217,165),Vector2(211,162),Vector2(242,170),Vector2(250,164),Vector2(251,172),Vector2(144,188),Vector2(124,186),Vector2(123,184)]
-const LABS := [Vector2(247,124),Vector2(335,155),Vector2(333,158),Vector2(333,161),Vector2(332,149),Vector2(334,149),Vector2(334,146),Vector2(322,145),Vector2(331,150),Vector2(343,144)]
-const COMPUTE := [Vector2(293,99),Vector2(292,103),Vector2(284,114),Vector2(295,123),Vector2(62,145),Vector2(62,132),Vector2(62,133),Vector2(65,158),Vector2(144,132),Vector2(78,129)]
-const AGENT_DESKS := [Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2(249,164),Vector2(284,152),Vector2(285,160),Vector2(239,151),Vector2(278,166),Vector2(210,153)]
+const TILLS := [Vector2(214,122),Vector2(216,161),Vector2(239,158),Vector2(207,176),Vector2(258,165),Vector2(271,163),Vector2(242,166),Vector2(144,188),Vector2(124,186),Vector2(123,184)]
+const LABS := [Vector2(247,124),Vector2(316,152),Vector2(292,94),Vector2(290,159),Vector2(310,143),Vector2(315,147),Vector2(316,157),Vector2(322,145),Vector2(331,150),Vector2(343,144)]
+const COMPUTE := [Vector2(293,99),Vector2(277,102),Vector2(179,173),Vector2(294,113),Vector2(78,149),Vector2(78,161),Vector2(84,154),Vector2(65,158),Vector2(144,132),Vector2(78,129)]
+const AGENT_DESKS := [Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2(222,135),Vector2(280,100),Vector2(247,139),Vector2(239,151),Vector2(278,166),Vector2(210,153)]
 
 func _ready() -> void:
 	get_window().title = "模型公司 · 夜班营业所"
@@ -73,7 +73,7 @@ func _ready() -> void:
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	get_window().min_size = Vector2i(800, 500)
 	var args := OS.get_cmdline_user_args()
-	if get_window().size == Vector2i(980,760) or DisplayServer.get_name() == "headless" or "--capture-studio" in args or "--capture-shift" in args:
+	if get_window().size == Vector2i(980,760) or DisplayServer.get_name() == "headless" or "--capture-studio" in args or "--capture-shift" in args or "--capture-workplaces" in args:
 		get_window().size = DESIGN
 	_sync_window_scale()
 	get_window().size_changed.connect(_sync_window_scale)
@@ -105,18 +105,12 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	_refresh()
-	var capture_index := args.find("--capture-studio")
-	if capture_index >= 0 and capture_index+1 < args.size():
-		is_capturing = true
-		_capture.call_deferred(args[capture_index+1])
-	var layout_index := args.find("--capture-layouts")
-	if layout_index >= 0 and layout_index + 1 < args.size():
-		is_capturing = true
-		_capture_layouts.call_deferred(args[layout_index + 1])
-	var reel_index:=args.find("--capture-shift")
-	if reel_index>=0 and reel_index+1<args.size():
-		is_capturing=true
-		_capture_shift.call_deferred(args[reel_index+1])
+	for mode in ["--capture-studio","--capture-layouts","--capture-shift","--capture-workplaces"]:
+		var index := args.find(mode)
+		if index >= 0 and index + 1 < args.size():
+			is_capturing = true
+			_capture.call_deferred(mode, args[index + 1])
+			break
 
 func _controls() -> void:
 	_hit("model",Rect2(12,5,176,66),_select_model,"选择观测代际（← →），返回时保留本次操作。")
@@ -369,7 +363,7 @@ func _refresh() -> void:
 	world_view["pulse_kind"]=event_kind
 	var racks:=0
 	for row:Dictionary in live.purchases:
-		if str(row.id).get_slice("/",2) in ["rack","stellar","reserve","lease","sun"]: racks+=int(row.count)
+		if _adds_capacity(row): racks+=int(row.count)
 	world_view["racks"]=racks
 	world.view=prior_world if shutter>0.5 and not prior_world.is_empty() else world_view
 	world.t=clock
@@ -379,10 +373,15 @@ func _refresh() -> void:
 	overlay.queue_redraw()
 	queue_redraw()
 
+func _adds_capacity(item: Dictionary) -> bool:
+	for effect_row: Dictionary in item.effects:
+		if effect_row.op == "capacity_packs": return true
+	return false
+
 func _item_kind(item:Dictionary) -> String:
 	var key:=str(item.id).get_slice("/",2)
 	if key.begins_with("agent"): return "agent"
-	if key in ["rack","reserve","lease","stellar","sun"]: return "rack"
+	if _adds_capacity(item): return "rack"
 	if key in ["market","civic","census"]: return "market"
 	if key in ["fee","wholesale"]: return "fee"
 	return "tool"
@@ -628,15 +627,20 @@ func _on_overlay_draw() -> void:
 	if not paying and (effect<=0 or popup.is_empty()): return
 	var label:="+ "+_n(payout) if paying else popup
 	var ink:=GOLD if paying or event_kind in ["fee","market"] else (LILAC if event_kind in ["agent","research"] else MINT)
-	var place:Vector2=TILLS[int(live.level)]*2
+	var rank := int(live.level)
+	var place:Vector2=TILLS[rank]*2
 	if not paying:
-		if event_kind=="research": place=LABS[int(live.level)]*2
-		elif event_kind=="agent": place=AGENT_DESKS[int(live.level)]*2
-		elif event_kind=="rack": place=COMPUTE[int(live.level)]*2
+		if event_kind=="research": place=LABS[rank]*2
+		elif event_kind=="agent": place=AGENT_DESKS[rank]*2
+		elif event_kind=="rack": place=COMPUTE[rank]*2
 	var drift:=1.0-(payout_age/0.88 if paying else effect)
 	var font_size:=14 if paying else 18
 	var width:=ceilf(heavy.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)+18
-	var corner:=Vector2(clampf(place.x-width/2,4,795-width),clampf(place.y-30-drift*15,5,424)).round()
+	var height := place.y - 30 - drift * 15
+	if not paying and rank >= 1 and rank <= 6:
+		# Keep the miniature's equipment visible while reporting the result of an action.
+		height = 28 - drift * 10
+	var corner:=Vector2(clampf(place.x-width/2,4,795-width),clampf(height,5,424)).round()
 	overlay.draw_rect(Rect2(corner,Vector2(width,font_size+12)),Color("#15242dee"))
 	overlay.draw_rect(Rect2(corner,Vector2(3,font_size+12)),ink)
 	overlay.draw_string(heavy,corner+Vector2(9,font_size+2),label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,ink)
@@ -647,15 +651,17 @@ func _duration(seconds:float) -> String:
 	if n<3600: return "%d分%02d秒"%[n/60,n%60]
 	return "%d时%02d分"%[n/3600,(n%3600)/60]
 
-func _capture(path:String) -> void:
+func _capture(mode: String, path: String) -> void:
 	var sampler := Sampler.new()
-	var success: bool = await sampler.capture(self, path)
-	get_tree().quit(0 if success else 1)
-
-func _capture_layouts(path: String) -> void:
-	var sampler := Sampler.new()
-	var success: bool = await sampler.capture_layouts(self, path)
-	get_tree().quit(0 if success else 1)
+	var ok := false
+	match mode:
+		"--capture-studio": ok = await sampler.capture(self, path)
+		"--capture-layouts": ok = await sampler.capture_layouts(self, path)
+		"--capture-workplaces": ok = await sampler.capture_workplaces(self, path)
+		"--capture-shift":
+			await _capture_shift(path)
+			return
+	get_tree().quit(0 if ok else 1)
 
 func _save_frame(path:String) -> bool:
 	await get_tree().process_frame

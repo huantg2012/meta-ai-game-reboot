@@ -12,17 +12,7 @@ func capture(studio: Control, path: String) -> bool:
 	folder = path
 	if DirAccess.make_dir_recursive_absolute(path) != OK: return false
 	for level in desk.models.size():
-		desk.session = Session.new()
-		if not desk.session.open(): return false
-		if level > 0 and not desk.session.visit(level): return false
-		desk.research_tab = false
-		desk.page = 0
-		desk.shutter = 0
-		desk.speed = 0
-		desk.clock = 1.0
-		_clear_feedback()
-		desk._refresh()
-		prefix = "%02d-%s" % [level + 1, str(desk.live.model.name).to_lower()]
+		if not _open_chapter(level): return false
 		var success: bool = await _chapter(level)
 		if not success:
 			push_error("Sampling stopped at " + prefix)
@@ -31,6 +21,40 @@ func capture(studio: Control, path: String) -> bool:
 	if file == null: return false
 	file.store_string(JSON.stringify(records, "\t", false) + "\n")
 	print("Captured %d playable states across ten generations." % records.size())
+	return true
+
+func _open_chapter(level: int) -> bool:
+	desk.session = Session.new()
+	if not desk.session.open(): return false
+	if level > 0 and not desk.session.visit(level): return false
+	desk.research_tab = false
+	desk.page = 0
+	desk.shutter = 0
+	desk.speed = 0
+	desk.clock = 1.0
+	_clear_feedback()
+	desk._refresh()
+	prefix = "%02d-%s" % [level + 1, str(desk.live.model.name).to_lower()]
+	return true
+
+func capture_workplaces(studio: Control, path: String) -> bool:
+	desk = studio
+	if DirAccess.make_dir_recursive_absolute(path) != OK: return false
+	# Six six-second takes. At two seconds the player buys the tier's featured order at 1×.
+	for level in range(1, 7):
+		if not _open_chapter(level) or not _buy("rack"): return false
+		var key: String = desk.FOCUS_BUYS[level]
+		var order := _quote(key)
+		if not _fund(order.cash): return false
+		_clear_feedback()
+		for frame_index in 60:
+			if frame_index == 20:
+				desk._order(1)
+				if _quote(key).count != order.count + 1: return false
+			_step(0.1)
+			var filename := "%03d.png" % ((level - 1) * 60 + frame_index)
+			if not await desk._save_frame(path.path_join(filename)): return false
+	print("Captured six live workplace orders at 10 frames per second.")
 	return true
 
 func _chapter(level: int) -> bool:

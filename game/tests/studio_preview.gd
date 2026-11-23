@@ -26,6 +26,8 @@ func _run() -> void:
 	studio.set_process(false)
 	_echo()
 	if failures.is_empty():
+		_combined_expansion()
+	if failures.is_empty():
 		_agents_and_return()
 	if failures.is_empty():
 		_publish()
@@ -35,7 +37,7 @@ func _run() -> void:
 			printerr("studio preview: " + problem)
 		quit(1)
 		return
-	print("Studio preview verified: admission, priced purchase, research pages and single slot, A2/A5 payment, retained visits and natural publication.")
+	print("Studio preview verified: admission, visible equipment expansion, research and single slot, A2/A5 payment, retained visits and natural publication.")
 	quit(0)
 
 
@@ -83,6 +85,23 @@ func _echo() -> void:
 	_check(studio.live.job.is_empty() and studio.live.locked == 0 and not studio.world_view.running, "natural completion unlocks the drawing and UI")
 	_check(studio.live.iq == 13 and studio.live.humans == 132 and studio.live.pending == 12, "completion gives the actual workload and demand")
 	_check(studio.receipt.contains("三句连续问答") and studio.receipt.contains("释放算力"), "completion receipt names the completed work")
+
+
+func _combined_expansion() -> void:
+	# TALOS recruits users and adds 0.4 packs with one order; its new equipment must appear too.
+	studio._jump(4)
+	for idx in studio.rows.size():
+		var item: Dictionary = studio.rows[idx]
+		if not str(item.id).ends_with("/escrow"): continue
+		if not _fund(item.cash): return
+		var capacity: float = studio.live.capacity
+		var installed: int = studio.world_view.racks
+		studio._page(floori(float(idx) / studio.page_size))
+		if not _press("row" + str(idx % studio.page_size)): return
+		_check(studio.live.capacity > capacity and studio.world_view.racks == installed + 1, "combined capacity order installs visible equipment")
+		studio._jump(0)
+		return
+	failures.append("Missing TALOS combined capacity order")
 
 
 func _agents_and_return() -> void:
