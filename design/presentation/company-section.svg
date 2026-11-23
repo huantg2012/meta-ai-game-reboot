@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 600" width="1080" height="600" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">经营视角下的公司总部与用户世界</title>
+  <desc id="desc">左侧总部的一条算力母线连接中央线上模型和楼下研究席。市场在右侧远景。营销面向市场，候补通过右侧闸门成为付费用户。线上服务向外，已付费的人类和五代代理的订阅费向左汇入金库。</desc>
+  <defs>
+    <path id="arrowhead" d="M0 0 -8 -4.2 -8 4.2Z" fill="#212121"/>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path d="m-1 1 2-2m-1 7 6-6m-1 7 2-2" fill="none" stroke="#696969" stroke-width="1"/>
+    </pattern>
+    <g id="human" fill="white" stroke="#292929" stroke-width="1.5">
+      <circle cx="0" cy="-8" r="3.7"/><path d="M-6 7v-7q0-5 6-5t6 5v7Z"/>
+    </g>
+  </defs>
+  <style>
+    text{font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;fill:#191919}
+    .title{font-size:26px;font-weight:650}.name{font-size:18px;font-weight:650}.note{font-size:15px}.small{font-size:13px}
+    .structure{fill:none;stroke:#939393;stroke-width:1.4}.unit{fill:#f6f6f6;stroke:#303030;stroke-width:1.7}
+    .flow{fill:none;stroke:#212121;stroke-width:2}
+    .wire{fill:none;stroke:#333;stroke-width:3.6}.wirearrow{fill:none;stroke:#333;stroke-width:3.6}
+    .marketing{fill:none;stroke:#333;stroke-width:1.6;stroke-dasharray:6 5}
+  </style>
+  <rect width="1080" height="600" fill="white"/>
+  <text x="32" y="44" class="title">同一间公司，从总部一直看到市场</text>
+  <text x="32" y="72" class="note">剖面中的位置跨代保留，门外的需求、门内的服务与回到公司的钱始终可追踪。</text>
+
+  <!-- The open side of the headquarters overlooks the street and the wider market. -->
+  <path class="structure" d="M34 484V157l77-43h454l53 35v24M34 484h591"/>
+  <path class="structure" d="M34 489h594m33-17h387"/>
+  <text x="56" y="156" class="name">总部内部</text>
+  <text x="636" y="156" class="name">公司门口</text>
+  <text x="849" y="156" class="name">远景 · 用户市场</text>
+
+  <circle cx="601" cy="139" r="3.5" fill="#333"/>
+  <path class="marketing" d="M601 139v-39h351v28"/>
+  <text x="688" y="94" class="small">营销触达　带来订阅意愿</text>
+
+  <!-- One compute inventory with two destinations. -->
+  <rect x="58" y="188" width="197" height="108" class="unit"/>
+  <text x="70" y="214" class="name">算力机房</text>
+  <g stroke="#303030" stroke-width="1.2">
+    <rect x="72" y="229" width="50" height="23" fill="#515151"/>
+    <rect x="131" y="229" width="50" height="23" fill="url(#hatch)"/>
+    <rect x="190" y="229" width="50" height="23" fill="white"/>
+  </g>
+  <g class="small" text-anchor="middle">
+    <text x="97" y="273">服务占用</text><text x="156" y="273">研究锁定</text><text x="215" y="273">空闲</text>
+  </g>
+  <path class="wire" d="M255 241h40"/>
+  <circle cx="295" cy="241" r="4" fill="#333"/>
+  <path class="wirearrow" d="M295 241h102"/>
+  <path class="wirearrow" d="M295 241v92"/>
+  <text x="284" y="219" class="small">同一条算力母线</text>
+  <text x="309" y="306" class="small">临时锁定</text>
+  <rect x="209" y="341" width="179" height="66" class="unit"/>
+  <text x="222" y="364" class="name">研究席 × 1</text>
+  <text x="222" y="390" class="small">能力研究或下一代训练</text>
+  <path class="flow" d="M95 421V301M95 376h108"/>
+  <text x="105" y="332" class="small">购置算力</text>
+  <text x="113" y="369" class="small">投入研究</text>
+  <path class="flow" d="M389 373h123l16-16v-66l-8-9"/>
+  <text x="398" y="363" class="small">研究成果上线</text>
+
+  <!-- The model faces its users; the operating model stays on duty during research. -->
+  <path d="M405 197h89l24 25 19 6-19 9v43h-113Z" class="unit"/>
+  <text x="416" y="223" class="name">线上模型</text>
+  <path d="M418 248h51l7-10 7 15 6-6h14" fill="none" stroke="#333" stroke-width="2"/>
+  <circle cx="507" cy="222" r="3" fill="#333"/>
+  <text x="405" y="304" class="small">每代同一服务位置</text>
+  <path class="flow" d="M537 226h319"/>
+  <path class="flow" d="M820 226v123h15"/>
+  <text x="599" y="212" class="note">向付费席位提供服务</text>
+
+  <!-- Demand arrives from the market. The queue stays outside the gate. -->
+  <path d="M649 309v-49h17v49m-28 3h38" fill="none" stroke="#292929" stroke-width="2.1"/>
+  <path d="M646 275h17" stroke="#292929" stroke-width="3"/>
+  <text x="636" y="335" class="note">接入闸</text>
+  <g>
+    <use href="#human" x="719" y="279"/><use href="#human" x="738" y="279"/><use href="#human" x="757" y="279"/>
+  </g>
+  <text x="711" y="310" class="small">候补 · 未付费</text>
+  <path class="flow" d="M704 276h-34"/>
+  <path class="flow" d="M644 282h-97l-17-14"/>
+  <text x="543" y="305" class="small">接入后付费</text>
+
+  <g>
+    <use href="#human" x="876" y="220"/><use href="#human" x="891" y="220"/><use href="#human" x="906" y="220"/>
+    <text x="926" y="225" class="name">付费人类</text>
+  </g>
+  <path class="flow" d="M897 236v85"/>
+  <text x="905" y="281" class="small">付费父节点按比例派生</text>
+  <text x="837" y="346" class="name">付费 Agent</text>
+  <text x="837" y="372" class="note">A1 → A2 → A3 → A4 → A5</text>
+  <text x="837" y="397" class="small">各代完成外部任务，自付会费</text>
+  <path d="M1021 225h21v205h-45M961 402v28h36" fill="none" stroke="#292929" stroke-width="1.8"/>
+  <circle cx="997" cy="430" r="3" fill="#222"/>
+
+  <!-- Return flow for actual subscription payments only. -->
+  <path class="flow" d="M997 430v26H238"/>
+  <text x="515" y="444" class="note">已付费席位的订阅回款</text>
+  <rect x="58" y="421" width="174" height="57" class="unit"/>
+  <text x="71" y="445" class="name">公司金库 · 账机</text>
+  <text x="71" y="466" class="small">每笔实收累入余额</text>
+
+  <line x1="32" y1="515" x2="1048" y2="515" class="structure"/>
+  <text x="36" y="553" class="name">读图</text>
+  <path class="wirearrow" d="M101 548h44"/><text x="156" y="553" class="note">算力分配</text>
+  <path class="flow" d="M297 548h44"/><text x="351" y="553" class="note">服务、接入、派生或回款，随线标识</text>
+  <path class="marketing" d="M745 548h44"/><text x="799" y="553" class="note">营销影响市场</text>
+  <text x="36" y="580" class="small">闸门关闭或算力不足时，候补留在门外。已经接入的用户持续付费。</text>
+  <g>
+    <use href="#arrowhead" transform="translate(952 128) rotate(90)"/>
+    <use href="#arrowhead" transform="translate(95 300) rotate(-90)"/>
+    <use href="#arrowhead" transform="translate(204 376)"/>
+    <use href="#arrowhead" transform="translate(520 282) rotate(-130)"/>
+    <use href="#arrowhead" transform="translate(398 241)"/>
+    <use href="#arrowhead" transform="translate(295 335) rotate(90)"/>
+    <use href="#arrowhead" transform="translate(856 226)"/>
+    <use href="#arrowhead" transform="translate(835 349)"/>
+    <use href="#arrowhead" transform="translate(670 276) rotate(180)"/>
+    <use href="#arrowhead" transform="translate(530 268) rotate(220)"/>
+    <use href="#arrowhead" transform="translate(897 321) rotate(90)"/>
+    <use href="#arrowhead" transform="translate(238 456) rotate(180)"/>
+    <use href="#arrowhead" transform="translate(145 548)"/>
+    <use href="#arrowhead" transform="translate(341 548)"/>
+    <use href="#arrowhead" transform="translate(789 548)"/>
+  </g>
+</svg>

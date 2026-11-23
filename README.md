@@ -2,6 +2,10 @@
 
 [0.1 交互设计页](design/round-01/review.html)保留第一次推演。
 
+## 主画面表现设计
+
+[公司总部主画面设计](design/presentation/main-screen.md)包含总部与世界的同屏剖面、十代分镜和绘制交接要求。[表现索引与验收样例](design/presentation/screen-reference.md)列出核心属性的画面含义，以及可按正式数值复现的购买、研究与发布过程。
+
 ## Godot 可玩版本
 
 在 Godot 4 中导入 `game/project.godot`，按 F5 运行主场景。也可以在仓库根目录启动：
