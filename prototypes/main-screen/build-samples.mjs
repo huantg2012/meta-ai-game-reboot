@@ -4,73 +4,84 @@ import { stages, routes, scenarios } from '../../design/round-02/economy.mjs';
 import { createEconomy, run } from '../../design/round-02/simulate.mjs';
 
 const entries = [];
-const reference = run(routes.find(r=>r.id==='standard'), scenarios.find(s=>s.id==='active'),
-  entry => { entries[entry.level] = entry; });
+const reference = run(routes.find(route => route.id === 'standard'),
+  scenarios.find(scenario => scenario.id === 'active'), entry => { entries[entry.level] = entry; });
+const scales = JSON.parse(readFileSync(new URL('scale.json', import.meta.url)));
+const agentKey = [null, null, null, null, 'agent1', 'agent2', 'agent2', 'agent3', 'agent4', 'agent5'];
+assert.equal(scales.length, stages.length, 'Every model must have a storyboard');
+assert.equal(entries.length, stages.length, 'Every model must have a simulation checkpoint');
+
 function at(level) {
   const game = createEconomy();
   Object.assign(game.s, structuredClone(entries[level]));
   return game;
 }
-function measured(label, before, after) {
-  return {label, before: project(before), after: project(after)};
-}
-function project(s) {
-  return {level:s.level, name:stages[s.level].name, cash:s.cash, revenue:s.revenue,
-    humans:s.humans, agents:s.agents, pending:s.pending, capacity:s.capacity, used:s.occupied,
-    free:s.free, locked:s.locked, iq:s.iq};
-}
-function buy(game,key) {
-  assert(game.buy(key), 'sample unavailable: '+key);
-}
-function purchase(game,key) {
-  const before=game.snapshot();
-  const quote=game.quote(key);
-  buy(game,key);
-  return measured(quote.name,before,game.snapshot());
-}
-function study(level) {
-  const game=at(level), job=game.jobQuote('product');
-  game.setPaused(true);
-  for(let i=0;game.s.capacity<game.need(job);i++) {
-    assert(i<12);
-    buy(game,level===9?'stellar':'rack');
-  }
-  assert(game.start('product'));
-  const before=game.snapshot();
-  game.advance(game.s.job.end);
-  return measured(job.name,before,game.snapshot());
+
+function view(state) {
+  return {level:state.level, cash:state.cash, revenue:state.revenue, humans:state.humans,
+    agents:state.agents, pending:state.pending, capacity:state.capacity, used:state.occupied,
+    free:state.free, locked:state.locked, iq:state.iq};
 }
 
-const samples = [0,5,9].map(level => {
-  const growth=at(level);
-  const expansion=at(level);
-  let base, grow, expand;
-  if(level===0) {
-    grow=purchase(growth,'market');
-    buy(expansion,'market');
-    expand=purchase(expansion,'rack');
-    base=project(at(level).snapshot());
-  } else if(level===5) {
-    buy(growth,'rack');
-    buy(growth,'rack');
-    buy(growth,'agent1');
-    grow=purchase(growth,'agent2');
-    buy(expansion,'agent2');
-    expand=purchase(expansion,'rack');
-    const scene=reference.events.findLast(e=>e.level===level && e.kind==='buy' && e.agents[1]>0);
-    base=project(scene);
-  } else {
-    for (let i=0;i<3;i++) buy(growth,'stellar');
-    grow=purchase(growth,'agent5');
-    buy(expansion,'agent5');
-    expand=purchase(expansion,'stellar');
-    base=project(reference.endgame);
+function compare(label, before, after) {
+  return {label, before:view(before), after:view(after)};
+}
+
+function buy(game, key) {
+  fund(game, game.quote(key).cash);
+  assert(game.buy(key), `Sample purchase unavailable: ${stages[game.s.level].name}/${key}`);
+}
+
+function fund(game, cost) {
+  const current = game.snapshot();
+  if (cost > current.cash) {
+    assert(current.revenue > 0);
+    game.advance(current.time + Math.ceil((cost - current.cash) * 60 / current.revenue) + 1);
   }
-  const release=level===0 ? measured('ECHO · 启动',at(0).snapshot(),at(0).snapshot())
-    : measured(stages[level-1].name+' → '+stages[level].name,reference.chapters[level-1].before,reference.chapters[level-1].after);
-  return {base, actions:[expand,grow,study(level),release]};
+}
+
+function purchase(game, key) {
+  const quote = game.quote(key);
+  fund(game, quote.cash);
+  const before = game.snapshot();
+  buy(game, key);
+  return compare(quote.name, before, game.snapshot());
+}
+
+function study(level) {
+  const game = at(level);
+  const job = game.jobQuote('product');
+  game.setPaused(true);
+  for (let i=0; game.s.capacity<game.need(job); i++) {
+    assert(i<12);
+    buy(game, level===9 ? 'stellar' : 'rack');
+  }
+  fund(game, job.cash);
+  assert(game.start('product'));
+  const before = game.snapshot();
+  game.advance(game.s.job.end);
+  return compare(job.name, before, game.snapshot());
+}
+
+const samples = stages.map((stage, level) => {
+  const expansion = at(level);
+  const recruitment = at(level);
+  const pack = level === 9 ? 'stellar' : 'rack';
+  const subscriber = agentKey[level] ?? 'market';
+  if (level >= 4) {
+    for (let i=0; i<(level === 9 ? 3 : 2); i++) buy(recruitment, pack);
+    if (level === 5) buy(recruitment, 'agent1');
+  }
+  buy(expansion, subscriber);
+  const last = reference.events.findLast(event => event.level === level && event.kind === 'buy');
+  const previous = reference.chapters[level - 1];
+  return {name:stage.name, meaning:stage.meaning, capability:stage.capability, power:stage.power,
+    market:stage.cap, ...scales[level],
+    base:view(level === 0 ? at(level).snapshot() : level === 9 ? reference.endgame : last),
+    actions:[purchase(expansion, pack), purchase(recruitment, subscriber), purchase(at(level), 'fee'), study(level)],
+    release:previous ? compare(stages[level-1].name+' → '+stage.name, previous.before, previous.after) : null};
 });
-const document=JSON.stringify(samples,null,2)+'\n';
-const path=new URL('samples.json',import.meta.url);
-if(process.argv.includes('--check')) assert.equal(readFileSync(path,'utf8'),document,'Rebuild prototype samples');
+const document = '[\n' + samples.map(stage => JSON.stringify(stage)).join(',\n') + '\n]\n';
+const path = new URL('samples.json', import.meta.url);
+if (process.argv.includes('--check')) assert.equal(readFileSync(path,'utf8'),document,'Rebuild prototype samples');
 else writeFileSync(path,document);

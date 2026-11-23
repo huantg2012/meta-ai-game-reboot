@@ -1,28 +1,28 @@
-extends Control
+extends RefCounted
+## Draws in a shared 640 × 400 pixel coordinate space.
 
-const FRAME := Vector2(1200, 470)
-const SCREEN := Rect2(Vector2.ZERO, FRAME)
+const AMBER := Color("#ffcc7d")
+const CYAN := Color("#80ffe3")
+const LILAC := Color("#e9a8ff")
+const PAPER := Color("#fff2d8")
 
-var rank := 0
+var canvas: Control
+var rank: int
 var state: Dictionary
-var clock := 0.0
-var effect := ""
-var age := 10.0
+var clock: float
+var effect: int
+var age: float
+var reference: Dictionary
 
 
-func set_frame(stage_rank: int, sample: Dictionary, seconds: float, action: String, elapsed: float) -> void:
-	rank = stage_rank
-	state = sample
+func render(surface: Control, shot: Dictionary, origin: Dictionary, seconds: float, action: int, elapsed: float) -> void:
+	canvas = surface
+	rank = int(shot["level"])
+	state = shot
+	reference = origin
 	clock = seconds
 	effect = action
 	age = elapsed
-	queue_redraw()
-
-
-func _draw() -> void:
-	if state.is_empty() or size.x <= 0.0:
-		return
-	draw_set_transform(Vector2.ZERO, 0.0, size / FRAME)
 	paint()
 
 
@@ -30,55 +30,89 @@ func paint() -> void:
 	pass
 
 
-func glow(seconds: float = 1.4) -> float:
-	return clampf(1.0 - age / seconds, 0.0, 1.0)
+func rect(x: float, y: float, w: float, h: float, color: Color) -> void:
+	canvas.draw_rect(Rect2(roundf(x), roundf(y), roundf(w), roundf(h)), color)
 
 
-func depth() -> int:
-	var result := 0
-	for count: float in state["agents"]:
-		if count > 0:
-			result += 1
-	return result
+func line(a: Vector2, b: Vector2, color: Color, width: float = 1) -> void:
+	canvas.draw_line(a.round(), b.round(), color, width, false)
 
 
-func ink(points: Array[Vector2], color: Color) -> void:
-	draw_colored_polygon(PackedVector2Array(points), color)
+func path(points: Array[Vector2], color: Color, width: float = 1) -> void:
+	canvas.draw_polyline(PackedVector2Array(points), color, width, false)
 
 
-func wire(points: Array[Vector2], color: Color, width: float = 1.0) -> void:
-	draw_polyline(PackedVector2Array(points), color, width, true)
+func shape(points: Array[Vector2], color: Color) -> void:
+	canvas.draw_colored_polygon(PackedVector2Array(points), color)
 
 
-func panel(x: float, y: float, w: float, h: float, color: Color) -> void:
-	draw_rect(Rect2(x, y, w, h), color)
+func circle(center: Vector2, radius: float, color: Color, solid: bool = true, width: float = 1) -> void:
+	canvas.draw_circle(center.round(), maxf(1.0, radius), color, solid, -1 if solid else width, false)
 
 
-func pixel(p: Vector2, color: Color, length: float = 3.0) -> void:
-	draw_rect(Rect2(p.round(), Vector2(length, length)), color)
-
-
-func toned(color: Color, alpha: float) -> Color:
-	return Color(color, alpha)
-
-
-func ring(p: Vector2, radius: float, color: Color, width: float = 1.0, start: float = 0.0, span: float = TAU) -> void:
-	draw_arc(p, maxf(radius, 0.5), start, start + span, clampi(ceili(radius / 2.0), 24, 210), color, width, true)
-
-
-func orbit(p: Vector2, rx: float, ry: float, color: Color, width: float = 1.0, start: float = 0.0, span: float = TAU) -> void:
+func ellipse(center: Vector2, rx: float, ry: float, tilt: float, color: Color, width: float = 1, span: float = TAU) -> void:
 	var points: Array[Vector2] = []
 	for i in range(81):
-		var theta := start + span * i / 80.0
-		points.append(p + Vector2(cos(theta) * rx, sin(theta) * ry))
-	wire(points, color, width)
+		var a := span * i / 80
+		points.append((center + Vector2(rx * cos(a), ry * sin(a)).rotated(tilt)).round())
+	path(points, color, width)
 
 
-func spark_path(points: Array[Vector2], t: float, color: Color, width: float = 3.0) -> void:
-	var scaled := fposmod(t, 1.0) * (points.size() - 1)
-	var index := mini(floori(scaled), points.size() - 2)
-	pixel(points[index].lerp(points[index + 1], scaled - index), color, width)
+func ink(color: Color, opacity: float) -> Color:
+	return Color(color, clampf(opacity, 0, 1))
 
 
-func text_at(p: Vector2, caption: String, size_px: int, color: Color) -> void:
-	draw_string(ThemeDB.fallback_font, p, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, color)
+func light(p: Vector2, color: Color, size: float = 2) -> void:
+	rect(p.x - size * 2, p.y - size * 2, size * 5, size * 5, ink(color, 0.08))
+	rect(p.x - size, p.y - size, size * 3, size * 3, ink(color, 0.22))
+	rect(p.x, p.y, size, size, color)
+
+
+func dot(p: Vector2, color: Color, size: float = 2) -> void:
+	rect(p.x, p.y, size, size, color)
+
+
+func seeded(index: int, seed: int = 0) -> float:
+	return fposmod(sin(index * 83.417 + seed * 31.73) * 43758.5453, 1.0)
+
+
+func pulse(duration: float = 1.2) -> float:
+	return 1.0 - clampf(age / duration, 0, 1)
+
+
+func agents() -> int:
+	var count := 0
+	for value: float in state["agents"]:
+		count += int(value > 0.0)
+	return count
+
+
+func volume(key: String, max_log: float = 12) -> float:
+	return clampf(log(1 + float(state[key])) / (log(10) * max_log), 0, 1)
+
+
+func relative(key: String) -> float:
+	return clampf(log(1 + float(state[key]) / maxf(1,float(reference[key]))) / log(5.0), 0, 1)
+
+
+func draw_service_lights(origin: Vector2, step: Vector2, color: Color, slots: int = 12) -> void:
+	var live := maxi(1, roundi(relative("capacity") * slots))
+	var load_beats := maxi(1, roundi(relative("revenue") * 10))
+	for i in range(slots):
+		var p := origin + step*i
+		rect(p.x-3,p.y-2,7,5,ink(color,0.13))
+		if i < live:
+			var op := 0.60 + (0.35 if i % load_beats == int(clock * 5.0) % load_beats else 0.0)
+			light(p,ink(color,op),2)
+
+
+func travel(points: Array[Vector2], amount: int, color: Color, rate: float = 0.5) -> void:
+	for i in range(amount):
+		var cursor := fposmod(clock * rate + float(i) / amount, 1.0) * (points.size() - 1)
+		var n := mini(floori(cursor), points.size() - 2)
+		var p := points[n].lerp(points[n + 1], fposmod(cursor, 1))
+		light(p, color, 2)
+
+
+func signal_color() -> Color:
+	return [CYAN, LILAC, AMBER, PAPER, CYAN][clampi(effect, 0, 4)]
