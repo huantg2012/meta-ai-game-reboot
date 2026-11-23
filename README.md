@@ -4,7 +4,7 @@
 
 ## 主画面表现设计
 
-[公司总部主画面设计](design/presentation/main-screen.md)包含总部与世界的同屏剖面、十代分镜和绘制交接要求。[表现索引与验收样例](design/presentation/screen-reference.md)列出核心属性的画面含义，以及可按正式数值复现的购买、研究与发布过程。
+[主场景导演稿《那扇还亮着的窗》](design/presentation/main-screen.md)包含从初创工位到行星与透镜的十代观测尺度、关键构图和绘制交接要求。[表现索引与验收样例](design/presentation/screen-reference.md)列出核心属性的画面含义，以及可按正式数值复现的购买、研究与发布过程。
 
 ## Godot 可玩版本
 
