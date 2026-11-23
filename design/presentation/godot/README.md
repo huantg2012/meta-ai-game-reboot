@@ -4,6 +4,8 @@
 
 **按代检索**　[L1 ECHO](#l01-echo) · [L2 HERMES](#l02-hermes) · [L3 ARGUS](#l03-argus) · [L4 PROMETHEUS](#l04-prometheus) · [L5 TALOS](#l05-talos) · [L6 HYDRA](#l06-hydra) · [L7 THEMIS](#l07-themis) · [L8 MIMIR](#l08-mimir) · [L9 ATLAS](#l09-atlas) · [L10 ALEPH](#l10-aleph)
 
+**L03 最新实机**　[百眼校证所的旋转体素场景及全状态演出](argus/README.md)。下方保留十代二维构型及经济对照，便于比较。
+
 ## 一座设施从 ECHO 长到 THEMIS
 
 左后两条算力轨道接到后台推理核心。左前是人类订户与候补通道，中央的两组机客工位在 L05、L06 相继营业。右侧从后到前依次是智力核心、唯一的研究夹具、收银机和敞开的资金托盘。底座、朝向和这些位置从 L01 用到 L07。镜头一次收下整件设施，购买、接入和研究变化都能沿原位置对照。

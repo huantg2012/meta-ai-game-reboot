@@ -1,5 +1,7 @@
 extends Control
 const Session = preload("res://preview/studio_session.gd")
+const Argus = preload("res://preview/argus/exchange.gd")
+const ArgusCapture = preload("res://preview/argus/replay.gd")
 const World = preload("res://preview/studio_world.gd")
 const Icons = preload("res://preview/studio_icons.gd")
 const Sampler = preload("res://preview/studio_sampling.gd")
@@ -39,6 +41,9 @@ var clock := 0.0
 var since_draw := 0.0
 var effect := 0.0
 var event_kind := ""
+var visual_event := 0
+var visual_item := ""
+var argus: Node3D
 var spending := false
 var receipt := ""
 var receipt_life := 0.0
@@ -75,7 +80,7 @@ func _ready() -> void:
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	get_window().min_size = Vector2i(800, 500)
 	var args := OS.get_cmdline_user_args()
-	if get_window().size == Vector2i(980,760) or DisplayServer.get_name() == "headless" or "--capture-studio" in args or "--capture-shift" in args or "--capture-workplaces" in args:
+	if get_window().size == Vector2i(980,760) or DisplayServer.get_name() == "headless" or "--capture-studio" in args or "--capture-shift" in args or "--capture-workplaces" in args or "--capture-argus" in args:
 		get_window().size = DESIGN
 	_sync_window_scale()
 	get_window().size_changed.connect(_sync_window_scale)
@@ -89,6 +94,7 @@ func _ready() -> void:
 		return
 	models=session.model_list()
 	frame.size = Vector2i(400,230)
+	frame.own_world_3d = true
 	frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 	frame.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	add_child(frame)
@@ -97,6 +103,7 @@ func _ready() -> void:
 	image.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	image.texture = frame.get_texture()
+	image.gui_input.connect(_view_input)
 	add_child(image)
 	overlay.size=Vector2(800,460)
 	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -107,7 +114,9 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	_refresh()
-	for mode in ["--capture-studio","--capture-layouts","--capture-shift","--capture-workplaces"]:
+	if "--argus" in args:
+		_open_argus_shift()
+	for mode in ["--capture-studio","--capture-layouts","--capture-shift","--capture-workplaces","--capture-argus"]:
 		var index := args.find(mode)
 		if index >= 0 and index + 1 < args.size():
 			is_capturing = true
@@ -216,6 +225,13 @@ func _tab(research:bool) -> void:
 	page=0
 	_refresh()
 
+func _open_argus_shift() -> void:
+	_jump(2)
+	# The opening media campaign runs through the live catalog before the player takes over.
+	session._prepare("market")
+	session._wait_for("strike")
+	_refresh()
+
 func _page(direction:int) -> void:
 	page=clampi(page+direction,0,_pages()-1)
 	_refresh()
@@ -228,7 +244,16 @@ func _change_speed() -> void:
 	queue_redraw()
 
 func _admission() -> void:
+	var previous := int(live.humans)
 	session.submit({"type":"set_admission_paused","paused":not live.paused})
+	_refresh()
+	if int(live.level) != 2: return
+	var joined := int(live.humans)-previous
+	effect = 1.0
+	event_kind = "market"
+	popup = "新接入已暂停" if live.paused else ("新付费  +"+_n(joined) if joined>0 else "已恢复接入")
+	receipt = popup
+	receipt_life = 3.5
 	_refresh()
 
 func _quick_item() -> Dictionary:
@@ -257,6 +282,8 @@ func _act(item:Dictionary,kind:String) -> void:
 		_refresh()
 		return
 	event_kind=_item_kind(item) if kind=="purchase" else "research"
+	visual_event+=1
+	visual_item=str(item.id).get_slice("/",2)
 	spending=true
 	effect=1
 	receipt_life=4
@@ -291,6 +318,7 @@ func _act(item:Dictionary,kind:String) -> void:
 
 func _process(delta:float) -> void:
 	if live.is_empty() or is_capturing: return
+	_advance_argus(delta)
 	clock+=delta
 	since_draw+=delta
 	if since_draw<1.0/15.0: return
@@ -316,6 +344,8 @@ func _tick(elapsed:float) -> void:
 		payout_age=0.88
 	if before.level != live.level:
 		event_kind="evolve"
+		visual_event+=1
+		visual_item=""
 		spending=false
 		# Early releases refit the existing floor plan. The cut marks the change of scene at L08.
 		shutter=1 if int(live.level)>=7 else 0
@@ -328,6 +358,8 @@ func _tick(elapsed:float) -> void:
 		_refresh()
 	elif not before.job.is_empty() and live.job.is_empty():
 		event_kind="research"
+		visual_event+=1
+		visual_item=""
 		spending=false
 		popup="研究完成  ·  智力 "+_n(live.iq)
 		receipt="%s完成   ·   智力 %s → %s   ·   释放算力 %s" % [before.job.name,_n(before.iq),_n(live.iq),_n(before.locked)]
@@ -369,6 +401,8 @@ func _refresh() -> void:
 			break
 	world_view["pulse_kind"]=event_kind
 	world_view["spending"]=spending and effect>0
+	world_view["visual_event"]=visual_event
+	world_view["visual_item"]=visual_item
 	var racks:=0
 	for row:Dictionary in live.purchases:
 		if _adds_capacity(row): racks+=int(row.count)
@@ -377,9 +411,45 @@ func _refresh() -> void:
 	world.t=clock
 	world.pulse=effect
 	world.queue_redraw()
-	frame.render_target_update_mode=SubViewport.UPDATE_ONCE
+	_refresh_argus()
 	overlay.queue_redraw()
 	queue_redraw()
+
+func _refresh_argus() -> void:
+	var active := int(live.level) == 2
+	world.visible = not active
+	image.mouse_filter = Control.MOUSE_FILTER_STOP if active else Control.MOUSE_FILTER_IGNORE
+	image.mouse_default_cursor_shape = Control.CURSOR_DRAG if active else Control.CURSOR_ARROW
+	frame.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_ONCE
+	if active:
+		if argus == null:
+			argus = Argus.new()
+			frame.add_child(argus)
+		argus.show_view(true)
+		argus.apply(world_view)
+	elif argus != null and argus.visible:
+		argus.show_view(false)
+		argus.clear()
+		# The legacy pixel art spans the frame when another observation scale is active.
+		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func _advance_argus(delta: float) -> void:
+	if argus != null and argus.visible:
+		argus.advance(delta)
+		overlay.queue_redraw()
+
+func _view_input(event: InputEvent) -> void:
+	if argus == null or not argus.visible: return
+	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		argus.drag(event.relative * (800.0 / image.size.x))
+		image.accept_event()
+	elif event is InputEventMouseButton and event.pressed:
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP: argus.zoom(1)
+			MOUSE_BUTTON_WHEEL_DOWN: argus.zoom(-1)
+			MOUSE_BUTTON_MIDDLE: argus.home()
+			_: return
+		image.accept_event()
 
 func _adds_capacity(item: Dictionary) -> bool:
 	for effect_row: Dictionary in item.effects:
@@ -405,6 +475,8 @@ func _input(event:InputEvent) -> void:
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: _order(event.keycode-KEY_1)
 		KEY_R: _quick_research()
 		KEY_T: _change_speed()
+		KEY_HOME:
+			if argus != null and argus.visible: argus.home()
 		_: return
 	get_viewport().set_input_as_handled()
 
@@ -454,6 +526,7 @@ func _header() -> void:
 func _status() -> void:
 	var rank := int(live.level)
 	var message: String = FACILITY_NAME if rank < 7 else LATE_PLACES[rank-7]
+	if rank == 2: message = "百眼校证所"
 	var detail: String
 	if receipt_life>0: detail=receipt
 	elif live.pending>0: detail="候补 "+_n(live.pending)+(" 人  ·  已暂停，恢复接入" if live.paused else " 人  ·  算力不足，扩容可接入")
@@ -624,6 +697,8 @@ func _counter(x:int,y:int,value:String,w:int,color:Color) -> void:
 
 func _on_overlay_draw() -> void:
 	if live.is_empty(): return
+	if int(live.level)==2:
+		_on_argus_hud()
 	if shutter>0:
 		var cover:=1.0-absf(2.0*shutter-1.0)
 		var h:=roundf(cover*231)
@@ -650,7 +725,15 @@ func _on_overlay_draw() -> void:
 	overlay.draw_rect(Rect2(corner,Vector2(3,font_size+12)),ink)
 	overlay.draw_string(heavy,corner+Vector2(9,font_size+2),label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,ink)
 
+func _on_argus_hud() -> void:
+	overlay.draw_rect(Rect2(12,426,212,23),Color("#15242dea"))
+	overlay.draw_rect(Rect2(12,426,2,23),MINT)
+	overlay.draw_string(main_font,Vector2(21,442),"拖动旋转     ·     滚轮缩放     ·     中键复位",
+		HORIZONTAL_ALIGNMENT_LEFT,-1,12,SOFT)
+
 func _feedback_anchor(rank: int, kind: String) -> Vector2:
+	if rank==2 and argus != null and argus.visible:
+		return argus.anchor(kind)
 	if rank < 7:
 		match kind:
 			"research": return World.Facility.RESEARCH
@@ -677,6 +760,7 @@ func _capture(mode: String, path: String) -> void:
 		"--capture-studio": ok = await sampler.capture(self, path)
 		"--capture-layouts": ok = await sampler.capture_layouts(self, path)
 		"--capture-workplaces": ok = await sampler.capture_workplaces(self, path)
+		"--capture-argus": ok = await ArgusCapture.new().capture(self, path)
 		"--capture-shift":
 			await _capture_shift(path)
 			return

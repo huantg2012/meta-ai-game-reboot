@@ -52,6 +52,7 @@ func capture_workplaces(studio: Control, path: String) -> bool:
 				desk._order(1)
 				if _quote(key).count != order.count + 1: return false
 			_step(0.1)
+			desk._advance_argus(0.1)
 			var filename := "%03d.png" % (level * 60 + frame_index)
 			if not await desk._save_frame(path.path_join(filename)): return false
 	print("Captured seven live orders in the shared facility at 10 frames per second.")
@@ -191,6 +192,7 @@ func _shot(suffix: String, state: String) -> bool:
 	# Identical animation phase within a chapter makes object changes directly comparable.
 	desk.clock = 1.25
 	desk._refresh()
+	desk._advance_argus(0.1)
 	var filename := prefix + suffix + ".png"
 	if not await desk._save_frame(folder.path_join(filename)): return false
 	var v: Dictionary = desk.live
