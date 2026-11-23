@@ -2,6 +2,35 @@
 
 [0.1 交互设计页](design/round-01/review.html)保留第一次推演。
 
+## Godot 可玩版本
+
+在 Godot 4 中导入 `game/project.godot`，按 F5 运行主场景。也可以在仓库根目录启动：
+
+```sh
+godot --path game
+```
+
+macOS 应用安装版可用 `/Applications/Godot.app/Contents/MacOS/Godot --path game`。游戏启动在 ECHO 的购买页。购买、研究和进化在同一窗口，Agent 页显示各代派生、用量和付费情况。
+
+运行基线是 0.2 已有结算规则，包括 105 个购买项、70 项研究、十代模型、单研究槽、一粒蛋 CEO、80 亿人类与五代 Agent。游戏以真实时间结算。本地存档在操作成功后及运行期间定时保存，关闭再打开时会按离线时间及期间发生的研究、恢复事件分段结算。
+
+### 数据及后端边界
+
+- `game/data/round-02.json` 是有版本号的本地规则数据。模型、购买、研究、进化都使用稳定 ID。修改设计数据 `design/round-02/economy.mjs` 后，运行 `node tools/export-game-data.mjs` 生成。
+- `game/core/` 根据注入的规则数据执行命令和推进游戏时间。它返回状态快照，独立于场景、系统时间、文件和网络。
+- `game/local/session.gd` 将实时时钟与本地存档接到核心规则。界面通过注入的 `query` 读取快照，通过 `submit` 发送操作。购买及研究命令只提交类型和条目 ID，金额、可用性、占用和结算全由规则执行端决定。
+- 迁移到 backend 时，从 `game/ui/main.gd` 替换会话适配器即可改变数据与操作的入口。届时由服务端决定时间、校验命令及提交持久化状态，客户端继续渲染快照。本地规则、存档各自带版本；改变结算含义时须明确升版或提供迁移。
+
+### 验证
+
+```sh
+node design/round-02/verify.mjs
+node tools/export-game-data.mjs --check
+node tools/verify-game.mjs
+```
+
+最后一条使用本机 Godot 进行无窗口验证，可通过 `GODOT_BIN` 指定路径。它重放 12 套设计路线并逐事件比较，另覆盖购买交互、研究锁定、离线研究完成和存档恢复。测试使用独立的临时存档。
+
 ## 当前评审版本
 
 [0.2 交互设计页](design/round-02/review.html)可直接在浏览器离线打开。系统画布支持拖移和缩放，点击属性可查看定义、输入、输出和相关目录；进化推演包含分代付费人口、时间构成与逐笔结算。

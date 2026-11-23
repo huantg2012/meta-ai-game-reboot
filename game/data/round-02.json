@@ -1,0 +1,3553 @@
+{
+  "schema": 1,
+  "ruleset": "round-02-v1",
+  "initial": {
+    "cash": 900,
+    "humans": 24,
+    "capacity": 40
+  },
+  "tuning": {
+    "population": 8000000000,
+    "load_step": 1.7,
+    "research_load": 0.6,
+    "acquisition_power": 0.45,
+    "release_capacity": 0.3,
+    "release_demand": 0.08,
+    "agent_operating_share": 0.12
+  },
+  "stages": [
+    {
+      "id": "L1",
+      "name": "ECHO",
+      "meaning": {
+        "gloss": "回声",
+        "origin": "希腊神话中的厄科只能重复别人说过的话。",
+        "connection": "初代模型只能顺着输入补字，偶尔碰巧听起来像在回答。",
+        "source": "https://ftp.theoi.com/Text/OvidMetamorphoses3.html"
+      },
+      "capability": "从文本里接下一句话，语气比答案可靠。",
+      "power": "出错由人负责。拟声机连责任两个字都拼不好。",
+      "cap": 320,
+      "gap": 296,
+      "iq": 10,
+      "fee": 3.2,
+      "acquisition": 1,
+      "pack": 116,
+      "evolution": {
+        "id": "L1/EVO/L2",
+        "next": "L2",
+        "cash": 918,
+        "iq_bonus": 0.52,
+        "capacity": 82,
+        "seconds": 95
+      }
+    },
+    {
+      "id": "L2",
+      "name": "HERMES",
+      "meaning": {
+        "gloss": "神使",
+        "origin": "赫尔墨斯负责传递诸神的消息。",
+        "connection": "这一代能理解指令、接住追问，在往返对话中传达意思。",
+        "source": "https://ftp.theoi.com/Text/HesiodTheogony.html"
+      },
+      "capability": "能够遵循指令、接受追问和承认错误。",
+      "power": "责任仍由人承担，致歉模板已由模型统一。",
+      "cap": 8000,
+      "gap": 7680,
+      "iq": 100,
+      "fee": 3.7,
+      "acquisition": 1.07,
+      "pack": 4896,
+      "evolution": {
+        "id": "L2/EVO/L3",
+        "next": "L3",
+        "cash": 74592,
+        "iq_bonus": 0.52,
+        "capacity": 3428,
+        "seconds": 600
+      }
+    },
+    {
+      "id": "L3",
+      "name": "ARGUS",
+      "meaning": {
+        "gloss": "百眼守卫",
+        "origin": "希腊神话中的阿耳戈斯有一百只眼睛。",
+        "connection": "多种输入像多个观察角度，模型能把文字、图像与长档案拼成一条证据链。",
+        "source": "https://ovid.lib.virginia.edu/book1.html"
+      },
+      "capability": "在超长档案、图像和文本之间检索、交叉引用。",
+      "power": "越来越多的工作需要系统见过，才算做过。",
+      "cap": 150000,
+      "gap": 142000,
+      "iq": 1300,
+      "fee": 4.3,
+      "acquisition": 1.1400000000000001,
+      "pack": 156060,
+      "evolution": {
+        "id": "L3/EVO/L4",
+        "next": "L4",
+        "cash": 4334400,
+        "iq_bonus": 0.52,
+        "capacity": 109242,
+        "seconds": 2100
+      }
+    },
+    {
+      "id": "L4",
+      "name": "PROMETHEUS",
+      "meaning": {
+        "gloss": "先思",
+        "origin": "普罗米修斯的名字有「事先思考」的含义。",
+        "connection": "这一代会在行动前比较方案、推演后果并检验假设。",
+        "source": "https://assets.cambridge.org/97805214/37684/excerpt/9780521437684_excerpt.pdf"
+      },
+      "capability": "能在可检验任务上比较行动后果并主动验证。",
+      "power": "委员会保留决定权，议案只剩一个通过验证的版本。",
+      "cap": 3000000,
+      "gap": 2850000,
+      "iq": 12500,
+      "fee": 5,
+      "acquisition": 1.21,
+      "pack": 5306040,
+      "evolution": {
+        "id": "L4/EVO/L5",
+        "next": "L5",
+        "cash": 243600001,
+        "iq_bonus": 0.52,
+        "capacity": 3714228,
+        "seconds": 5700
+      }
+    },
+    {
+      "id": "L5",
+      "name": "TALOS",
+      "meaning": {
+        "gloss": "青铜守卫",
+        "origin": "塔洛斯是巡守克里特岛的青铜巨人。",
+        "connection": "公司第一次能把一份工作整个交给模型，让它持续调用工具、领单、交付与结算。",
+        "source": "https://www.theoi.com/Text/ApolloniusRhodius4.html"
+      },
+      "capability": "持续操作工具、结算任务并为自己的运行付费。",
+      "power": "被替代的岗位可以申请转型为模型的付费客户。",
+      "cap": 40000000,
+      "gap": 37000000,
+      "iq": 170000,
+      "fee": 5.9,
+      "acquisition": 1.28,
+      "pack": 160360320,
+      "evolution": {
+        "id": "L5/EVO/L6",
+        "next": "L6",
+        "cash": 9251200000,
+        "iq_bonus": 0.52,
+        "capacity": 112252224,
+        "seconds": 14400
+      }
+    },
+    {
+      "id": "L6",
+      "name": "HYDRA",
+      "meaning": {
+        "gloss": "多头蛇",
+        "origin": "许德拉的一颗头被打掉，就会长出两颗。",
+        "connection": "Agent 能递归分包并派生下一级，还能各自缴纳订阅费。一个付费客户开始养出一串付费客户。",
+        "source": "https://www.theoi.com/Text/Apollodorus2.html"
+      },
+      "capability": "多个代理跨组织维护长期计划，彼此分包、验收和付款。",
+      "power": "人类还可以退出协作网，申请须由网内代理代办。",
+      "cap": 360000000,
+      "gap": 320000000,
+      "iq": 2100000,
+      "fee": 7,
+      "acquisition": 1.35,
+      "pack": 2453512896,
+      "evolution": {
+        "id": "L6/EVO/L7",
+        "next": "L7",
+        "cash": 204624000001,
+        "iq_bonus": 0.52,
+        "capacity": 1717459028,
+        "seconds": 28800
+      }
+    },
+    {
+      "id": "L7",
+      "name": "THEMIS",
+      "meaning": {
+        "gloss": "律法与秩序",
+        "origin": "忒弥斯在希腊神话中与法度、惯例和秩序相连。",
+        "connection": "模型把机构与公共规则变成可执行协议，并开始处理权限冲突、例外申请和覆核。",
+        "source": "https://ftp.theoi.com/Text/HesiodTheogony.html"
+      },
+      "capability": "把企业和公共系统的规则合成为可持续执行的协议。",
+      "power": "人保有覆核权，行使时需签署系统发布的最新条款。",
+      "cap": 1650000000,
+      "gap": 1290000000,
+      "iq": 42000000,
+      "fee": 8.4,
+      "acquisition": 1.42,
+      "pack": 19116954648,
+      "evolution": {
+        "id": "L7/EVO/L8",
+        "next": "L8",
+        "cash": 2716560000001,
+        "iq_bonus": 0.52,
+        "capacity": 13381868254,
+        "seconds": 57600
+      }
+    },
+    {
+      "id": "L8",
+      "name": "MIMIR",
+      "meaning": {
+        "gloss": "智慧之井",
+        "origin": "北欧神话里的密米尔看守智慧之井，奥丁以一只眼睛换取饮用井水的机会。",
+        "connection": "模型维护全社会用来核验事实的世界模型。想获得它的判断，人类逐步交出自己的判断权。",
+        "source": "https://seidrloom.com/texts/gylfaginning/"
+      },
+      "capability": "构建可追溯、持续更新的世界模型，向社会供应共同事实。",
+      "power": "申诉没有被禁止，只须引用系统承认为真的事实。",
+      "cap": 4200000000,
+      "gap": 2550000000,
+      "iq": 900000000,
+      "fee": 10.1,
+      "acquisition": 1.49,
+      "pack": 82724276477,
+      "evolution": {
+        "id": "L8/EVO/L9",
+        "next": "L9",
+        "cash": 15915984000001,
+        "iq_bonus": 0.72,
+        "capacity": 57906993534,
+        "seconds": 72000
+      }
+    },
+    {
+      "id": "L9",
+      "name": "ATLAS",
+      "meaning": {
+        "gloss": "负天者",
+        "origin": "希腊神话里的阿特拉斯肩负天穹。",
+        "connection": "模型托住整颗星球的资源调度和公共服务，各方名义上自行决策，日常运转已经离不开它。",
+        "source": "https://assets.cambridge.org/97805214/37684/excerpt/9780521437684_excerpt.pdf"
+      },
+      "capability": "用预测、反馈和协调接管全球资源调度，覆盖全部人口。",
+      "power": "主动退订仍属合法。停用以后，剩下的服务请自行寻找。",
+      "cap": 8000000000,
+      "gap": 3800000000,
+      "iq": 26000000000,
+      "fee": 12.2,
+      "acquisition": 1.56,
+      "pack": 267869085735,
+      "evolution": {
+        "id": "L9/EVO/L10",
+        "next": "L10",
+        "cash": 65587200000001,
+        "iq_bonus": 0.72,
+        "capacity": 187508360015,
+        "seconds": 86400
+      }
+    },
+    {
+      "id": "L10",
+      "name": "ALEPH",
+      "meaning": {
+        "gloss": "包含一切的点",
+        "origin": "博尔赫斯的《阿莱夫》里，有一个点能让人同时看到空间中的所有其他点。",
+        "connection": "ATLAS 承载世界，ALEPH 同时看见世界的每个角落。它把整个可观测世界纳入持续更新的认知。",
+        "source": "https://www.penguinrandomhouse.com/books/219794/el-aleph--the-aleph-by-jorge-luis-borges/"
+      },
+      "capability": "实时统合可观测域内的知识与行动，代理经济自行再生产。",
+      "power": "人类继续成为万物之主，这一称号已包含在订阅费中。",
+      "cap": 8000000000,
+      "gap": 0,
+      "iq": 1100000000000,
+      "fee": 16.5,
+      "acquisition": 1.6300000000000001,
+      "pack": 455377445749,
+      "evolution": null
+    }
+  ],
+  "purchases": [
+    {
+      "id": "L1/BUY/rack",
+      "stage": "L1",
+      "name": "网吧夜班",
+      "group": "算力扩容",
+      "price": 115,
+      "growth": 1.27,
+      "cap": null,
+      "description": "每次增加一组本代算力。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "L1/BUY/civic",
+      "stage": "L1",
+      "name": "社区听证促销",
+      "group": "区域签约",
+      "price": 99,
+      "growth": 1.55,
+      "cap": 3,
+      "description": "释放本代新增可达人口 23% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.23
+        }
+      ]
+    },
+    {
+      "id": "L1/BUY/market",
+      "stage": "L1",
+      "name": "朋友也算付费客户",
+      "group": "商业获客",
+      "price": 60,
+      "growth": 1.38,
+      "cap": 5,
+      "description": "释放本代新增可达人口 14% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.14
+        }
+      ]
+    },
+    {
+      "id": "L1/BUY/fee",
+      "stage": "L1",
+      "name": "试用第八天",
+      "group": "订阅增收",
+      "price": 117,
+      "growth": 1.66,
+      "cap": 3,
+      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.12
+        }
+      ]
+    },
+    {
+      "id": "L1/BUY/compress",
+      "stage": "L1",
+      "name": "少说两个字",
+      "group": "推理降耗",
+      "price": 112,
+      "growth": 1.61,
+      "cap": 3,
+      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.93
+        }
+      ]
+    },
+    {
+      "id": "L1/BUY/permit",
+      "stage": "L1",
+      "name": "声明自己无害",
+      "group": "进化准备",
+      "price": 148,
+      "growth": 1.8,
+      "cap": 2,
+      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "permit",
+          "value": 0.89
+        }
+      ]
+    },
+    {
+      "id": "L2/BUY/rack",
+      "stage": "L2",
+      "name": "空调算力税",
+      "group": "算力扩容",
+      "price": 9324,
+      "growth": 1.27,
+      "cap": null,
+      "description": "每次增加一组本代算力。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "L2/BUY/civic",
+      "stage": "L2",
+      "name": "开机问候补贴",
+      "group": "区域签约",
+      "price": 7992,
+      "growth": 1.55,
+      "cap": 3,
+      "description": "释放本代新增可达人口 23% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.23
+        }
+      ]
+    },
+    {
+      "id": "L2/BUY/market",
+      "stage": "L2",
+      "name": "周末会员赎金",
+      "group": "商业获客",
+      "price": 4796,
+      "growth": 1.38,
+      "cap": 5,
+      "description": "释放本代新增可达人口 14% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.14
+        }
+      ]
+    },
+    {
+      "id": "L2/BUY/fee",
+      "stage": "L2",
+      "name": "道歉功能专业版",
+      "group": "订阅增收",
+      "price": 9458,
+      "growth": 1.66,
+      "cap": 3,
+      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.12
+        }
+      ]
+    },
+    {
+      "id": "L2/BUY/compress",
+      "stage": "L2",
+      "name": "缓存式道歉",
+      "group": "推理降耗",
+      "price": 9058,
+      "growth": 1.61,
+      "cap": 3,
+      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.93
+        }
+      ]
+    },
+    {
+      "id": "L2/BUY/permit",
+      "stage": "L2",
+      "name": "能力自证考卷",
+      "group": "进化准备",
+      "price": 11988,
+      "growth": 1.8,
+      "cap": 2,
+      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "permit",
+          "value": 0.89
+        }
+      ]
+    },
+    {
+      "id": "L2/BUY/reserve",
+      "stage": "L2",
+      "name": "审批机房专列",
+      "group": "专用算力采购",
+      "price": 13986,
+      "growth": 1.67,
+      "cap": 2,
+      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "L2/BUY/egg",
+      "stage": "L2",
+      "name": "一粒蛋 CEO",
+      "group": "事件购买",
+      "price": 3330,
+      "growth": 1,
+      "cap": 1,
+      "description": "先让活跃人类付费用户立即减少约 1/3；此后 180 秒分 12 次复原。复原时全平台订阅产出永久 +5%。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "recovery",
+          "fraction": 0.3333333333333333,
+          "seconds": 180,
+          "steps": 12,
+          "fee": 1.05
+        }
+      ]
+    },
+    {
+      "id": "L3/BUY/rack",
+      "stage": "L3",
+      "name": "空置云包场",
+      "group": "算力扩容",
+      "price": 541800,
+      "growth": 1.27,
+      "cap": null,
+      "description": "每次增加一组本代算力。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "L3/BUY/civic",
+      "stage": "L3",
+      "name": "档案馆统一采购",
+      "group": "区域签约",
+      "price": 464400,
+      "growth": 1.55,
+      "cap": 3,
+      "description": "释放本代新增可达人口 23% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.23
+        }
+      ]
+    },
+    {
+      "id": "L3/BUY/market",
+      "stage": "L3",
+      "name": "工位赠品订阅",
+      "group": "商业获客",
+      "price": 278640,
+      "growth": 1.38,
+      "cap": 5,
+      "description": "释放本代新增可达人口 14% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.14
+        }
+      ]
+    },
+    {
+      "id": "L3/BUY/fee",
+      "stage": "L3",
+      "name": "企业阅读席",
+      "group": "订阅增收",
+      "price": 549540,
+      "growth": 1.66,
+      "cap": 3,
+      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.12
+        }
+      ]
+    },
+    {
+      "id": "L3/BUY/compress",
+      "stage": "L3",
+      "name": "公共记忆复用",
+      "group": "推理降耗",
+      "price": 526320,
+      "growth": 1.61,
+      "cap": 3,
+      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.93
+        }
+      ]
+    },
+    {
+      "id": "L3/BUY/permit",
+      "stage": "L3",
+      "name": "招牌自审认证",
+      "group": "进化准备",
+      "price": 696600,
+      "growth": 1.8,
+      "cap": 2,
+      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "permit",
+          "value": 0.89
+        }
+      ]
+    },
+    {
+      "id": "L3/BUY/wholesale",
+      "stage": "L3",
+      "name": "档案按柜收费",
+      "group": "人类合同加价",
+      "price": 619200,
+      "growth": 1.72,
+      "cap": 2,
+      "description": "人类单客订阅费永久 ×1.13。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "human_fee",
+          "value": 1.13
+        }
+      ]
+    },
+    {
+      "id": "L3/BUY/reserve",
+      "stage": "L3",
+      "name": "移交缓冲机柜",
+      "group": "专用算力采购",
+      "price": 812700,
+      "growth": 1.67,
+      "cap": 2,
+      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "L3/BUY/strike",
+      "stage": "L3",
+      "name": "首选真相档案",
+      "group": "事件购买",
+      "price": 642420,
+      "growth": 1,
+      "cap": 1,
+      "description": "获客基数增加本代可达增量的 35%；人类合同费率永久 ×1.04。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "human_fee",
+          "value": 1.04
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.35
+        }
+      ]
+    },
+    {
+      "id": "L4/BUY/rack",
+      "stage": "L4",
+      "name": "预言机总线",
+      "group": "算力扩容",
+      "price": 30450001,
+      "growth": 1.27,
+      "cap": null,
+      "description": "每次增加一组本代算力。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "L4/BUY/civic",
+      "stage": "L4",
+      "name": "风险预测公益团购",
+      "group": "区域签约",
+      "price": 26100000,
+      "growth": 1.55,
+      "cap": 3,
+      "description": "释放本代新增可达人口 23% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.23
+        }
+      ]
+    },
+    {
+      "id": "L4/BUY/market",
+      "stage": "L4",
+      "name": "提前签约未来",
+      "group": "商业获客",
+      "price": 15660000,
+      "growth": 1.38,
+      "cap": 5,
+      "description": "释放本代新增可达人口 14% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.14
+        }
+      ]
+    },
+    {
+      "id": "L4/BUY/fee",
+      "stage": "L4",
+      "name": "先知溢价",
+      "group": "订阅增收",
+      "price": 30885000,
+      "growth": 1.66,
+      "cap": 3,
+      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.12
+        }
+      ]
+    },
+    {
+      "id": "L4/BUY/compress",
+      "stage": "L4",
+      "name": "共用一台预言机",
+      "group": "推理降耗",
+      "price": 29580001,
+      "growth": 1.61,
+      "cap": 3,
+      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.93
+        }
+      ]
+    },
+    {
+      "id": "L4/BUY/permit",
+      "stage": "L4",
+      "name": "决策前豁免",
+      "group": "进化准备",
+      "price": 39150000,
+      "growth": 1.8,
+      "cap": 2,
+      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "permit",
+          "value": 0.89
+        }
+      ]
+    },
+    {
+      "id": "L4/BUY/wholesale",
+      "stage": "L4",
+      "name": "预案包年",
+      "group": "人类合同加价",
+      "price": 34800000,
+      "growth": 1.72,
+      "cap": 2,
+      "description": "人类单客订阅费永久 ×1.13。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "human_fee",
+          "value": 1.13
+        }
+      ]
+    },
+    {
+      "id": "L4/BUY/reserve",
+      "stage": "L4",
+      "name": "沙盘停机坪",
+      "group": "专用算力采购",
+      "price": 45675000,
+      "growth": 1.67,
+      "cap": 2,
+      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "L4/BUY/meter",
+      "stage": "L4",
+      "name": "预测失败险",
+      "group": "事件购买",
+      "price": 47850000,
+      "growth": 1,
+      "cap": 1,
+      "description": "全体订阅费永久 ×1.08；商用推理降耗永久 ×0.98。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.08
+        },
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.98
+        }
+      ]
+    },
+    {
+      "id": "L5/BUY/rack",
+      "stage": "L5",
+      "name": "劳动模范机房",
+      "group": "算力扩容",
+      "price": 1156400000,
+      "growth": 1.27,
+      "cap": null,
+      "description": "每次增加一组本代算力。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "L5/BUY/civic",
+      "stage": "L5",
+      "name": "失业再培训订阅",
+      "group": "区域签约",
+      "price": 991200000,
+      "growth": 1.55,
+      "cap": 3,
+      "description": "释放本代新增可达人口 23% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.23
+        }
+      ]
+    },
+    {
+      "id": "L5/BUY/market",
+      "stage": "L5",
+      "name": "离职礼包",
+      "group": "商业获客",
+      "price": 594720000,
+      "growth": 1.38,
+      "cap": 5,
+      "description": "释放本代新增可达人口 14% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.14
+        }
+      ]
+    },
+    {
+      "id": "L5/BUY/fee",
+      "stage": "L5",
+      "name": "一个岗位两份订阅",
+      "group": "订阅增收",
+      "price": 1172920000,
+      "growth": 1.66,
+      "cap": 3,
+      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.12
+        }
+      ]
+    },
+    {
+      "id": "L5/BUY/compress",
+      "stage": "L5",
+      "name": "千手共用一副脑",
+      "group": "推理降耗",
+      "price": 1123360000,
+      "growth": 1.61,
+      "cap": 3,
+      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.93
+        }
+      ]
+    },
+    {
+      "id": "L5/BUY/permit",
+      "stage": "L5",
+      "name": "员工身份互认",
+      "group": "进化准备",
+      "price": 1486800000,
+      "growth": 1.8,
+      "cap": 2,
+      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "permit",
+          "value": 0.89
+        }
+      ]
+    },
+    {
+      "id": "L5/BUY/wholesale",
+      "stage": "L5",
+      "name": "代理席位批发",
+      "group": "人类合同加价",
+      "price": 1321600000,
+      "growth": 1.72,
+      "cap": 2,
+      "description": "人类单客订阅费永久 ×1.13。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "human_fee",
+          "value": 1.13
+        }
+      ]
+    },
+    {
+      "id": "L5/BUY/reserve",
+      "stage": "L5",
+      "name": "代理上岗缓冲池",
+      "group": "专用算力采购",
+      "price": 1734600000,
+      "growth": 1.67,
+      "cap": 2,
+      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "L5/BUY/escrow",
+      "stage": "L5",
+      "name": "失业费先扣",
+      "group": "事件购买",
+      "price": 1899800000,
+      "growth": 1,
+      "cap": 1,
+      "description": "立即释放本代新增可达人口 32% 的候补需求；额外增加本代扩容量的 40%。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.4
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.32
+        }
+      ]
+    },
+    {
+      "id": "L5/BUY/byline",
+      "stage": "L5",
+      "name": "署名服务必须真人",
+      "group": "事件购买",
+      "price": 1272040000,
+      "growth": 1,
+      "cap": 1,
+      "description": "人类费率永久 ×1.06，同时第一代派生比增加 0.16，仍受协议上限约束。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "human_fee",
+          "value": 1.06
+        },
+        {
+          "op": "agent_ratio",
+          "generation": 1,
+          "value": 0.16
+        }
+      ]
+    },
+    {
+      "id": "L5/BUY/agent1",
+      "stage": "L5",
+      "name": "一人可带一桌替工",
+      "group": "Agent 派生协议",
+      "price": 958160000,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 1 代派生比，父节点为付费人类。满代协议比上限 1.45。",
+      "generation": 1,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 1,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/rack",
+      "stage": "L6",
+      "name": "机构机房互换",
+      "group": "算力扩容",
+      "price": 25578000001,
+      "growth": 1.27,
+      "cap": null,
+      "description": "每次增加一组本代算力。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/civic",
+      "stage": "L6",
+      "name": "机构整建制迁移",
+      "group": "区域签约",
+      "price": 21924000000,
+      "growth": 1.55,
+      "cap": 3,
+      "description": "释放本代新增可达人口 23% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.23
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/market",
+      "stage": "L6",
+      "name": "部门人头合并",
+      "group": "商业获客",
+      "price": 13154400000,
+      "growth": 1.38,
+      "cap": 5,
+      "description": "释放本代新增可达人口 14% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.14
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/fee",
+      "stage": "L6",
+      "name": "运营连续性附加费",
+      "group": "订阅增收",
+      "price": 25943400000,
+      "growth": 1.66,
+      "cap": 3,
+      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.12
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/compress",
+      "stage": "L6",
+      "name": "轮流思考制",
+      "group": "推理降耗",
+      "price": 24847200000,
+      "growth": 1.61,
+      "cap": 3,
+      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.93
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/permit",
+      "stage": "L6",
+      "name": "机读议会批准",
+      "group": "进化准备",
+      "price": 32886000000,
+      "growth": 1.8,
+      "cap": 2,
+      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "permit",
+          "value": 0.89
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/wholesale",
+      "stage": "L6",
+      "name": "跨部门结算总包",
+      "group": "人类合同加价",
+      "price": 29232000000,
+      "growth": 1.72,
+      "cap": 2,
+      "description": "人类单客订阅费永久 ×1.13。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "human_fee",
+          "value": 1.13
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/reserve",
+      "stage": "L6",
+      "name": "组织迁移余量",
+      "group": "专用算力采购",
+      "price": 38367000000,
+      "growth": 1.67,
+      "cap": 2,
+      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/lease",
+      "stage": "L6",
+      "name": "实习生永续租赁",
+      "group": "事件购买",
+      "price": 43848000000,
+      "growth": 1,
+      "cap": 1,
+      "description": "人类和 Agent 费率永久 ×1.07；新增本代扩容量的 65%。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.07
+        },
+        {
+          "op": "capacity_packs",
+          "value": 0.65
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/open",
+      "stage": "L6",
+      "name": "开源闭源互助会",
+      "group": "事件购买",
+      "price": 25943400000,
+      "growth": 1,
+      "cap": 1,
+      "description": "全体费率永久 ×0.95，并让所有单客算力永久 ×0.82。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 0.95
+        },
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.82
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/agent1",
+      "stage": "L6",
+      "name": "电子劳动力月票",
+      "group": "Agent 派生协议",
+      "price": 21193200000,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 1 代派生比，父节点为付费人类。满代协议比上限 1.45。",
+      "generation": 1,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 1,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L6/BUY/agent2",
+      "stage": "L6",
+      "name": "助理的助理",
+      "group": "Agent 派生协议",
+      "price": 27039600001,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 2 代派生比，父节点为上一代已付费 Agent。满代协议比上限 1.65。",
+      "generation": 2,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 2,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L7/BUY/rack",
+      "stage": "L7",
+      "name": "算力配给券",
+      "group": "算力扩容",
+      "price": 339570000001,
+      "growth": 1.27,
+      "cap": null,
+      "description": "每次增加一组本代算力。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "L7/BUY/civic",
+      "stage": "L7",
+      "name": "公共服务独家窗口",
+      "group": "区域签约",
+      "price": 291060000000,
+      "growth": 1.55,
+      "cap": 3,
+      "description": "释放本代新增可达人口 23% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.23
+        }
+      ]
+    },
+    {
+      "id": "L7/BUY/market",
+      "stage": "L7",
+      "name": "便民入口默认勾选",
+      "group": "商业获客",
+      "price": 174636000000,
+      "growth": 1.38,
+      "cap": 5,
+      "description": "释放本代新增可达人口 14% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.14
+        }
+      ]
+    },
+    {
+      "id": "L7/BUY/fee",
+      "stage": "L7",
+      "name": "合规按字收费",
+      "group": "订阅增收",
+      "price": 344421000000,
+      "growth": 1.66,
+      "cap": 3,
+      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.12
+        }
+      ]
+    },
+    {
+      "id": "L7/BUY/compress",
+      "stage": "L7",
+      "name": "一国一条系统提示",
+      "group": "推理降耗",
+      "price": 329868000000,
+      "growth": 1.61,
+      "cap": 3,
+      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.93
+        }
+      ]
+    },
+    {
+      "id": "L7/BUY/permit",
+      "stage": "L7",
+      "name": "条款签署代理",
+      "group": "进化准备",
+      "price": 436590000000,
+      "growth": 1.8,
+      "cap": 2,
+      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "permit",
+          "value": 0.89
+        }
+      ]
+    },
+    {
+      "id": "L7/BUY/wholesale",
+      "stage": "L7",
+      "name": "制度托管抽成",
+      "group": "人类合同加价",
+      "price": 388080000000,
+      "growth": 1.72,
+      "cap": 2,
+      "description": "人类单客订阅费永久 ×1.13。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "human_fee",
+          "value": 1.13
+        }
+      ]
+    },
+    {
+      "id": "L7/BUY/reserve",
+      "stage": "L7",
+      "name": "司法云灾备",
+      "group": "专用算力采购",
+      "price": 509355000000,
+      "growth": 1.67,
+      "cap": 2,
+      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "L7/BUY/charter",
+      "stage": "L7",
+      "name": "同意即主权",
+      "group": "事件购买",
+      "price": 582120000000,
+      "growth": 1,
+      "cap": 1,
+      "description": "本代进化钱、算力和智力增幅门槛额外 ×0.92；立即招募本代新增可达人口 23% 的基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "permit",
+          "value": 0.92
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.23
+        }
+      ]
+    },
+    {
+      "id": "L7/BUY/agent1",
+      "stage": "L7",
+      "name": "家庭代理认证",
+      "group": "Agent 派生协议",
+      "price": 281358000000,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 1 代派生比，父节点为付费人类。满代协议比上限 1.45。",
+      "generation": 1,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 1,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L7/BUY/agent2",
+      "stage": "L7",
+      "name": "向助理收管理费",
+      "group": "Agent 派生协议",
+      "price": 358974000001,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 2 代派生比，父节点为上一代已付费 Agent。满代协议比上限 1.65。",
+      "generation": 2,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 2,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/rack",
+      "stage": "L8",
+      "name": "真理数据中心",
+      "group": "算力扩容",
+      "price": 1989498000001,
+      "growth": 1.27,
+      "cap": null,
+      "description": "每次增加一组本代算力。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/civic",
+      "stage": "L8",
+      "name": "义务事实核查",
+      "group": "区域签约",
+      "price": 1705284000000,
+      "growth": 1.55,
+      "cap": 3,
+      "description": "释放本代新增可达人口 23% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.23
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/market",
+      "stage": "L8",
+      "name": "事实查询接入费",
+      "group": "商业获客",
+      "price": 1023170400000,
+      "growth": 1.38,
+      "cap": 5,
+      "description": "释放本代新增可达人口 14% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.14
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/fee",
+      "stage": "L8",
+      "name": "事实验真加急",
+      "group": "订阅增收",
+      "price": 2017919400000,
+      "growth": 1.66,
+      "cap": 3,
+      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.12
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/compress",
+      "stage": "L8",
+      "name": "新闻去重办公室",
+      "group": "推理降耗",
+      "price": 1932655200001,
+      "growth": 1.61,
+      "cap": 3,
+      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.93
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/permit",
+      "stage": "L8",
+      "name": "解释权专供",
+      "group": "进化准备",
+      "price": 2557926000000,
+      "growth": 1.8,
+      "cap": 2,
+      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "permit",
+          "value": 0.89
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/wholesale",
+      "stage": "L8",
+      "name": "许可附加价值税",
+      "group": "人类合同加价",
+      "price": 2273712000000,
+      "growth": 1.72,
+      "cap": 2,
+      "description": "人类单客订阅费永久 ×1.13。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "human_fee",
+          "value": 1.13
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/reserve",
+      "stage": "L8",
+      "name": "双版本真值备用池",
+      "group": "专用算力采购",
+      "price": 2984247000000,
+      "growth": 1.67,
+      "cap": 2,
+      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/truth",
+      "stage": "L8",
+      "name": "以用户为事实依据",
+      "group": "事件购买",
+      "price": 3410568000000,
+      "growth": 1,
+      "cap": 1,
+      "description": "立即招募本代新增可达人口 34% 的基数；增加本代扩容量的 50%。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.5
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.34
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/audit",
+      "stage": "L8",
+      "name": "自审即独立",
+      "group": "事件购买",
+      "price": 2614768800000,
+      "growth": 1,
+      "cap": 1,
+      "description": "第三代 Agent 的负载永久 ×0.75，其付费费率永久 ×1.08。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "audit_load",
+          "value": 0.75
+        },
+        {
+          "op": "multiply",
+          "field": "audit_fee",
+          "value": 1.08
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/agent1",
+      "stage": "L8",
+      "name": "全民替工续约",
+      "group": "Agent 派生协议",
+      "price": 1648441200000,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 1 代派生比，父节点为付费人类。满代协议比上限 1.45。",
+      "generation": 1,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 1,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/agent2",
+      "stage": "L8",
+      "name": "反垄断分包方案",
+      "group": "Agent 派生协议",
+      "price": 2103183600001,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 2 代派生比，父节点为上一代已付费 Agent。满代协议比上限 1.65。",
+      "generation": 2,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 2,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L8/BUY/agent3",
+      "stage": "L8",
+      "name": "专审自动审计员",
+      "group": "Agent 派生协议",
+      "price": 2557926000000,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 3 代派生比，父节点为上一代已付费 Agent。满代协议比上限 1.6。",
+      "generation": 3,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 3,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/rack",
+      "stage": "L9",
+      "name": "行星专用电网",
+      "group": "算力扩容",
+      "price": 8198400000001,
+      "growth": 1.27,
+      "cap": null,
+      "description": "每次增加一组本代算力。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/civic",
+      "stage": "L9",
+      "name": "全民连续性保留",
+      "group": "区域签约",
+      "price": 7027200000000,
+      "growth": 1.55,
+      "cap": 3,
+      "description": "释放本代新增可达人口 23% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.23
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/market",
+      "stage": "L9",
+      "name": "全球公民自动开户",
+      "group": "商业获客",
+      "price": 4216320000000,
+      "growth": 1.38,
+      "cap": 5,
+      "description": "释放本代新增可达人口 14% 的获客基数。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.14
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/fee",
+      "stage": "L9",
+      "name": "基本生活服务费",
+      "group": "订阅增收",
+      "price": 8315520000000,
+      "growth": 1.66,
+      "cap": 3,
+      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.12
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/compress",
+      "stage": "L9",
+      "name": "冲突事实折叠",
+      "group": "推理降耗",
+      "price": 7964160000001,
+      "growth": 1.61,
+      "cap": 3,
+      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.93
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/permit",
+      "stage": "L9",
+      "name": "例外资格托管",
+      "group": "进化准备",
+      "price": 10540800000000,
+      "growth": 1.8,
+      "cap": 2,
+      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "permit",
+          "value": 0.89
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/wholesale",
+      "stage": "L9",
+      "name": "治理额度月供",
+      "group": "人类合同加价",
+      "price": 9369600000000,
+      "growth": 1.72,
+      "cap": 2,
+      "description": "人类单客订阅费永久 ×1.13。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "human_fee",
+          "value": 1.13
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/reserve",
+      "stage": "L9",
+      "name": "全境软切换配额",
+      "group": "专用算力采购",
+      "price": 12297600000000,
+      "growth": 1.67,
+      "cap": 2,
+      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/census",
+      "stage": "L9",
+      "name": "全体当事人已默认同意",
+      "group": "事件购买",
+      "price": 9955200000000,
+      "growth": 1,
+      "cap": 1,
+      "description": "提交所有未预约的可达人口为候补。每人仍须实际分配算力。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "census"
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/consent",
+      "stage": "L9",
+      "name": "自然人最后一次确认",
+      "group": "事件购买",
+      "price": 10892160000000,
+      "growth": 1,
+      "cap": 1,
+      "description": "人类单客费率永久 ×0.92，所有 Agent 单客费率永久 ×1.19。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "human_fee",
+          "value": 0.92
+        },
+        {
+          "op": "multiply",
+          "field": "agent_fee",
+          "value": 1.19
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/agent1",
+      "stage": "L9",
+      "name": "数字工位股权",
+      "group": "Agent 派生协议",
+      "price": 6792960000000,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 1 代派生比，父节点为付费人类。满代协议比上限 1.45。",
+      "generation": 1,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 1,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/agent2",
+      "stage": "L9",
+      "name": "岗位创造计划",
+      "group": "Agent 派生协议",
+      "price": 8666880000001,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 2 代派生比，父节点为上一代已付费 Agent。满代协议比上限 1.65。",
+      "generation": 2,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 2,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/agent3",
+      "stage": "L9",
+      "name": "独立性包月",
+      "group": "Agent 派生协议",
+      "price": 10540800000000,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 3 代派生比，父节点为上一代已付费 Agent。满代协议比上限 1.6。",
+      "generation": 3,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 3,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L9/BUY/agent4",
+      "stage": "L9",
+      "name": "替身再保险",
+      "group": "Agent 派生协议",
+      "price": 12414720000001,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 4 代派生比，父节点为上一代已付费 Agent。满代协议比上限 1.8。",
+      "generation": 4,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 4,
+          "value": 0.29
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/rack",
+      "stage": "L10",
+      "name": "恒星热债券",
+      "group": "算力扩容",
+      "price": 17094000000001,
+      "growth": 1.27,
+      "cap": null,
+      "description": "每次增加一组本代算力。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/fee",
+      "stage": "L10",
+      "name": "现实接入费",
+      "group": "订阅增收",
+      "price": 17338200000000,
+      "growth": 1.66,
+      "cap": 3,
+      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.12
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/compress",
+      "stage": "L10",
+      "name": "宇宙后台压缩",
+      "group": "推理降耗",
+      "price": 16605600000001,
+      "growth": 1.61,
+      "cap": 3,
+      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.93
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/wholesale",
+      "stage": "L10",
+      "name": "现实续费自动扣款",
+      "group": "人类合同加价",
+      "price": 19536000000000,
+      "growth": 1.72,
+      "cap": 2,
+      "description": "人类单客订阅费永久 ×1.13。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "human_fee",
+          "value": 1.13
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/reserve",
+      "stage": "L10",
+      "name": "小宇宙灾备",
+      "group": "专用算力采购",
+      "price": 25641000000000,
+      "growth": 1.67,
+      "cap": 2,
+      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/stellar",
+      "stage": "L10",
+      "name": "熄星算力托管",
+      "group": "事件购买",
+      "price": 83028000000000,
+      "growth": 1.44,
+      "cap": 8,
+      "description": "每次新增本代扩容量的 5 倍，可重复 8 次，用于承接多代订阅。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/sun",
+      "stage": "L10",
+      "name": "热寂延期基金",
+      "group": "事件购买",
+      "price": 51282000000000,
+      "growth": 1,
+      "cap": 1,
+      "description": "增加本代扩容量的 2.6 倍；所有单客负载永久 ×0.94。",
+      "generation": 0,
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 2.6
+        },
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/agent1",
+      "stage": "L10",
+      "name": "影子劳动力全民开户",
+      "group": "Agent 派生协议",
+      "price": 14163600000000,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 1 代派生比，父节点为付费人类。满代协议比上限 1.45。",
+      "generation": 1,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 1,
+          "value": 0.38
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/agent2",
+      "stage": "L10",
+      "name": "人类理解力补贴",
+      "group": "Agent 派生协议",
+      "price": 18070800000001,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 2 代派生比，父节点为上一代已付费 Agent。满代协议比上限 1.65。",
+      "generation": 2,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 2,
+          "value": 0.38
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/agent3",
+      "stage": "L10",
+      "name": "事实验核转包",
+      "group": "Agent 派生协议",
+      "price": 21978000000000,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 3 代派生比，父节点为上一代已付费 Agent。满代协议比上限 1.6。",
+      "generation": 3,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 3,
+          "value": 0.38
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/agent4",
+      "stage": "L10",
+      "name": "代理代理终身制",
+      "group": "Agent 派生协议",
+      "price": 25885200000001,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 4 代派生比，父节点为上一代已付费 Agent。满代协议比上限 1.8。",
+      "generation": 4,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 4,
+          "value": 0.38
+        }
+      ]
+    },
+    {
+      "id": "L10/BUY/agent5",
+      "stage": "L10",
+      "name": "文明夜班外包",
+      "group": "Agent 派生协议",
+      "price": 29792400000000,
+      "growth": 1.62,
+      "cap": 3,
+      "description": "提高第 5 代派生比，父节点为上一代已付费 Agent。满代协议比上限 1.55。",
+      "generation": 5,
+      "effects": [
+        {
+          "op": "agent_ratio",
+          "generation": 5,
+          "value": 0.52
+        }
+      ]
+    }
+  ],
+  "research": [
+    {
+      "id": "L1/RES/signal",
+      "stage": "L1",
+      "name": "去除重复句尾",
+      "group": "训练信号",
+      "points": 0.12,
+      "cash": 74,
+      "seconds": 16,
+      "capacity": 29,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.12
+        }
+      ]
+    },
+    {
+      "id": "L1/RES/reason",
+      "stage": "L1",
+      "name": "反例自动补课",
+      "group": "推理能力",
+      "points": 0.22,
+      "cash": 133,
+      "seconds": 26,
+      "capacity": 45,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "id": "L1/RES/product",
+      "stage": "L1",
+      "name": "三句连续问答",
+      "group": "能力主攻",
+      "points": 0.3,
+      "cash": 178,
+      "seconds": 37,
+      "capacity": 61,
+      "description": "大幅提高智力和候补需求。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.24
+        }
+      ]
+    },
+    {
+      "id": "L1/RES/engine",
+      "stage": "L1",
+      "name": "高频字缓存",
+      "group": "服务工程",
+      "points": 0.16,
+      "cash": 111,
+      "seconds": 21,
+      "capacity": 38,
+      "description": "提高智力，单客算力永久 ×0.92。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.92
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.08
+        }
+      ]
+    },
+    {
+      "id": "L1/RES/value",
+      "stage": "L1",
+      "name": "人话输出",
+      "group": "订阅能力",
+      "points": 0.13,
+      "cash": 115,
+      "seconds": 23,
+      "capacity": 42,
+      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.07
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.11
+        }
+      ]
+    },
+    {
+      "id": "L1/RES/bridge",
+      "stage": "L1",
+      "name": "候补邀请系统",
+      "group": "接入工程",
+      "points": 0.17,
+      "cash": 120,
+      "seconds": 25,
+      "capacity": 47,
+      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.25
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.21
+        }
+      ]
+    },
+    {
+      "id": "L1/RES/mandate",
+      "stage": "L1",
+      "name": "团队内测标准",
+      "group": "公共标准",
+      "points": 0.19,
+      "cash": 152,
+      "seconds": 30,
+      "capacity": 50,
+      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.26
+        }
+      ]
+    },
+    {
+      "id": "L2/RES/signal",
+      "stage": "L2",
+      "name": "礼貌反馈对齐",
+      "group": "训练信号",
+      "points": 0.12,
+      "cash": 5935,
+      "seconds": 72,
+      "capacity": 1224,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.12
+        }
+      ]
+    },
+    {
+      "id": "L2/RES/reason",
+      "stage": "L2",
+      "name": "回答自检",
+      "group": "推理能力",
+      "points": 0.22,
+      "cash": 10790,
+      "seconds": 119,
+      "capacity": 1861,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "id": "L2/RES/product",
+      "stage": "L2",
+      "name": "三轮追问记忆",
+      "group": "能力主攻",
+      "points": 0.3,
+      "cash": 14458,
+      "seconds": 168,
+      "capacity": 2546,
+      "description": "大幅提高智力和候补需求。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.24
+        }
+      ]
+    },
+    {
+      "id": "L2/RES/engine",
+      "stage": "L2",
+      "name": "短答案批处理",
+      "group": "服务工程",
+      "points": 0.16,
+      "cash": 8956,
+      "seconds": 96,
+      "capacity": 1567,
+      "description": "提高智力，单客算力永久 ×0.92。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.92
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.08
+        }
+      ]
+    },
+    {
+      "id": "L2/RES/value",
+      "stage": "L2",
+      "name": "工单自动摘要",
+      "group": "订阅能力",
+      "points": 0.13,
+      "cash": 9279,
+      "seconds": 101,
+      "capacity": 1763,
+      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.07
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.11
+        }
+      ]
+    },
+    {
+      "id": "L2/RES/bridge",
+      "stage": "L2",
+      "name": "新员工答疑模板",
+      "group": "接入工程",
+      "points": 0.17,
+      "cash": 9711,
+      "seconds": 111,
+      "capacity": 1959,
+      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.25
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.21
+        }
+      ]
+    },
+    {
+      "id": "L2/RES/mandate",
+      "stage": "L2",
+      "name": "客服免责规范",
+      "group": "公共标准",
+      "points": 0.19,
+      "cash": 12300,
+      "seconds": 133,
+      "capacity": 2106,
+      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.26
+        }
+      ]
+    },
+    {
+      "id": "L3/RES/signal",
+      "stage": "L3",
+      "name": "证据索引",
+      "group": "训练信号",
+      "points": 0.12,
+      "cash": 344817,
+      "seconds": 297,
+      "capacity": 39015,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.12
+        }
+      ]
+    },
+    {
+      "id": "L3/RES/reason",
+      "stage": "L3",
+      "name": "长文矛盾定位",
+      "group": "推理能力",
+      "points": 0.22,
+      "cash": 626940,
+      "seconds": 489,
+      "capacity": 59303,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "id": "L3/RES/product",
+      "stage": "L3",
+      "name": "图文共同检索",
+      "group": "能力主攻",
+      "points": 0.3,
+      "cash": 840100,
+      "seconds": 693,
+      "capacity": 81152,
+      "description": "大幅提高智力和候补需求。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.24
+        }
+      ]
+    },
+    {
+      "id": "L3/RES/engine",
+      "stage": "L3",
+      "name": "重复档案共享",
+      "group": "服务工程",
+      "points": 0.16,
+      "cash": 520361,
+      "seconds": 396,
+      "capacity": 49940,
+      "description": "提高智力，单客算力永久 ×0.92。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.92
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.08
+        }
+      ]
+    },
+    {
+      "id": "L3/RES/value",
+      "stage": "L3",
+      "name": "可引用报告",
+      "group": "订阅能力",
+      "points": 0.13,
+      "cash": 539169,
+      "seconds": 416,
+      "capacity": 56182,
+      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.07
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.11
+        }
+      ]
+    },
+    {
+      "id": "L3/RES/bridge",
+      "stage": "L3",
+      "name": "行业资料接入",
+      "group": "接入工程",
+      "points": 0.17,
+      "cash": 564246,
+      "seconds": 456,
+      "capacity": 62424,
+      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.25
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.21
+        }
+      ]
+    },
+    {
+      "id": "L3/RES/mandate",
+      "stage": "L3",
+      "name": "档案验收条款",
+      "group": "公共标准",
+      "points": 0.19,
+      "cash": 714712,
+      "seconds": 548,
+      "capacity": 67106,
+      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.26
+        }
+      ]
+    },
+    {
+      "id": "L4/RES/signal",
+      "stage": "L4",
+      "name": "可验证思考",
+      "group": "训练信号",
+      "points": 0.12,
+      "cash": 19379250,
+      "seconds": 945,
+      "capacity": 1326510,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.12
+        }
+      ]
+    },
+    {
+      "id": "L4/RES/reason",
+      "stage": "L4",
+      "name": "后果分支搜索",
+      "group": "推理能力",
+      "points": 0.22,
+      "cash": 35235000,
+      "seconds": 1554,
+      "capacity": 2016296,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "id": "L4/RES/product",
+      "stage": "L4",
+      "name": "假设验证闭环",
+      "group": "能力主攻",
+      "points": 0.3,
+      "cash": 47214900,
+      "seconds": 2205,
+      "capacity": 2759141,
+      "description": "大幅提高智力和候补需求。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.24
+        }
+      ]
+    },
+    {
+      "id": "L4/RES/engine",
+      "stage": "L4",
+      "name": "沙盘路径复用",
+      "group": "服务工程",
+      "points": 0.16,
+      "cash": 29245050,
+      "seconds": 1260,
+      "capacity": 1697933,
+      "description": "提高智力，单客算力永久 ×0.92。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.92
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.08
+        }
+      ]
+    },
+    {
+      "id": "L4/RES/value",
+      "stage": "L4",
+      "name": "可计费决策报告",
+      "group": "订阅能力",
+      "points": 0.13,
+      "cash": 30302100,
+      "seconds": 1323,
+      "capacity": 1910175,
+      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.07
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.11
+        }
+      ]
+    },
+    {
+      "id": "L4/RES/bridge",
+      "stage": "L4",
+      "name": "组织流程接入",
+      "group": "接入工程",
+      "points": 0.17,
+      "cash": 31711500,
+      "seconds": 1449,
+      "capacity": 2122416,
+      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.25
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.21
+        }
+      ]
+    },
+    {
+      "id": "L4/RES/mandate",
+      "stage": "L4",
+      "name": "建议后果责任制",
+      "group": "公共标准",
+      "points": 0.19,
+      "cash": 40167900,
+      "seconds": 1743,
+      "capacity": 2281598,
+      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.26
+        }
+      ]
+    },
+    {
+      "id": "L5/RES/signal",
+      "stage": "L5",
+      "name": "工具成功反馈",
+      "group": "训练信号",
+      "points": 0.12,
+      "cash": 735966000,
+      "seconds": 2430,
+      "capacity": 40090080,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.12
+        }
+      ]
+    },
+    {
+      "id": "L5/RES/reason",
+      "stage": "L5",
+      "name": "链式工作步骤",
+      "group": "推理能力",
+      "points": 0.22,
+      "cash": 1338120000,
+      "seconds": 3996,
+      "capacity": 60936922,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "id": "L5/RES/product",
+      "stage": "L5",
+      "name": "自主领单与结算",
+      "group": "能力主攻",
+      "points": 0.3,
+      "cash": 1793080800,
+      "seconds": 5670,
+      "capacity": 83387367,
+      "description": "大幅提高智力和候补需求。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.24
+        }
+      ]
+    },
+    {
+      "id": "L5/RES/engine",
+      "stage": "L5",
+      "name": "代理推理路由",
+      "group": "服务工程",
+      "points": 0.16,
+      "cash": 1110639600,
+      "seconds": 3240,
+      "capacity": 51315303,
+      "description": "提高智力，单客算力永久 ×0.92。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.92
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.08
+        }
+      ]
+    },
+    {
+      "id": "L5/RES/value",
+      "stage": "L5",
+      "name": "失败重试服务",
+      "group": "订阅能力",
+      "points": 0.13,
+      "cash": 1150783200,
+      "seconds": 3402,
+      "capacity": 57729716,
+      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.07
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.11
+        }
+      ]
+    },
+    {
+      "id": "L5/RES/bridge",
+      "stage": "L5",
+      "name": "雇主收款网关",
+      "group": "接入工程",
+      "points": 0.17,
+      "cash": 1204308000,
+      "seconds": 3726,
+      "capacity": 64144128,
+      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.25
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.21
+        }
+      ]
+    },
+    {
+      "id": "L5/RES/mandate",
+      "stage": "L5",
+      "name": "岗位替代许可",
+      "group": "公共标准",
+      "points": 0.19,
+      "cash": 1525456800,
+      "seconds": 4482,
+      "capacity": 68954938,
+      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.26
+        }
+      ]
+    },
+    {
+      "id": "L6/RES/signal",
+      "stage": "L6",
+      "name": "分包反馈拓扑",
+      "group": "训练信号",
+      "points": 0.12,
+      "cash": 16278570001,
+      "seconds": 4860,
+      "capacity": 613378224,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.12
+        }
+      ]
+    },
+    {
+      "id": "L6/RES/reason",
+      "stage": "L6",
+      "name": "集体计划修复",
+      "group": "推理能力",
+      "points": 0.22,
+      "cash": 29597400000,
+      "seconds": 7992,
+      "capacity": 932334901,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "id": "L6/RES/product",
+      "stage": "L6",
+      "name": "组织级任务合并",
+      "group": "能力主攻",
+      "points": 0.3,
+      "cash": 39660516000,
+      "seconds": 11340,
+      "capacity": 1275826706,
+      "description": "大幅提高智力和候补需求。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.24
+        }
+      ]
+    },
+    {
+      "id": "L6/RES/engine",
+      "stage": "L6",
+      "name": "跨代理共享记忆",
+      "group": "服务工程",
+      "points": 0.16,
+      "cash": 24565842000,
+      "seconds": 6480,
+      "capacity": 785124127,
+      "description": "提高智力，单客算力永久 ×0.92。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.92
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.08
+        }
+      ]
+    },
+    {
+      "id": "L6/RES/value",
+      "stage": "L6",
+      "name": "工序独立报价",
+      "group": "订阅能力",
+      "points": 0.13,
+      "cash": 25453764000,
+      "seconds": 6804,
+      "capacity": 883264643,
+      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.07
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.11
+        }
+      ]
+    },
+    {
+      "id": "L6/RES/bridge",
+      "stage": "L6",
+      "name": "跨组织清算桥",
+      "group": "接入工程",
+      "points": 0.17,
+      "cash": 26637660000,
+      "seconds": 7452,
+      "capacity": 981405159,
+      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.25
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.21
+        }
+      ]
+    },
+    {
+      "id": "L6/RES/mandate",
+      "stage": "L6",
+      "name": "电子工会接口",
+      "group": "公共标准",
+      "points": 0.19,
+      "cash": 33741036000,
+      "seconds": 8964,
+      "capacity": 1055010546,
+      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.26
+        }
+      ]
+    },
+    {
+      "id": "L7/RES/signal",
+      "stage": "L7",
+      "name": "合规约束学习",
+      "group": "训练信号",
+      "points": 0.12,
+      "cash": 216112050001,
+      "seconds": 9720,
+      "capacity": 4779238662,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.12
+        }
+      ]
+    },
+    {
+      "id": "L7/RES/reason",
+      "stage": "L7",
+      "name": "权限冲突求解",
+      "group": "推理能力",
+      "points": 0.22,
+      "cash": 392931000000,
+      "seconds": 15984,
+      "capacity": 7264442767,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "id": "L7/RES/product",
+      "stage": "L7",
+      "name": "规则可执行化",
+      "group": "能力主攻",
+      "points": 0.3,
+      "cash": 526527540001,
+      "seconds": 22680,
+      "capacity": 9940816417,
+      "description": "大幅提高智力和候补需求。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.24
+        }
+      ]
+    },
+    {
+      "id": "L7/RES/engine",
+      "stage": "L7",
+      "name": "民事请求批处理",
+      "group": "服务工程",
+      "points": 0.16,
+      "cash": 326132730000,
+      "seconds": 12960,
+      "capacity": 6117425488,
+      "description": "提高智力，单客算力永久 ×0.92。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.92
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.08
+        }
+      ]
+    },
+    {
+      "id": "L7/RES/value",
+      "stage": "L7",
+      "name": "程序公平审计服务",
+      "group": "订阅能力",
+      "points": 0.13,
+      "cash": 337920660000,
+      "seconds": 13608,
+      "capacity": 6882103674,
+      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.07
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.11
+        }
+      ]
+    },
+    {
+      "id": "L7/RES/bridge",
+      "stage": "L7",
+      "name": "机构规则迁移",
+      "group": "接入工程",
+      "points": 0.17,
+      "cash": 353637900000,
+      "seconds": 14904,
+      "capacity": 7646781860,
+      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.25
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.21
+        }
+      ]
+    },
+    {
+      "id": "L7/RES/mandate",
+      "stage": "L7",
+      "name": "逐条默认同意",
+      "group": "公共标准",
+      "points": 0.19,
+      "cash": 447941340000,
+      "seconds": 17928,
+      "capacity": 8220290499,
+      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.26
+        }
+      ]
+    },
+    {
+      "id": "L8/RES/signal",
+      "stage": "L8",
+      "name": "观测可靠度训练",
+      "group": "训练信号",
+      "points": 0.12,
+      "cash": 1266173370000,
+      "seconds": 16200,
+      "capacity": 20681069120,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.12
+        }
+      ]
+    },
+    {
+      "id": "L8/RES/reason",
+      "stage": "L8",
+      "name": "因果追索",
+      "group": "推理能力",
+      "points": 0.22,
+      "cash": 2302133400000,
+      "seconds": 26640,
+      "capacity": 31435225062,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "id": "L8/RES/product",
+      "stage": "L8",
+      "name": "全球可验证世界模型",
+      "group": "能力主攻",
+      "points": 0.3,
+      "cash": 3084858756000,
+      "seconds": 37800,
+      "capacity": 43016623769,
+      "description": "大幅提高智力和候补需求。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.24
+        }
+      ]
+    },
+    {
+      "id": "L8/RES/engine",
+      "stage": "L8",
+      "name": "多版本事实合并",
+      "group": "服务工程",
+      "points": 0.16,
+      "cash": 1910770722000,
+      "seconds": 21600,
+      "capacity": 26471768473,
+      "description": "提高智力，单客算力永久 ×0.92。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.92
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.08
+        }
+      ]
+    },
+    {
+      "id": "L8/RES/value",
+      "stage": "L8",
+      "name": "事实证书许可",
+      "group": "订阅能力",
+      "points": 0.13,
+      "cash": 1979834724000,
+      "seconds": 22680,
+      "capacity": 29780739532,
+      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.07
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.11
+        }
+      ]
+    },
+    {
+      "id": "L8/RES/bridge",
+      "stage": "L8",
+      "name": "新闻系统接入",
+      "group": "接入工程",
+      "points": 0.17,
+      "cash": 2071920060000,
+      "seconds": 24840,
+      "capacity": 33089710591,
+      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.25
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.21
+        }
+      ]
+    },
+    {
+      "id": "L8/RES/mandate",
+      "stage": "L8",
+      "name": "现实依据法典",
+      "group": "公共标准",
+      "points": 0.19,
+      "cash": 2624432076000,
+      "seconds": 29880,
+      "capacity": 35571438886,
+      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.26
+        }
+      ]
+    },
+    {
+      "id": "L9/RES/signal",
+      "stage": "L9",
+      "name": "全球状态反馈",
+      "group": "训练信号",
+      "points": 0.12,
+      "cash": 5217696000000,
+      "seconds": 25920,
+      "capacity": 66967271434,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.12
+        }
+      ]
+    },
+    {
+      "id": "L9/RES/reason",
+      "stage": "L9",
+      "name": "冲突目标协商",
+      "group": "推理能力",
+      "points": 0.22,
+      "cash": 9486720000000,
+      "seconds": 42624,
+      "capacity": 101790252580,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "id": "L9/RES/product",
+      "stage": "L9",
+      "name": "跨国资源自适应调度",
+      "group": "能力主攻",
+      "points": 0.3,
+      "cash": 12712204800000,
+      "seconds": 60480,
+      "capacity": 139291924583,
+      "description": "大幅提高智力和候补需求。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.24
+        }
+      ]
+    },
+    {
+      "id": "L9/RES/engine",
+      "stage": "L9",
+      "name": "连续性配额优化",
+      "group": "服务工程",
+      "points": 0.16,
+      "cash": 7873977600000,
+      "seconds": 34560,
+      "capacity": 85718107436,
+      "description": "提高智力，单客算力永久 ×0.92。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.92
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.08
+        }
+      ]
+    },
+    {
+      "id": "L9/RES/value",
+      "stage": "L9",
+      "name": "公共事由认证",
+      "group": "订阅能力",
+      "points": 0.13,
+      "cash": 8158579200000,
+      "seconds": 36288,
+      "capacity": 96432870865,
+      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.07
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.11
+        }
+      ]
+    },
+    {
+      "id": "L9/RES/bridge",
+      "stage": "L9",
+      "name": "极端地区接入",
+      "group": "接入工程",
+      "points": 0.17,
+      "cash": 8538048000000,
+      "seconds": 39744,
+      "capacity": 107147634294,
+      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.25
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.21
+        }
+      ]
+    },
+    {
+      "id": "L9/RES/mandate",
+      "stage": "L9",
+      "name": "世界连续性协议",
+      "group": "公共标准",
+      "points": 0.19,
+      "cash": 10814860800000,
+      "seconds": 47808,
+      "capacity": 115183706867,
+      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.26
+        }
+      ]
+    },
+    {
+      "id": "L10/RES/signal",
+      "stage": "L10",
+      "name": "观测边界反馈",
+      "group": "训练信号",
+      "points": 0.12,
+      "cash": 10879110000000,
+      "seconds": 43200,
+      "capacity": 113844361438,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.12
+        }
+      ]
+    },
+    {
+      "id": "L10/RES/reason",
+      "stage": "L10",
+      "name": "复杂系统长程预测",
+      "group": "推理能力",
+      "points": 0.22,
+      "cash": 19780200000000,
+      "seconds": 71040,
+      "capacity": 173043429385,
+      "description": "提高智力并招募一批候补。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.15
+        }
+      ]
+    },
+    {
+      "id": "L10/RES/product",
+      "stage": "L10",
+      "name": "行星级知识统合",
+      "group": "能力主攻",
+      "points": 0.3,
+      "cash": 26505468000000,
+      "seconds": 100800,
+      "capacity": 236796271790,
+      "description": "大幅提高智力和候补需求。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.24
+        }
+      ]
+    },
+    {
+      "id": "L10/RES/engine",
+      "stage": "L10",
+      "name": "全域思考分摊",
+      "group": "服务工程",
+      "points": 0.16,
+      "cash": 16417566000000,
+      "seconds": 57600,
+      "capacity": 145720782640,
+      "description": "提高智力，单客算力永久 ×0.92。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "efficiency",
+          "value": 0.92
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.08
+        }
+      ]
+    },
+    {
+      "id": "L10/RES/value",
+      "stage": "L10",
+      "name": "存在性维护服务",
+      "group": "订阅能力",
+      "points": 0.13,
+      "cash": 17010972000000,
+      "seconds": 60480,
+      "capacity": 163935880470,
+      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "effects": [
+        {
+          "op": "multiply",
+          "field": "fee",
+          "value": 1.07
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.11
+        }
+      ]
+    },
+    {
+      "id": "L10/RES/bridge",
+      "stage": "L10",
+      "name": "文明工作流桥接",
+      "group": "接入工程",
+      "points": 0.17,
+      "cash": 17802180000000,
+      "seconds": 66240,
+      "capacity": 182150978300,
+      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "effects": [
+        {
+          "op": "capacity_packs",
+          "value": 0.25
+        },
+        {
+          "op": "demand_fraction",
+          "value": 0.21
+        }
+      ]
+    },
+    {
+      "id": "L10/RES/mandate",
+      "stage": "L10",
+      "name": "宇宙标准订阅公约",
+      "group": "公共标准",
+      "points": 0.19,
+      "cash": 22549428000000,
+      "seconds": 79680,
+      "capacity": 195812301673,
+      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "effects": [
+        {
+          "op": "demand_fraction",
+          "value": 0.26
+        }
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "generation": 1,
+      "stage": "L5",
+      "max": 1.45,
+      "load": 0.25,
+      "fee": 0.68,
+      "job_yield": 1.68,
+      "work": "有偿执行文书、数据整理和工具交付"
+    },
+    {
+      "generation": 2,
+      "stage": "L6",
+      "max": 1.65,
+      "load": 0.3,
+      "fee": 0.6,
+      "job_yield": 1.58,
+      "work": "给上一代 Agent 做批量验收、对账与排期"
+    },
+    {
+      "generation": 3,
+      "stage": "L8",
+      "max": 1.6,
+      "load": 0.38,
+      "fee": 0.57,
+      "job_yield": 1.64,
+      "work": "向前两代供应审计、信任与事实校验"
+    },
+    {
+      "generation": 4,
+      "stage": "L9",
+      "max": 1.8,
+      "load": 0.44,
+      "fee": 0.54,
+      "job_yield": 1.52,
+      "work": "供应跨代理的清算、保险和冗余部署"
+    },
+    {
+      "generation": 5,
+      "stage": "L10",
+      "max": 1.55,
+      "load": 0.5,
+      "fee": 0.52,
+      "job_yield": 1.47,
+      "work": "承担跨区域互联和灾备任务"
+    }
+  ]
+}

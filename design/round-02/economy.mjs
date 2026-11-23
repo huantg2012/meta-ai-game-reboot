@@ -6,10 +6,40 @@ export const parameters = {
   acquisitionPower: 0.45,
   researchGate: 0.52,
   launchGrant: 0.30,
+  releaseDemand: 0.08,
+  agentOperatingShare: 0.12,
   recoverySeconds: 180,
   recoverySteps: 12,
   recoveryFee: 1.05,
   postReleaseSeconds: 600,
+};
+
+const packs = value => ({op:'capacity_packs', value});
+const demand = value => ({op:'demand_fraction', value});
+const multiplier = (field, value) => ({op:'multiply', field, value});
+export const ratioEffect = (generation, value) => ({op:'agent_ratio', generation, value});
+export const purchaseEffects = {
+  rack:[packs(1)], reserve:[packs(1.5)], market:[demand(.14)], civic:[demand(.23)],
+  fee:[multiplier('fee',1.12)], compress:[multiplier('efficiency',.93)],
+  permit:[multiplier('permit',.89)], wholesale:[multiplier('human_fee',1.13)],
+  egg:[{op:'recovery', fraction:1/3, seconds:parameters.recoverySeconds, steps:parameters.recoverySteps, fee:parameters.recoveryFee}],
+  strike:[multiplier('human_fee',1.04),demand(.35)],
+  meter:[multiplier('fee',1.08),multiplier('efficiency',.98)],
+  escrow:[packs(.4),demand(.32)],
+  lease:[multiplier('fee',1.07),packs(.65)],
+  charter:[multiplier('permit',.92),demand(.23)],
+  truth:[packs(.50),demand(.34)],
+  census:[{op:'census'}],
+  byline:[multiplier('human_fee',1.06),ratioEffect(1,.16)],
+  open:[multiplier('fee',.95),multiplier('efficiency',.82)],
+  audit:[multiplier('audit_load',.75),multiplier('audit_fee',1.08)],
+  consent:[multiplier('human_fee',.92),multiplier('agent_fee',1.19)],
+  stellar:[packs(5)],sun:[packs(2.6),multiplier('efficiency',.94)],
+};
+export const researchEffects = {
+  engine:[multiplier('efficiency',.92)],
+  value:[multiplier('fee',1.07)],
+  bridge:[packs(.25)],
 };
 
 const stageDesign = [

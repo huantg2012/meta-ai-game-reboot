@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { purchases,research,stages,routes,scenarios } from '../design/round-02/economy.mjs';
+import { run } from '../design/round-02/simulate.mjs';
+
+const app = '/Applications/Godot.app/Contents/MacOS/Godot';
+const godot = process.env.GODOT_BIN || (existsSync(app) ? app : 'godot');
+const game = fileURLToPath(new URL('../game', import.meta.url));
+const temp = mkdtempSync(join(tmpdir(),'model-company-'));
+
+const fixture = scenarios.flatMap(scenario=>routes.map(route=>{
+  const series=run(route,scenario);
+  return {
+    name:route.id+'/'+scenario.id,
+    load:scenario.load,
+    events:series.events.map(event=>{
+      let action=null;
+      if(event.kind==='buy') {
+        const entry=purchases.find(x=>x.level===event.level&&(x.name===event.name||event.name.startsWith(x.name+'（')));
+        assert(entry,event.name);
+        action={type:'purchase',id:entry.id};
+      } else if(event.kind==='research') {
+        const entry=research.find(x=>x.level===event.level&&x.name+'启动'===event.name);
+        assert(entry||event.name==='模型进化启动',event.name);
+        action=entry?{type:'research',id:entry.id}:{type:'evolve',id:stages[event.level].id+'/EVO/'+stages[event.level+1].id};
+      } else if(event.kind==='allocate') action={type:'set_admission_paused',paused:true};
+      return {
+        name:event.name,kind:event.kind,action,time:event.time,level:event.level,cash:event.cash,humans:event.humans,
+        pending:event.pending,subscribers:event.total,revenue:event.revenue,capacity:event.capacity,
+        used:event.occupied,locked:event.locked,iq:event.iq,agents:event.agents,
+      };
+    }),
+  };
+}));
+const file=join(temp,'replay.json');
+try {
+  writeFileSync(file,JSON.stringify(fixture));
+  const result=spawnSync(godot,['--headless','--path',game,'--script','res://tests/verify.gd','--',file,temp],{stdio:'inherit',timeout:30000});
+  if(result.error) throw result.error;
+  process.exitCode=result.status??1;
+} finally {
+  rmSync(temp,{recursive:true,force:true});
+}

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { initial, parameters as config, stages, purchases, research, agentRules, routes, scenarios } from './economy.mjs';
+import { initial, parameters as config, stages, purchases, research, agentRules, routes, scenarios, purchaseEffects, researchEffects, ratioEffect } from './economy.mjs';
 
 const epsilon = value => Math.max(1e-8, Math.abs(value) * 1e-12);
+const effectFields = {human_fee:'humanFee',agent_fee:'agentFee',audit_fee:'auditFee',audit_load:'auditLoad'};
 const buyByLevel = stages.map((_, level) => new Map(purchases.filter(row=>row.level===level).map(row=>[row.key,row])));
 const researchByLevel = stages.map((_, level) => new Map(research.filter(row=>row.level===level).map(row=>[row.key,row])));
 
@@ -25,7 +26,7 @@ export function createEconomy(loadStep = config.loadStep) {
   const revenue=()=>human()*feeBase()*s.humanFee+s.agents.reduce((sum,x,i)=>sum+x*agentFee(i),0);
   function workTerms(i) {
     const benchmark=feeBase()*agentRules[i].fee;
-    const earnings=benchmark*agentRules[i].jobYield, operating=benchmark*.12, subscription=agentFee(i);
+    const earnings=benchmark*agentRules[i].jobYield, operating=benchmark*config.agentOperatingShare, subscription=agentFee(i);
     return {earnings,operating,subscription,retained:earnings-operating-subscription};
   }
   const viable=i=>workTerms(i).retained>=0;
@@ -72,41 +73,30 @@ export function createEconomy(loadStep = config.loadStep) {
     if(!item || !afford(item.cash)) return false;
     s.cash=Math.max(0,s.cash-item.cash);
     s.bought[key]=(s.bought[key]??0)+1;
-    const tier=stage();
-    switch(key) {
-      case 'rack': s.capacity+=tier.pack; break;
-      case 'reserve': s.capacity+=Math.ceil(tier.pack*1.5); break;
-      case 'market': recruit(tier.gap*.14); break;
-      case 'civic': recruit(tier.gap*.23); break;
-      case 'fee': s.fee*=1.12; break;
-      case 'compress': s.efficiency*=.93; break;
-      case 'permit': s.permit*=.89; break;
-      case 'wholesale': s.humanFee*=1.13; break;
-      case 'egg': {
-        const out=Math.floor(human()/3);
-        s.policy={started:s.time, count:out, out, step:0};
-        break;
-      }
-      case 'strike': s.humanFee*=1.04; recruit(tier.gap*.35); break;
-      case 'meter': s.fee*=1.08; s.efficiency*=.98; break;
-      case 'escrow': s.capacity+=Math.ceil(tier.pack*.4); recruit(tier.gap*.32); break;
-      case 'lease': s.fee*=1.07; s.capacity+=Math.ceil(tier.pack*.65); break;
-      case 'charter': s.permit*=.92; recruit(tier.gap*.23); break;
-      case 'truth': s.capacity+=Math.ceil(tier.pack*.50); recruit(tier.gap*.34); break;
-      case 'census': s.waiting=tier.cap-s.humanSeats; break;
-      case 'byline': s.humanFee*=1.06; s.ratios[0]=Math.min(agentRules[0].max,s.ratios[0]+.16); break;
-      case 'open': s.fee*=.95; s.efficiency*=.82; break;
-      case 'audit': s.auditLoad*=.75; s.auditFee*=1.08; break;
-      case 'consent': s.humanFee*=.92; s.agentFee*=1.19; break;
-      case 'stellar': s.capacity+=Math.ceil(tier.pack*5); break;
-      case 'sun': s.capacity+=Math.ceil(tier.pack*2.6); s.efficiency*=.94; break;
-      default: {
-        const index=item.generation-1;
-        s.ratios[index]=Math.min(agentRules[index].max,s.ratios[index]+item.ratio);
-      }
-    }
+    applyEffects(item.generation ? [ratioEffect(item.generation,item.ratio)] : purchaseEffects[key]);
     rebalance();
     return true;
+  }
+  function applyEffects(effects) {
+    for (const effect of effects) {
+      switch (effect.op) {
+        case 'capacity_packs': s.capacity+=Math.ceil(stage().pack*effect.value); break;
+        case 'demand_fraction': recruit(stage().gap*effect.value); break;
+        case 'multiply': s[effectFields[effect.field]??effect.field]*=effect.value; break;
+        case 'agent_ratio': {
+          const index=effect.generation-1;
+          s.ratios[index]=Math.min(agentRules[index].max,s.ratios[index]+effect.value);
+          break;
+        }
+        case 'recovery': {
+          const out=Math.floor(human()*effect.fraction+1e-8);
+          s.policy={started:s.time,count:out,out,step:0,seconds:effect.seconds,steps:effect.steps,fee:effect.fee};
+          break;
+        }
+        case 'census': s.waiting=stage().cap-s.humanSeats; break;
+        default: throw new Error('未知结算效果 '+effect.op);
+      }
+    }
   }
   function jobQuote(key) {
     const tier=stage();
@@ -122,19 +112,19 @@ export function createEconomy(loadStep = config.loadStep) {
           s.level++;
           s.points=0;s.permit=1;s.bought={};s.learned.clear();
           s.capacity+=Math.ceil(stage().pack*config.launchGrant);
-          recruit(stage().gap*.08);
+          recruit(stage().gap*config.releaseDemand);
         }
       };
     }
     const item=researchByLevel[s.level].get(key);
     if(!item || s.learned.has(key)) return null;
+    const effects=researchEffects[key]??[];
+    const efficiency=effects.filter(effect=>effect.op==='multiply'&&effect.field==='efficiency').reduce((value,effect)=>value*effect.value,1);
     return {...item,minIQ:0,
-      futureLoad:()=>load(s.level,s.points+item.points,s.efficiency*(key==='engine'?.92:1)),
+      futureLoad:()=>load(s.level,s.points+item.points,s.efficiency*efficiency),
       finish:()=>{
         s.points+=item.points;
-        if(key==='engine') s.efficiency*=.92;
-        if(key==='value') s.fee*=1.07;
-        if(key==='bridge') s.capacity+=Math.ceil(tier.pack*.25);
+        applyEffects(effects);
         s.learned.add(key);
         recruit(tier.gap*item.demand);
       }
@@ -149,7 +139,7 @@ export function createEconomy(loadStep = config.loadStep) {
     setPaused(false);
     return true;
   }
-  const nextPolicy = () => s.policy ? s.policy.started+config.recoverySeconds*(s.policy.step+1)/config.recoverySteps : Infinity;
+  const nextPolicy = () => s.policy ? s.policy.started+s.policy.seconds*(s.policy.step+1)/s.policy.steps : Infinity;
   const nextEvent = () => Math.min(nextPolicy(),s.job?.end??Infinity);
   function snapshot() {
     const capacity=s.capacity, unit=load(), occupied=weighted(rawSeats())*unit, locked=s.job?.capacity??0;
@@ -166,9 +156,9 @@ export function createEconomy(loadStep = config.loadStep) {
       s.time=time;
       if(nextPolicy()===time) {
         s.policy.step++;
-        s.policy.out=s.policy.count-Math.floor(s.policy.count*s.policy.step/config.recoverySteps);
-        const ended=s.policy.step===config.recoverySteps;
-        if(ended) {s.policy=null;s.fee*=config.recoveryFee;}
+        s.policy.out=s.policy.count-Math.floor(s.policy.count*s.policy.step/s.policy.steps);
+        const ended=s.policy.step===s.policy.steps;
+        if(ended) {s.fee*=s.policy.fee;s.policy=null;}
         rebalance();
         onEvent({kind:'policy',name:ended?'一粒蛋事件恢复 · 全平台收入 +5%':'一粒蛋事件 · 分批复原'});
       }
