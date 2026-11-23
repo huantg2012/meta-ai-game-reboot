@@ -4,6 +4,8 @@
 
 ## 主画面表现设计
 
+[打开十代游戏整屏概念图](design/presentation/concepts/index.html)可在同一窗口从 ECHO 的出租屋看到 ALEPH 的行星透镜，也可原位切换第一笔机房扩容的前后画面。[本轮画面设计与原图目录](design/presentation/concepts/README.md)记录画面结构、经营反馈和试玩验收办法。
+
 [主场景导演稿《那扇还亮着的窗》](design/presentation/main-screen.md)包含从初创工位到行星与透镜的十代观测尺度、关键构图和绘制交接要求。[表现索引与验收样例](design/presentation/screen-reference.md)列出核心属性的画面含义，以及可按正式数值复现的购买、研究与发布过程。
 
 ## Godot 可玩版本

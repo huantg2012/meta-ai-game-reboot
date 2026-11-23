@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>AI 模型公司 · 主画面原画</title>
+<style>
+  :root { color-scheme:dark; --bg:#171816; --panel:#20211e; --line:#41413b; --ink:#f5efdf; --muted:#bbb9a9; --accent:#f4c07a; }
+  * { box-sizing:border-box }
+  [hidden] { display:none !important }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+  main { max-width:1780px; margin:auto; padding:clamp(12px,2.1vw,34px); }
+  button, a { font:inherit; color:inherit; -webkit-tap-highlight-color:transparent; }
+  button { cursor:pointer; background:transparent; border:1px solid var(--line); border-radius:3px; padding:5px 11px; white-space:nowrap; }
+  button:hover, a:hover { color:var(--accent); }
+  button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); background:#332d23; }
+  button:disabled { opacity:.32; cursor:default }
+  header { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:5px 12px; }
+  h1 { font:600 clamp(19px,2vw,29px)/1.2 "Songti SC","STSong","Noto Serif CJK SC",serif; margin:0; letter-spacing:.045em; }
+  header small { color:var(--muted); font-size:12px; letter-spacing:.04em; }
+  nav { display:flex; gap:2px; overflow-x:auto; scrollbar-width:thin; padding:4px 2px 6px; margin:14px 0 8px; }
+  nav button { flex:1 0 auto; border:0; border-bottom:2px solid var(--line); border-radius:0; padding:8px 10px; color:var(--muted); font:600 13px/1.3 ui-monospace,Menlo,monospace; }
+  nav button span { margin-right:6px; font-size:10px; opacity:.8; }
+  nav button[aria-current=true] { color:var(--ink); border-color:var(--accent); background:var(--panel); }
+  .toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:7px 10px; margin:12px 0; }
+  .toolbar h2 { font-size:16px; margin:0 auto 0 0; }
+  .group { display:inline-flex; gap:4px; align-items:center; }
+  .toolbar button,.toolbar a { font-size:13px; }
+  .toolbar a { color:var(--muted); padding:5px 2px; text-underline-offset:3px; }
+  .stage { display:block; margin:0; }
+  .frame { width:100%; background:#0c0d0c; border:1px solid var(--line); position:relative; }
+  .viewport { display:block; overflow:auto; overscroll-behavior:contain; scrollbar-color:#817866 #151512; }
+  #art { display:block; width:auto; height:auto; max-width:100%; max-height:var(--fit-height,80vh); margin:0 auto; }
+  .original .viewport { max-height:85vh; max-height:85svh; }
+  .original #art { width:auto; max-width:none; max-height:none; }
+  .unavailable { display:grid; align-content:center; justify-items:center; min-height:36vh; padding:16px; gap:8px; text-align:center; }
+  .unavailable strong { font-size:19px; font-weight:500; }
+  .unavailable code { background:var(--panel); padding:3px 8px; color:var(--muted); }
+  .unavailable button { margin-top:6px; }
+  figcaption { margin:10px 0 0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 20px; align-items:start; }
+  #note { margin:0; font-size:15px; }
+  #state { margin:0; color:var(--muted); font-size:13px; text-align:right; font-variant-numeric:tabular-nums; }
+  @media (max-width:880px) { figcaption { grid-template-columns:1fr; } #state { text-align:left } }
+  @media (max-width:600px) { header small { display:none } .toolbar { gap:7px; } .toolbar h2 { width:100% } nav{margin-top:9px} .toolbar a { margin-left:auto } }
+</style>
+</head>
+<body><main>
+<header><h1>AI 模型公司 · 主画面原画</h1><small>← → 切换代际</small></header>
+<nav aria-label="模型代际"></nav>
+<section class="toolbar" aria-label="原画检视控件">
+  <h2 id="title"></h2>
+  <div class="group" id="echo-controls" aria-label="ECHO 扩容对照">
+    <button type="button" id="before">扩容前</button><button type="button" id="after">扩容后</button>
+  </div>
+  <div class="group" aria-label="显示比例">
+    <button type="button" id="fit" title="同时适应可用宽度和高度，显示完整原画">整屏</button><button type="button" id="zoom" title="以图片原始像素宽度查看，可滚动查看局部">1:1 原尺寸</button>
+  </div>
+  <a id="original" href="01-echo.png" target="_blank" rel="noopener">打开原图 ↗</a>
+</section>
+<figure class="stage">
+  <div class="frame" id="frame">
+    <div class="viewport" tabindex="0" aria-label="原画滚动视口"><img id="art" alt=""></div>
+    <div class="unavailable" id="missing" hidden><strong>未找到这张原画</strong><code id="filename"></code><button type="button" id="retry">重新读取</button></div>
+  </div>
+  <figcaption aria-live="polite" aria-atomic="true"><p id="note"></p><p id="state"></p></figcaption>
+</figure>
+</main>
+<script>
+"use strict";
+// Captions use the source states in supporting-states.json, prompts.json and ../screen-reference.md.
+// Embed them so that opening this document directly from disk requires no fetch or local server.
+const models = [
+  ["ECHO","回声","出租屋里的机架已满，隔街的客户还在等第一份答复。","付费人类 40 · 候补 25 · 空闲算力 0 / 40 · 收入 128 / 分 · 余额 840"],
+  ["HERMES","神使","追问在楼层间往返，研究台夹住的试件与仍在营业的终端并排可见。","付费人类 977 · 三轮追问记忆 39% · 研究锁定 2546"],
+  ["ARGUS","百眼守卫","沿街档案汇入阅览架上的多只眼睛，已付费的阅览席把回单送进街角账房。","付费人类 2.10万 · 收入 11.30万 / 分 · 空闲算力 1.28万"],
+  ["PROMETHEUS","先思","试验炉投出可能的后果，城区里的真实工位仍在运行。","付费人类 42.59万 · 假设验证闭环 40% · 研究锁定 275.91万"],
+  ["TALOS","青铜守卫","码头的机械手独自交付一份工作，也从自己的收入里支付会费。","付费人类 678.88万 · 付费 Agent 196.88万 · 收入 7545.43万 / 分"],
+  ["HYDRA","多头蛇","跟着一份分包工单越过海湾，第二代代理在自己的工位交回另一笔会费。","A2 新增 1881.15万 · 付费 Agent 8367.87万 · 收入 16.03亿 / 分"],
+  ["THEMIS","律法与秩序","平原各处执行同一种入场手续，公共试验穹顶内仍有一项规则研究在运行。","付费人类 5.07亿 · 规则可执行化 40% · 研究锁定 99.41亿"],
+  ["MIMIR","智慧之井","沿地平弧追到井底，原始记录和审计席给世界上的终端提供同一份依据。","付费人类 19.54亿 · 付费 Agent 70.73亿 · 收入 1428.04亿 / 分"],
+  ["ATLAS","负天者","肩架托住整颗地球，服务脉冲与地面的生活灯火同时可见。","付费人类 46.74亿 · 付费 Agent 244.47亿 · 跨国资源自适应调度 40%"],
+  ["ALEPH","包含一切的点","曲面同时映出整颗地球和老窗，第五代代理从新开的夜班交回会费。","付费人类 80亿 · A5 新增 66.96亿 · 付费 Agent 725.16亿"]
+];
+const echoAfter = ["机架多接入一组算力，原来的 25 名候补开始使用服务，收款机继续走纸。","付费人类 65 · 候补 0 · 空闲算力 91 / 156 · 收入 208 / 分 · 余额 725"];
+const byId = id => document.getElementById(id);
+const nav = document.querySelector("nav");
+const viewport = document.querySelector(".viewport");
+let selection = 0, after = false;
+let asset = "";
+// Keep the complete painted HUD inside the current screen, including after toolbar wrapping.
+function measureFit() {
+  const frame = byId("frame");
+  const top = frame.getBoundingClientRect().top + window.scrollY;
+  const availableHeight = Math.max(1, Math.floor(window.innerHeight-top-10));
+  frame.style.setProperty("--fit-height", availableHeight+"px");
+}
+window.addEventListener("resize",measureFit);
+const toolbarObserver = new ResizeObserver(measureFit);
+toolbarObserver.observe(document.querySelector(".toolbar"));
+toolbarObserver.observe(nav);
+const buttons = models.map(([name],index) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  const number = document.createElement("span");
+  number.textContent = String(index+1).padStart(2,"0");
+  button.append(number, name);
+  button.setAttribute("aria-label","L" + (index+1) + " " + name);
+  button.addEventListener("click", () => select(index));
+  nav.append(button);
+  return button;
+});
+function ensureTabInView() {
+  const box = buttons[selection].getBoundingClientRect();
+  const bounds = nav.getBoundingClientRect();
+  if (box.left < bounds.left) nav.scrollLeft -= bounds.left - box.left;
+  if (box.right > bounds.right) nav.scrollLeft += box.right - bounds.right;
+}
+function loadImage() {
+  const img = document.createElement("img");
+  img.id = "art";
+  img.alt = models[selection][0] + " 主画面原画" + (selection===0 ? (after ? "，扩容后" : "，扩容前") : "");
+  byId("missing").hidden = true;
+  const left = viewport.scrollLeft, top = viewport.scrollTop;
+  const prev = byId("art");
+  prev.replaceWith(img);
+  img.onload = () => {
+    if (img.isConnected) {
+      byId("missing").hidden = true;
+      viewport.scrollTo(left,top);
+    }
+  };
+  img.onerror = () => { if (img.isConnected) { img.hidden = true; byId("missing").hidden = false; } };
+  img.src = asset;
+}
+function renderStage() {
+  const [name,meaning,note,state] = models[selection];
+  const isAfter = selection===0 && after;
+  asset = String(selection+1).padStart(2,"0")+"-"+name.toLowerCase()+(isAfter ? "-after" : "")+".png";
+  byId("title").textContent = "L"+(selection+1)+"  "+name+" · "+meaning;
+  byId("original").href = asset;
+  byId("filename").textContent = asset;
+  byId("echo-controls").hidden = selection!==0;
+  byId("before").setAttribute("aria-pressed",String(!after));
+  byId("after").setAttribute("aria-pressed",String(after));
+  buttons.forEach((item,i) => { item.setAttribute("aria-current",String(i===selection)); });
+  byId("note").textContent = isAfter ? echoAfter[0] : note;
+  byId("state").textContent = isAfter ? echoAfter[1] : state;
+  measureFit();
+  loadImage();
+  ensureTabInView();
+}
+function select(index) {
+  if (index===selection) return;
+  selection = index;
+  viewport.scrollTo(0,0);
+  renderStage();
+}
+function setZoom(value) {
+  byId("frame").classList.toggle("original",value);
+  byId("fit").setAttribute("aria-pressed",String(!value));
+  byId("zoom").setAttribute("aria-pressed",String(value));
+  if (!value) viewport.scrollTo(0,0);
+}
+byId("before").onclick = () => { if(after) { after = false; renderStage(); } };
+byId("after").onclick = () => { if(!after) { after = true; renderStage(); } };
+byId("fit").onclick = () => setZoom(false);
+byId("zoom").onclick = () => setZoom(true);
+byId("retry").onclick = loadImage;
+document.addEventListener("keydown",event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key==="ArrowRight" || event.key==="ArrowLeft") {
+    event.preventDefault();
+    select(Math.max(0,Math.min(models.length-1,selection+(event.key==="ArrowRight"?1:-1))));
+    if (nav.contains(document.activeElement)) buttons[selection].focus({preventScroll:true});
+  }
+});
+renderStage();
+setZoom(false);
+</script></body>
+</html>

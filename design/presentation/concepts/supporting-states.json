@@ -1,0 +1,205 @@
+{
+  "HERMES": {
+    "cash": "4620.28",
+    "revenue": "4048.69",
+    "humans": "977",
+    "agents": "0",
+    "free": "2778.1",
+    "capacity": "6985",
+    "iq": "100",
+    "research": "三轮追问记忆",
+    "researchStatus": "研究中 39%　锁定 2546",
+    "actions": [
+      {
+        "name": "空调算力税",
+        "cost": "1.18万",
+        "available": false
+      },
+      {
+        "name": "一粒蛋 CEO",
+        "cost": "3330",
+        "available": true
+      },
+      {
+        "name": "道歉功能专业版",
+        "cost": "9458",
+        "available": false
+      }
+    ],
+    "pending": 0
+  },
+  "ARGUS": {
+    "cash": "43.67万",
+    "revenue": "11.30万",
+    "humans": "2.10万",
+    "agents": "0",
+    "free": "1.28万",
+    "capacity": "7.34万",
+    "iq": "1300",
+    "research": "图文共同检索",
+    "researchStatus": "研究 84.01万",
+    "actions": [
+      {
+        "name": "空置云包场",
+        "cost": "54.18万",
+        "available": false
+      },
+      {
+        "name": "首选真相档案",
+        "cost": "64.24万",
+        "available": false
+      },
+      {
+        "name": "企业阅读席",
+        "cost": "54.95万",
+        "available": false
+      }
+    ],
+    "pending": 0
+  },
+  "PROMETHEUS": {
+    "cash": "4404.26万",
+    "revenue": "299.17万",
+    "humans": "42.59万",
+    "agents": "0",
+    "free": "290.00万",
+    "capacity": "775.15万",
+    "iq": "1.25万",
+    "research": "假设验证闭环",
+    "researchStatus": "研究中 40%　锁定 275.91万",
+    "actions": [
+      {
+        "name": "预言机总线",
+        "cost": "3867.15万",
+        "available": true
+      },
+      {
+        "name": "预测失败险",
+        "cost": "4785.00万",
+        "available": false
+      },
+      {
+        "name": "先知溢价",
+        "cost": "3088.50万",
+        "available": true
+      }
+    ],
+    "pending": 0
+  },
+  "TALOS": {
+    "cash": "14.81亿",
+    "revenue": "7545.43万",
+    "humans": "678.88万",
+    "agents": "196.88万",
+    "free": "1.77亿",
+    "capacity": "2.37亿",
+    "iq": "17.00万",
+    "research": "自主领单与结算",
+    "researchStatus": "研究 17.93亿",
+    "actions": [
+      {
+        "name": "劳动模范机房",
+        "cost": "14.69亿",
+        "available": true
+      },
+      {
+        "name": "一人可带一桌替工",
+        "cost": "15.52亿",
+        "available": false
+      },
+      {
+        "name": "一个岗位两份订阅",
+        "cost": "11.73亿",
+        "available": true
+      }
+    ],
+    "pending": 0
+  },
+  "THEMIS": {
+    "cash": "9.38万亿",
+    "revenue": "184.14亿",
+    "humans": "5.07亿",
+    "agents": "9.28亿",
+    "free": "105.53亿",
+    "capacity": "387.35亿",
+    "iq": "4200.00万",
+    "research": "规则可执行化",
+    "researchStatus": "研究中 40%　锁定 99.41亿",
+    "actions": [
+      {
+        "name": "算力配给券",
+        "cost": "4312.54亿",
+        "available": true
+      },
+      {
+        "name": "同意即主权",
+        "cost": "5821.20亿",
+        "available": true
+      },
+      {
+        "name": "向助理收管理费",
+        "cost": "3589.74亿",
+        "available": true
+      }
+    ],
+    "pending": 0
+  },
+  "MIMIR": {
+    "cash": "125.71万亿",
+    "revenue": "1428.04亿",
+    "humans": "19.54亿",
+    "agents": "70.73亿",
+    "free": "581.81亿",
+    "capacity": "2227.44亿",
+    "iq": "9.00亿",
+    "research": "全球可验证世界模型",
+    "researchStatus": "研究 3.08万亿",
+    "actions": [
+      {
+        "name": "真理数据中心",
+        "cost": "2.53万亿",
+        "available": true
+      },
+      {
+        "name": "自审即独立",
+        "cost": "2.61万亿",
+        "available": true
+      },
+      {
+        "name": "专审自动审计员",
+        "cost": "4.14万亿",
+        "available": true
+      }
+    ],
+    "pending": 0
+  },
+  "ATLAS": {
+    "cash": "1296.74万亿",
+    "revenue": "5947.72亿",
+    "humans": "46.74亿",
+    "agents": "244.47亿",
+    "free": "157.55亿",
+    "capacity": "1.01万亿",
+    "iq": "260.00亿",
+    "research": "跨国资源自适应调度",
+    "researchStatus": "研究中 40%　锁定 1392.92亿",
+    "actions": [
+      {
+        "name": "行星专用电网",
+        "cost": "10.41万亿",
+        "available": true
+      },
+      {
+        "name": "全体当事人已默认同意",
+        "cost": "9.96万亿",
+        "available": true
+      },
+      {
+        "name": "替身再保险",
+        "cost": "12.41万亿",
+        "available": true
+      }
+    ],
+    "pending": 0
+  }
+}
