@@ -1,5 +1,7 @@
 # 那扇还亮着的窗 · 十代游戏整屏概念设定
 
+本页存放上一轮 GPT Image 概念稿。[当前 Godot 可操作样机与引擎截图](../godot/README.md)
+
 [打开十代原画检视器](index.html)　·　[逐代查资源与购买表现](../resource-growth.md)　·　[核对经济结算](../screen-reference.md)
 
 ## 先玩一笔生意

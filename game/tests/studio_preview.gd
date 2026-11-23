@@ -1,0 +1,138 @@
+extends SceneTree
+## Runs the presentation scene in memory, pressing the same controls used during a playtest.
+const Scene := preload("res://preview/studio.tscn")
+
+var studio
+var failures: Array[String] = []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	studio = Scene.instantiate()
+	root.add_child(studio)
+	studio.set_process(false)
+	_echo()
+	if failures.is_empty():
+		_agents_and_return()
+	if failures.is_empty():
+		_publish()
+	studio.free()
+	if not failures.is_empty():
+		for problem in failures:
+			printerr("studio preview: " + problem)
+		quit(1)
+		return
+	print("Studio preview verified: admission, priced purchase, research pages and single slot, A2/A5 payment, retained visits and natural publication.")
+	quit(0)
+
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		failures.append(message)
+
+
+func _press(key: String) -> bool:
+	var button: Button = studio.buttons.get(key)
+	if button == null or button.disabled:
+		failures.append("Expected available control " + key)
+		return false
+	button.pressed.emit()
+	return true
+
+
+func _echo() -> void:
+	_check(studio.live.model.name == "ECHO" and studio.live.pending == 25 and studio.live.cash == 840, "staged opening state")
+	_check(studio.live.pending_reason == "capacity" and studio.buttons.research.disabled, "initial compute bottleneck")
+	_press("admission")
+	_check(studio.live.paused and studio.live.pending_reason == "paused", "pause changes waiting reason")
+	_press("row0")
+	_check(studio.live.cash == 725 and studio.live.capacity == 156 and studio.live.free == 116, "rack payment and free capacity")
+	_check(studio.live.pending == 25 and studio.live.humans == 40 and studio.live.revenue == 128, "paused customers do not pay after expansion")
+	_press("admission")
+	_check(not studio.live.paused and studio.live.pending == 0 and studio.live.humans == 65 and studio.live.revenue == 208, "reopening admits 25 humans")
+
+	_press("labtab")
+	_check(studio.research_tab and studio.page == 0 and studio.rows[0].name == "三句连续问答", "research catalog starts with the current product")
+	var first: Dictionary = studio.rows[0].duplicate(true)
+	_check(first.cash == 178 and first.capacity == 61 and first.duration == 37, "research row carries the actual quote")
+	_press("next")
+	_check(studio.page == 1 and studio.rows.size() > 3, "page 2 of research")
+	_check(studio.buttons.row0.tooltip_text.begins_with(studio.rows[3].description), "visible row describes the next page's actual project")
+	_press("prev")
+	_press("row0")
+	_check(studio.live.job.get("id") == first.id and studio.live.locked == 61 and studio.world_view.running, "research button opens the one lab")
+	_check(studio.buttons.research.disabled and studio.buttons.evolve.disabled, "busy slot blocks a second action and publication")
+	if not failures.is_empty(): return
+	var finish: float = studio.live.job.ends - studio.live.time
+	studio._process(finish / 2)
+	_check(not studio.live.job.is_empty() and studio.live.cash > 547, "subscribers keep paying during research")
+	studio._process(finish / 2)
+	_check(studio.live.job.is_empty() and studio.live.locked == 0 and not studio.world_view.running, "natural completion unlocks the drawing and UI")
+	_check(studio.live.iq == 13 and studio.live.humans == 132 and studio.live.pending == 12, "completion gives the actual workload and demand")
+	_check(studio.receipt.contains("三句连续问答") and studio.receipt.contains("释放算力"), "completion receipt names the completed work")
+
+
+func _agents_and_return() -> void:
+	var echo_cash: float = studio.live.cash
+	for pair in [[5, 1], [9, 4]]:
+		var level: int = pair[0]
+		var generation: int = pair[1]
+		studio.model_menu.id_pressed.emit(level)
+		_check(studio.live.level == level and studio.world_view.level == level, "menu switches to the chosen scale")
+		_check(studio.rows[1].id.ends_with("/agent" + str(generation + 1)), "the current generation's agent affordance is on page one")
+		var previous_count := int(studio.live.agents[generation].count)
+		var previous_humans := int(studio.live.humans)
+		var previous_revenue := float(studio.live.revenue)
+		_press("row1")
+		_check(previous_count == 0 and studio.live.agents[generation].count > 0, "first paying A" + str(generation + 1))
+		_check(studio.live.humans == previous_humans and studio.live.revenue > previous_revenue, "agent payment increases income while human count holds")
+		_check(studio.world_view.agent_counts[generation] == studio.live.agents[generation].count and studio.event_kind == "agent", "published world receives actual paying population")
+		if generation == 4:
+			_check(studio.live.humans == 8_000_000_000 and studio.buttons.evolve.disabled, "terminal model retains global coverage")
+	studio.model_menu.id_pressed.emit(5)
+	_check(studio.live.agents[1].count > 0, "purchased A2 contract survives revisiting HYDRA")
+	studio.model_menu.id_pressed.emit(0)
+	_check(studio.live.cash == echo_cash and studio.live.iq == 13 and studio.live.pending == 12, "ECHO resumes its last transaction")
+
+
+func _fund(cost: float) -> bool:
+	if cost > studio.live.cash:
+		if studio.live.revenue <= 0:
+			failures.append("expected a paying company while preparing evolution")
+			return false
+		studio._process(ceilf((cost - float(studio.live.cash)) * 60.0 / float(studio.live.revenue)) + 1.0)
+	return true
+
+
+func _publish() -> void:
+	# In the retail catalog, signal and reason bring ECHO from IQ 13 to its publication threshold.
+	for slot in [1, 2]:
+		if not _expand_while_paused(): return
+		_press("labtab")
+		if not _fund(studio.rows[slot].cash) or not _press("row" + str(slot)): return
+		if not _finish_job(): return
+	if not _expand_while_paused(): return
+	if not _fund(studio.live.evolution.cash) or not _press("evolve"): return
+	_check(studio.live.locked > 0 and studio.live.model.name == "ECHO", "publication locks the laboratory and keeps ECHO online")
+	if not _finish_job(): return
+	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication changes model and starts a scene transition")
+	studio._process(2)
+	_check(studio.world.view.level == 1 and studio.shutter == 0, "the new scene remains visible after its transition")
+
+
+func _expand_while_paused() -> bool:
+	if not studio.live.paused and not _press("admission"):
+		return false
+	_press("buytab")
+	return _fund(studio.rows[0].cash) and _press("row0")
+
+
+func _finish_job() -> bool:
+	if studio.live.job.is_empty():
+		failures.append("Order did not start its research job")
+		return false
+	studio._process(float(studio.live.job.ends) - float(studio.live.time))
+	return true
