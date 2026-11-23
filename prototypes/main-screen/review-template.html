@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 模型公司｜主画面评审</title>
+<style>
+:root{color-scheme:dark;--bg:#0e141c;--panel:#151e29;--line:#2b3545;--text:#e9eef6;--muted:#a5b3c5;--accent:#a9f2d8}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:18px clamp(12px,3vw,37px) 35px}h1,h2,p{margin:0}h1{font-size:clamp(22px,3.5vw,31px);letter-spacing:-.035em}h2{font-size:18px}p{max-width:74ch}.muted{color:var(--muted)}.title p{margin:5px 0 17px}.tabs,.controls{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.tabs{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:13px}.controls{margin:8px 0 12px}.controls .divider{height:25px;width:1px;background:var(--line);margin:0 4px}
+button{border:1px solid var(--line);border-radius:4px;padding:6px 9px;color:var(--text);background:var(--panel);font:inherit;cursor:pointer}
+button:hover{border-color:var(--muted)}button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#203034}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+figure{margin:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}figure img{display:block;width:100%;aspect-ratio:8/5;object-fit:contain;background:var(--bg)}figcaption{padding:8px 10px;color:var(--muted)}.notes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 17px}.notes section{background:var(--panel);padding:9px 11px;border-top:1px solid var(--line)}.notes section p{margin-top:4px}.notes h3{margin:0;font-size:14px;color:var(--accent)}.thumbnails{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0 12px}.thumbnails button{padding:3px;text-align:left}.thumbnails img{display:block;width:100%;aspect-ratio:2.55;object-fit:cover;border-radius:2px}.thumbnail-label{padding:2px 3px;display:block}.thumbnails small{font-size:11px;color:var(--muted);display:block}.compare{padding:9px 0;border-top:1px solid var(--line)}.compare img{width:100%;display:block}.compare a{color:var(--accent)}summary{cursor:pointer;font-weight:650}.foot{margin-top:11px;font-size:12px;color:var(--muted)}
+.image-scroll{overflow:auto}figure img{height:auto}.image-scroll.original img{width:1280px;max-width:none}figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px}figcaption button{flex:none}
+@media(max-width:560px){.notes{grid-template-columns:1fr}.controls .divider{display:none}.thumbnails small{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <header class="title">
+    <h1>AI 模型公司｜主画面评审</h1>
+    <p class="muted">选择方向、代际或反馈重播。三套共用同一份数值栏和结算样本。</p>
+  </header>
+  <nav id="directions" class="tabs" aria-label="主画面方向"></nav>
+  <h2 id="direction-title"></h2>
+  <div id="controls" class="controls" aria-label="代际与反馈"></div>
+  <figure>
+    <div id="image-scroll" class="image-scroll"><img id="preview" alt="" width="1280" height="800"></div>
+    <figcaption><span id="caption" aria-live="polite"></span><button id="zoom" type="button" aria-pressed="false">原尺寸查看</button></figcaption>
+  </figure>
+  <div class="notes">
+    <section><h3>日常投入</h3><p id="daily"></p></section>
+    <section><h3>模型进化</h3><p id="evolve"></p></section>
+  </div>
+  <h2>同一方向的三个阶段</h2>
+  <div id="thumbnails" class="thumbnails"></div>
+  <details class="compare">
+    <summary>展开九幅构图对照</summary>
+    <p class="muted">从上到下 A 机柜长城、B 递归星图、C 董事会公报。从左到右 ECHO、HYDRA、ALEPH。</p>
+    <a href="comparison.png" target="_blank" rel="noreferrer"><img src="comparison.png" alt="三套方向在三个代际的 Godot 构图对照" loading="lazy"></a>
+  </details>
+  <p class="foot">画面由 Godot 直接绘制。重播压缩了等待时间，灯点、座位、轨道和表单以聚合方式体现规模。准确金额以数值栏为准，Godot 原型内可悬停查看完整值。</p>
+</main>
+<script>
+const forms = [
+  {id:"facility",name:"A · 机柜长城",stage:["暖光小机房","多段机柜和第二条代理产线","行星背景下的轨道机房"],
+    daily:"扩容点亮新机柜和电路，候补有余量时转成付费。派生让第二条线路开始输送，研究完成时光从母机向机房扩散，锁定算力退回空闲。",
+    evolve:"镜头从单机房拉到成片机柜，再到轨道设施。ALEPH 上线时中心孔腔点亮，主束贯穿整座设施。"},
+  {id:"network",name:"B · 递归星图",stage:["人类接入一颗核心","A1 分出 A2 层","人类入口接上五层代理轨道"],
+    daily:"扩容增加可用节点与带宽回路，获客令候补节点等待接线，派生成功才点亮下一层。研究完成时核心发出三层脉冲。",
+    evolve:"ECHO 只有单个中心，HYDRA 解锁可见的第二代分叉。ALEPH 发布时核心合并成轨道结构，A5 实际付费后最外轨才开始跑动。"},
+  {id:"dispatch",name:"C · 董事会公报",stage:["人类签署第一批接入单","派生席位开始批量签署","终端发文，人类退到台阶下"],
+    daily:"候补是一叠空白表单，接入后盖章。派生让授权单从一层席位流入另一层，研究完成时红章落下备案。",
+    evolve:"发布时像翻过一份公报，改变的是谁能坐到桌边、谁负责签字。到 ALEPH，发令者占据整个画幅，人类缩成一条受服务记录。"}
+];
+const stages = ["ECHO","HYDRA","ALEPH"];
+const motions = [{id:"expand",label:"ECHO 扩容"},{id:"growth",label:"HYDRA 派生"},{id:"research",label:"HYDRA 研究"},{id:"publish",label:"ALEPH 发布"}];
+const $ = id => document.getElementById(id);
+let form = 0, stage = 0, motion = "";
+$("zoom").onclick = () => {
+  const original = $("image-scroll").classList.toggle("original");
+  $("zoom").setAttribute("aria-pressed", String(original));
+  $("zoom").textContent = original ? "适应侧栏" : "原尺寸查看";
+};
+const button = (caption, action, active) => {
+  const result = document.createElement("button");
+  result.type = "button";
+  result.textContent = caption;
+  result.setAttribute("aria-pressed", String(active));
+  result.onclick = action;
+  return result;
+};
+function selectStage(index) {
+  stage = index;
+  motion = "";
+  render();
+}
+function render() {
+  const choice = forms[form];
+  $("direction-title").textContent = choice.name;
+  $("daily").textContent = choice.daily;
+  $("evolve").textContent = choice.evolve;
+  $("directions").replaceChildren(...forms.map((item,index) =>
+    button(item.name, () => { form = index; render(); }, form === index)));
+  const divider = document.createElement("span");
+  divider.className = "divider";
+  $("controls").replaceChildren(
+    ...stages.map((name,index) => button(name, () => selectStage(index), stage === index && !motion)),
+    divider,
+    ...motions.map(item => button(item.label, () => { motion = motion === item.id ? "" : item.id; render(); }, motion === item.id))
+  );
+  const clip = motions.find(item => item.id === motion);
+  const preview = $("preview");
+  preview.src = choice.id + "-" + (clip ? clip.id + ".webp" : stages[stage] + ".png");
+  preview.alt = choice.name + " · " + (clip ? clip.label : stages[stage]);
+  $("caption").textContent = clip ? clip.label + " · 循环重播，再点一次回到阶段图。"
+    : stages[stage] + " · " + choice.stage[stage];
+  $("thumbnails").replaceChildren(...stages.map((name,index) => {
+    const item = button("", () => selectStage(index), index === stage && !motion);
+    const image = document.createElement("img");
+    image.src = choice.id + "-" + name + ".png";
+    image.alt = "";
+    image.loading = "lazy";
+    image.style.objectPosition = "50% 48%";
+    const caption = document.createElement("span");
+    caption.className = "thumbnail-label";
+    caption.textContent = name;
+    const detail = document.createElement("small");
+    detail.textContent = choice.stage[index];
+    caption.append(detail);
+    item.replaceChildren(image, caption);
+    return item;
+  }));
+}
+render();
+</script>
+</body>
+</html>
