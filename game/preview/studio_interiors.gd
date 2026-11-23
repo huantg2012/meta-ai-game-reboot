@@ -148,7 +148,20 @@ static func _rack(p,x:int,y:int,w:int,h:int,t:float,active:bool=true) -> void:
 	p.rect(x+w-4,y+h-2,3,3,INK)
 
 
-static func _lab(p,x:int,y:int,t:float,running:bool) -> void:
+static func _contacts(p,x:int,y:int,count:int,dx:int,dy:int,view:Dictionary) -> void:
+	# Physical latches on the shared bus. Reserve at least one violet latch for a genuinely running job.
+	var capacity:=maxf(1,float(view.get("capacity",1)))
+	var lock:=float(view.get("locked",0))
+	var locked:=clampi(roundi(count*lock/capacity),1 if lock>0 else 0,count)
+	var service:=clampi(roundi(count*float(view.get("used",0))/capacity),0,count-locked)
+	for i in count:
+		var color:=VIOLET if i<locked else (MINT if i<locked+service else SLATE)
+		p.rect(x+i*dx,y+i*dy,3,2,color)
+		if i<locked: p.rect(x+i*dx-1,y+i*dy-1,1,3,PLUM)
+
+
+static func _lab(p,x:int,y:int,t:float,view:Dictionary) -> void:
+	var running:bool=view.get("running",false)
 	_case(p,x,y,19,3,4,PLUM,VIOLET,INK)
 	p.rect(x+1,y+3,2,8,SLATE)
 	p.rect(x+16,y+3,2,8,SLATE)
@@ -160,10 +173,16 @@ static func _lab(p,x:int,y:int,t:float,running:bool) -> void:
 	p.rect(x+8,y-11,5,2,VIOLET)
 	p.rect(x+11,y-9,2,2,INK)
 	if running:
-		p.rect(x+8,y-5,6,4,PLUM)
-		p.rect(x+9,y-5,3,1,LIT if int(t*3)%2==0 else VIOLET)
+		_face(p,[x+9,y-9,x+13,y-9,x+17,y-1,x+5,y-1],Color("#b59ac560"))
+		_case(p,x+6,y-7,9,6,3,PLUM,VIOLET,DEEP)
+		p.rect(x+8,y-6,4,2,LIT if int(t*3)%2==0 else VIOLET)
+		p.rect(x+3,y-3,3,2,VIOLET)
+		p.rect(x+15,y-3,3,2,VIOLET)
 	else:
 		p.rect(x+9,y-2,5,1,VIOLET)
+	if _completed_research(view)>0:
+		p.rect(x+6,y+4,7,4,PAPER)
+		p.rect(x+8,y+5,4,1,VIOLET)
 
 
 static func _receipt(p,x:int,y:int,t:float,scale:int=1) -> void:
@@ -346,6 +365,7 @@ static func _echo(p, view:Dictionary, t:float, pulse:float) -> void:
 	_shadow(p,261,125,71,14)
 	var built := int(view.get("racks",0))
 	_rack(p,272,73,25,49,t,true)
+	_contacts(p,289,78,8,0,5,view)
 	if built>0:
 		_rack(p,305,78,23,47,t+.6,true)
 		if built>1:
@@ -425,7 +445,7 @@ static func _echo(p, view:Dictionary, t:float, pulse:float) -> void:
 	p.rect(207,121,17,3,INK)
 	_receipt(p,211,123,t,1)
 	p.rect(211,145,7,3,WOOD)
-	_lab(p,239,131,t,bool(view.get("running",false)))
+	_lab(p,239,131,t,view)
 	var waiting := int(view.get("pending",0))
 	if waiting>0:
 		for i in mini(4,ceili(float(waiting)/10)):
@@ -460,42 +480,6 @@ static func _echo(p, view:Dictionary, t:float, pulse:float) -> void:
 		p.line(304,76,329,76,glow,2)
 
 
-static func _tenement(p,x:int,y:int,w:int,h:int,rows:int,cols:int,tone:Color,t:float) -> void:
-	_case(p,x,y,w,h,9,tone,tone.lightened(.22),tone.darkened(.27))
-	p.rect(x-2,y-1,w+4,3,INK)
-	p.rect(x,y+2,w,1,STONE)
-	var floor_h := (h-6)/rows
-	var gap := w/cols
-	for row in rows:
-		var yy:=y+6+row*floor_h
-		p.rect(x,yy+floor_h-4,w,2,tone.darkened(.25))
-		for col in cols:
-			var xx:=x+col*gap+3
-			_window(p,xx,yy,maxi(3,gap-6),maxi(4,floor_h-9),posmod(row+col*3+x,5)<3)
-			if gap>=18 and (row+col)%3==0:
-				p.rect(xx+1,yy+floor_h-12,4,3,INK)
-				p.rect(xx+2,yy+floor_h-14,2,3,INK)
-	if w>=32:
-		p.rect(x+w-4,y+5,2,h-4,tone.darkened(.45))
-		p.rect(x+w-4,y+13,3,1,STONE)
-		p.rect(x+3,y-8,8,7,tone.darkened(.30))
-		p.rect(x+2,y-9,10,2,INK)
-		if int(t)%5 == 0:
-			p.rect(x+6,y-12,3,1,FOG)
-
-
-static func _street(p) -> void:
-	p.rect(0,177,400,53,BLUE)
-	_face(p,[0,188,400,171,400,187,0,203],FOG)
-	p.line(0,203,399,187,INK,2)
-	p.line(0,204,399,188,STONE)
-	for i in 9:
-		var x := i*53-5
-		p.line(x,218-i*2,x+12,217-i*2,GREY)
-	for i in 11:
-		p.rect(i*39%400,223-(i*13)%22,6,1,SLATE)
-
-
 static func _ticker(p,x:int,y:int,w:int,t:float,revenue:float) -> void:
 	_case(p,x,y,w,9,4,RUST,STONE,INK)
 	p.rect(x+2,y+2,w-4,4,INK)
@@ -515,251 +499,619 @@ static func _ledger(p,x:int,y:int,cash:float) -> void:
 		p.rect(x+3+(i%2)*5,y+7-(i/2)*2,4,1,GOLD)
 
 
+static func _bought(view: Dictionary, key: String) -> bool:
+	for row in view.get("purchases",[]):
+		if str(row.id).ends_with("/"+key): return row.count>0
+	return false
+
+
+static func _completed_research(view:Dictionary) -> int:
+	var count:=0
+	for row in view.get("research",[]):
+		if row.learned: count+=1
+	return count
+
+
+static func _tube(p, points:Array, width:int, color:Color) -> void:
+	for i in range(0,points.size()-2,2):
+		p.line(points[i],points[i+1],points[i+2],points[i+3],INK,width+2)
+	for i in range(0,points.size()-2,2):
+		p.line(points[i],points[i+1],points[i+2],points[i+3],color,width)
+		p.line(points[i],points[i+1]-1,points[i+2],points[i+3]-1,color.lightened(.3))
+
+
+static func _wheel(p,x:int,y:int,r:int,strut:Color) -> void:
+	p.dot(x,y,r,INK)
+	p.dot(x,y,r-2,SLATE)
+	p.dot(x,y,maxi(2,r-4),DEEP)
+	p.line(x-r+2,y,x+r-2,y,strut)
+	p.line(x,y-r+2,x,y+r-2,strut)
+	p.dot(x,y,maxi(1,r/4),STONE)
+
+
+static func _platform(p,x:int,y:int,w:int,d:int,thick:int,top:Color,side:Color) -> void:
+	_case(p,x,y,w,thick,d,side,top,side.darkened(.25))
+	p.rect(x,y,w,2,top.lightened(.18))
+	p.rect(x,y+thick-2,w,2,INK)
+
+
+static func _queue(p,x:int,y:int,view:Dictionary,small:bool=false) -> void:
+	# A physical rope and the amber waiting lane survive when the queue empties.
+	p.rect(x-8,y+1,28,2,WOOD)
+	p.rect(x-7,y-6,2,8,GREY)
+	p.rect(x+18,y-6,2,8,GREY)
+	p.line(x-6,y-4,x+6,y-2,BRICK)
+	p.line(x+6,y-2,x+18,y-4,BRICK)
+	if int(view.get("pending",0))>0:
+		var n:=clampi(ceili(log(1.0+float(view.pending))),1,5)
+		for i in n:
+			if small: _tiny_person(p,x+i*4,y+3-i%2,i)
+			else: _person(p,x+i*6,y+4-i%2,[PLUM,WOOD,TEAL][i%3],0,0)
+
+
+static func _paid(p,x:int,y:int,n:int,gap:int,view:Dictionary,t:float,small:bool=false,active_count:int=-1) -> void:
+	var active:=_paid_groups(view,n) if active_count<0 else active_count
+	for i in n:
+		var xx:=x+i*gap
+		var yy:=y+((i%2)*2)
+		if i<active:
+			if small: _tiny_person(p,xx,yy,i)
+			else: _person(p,xx,yy,[BRICK,PLUM,TEAL,BLUE][i%4],1,t,true)
+		if small:
+			p.rect(xx+2,yy-4,2,1,MINT if i<active else SLATE)
+		elif i>=active:
+			p.rect(xx-1,yy-4,5,2,WOOD)
+
+
+static func _test_bench(p,x:int,y:int,era:int,view:Dictionary,t:float) -> void:
+	# Open bench at the dock: in succession a patch-cord tester, a paired light table, a load frame.
+	var running:bool=view.get("running",false)
+	var learned:bool=view.get("product_learned",false)
+	var lit:=VIOLET if running else PLUM
+	_platform(p,x-16,y+3,36,7,6,STONE,WOOD)
+	p.rect(x-14,y+9,3,8,INK)
+	p.rect(x+15,y+9,3,7,INK)
+	p.rect(x-11,y+2,24,2,PLUM)
+	# One workshop has exactly one socket for a test piece. Its side lamp and hooked cable
+	# move together as the experiment engages; finished proofs stay in the delivery rack.
+	p.rect(x-16,y-27,3,30,DEEP)
+	p.line(x-14,y-27,x-4,y-31,SLATE,2)
+	_face(p,[x-8,y-29,x-3,y-32,x+1,y-31,x+4,y-27,x-5,y-26],PLUM)
+	p.rect(x-5,y-27,8,2,VIOLET if running else GREY)
+	if running:
+		_face(p,[x-4,y-25,x+3,y-25,x+13,y,x-10,y],Color("#af8cc84b"))
+		p.rect(x-15,y-20,2,12,VIOLET)
+		p.rect(x-15,y-17+int(t*4)%4,2,3,PAPER)
+	else:
+		p.line(x-15,y-16,x-21,y-12,SLATE,2)
+		p.line(x-21,y-12,x-20,y-5,SLATE,2)
+		p.rect(x-22,y-6,5,3,PLUM)
+	match era:
+		1:
+			_case(p,x-9,y-15,18,15,4,PLUM,VIOLET,DEEP)
+			for i in 3:
+				p.rect(x-6+i*5,y-12,3,3,lit)
+				p.rect(x-6+i*5,y-5,3,3,SLATE)
+			if running:
+				_tube(p,[x-5,y-11,x-11,y-7,x-7,y-2,x+5,y-4],2,VIOLET)
+				p.rect(x-9,y-22,13,6,INK)
+				var ping:=int(t*5)%8
+				p.line(x-8,y-19,x-5+ping/2,y-21,VIOLET)
+				p.line(x-5+ping/2,y-21,x+2,y-18,VIOLET)
+			elif learned:
+				p.rect(x-5,y-11,12,2,VIOLET)
+		2:
+			_face(p,[x-13,y+1,x-7,y-13,x+13,y-13,x+8,y+1],DEEP)
+			_face(p,[x-11,y-1,x-6,y-11,x+11,y-11,x+7,y-1],VIOLET if running else GREY)
+			p.rect(x-7,y-8,5,4,PLUM)
+			for i in 3: p.rect(x+1,y-9+i*2,5-i,1,PLUM)
+			p.rect(x+11,y-23,2,21,INK)
+			p.line(x-1,y-22,x+13,y-23,PLUM,3)
+			if running: p.rect(x-6+int(t*5)%13,y-10,2,9,PAPER)
+		3:
+			p.rect(x-11,y-24,3,25,DEEP)
+			p.rect(x+10,y-24,3,25,DEEP)
+			p.rect(x-13,y-26,28,4,VIOLET)
+			var descend:=4+int((sin(t*2.5)+1)*3) if running else 2
+			p.rect(x-1,y-23,3,descend,SLATE)
+			p.rect(x-4,y-23+descend,9,3,VIOLET)
+			if running:
+				_face(p,[x-6,y-3,x-6,y-8,x-3,y-8,x-3,y-11,x+1,y-11,x+1,y-6,x+5,y-6,x+5,y-2],VIOLET)
+			p.rect(x-5,y-3,12,4,GREY)
+	if running: p.rect(x+10,y+5,5,2,VIOLET if int(t*4)%3 else LIT)
+	if learned: p.rect(x-14,y+5,5,2,VIOLET)
+	var complete:=_completed_research(view)
+	if complete>0:
+		for i in mini(4,complete):
+			var sx:=x+17+i*2
+			p.rect(sx,y-7-i,4,8+i,PAPER)
+			p.rect(sx+1,y-5-i,2,2,VIOLET)
+		p.rect(x+15,y+1,14,2,GOLD)
+
+
+static func _envelope(p,x:int,y:int,size:int=1) -> void:
+	p.rect(x,y,8*size,5*size,WOOD)
+	p.rect(x,y,8*size,4*size,PAPER)
+	p.line(x,y,x+4*size,y+3*size,BRICK)
+	p.line(x+4*size,y+3*size,x+7*size,y,BRICK)
+
+
+static func _relay_swallow(p,t:float,learned:bool) -> void:
+	# A folded-brass courier with a carrier cylinder for a chest, feathers and a toothed beak.
+	# Its perch and landing gear carry its weight into the mail-truck chassis.
+	_shadow(p,99,132,93,16)
+	_case(p,128,123,44,10,9,WOOD,STONE,RUST)
+	_tube(p,[141,121,136,115,143,106],3,SLATE)
+	_tube(p,[156,122,160,117,157,106],3,SLATE)
+	_face(p,[133,90,114,72,96,63,77,38,80,63,92,78,119,96],INK)
+	_face(p,[131,88,116,73,99,65,80,43,85,62,101,77,120,90],WOOD)
+	_face(p,[133,87,117,68,99,57,87,38,92,62,107,76],GOLD)
+	_face(p,[137,88,113,59,110,44,98,28,102,53,112,70],STONE)
+	_face(p,[128,81,128,52,119,31,117,12,111,27,117,56],INK)
+	_face(p,[125,75,125,52,118,32,118,20,114,29,119,55],PAPER)
+	_face(p,[138,86,141,52,134,29,137,17,128,29,127,53],GOLD)
+	# Forked tail under the articulated wing and neck.
+	_face(p,[116,85,98,89,71,84,88,96,67,102,107,102,129,94],DEEP)
+	_face(p,[113,89,91,94,79,89,91,96,77,100,104,97],BRICK)
+	_face(p,[108,83,121,74,153,70,167,75,164,95,150,108,127,105,114,97],INK)
+	_face(p,[111,84,125,77,154,74,161,77,155,96,145,102,129,101,117,94],WOOD)
+	_face(p,[114,83,127,77,151,75,155,79,141,84,123,89],GOLD)
+	_face(p,[126,91,138,85,151,84,145,96,135,100],BRICK)
+	for feather in 4:
+		p.line(119+feather*4,89+feather%2,131+feather*3,83,GOLD)
+	p.dot(144,96,5,DEEP)
+	p.dot(144,96,3,STONE)
+	p.rect(142,96,4,1,WOOD)
+	_face(p,[151,75,164,60,169,49,187,46,200,53,204,65,195,76,176,79,163,90,153,88],INK)
+	_face(p,[154,77,167,62,171,52,185,49,197,54,200,65,191,73,175,75,162,85],GOLD)
+	_face(p,[166,70,171,58,179,52,190,51,194,55,182,56,176,64],LIT)
+	_face(p,[168,74,180,69,197,67,191,73,176,75,164,84],WOOD)
+	_face(p,[198,56,222,61,202,65],INK)
+	_face(p,[198,56,216,61,201,62],STONE)
+	p.dot(188,60,5,INK)
+	p.dot(188,60,3,MINT)
+	p.rect(188,59,2,2,INK)
+	p.rect(186,58,1,1,PAPER)
+	_envelope(p,203,65)
+	if learned:
+		for i in 3: _envelope(p,131+i*9,108-i%2)
+	else: _envelope(p,140,108)
+	var slide:=int(t*14)%48
+	_envelope(p,65+slide,128)
+
+
 static func _hermes(p,view:Dictionary,t:float,pulse:float) -> void:
 	_sky(p,1,t)
-	_street(p)
-	_tenement(p,-9,104,39,86,3,3,SLATE,t)
-	_tenement(p,291,106,54,71,3,4,SLATE,t)
-	_tenement(p,349,91,43,86,4,3,BLUE,t)
-	# A single cross-section: old room, messenger exchange and annex share the same stair.
-	_case(p,51,49,223,136,22,Color("#a67660"),STONE,WOOD)
-	p.rect(48,49,229,5,INK)
-	p.rect(50,54,224,2,PAPER)
-	_brickwork(p,55,60,215,114,RUST)
-	for r in 3:
-		var yy:=65+r*34
-		p.rect(53,yy+24,219,4,WOOD)
-		p.rect(53,yy+24,219,1,STONE)
-		for c in 2:
-			_window(p,64+c*20,yy,13,19,(r+c)%3!=0)
-		_window(p,249,yy,15,19,r!=0)
-	for col in 4:
-		var xx := 111+col*33
-		_window(p,xx,65,24,19,true)
-		_window(p,xx,99,24,19,true)
-		_window(p,xx,133,24,19,col!=3)
-	# Sunlit stone lintels, rainwater standpipe and a fire stair give this brick wall real depth.
-	p.rect(54,61,3,116,STONE)
-	p.rect(266,60,2,105,BLUE)
-	for i in 8:
-		p.rect(265,68+i*12,4,2,INK)
-	for floor_index in 2:
-		var sy:=92+floor_index*34
-		p.line(225,sy+27,243,sy+8,INK,2)
-		p.line(225,sy+21,242,sy+3,BLUE)
-		for rung in 5:
-			p.rect(225+rung*4,sy+25-rung*4,6,1,STONE)
-		p.rect(240,sy+6,13,2,INK)
-		p.rect(251,sy,1,6,INK)
-	p.rect(66,164,41,19,INK)
-	p.rect(68,166,15,15,BLUE)
-	p.rect(85,166,19,15,WOOD)
-	p.rect(87,168,15,8,GOLD)
-	_face(p,[61,158,104,158,111,163,65,163],STONE)
+	# The station is a working train, open to the air. A low viaduct and rail horizon set the scale.
+	for i in 13:
+		var x:=i*34-10
+		p.rect(x,90+i%3,6,29,SLATE)
+	p.rect(0,87,400,4,FOG)
+	p.rect(0,91,400,2,BLUE)
+	# The adjacent tracks still have overhead masts and a bank of signal levers.
+	for mast in [17,341]:
+		p.rect(mast,34,3,91,BLUE)
+		p.line(mast-10,49,mast+21,48,BLUE,2)
+		p.line(mast+1,60,mast+15,49,SLATE)
+	p.line(18,36,80,43,BLUE)
+	p.line(80,43,149,39,BLUE)
+	p.line(228,39,280,44,BLUE)
+	p.line(280,44,341,37,BLUE)
+	p.rect(0,128,400,102,Color("#81867c"))
+	_face(p,[0,187,400,152,400,181,0,218],STONE)
+	_face(p,[0,213,400,180,400,186,0,219],WOOD)
+	for i in 16:
+		var xx:=i*30-20
+		p.line(xx,216-i*2,xx+8,223-i*2,WOOD,3)
+	p.line(0,217,400,183,INK,2)
+	p.line(0,225,400,192,SLATE,2)
+	# Three wheels, brake rods and the long switchboard chassis, without a roof or side wall.
+	for x in [87,155,228,285]:
+		_wheel(p,x,155,8,STONE)
+	p.line(84,159,284,159,BLUE,2)
+	_platform(p,61,140,244,18,11,WOOD,DEEP)
+	p.rect(71,142,225,2,BRICK)
+	for i in 11: p.rect(75+i*20,146,2,2,STONE)
+	# Painted copper pneumatic pipes visibly join the model perch, compute bay and street service.
+	_tube(p,[82,137,80,125,104,125,111,117,130,117],4,GOLD)
+	_tube(p,[161,125,184,125,191,131,240,131,249,116,270,116],5,WOOD)
+	_relay_swallow(p,t,bool(view.get("product_learned",false)))
+	# A toothed roller pays paper off the press to the street till one packet at a time.
+	_wheel(p,223,117,7,GOLD)
+	_face(p,[220,120,227,121,231,137,224,138],PAPER)
+	_face(p,[224,138,231,137,218,156,212,156],GOLD)
+	p.rect(221,126+int(t*3)%6,4,1,WOOD)
+	# The three visible sockets on the wheeled cooling bank remain visible before expansion.
+	_case(p,249,76,36,38,6,DEEP,FOG,BLUE)
+	p.rect(251,78,32,33,SLATE)
+	p.dot(266,93,13,INK)
+	p.dot(266,93,11,TEAL)
+	for blade in 4:
+		var a:=t*1.8+blade*PI/2
+		p.line(266+cos(a)*3,93+sin(a)*3,266+cos(a+.35)*9,93+sin(a+.35)*9,DEEP,4)
+	p.dot(266,93,3,STONE)
+	for foot in [251,279]: p.rect(foot,115,3,14,DEEP)
+	_tube(p,[250,85,237,85,232,90,227,90],3,TEAL)
+	_platform(p,256,127,73,10,4,GREY,BLUE)
+	var racks:=mini(4,1+int(view.get("racks",0)))
 	for i in 4:
-		_face(p,[63+i*10,158,68+i*10,158,72+i*10,163,67+i*10,163],TEAL)
-	p.rect(63,163,48,2,INK)
-	# A winged, brass pneumatic receiver crowns the house. Its profile reads against clear sky.
-	_case(p,131,42,72,8,7,WOOD,STONE,RUST)
-	_face(p,[153,40,137,36,125,21,139,26,153,29,165,38],RUST)
-	_face(p,[155,38,142,32,129,23,140,25,156,29,166,35],GOLD)
-	_face(p,[179,36,189,24,211,10,204,27,196,35,184,41],RUST)
-	_face(p,[176,34,187,24,209,11,199,26,189,32,180,38],GOLD)
-	p.line(189,29,200,20,LIT)
-	p.line(145,29,153,32,LIT)
-	p.rect(159,25,24,16,INK)
-	p.rect(162,26,18,12,WOOD)
-	p.rect(165,27,13,7,GOLD)
-	p.rect(162,38,21,3,STONE)
-	# Messages physically travel on the front of the switchboard.
-	p.rect(101,69,4,84,INK)
-	p.rect(103,68,36,2,INK)
-	p.rect(103,149,62,2,INK)
-	p.rect(103,70,1,78,STONE)
-	var yy:=70+int(t*13)%79
-	p.rect(99,yy,8,4,PAPER)
-	p.rect(100,yy+4,6,1,WOOD)
-	p.rect(137,66,6,5,TEAL)
-	if int(t*2)%5<2:
-		p.rect(139,67,3,2,MINT)
-	# Rooftop plant and little switches grow when capacity is bought.
-	var racks:=int(view.get("racks",0))
-	for i in mini(4,1+racks):
-		_rack(p,231-i*14,40,11,11,t+i)
-	# Progress stays at this glass room while subscribers downstairs keep using the exchange.
-	p.rect(174,100,29,18,INK)
-	p.rect(177,102,22,13,PLUM)
-	p.rect(180,104,2,9,VIOLET)
-	p.rect(182,105,10,2,VIOLET)
-	p.rect(189,107,2,3,VIOLET)
-	if view.get("running",false):
-		p.rect(185,110,7,3,VIOLET if int(t*3)%3 else LIT)
-	_ticker(p,134,165,47,t,float(view.get("revenue",0)))
-	_receipt(p,172,169,t)
-	_ledger(p,190,170,float(view.get("cash",0)))
-	for i in _paid_groups(view,6):
-		_tiny_person(p,89+i*17,192-i%2,i)
-	if int(view.get("pending",0))>0:
-		for i in 3: _tiny_person(p,212+i*5,191,i)
-	# Streetlamp and slumped telephone wire frame the elevation.
-	p.rect(33,99,3,96,INK)
-	p.rect(25,99,20,3,INK)
-	p.rect(26,102,6,3,GOLD)
-	p.line(35,102,64,110,INK)
-	p.line(64,110,99,103,INK)
-	if pulse>.1 and view.get("pulse_kind","")=="research":
-		p.rect(177,100,23,1,Color(VIOLET,pulse))
+		var xx:=257+i*17
+		if i<racks:
+			_rack(p,xx,94+i%2*4,14,31-i%2*4,t+i)
+			p.dot(xx+7,98+i%2*4,4,DEEP)
+			p.line(xx+5,98+i%2*4,xx+9,98+i%2*4,MINT)
+		else:
+			p.rect(xx,126,14,1,TEAL)
+			p.rect(xx,123,2,4,TEAL)
+	_contacts(p,258,127,8,8,0,view)
+	# Brass headset stands and disused lines stay attached during an egg-policy strike.
+	_platform(p,47,166,100,8,6,STONE,WOOD)
+	var out:=int(view.get("policy",{}).get("out",0))
+	var seats:=float(view.get("humans",0))+out
+	# These five exchange counters sample the neighbourhood served by the train, not the entire market.
+	var local_reach:=maxf(1,float(view.get("model",{}).get("human_limit",1)) / 8.0)
+	var local_seats:=ceili(5*sqrt(clampf(seats/local_reach,0,1)))
+	var held:=ceili(local_seats*out/seats) if seats>0 else 0
+	var users:=local_seats-held
+	for i in 5:
+		var hx:=50+i*19
+		p.rect(hx+4,143,4,17,BLUE)
+		p.rect(hx,142,9,3,INK)
+		p.rect(hx,144,3,3,TEAL if i<users else SLATE)
+		p.rect(hx+7,144,3,3,TEAL if i<users else SLATE)
+		p.rect(hx+4,154,4,2,MINT if i<users else BLUE)
+	_paid(p,53,173,5,19,view,t,false,users)
+	_queue(p,29,192,view)
+	if _bought(view,"egg"):
+		var active:bool=not view.get("policy",{}).is_empty()
+		p.rect(60,126,12,13,DEEP)
+		p.dot(66,130,4,STONE)
+		p.rect(62,134,9,2,BRICK if active else GOLD)
+		for i in held: p.rect(50+(users+i)*19,150,10,2,BRICK)
+	_ticker(p,202,159,32,t,float(view.get("revenue",0)))
+	_ledger(p,235,159,float(view.get("cash",0)))
+	_receipt(p,215,165,t)
+	_platform(p,306,171,70,12,6,GREY,BLUE)
+	_tube(p,[312,127,321,131,321,141,327,146],3,TEAL)
+	_person(p,365,172,PLUM,1,t)
+	_test_bench(p,336,155,1,view,t)
+	# Sealed mail trunks, folded map and the latching lip of the nearest platform.
+	_case(p,272,197,25,12,6,WOOD,STONE,RUST)
+	p.rect(278,196,2,13,DEEP)
+	p.rect(291,196,2,13,DEEP)
+	p.rect(281,201,6,3,PAPER)
+	_envelope(p,270,194)
+	p.line(0,211,123,201,STONE,2)
+	# Isolated signal gantry frames the open truck, not the model itself.
+	p.rect(362,65,3,65,DEEP)
+	p.rect(355,64,17,4,BLUE)
+	p.rect(359,68,5,4,GOLD)
+	p.line(362,66,390,70,INK)
+	p.line(390,70,400,68,INK)
+	if pulse>.12 and view.get("pulse_kind","")=="rack": p.rect(255,125,69,1,Color(MINT,pulse))
 
 
-static func _dome(p,x:int,y:int,rx:int,ry:int,wall:Color,lit:Color) -> void:
-	_face(p,[x-rx,y,x-rx+2,y-ry/3,x-rx/2,y-ry+3,x-3,y-ry,x+4,y-ry,x+rx/2,y-ry+3,x+rx-2,y-ry/3,x+rx,y],wall)
-	_face(p,[x-rx+4,y-2,x-rx+6,y-ry/3,x-rx/2,y-ry+5,x-4,y-ry+2,x+1,y-ry+2,x-rx/4,y-ry+6,x-rx/2,y-ry/3,x-rx/2,y-2],lit)
-	p.rect(x-rx-2,y,rx*2+4,3,INK)
-	p.rect(x-rx-1,y,rx*2+2,1,STONE)
+static func _iris(p,x:int,y:int,r:int,t:float) -> void:
+	p.dot(x,y,r+2,INK)
+	p.dot(x,y,r,WOOD)
+	p.dot(x-1,y-1,r-1,STONE)
+	p.dot(x,y,r-3,DEEP)
+	p.dot(x-1,y-1,r-5,TEAL)
+	var shift:=roundi(sin(t*.8+x)*r*.13)
+	p.dot(x+shift,y,maxi(2,r/3),INK)
+	p.rect(x-r/3,y-r/3,maxi(2,r/4),maxi(1,r/6),PAPER)
+	p.rect(x+r-4,y+3,3,1,GOLD)
 
 
-static func _eye(p,x:int,y:int,s:int,t:float) -> void:
-	_face(p,[x-s,y,x-s/2,y-s/2,x+s/2,y-s/2,x+s,y,x+s/2,y+s/2,x-s/2,y+s/2],INK)
-	_face(p,[x-s+2,y,x-s/2,y-s/2+2,x+s/2,y-s/2+2,x+s-2,y,x+s/2,y+s/2-2,x-s/2,y+s/2-2],PAPER)
-	var shift:=roundi(sin(t*.7+x*.02)*s*.23)
-	p.dot(x+shift,y,maxi(1,s/4),TEAL)
-	p.rect(x+shift-1,y-1,2,3,INK)
+static func _portrait_plate(p,x:int,y:int) -> void:
+	p.rect(x,y,17,14,WOOD)
+	p.rect(x+1,y+1,15,12,PAPER)
+	p.rect(x+3,y+3,10,8,SLATE)
+	p.dot(x+9,y+5,2,STONE)
+	_face(p,[x+3,y+10,x+7,y+6,x+10,y+9,x+13,y+7,x+13,y+11,x+3,y+11],TEAL)
+
+
+static func _three_eyes(p,view:Dictionary,t:float) -> void:
+	# Three different lenses share one focusing carriage. The tiny side lenses can aim independently.
+	_tube(p,[119,121,119,112,145,98],5,SLATE)
+	_tube(p,[176,122,184,113,173,99],6,BLUE)
+	for x in [118,185]: p.dot(x,116,4,GREY)
+	_face(p,[128,89,134,73,151,68,177,73,184,90,172,106,154,112,138,103],INK)
+	_face(p,[131,88,138,76,152,72,175,76,180,89,169,103,154,106,141,100],TEAL)
+	_face(p,[134,85,144,75,158,74,167,77,151,81,142,87],MINT)
+	_face(p,[151,102,167,94,179,86,176,97,161,106,151,108],BLUE)
+	_tube(p,[145,79,125,65,111,65,99,58],5,WOOD)
+	_tube(p,[169,76,178,59,196,50,207,49],5,WOOD)
+	for joint in [Vector2(123,65),Vector2(180,58),Vector2(198,50)]:
+		p.dot(joint.x,joint.y,5,INK)
+		p.dot(joint.x,joint.y,3,GOLD)
+	_iris(p,97,54,13,t+.5)
+	_iris(p,211,44,11,t+1)
+	_iris(p,155,77,22,t)
+	_face(p,[133,66,138,56,152,51,163,52,173,57,180,65,166,61,152,60,140,64],INK)
+	_face(p,[135,63,141,56,153,53,164,55,175,62,160,58,150,58,141,60],GOLD)
+	# Page-turning caliper, registration pin and the two pieces this job compares.
+	_tube(p,[154,104,158,113,150,120],3,WOOD)
+	p.line(149,119,145,124,INK,2)
+	p.line(151,120,151,126,INK,2)
+	_portrait_plate(p,110,112)
+	p.rect(168,112,20,13,STONE)
+	for i in 4: p.rect(170,114+i*2,14-i*2,1,WOOD)
+	if view.get("product_learned",false):
+		p.rect(153,117,12,7,PAPER)
+		p.rect(155,119,3,3,TEAL)
+		p.rect(160,119,4,1,WOOD)
+		p.rect(160,121,3,1,WOOD)
 
 
 static func _argus(p,view:Dictionary,t:float,pulse:float) -> void:
 	_sky(p,2,t)
-	_street(p)
-	for block in [[-9,107,41,74,3,4],[32,116,31,64,3,3],[251,85,49,89,4,4],[307,111,38,61,3,3],[348,96,43,73,3,4]]:
-		_tenement(p,block[0],block[1],block[2],block[3],block[4],block[5],SLATE,t)
-	# A civic library's three observatory lanterns share an old arcade.
-	_case(p,65,107,174,65,16,Color("#ad8e71"),STONE,WOOD)
-	_case(p,83,73,58,39,12,Color("#9d7965"),STONE,RUST)
-	_case(p,150,61,65,48,13,Color("#ba9676"),STONE,WOOD)
-	_dome(p,116,73,33,26,TEAL,FOG)
-	_dome(p,187,61,37,35,TEAL,FOG)
-	_dome(p,232,105,16,18,TEAL,FOG)
-	p.rect(185,19,2,8,INK)
-	p.rect(181,19,9,2,STONE)
-	_eye(p,106,66,10,t)
-	_eye(p,180,51,13,t+.9)
-	_eye(p,230,99,7,t+1.4)
-	# Long continuous archive stacks remain recognizable when the eyes refocus.
-	for i in 9:
-		var x:=72+i*18
-		_face(p,[x,141,x,126,x+3,120,x+10,120,x+14,126,x+14,141],INK)
-		p.rect(x+2,128,10,11,WOOD)
-		for j in 3:
-			p.rect(x+3+j*3,128+j%2,2,8,[PAPER,STONE,BRICK][(i+j)%3])
-		p.rect(x+1,140,13,3,STONE)
-		p.rect(x+1,147,4,20,WOOD)
-	p.rect(63,111,177,3,PAPER)
+	# Rotunda floor opens toward camera. Staggered semicircular benches disclose its section.
+	p.rect(0,101,400,129,Color("#829389"))
+	_face(p,[0,144,39,121,122,100,204,94,309,98,399,121,399,193,334,215,184,221,77,209,0,181],Color("#a6a08a"))
+	_face(p,[0,158,46,133,127,113,198,107,266,110,352,135,400,161,400,175,349,146,266,124,198,120,128,125,50,145,0,172],STONE)
+	_face(p,[0,173,50,145,128,125,198,120,266,124,349,146,400,175,400,180,348,150,265,128,199,124,128,129,52,149,0,177],WOOD)
+	for i in 16:
+		var xx:=i*26-12
+		p.line(xx,217-i%3*4,xx+8,211-i%3*4,GREY)
+	# Nearby streets stop at the curb. Tiny cyclists and an elevated tram supply the city-block measure.
+	p.line(0,111,111,88,BLUE,3)
+	p.line(0,107,111,84,STONE)
+	for i in 5: p.rect(9+i*19,106-i*4,2,6,SLATE)
+	_case(p,24,93,25,9,4,BRICK,STONE,WOOD)
+	for i in 4: p.rect(26+i*5,95,3,3,PAPER)
+	p.rect(34,87,5,2,BLUE)
+	# Archive shelving is open end-on. Light, dark and red spines make the workings visible from the street.
 	for i in 3:
-		_window(p,87+i*16,83,11,17,true)
-		_window(p,156+i*18,73,12,24,true)
-	# Loading apron with photo/caption matching and a research light table.
-	_case(p,154,150,42,16,6,RUST,STONE,WOOD)
-	p.rect(160,152,12,10,PAPER)
-	p.rect(162,154,8,5,SLATE)
-	p.rect(175,152,13,10,PAPER)
-	p.rect(177,155,8,1,WOOD)
-	p.rect(177,158,5,1,WOOD)
-	_lab(p,204,160,t,bool(view.get("running",false)))
-	for i in mini(5,2+int(view.get("racks",0))):
-		_rack(p,248+i*13,152,11,15,t+i)
-	_ticker(p,87,156,34,t,float(view.get("revenue",0)))
-	_ledger(p,126,156,float(view.get("cash",0)))
-	for i in _paid_groups(view,8): _tiny_person(p,67+i*21,178+(i%3),i)
-	if int(view.get("pending",0))>0:
-		for i in 4: _tiny_person(p,216+i*4,181,i)
-	# Wider foreground: multiple city blocks, a tram rail, wires and canopies.
-	p.line(0,219,399,193,DEEP,2)
-	p.line(0,223,399,197,STONE,1)
-	for pole in [32,290]:
-		p.rect(pole,145,2,56,DEEP)
-		p.rect(pole-5,145,12,2,DEEP)
-	p.line(0,151,80,155,DEEP)
-	p.line(80,155,180,147,DEEP)
-	p.line(180,147,290,145,DEEP)
-	if pulse>.15 and view.get("pulse_kind","")=="market":
-		p.line(64,174,120,174,Color(GOLD,pulse),2)
+		var xx:=13+i*15
+		_case(p,xx,101+i*2,13,29,5,WOOD,STONE,RUST)
+		p.rect(xx+1,103+i*2,11,24,INK)
+		for row in 2:
+			for book in 4:
+				var h:=5+(row+i+book*2)%3
+				p.rect(xx+2+book*2,112+i*2+row*11-h,2,h,[STONE,SLATE,BRICK,FOG][(row+book+i)%4])
+			p.rect(xx,112+i*2+row*11,13,2,WOOD)
+	# The model's working surface is an enormous open book. Both page blocks have a thickness and a single spine.
+	_face(p,[43,136,63,103,93,94,121,94,152,103,177,93,203,86,253,86,247,125,215,137,171,148,150,156,112,145,64,150],INK)
+	_face(p,[46,135,66,104,96,96,121,97,152,106,176,96,204,89,249,89,243,124,213,135,169,147,150,152,113,142,62,147],WOOD)
+	_face(p,[49,132,68,104,95,98,119,99,148,107,148,145,111,136,66,142],STONE)
+	_face(p,[152,107,178,98,204,91,247,91,239,121,211,133,174,141,152,148],PAPER)
+	_face(p,[50,132,68,104,95,98,116,99,97,101,78,107,61,128],PAPER)
+	p.line(148,109,149,145,WOOD,2)
+	for ruled in 4:
+		p.line(66+ruled,130-ruled*3,93+ruled,125-ruled*3,GREY)
+		p.line(192,121+ruled*3,224-ruled,109+ruled*3,GREY)
+	for j in 3:
+		p.line(65,142+j,110,138+j,Color("#d0b48c"))
+		p.line(171,144+j,212,135+j,Color("#c39d72"))
+	# A registration beam lands on the image during lookup; the second one stays online after research.
+	var beam:=Color("#edd49a66")
+	_face(p,[94,63,100,64,125,115,113,124],beam)
+	if view.get("product_learned",false):
+		_face(p,[207,51,214,53,184,123,174,123],beam)
+	_three_eyes(p,view,t)
+	# Racks are detachable dark slide carriers with mint indexing heads. Empty slots show their brass runners.
+	_case(p,264,78,45,20,6,BLUE,FOG,DEEP)
+	p.rect(267,80,39,15,INK)
+	for tray in 5:
+		var xx:=269+tray*7
+		p.rect(xx,84,6,10,STONE)
+		p.rect(xx+2,82-tray%2,3,2+tray%2,GOLD if tray==2 else TEAL)
+		p.rect(xx+1,87,4,1,WOOD)
+	p.rect(265,98,3,30,BLUE)
+	p.rect(306,98,3,28,BLUE)
+	# Exposed overhead document rail feeds the light table from the indexed trays.
+	p.rect(244,71,100,3,SLATE)
+	p.rect(243,74,102,1,INK)
+	p.rect(340,74,3,36,BLUE)
+	p.line(322,74,340,88,BLUE,2)
+	var clip_x:=273+int(t*6)%53
+	p.rect(clip_x,71,8,5,INK)
+	p.rect(clip_x+3,76,1,10,WOOD)
+	p.rect(clip_x+1,86,6,6,PAPER)
+	p.rect(clip_x+2,88,4,1,WOOD)
+	_platform(p,253,129,74,13,7,STONE,BLUE)
+	for i in 5:
+		var xx:=255+i*14
+		p.rect(xx,128,12,1,TEAL)
+		if i<mini(5,2+int(view.get("racks",0))):
+			_case(p,xx,101+i%2*4,10,26-i%2*4,5,SLATE,FOG,DEEP)
+			for bank in 4:
+				p.rect(xx+1,105+i%2*4+bank*4,8,2,INK)
+				p.rect(xx+2,105+i%2*4+bank*4,3,1,MINT)
+			p.rect(xx+1,101+i%2*4,4,1,GOLD)
+	_contacts(p,255,130,9,8,0,view)
+	# Open front desks show subscribers receiving an extract. A signed "preferred copy" is a lasting purchase.
+	_platform(p,52,161,99,9,5,STONE,WOOD)
+	for i in 5:
+		var xx:=52+i*19
+		p.rect(xx+1,154,10,4,PAPER)
+		p.line(xx+4,155,xx+9,155,WOOD)
+		p.rect(xx+12,151,2,10,DEEP)
+	_paid(p,57,173,5,19,view,t)
+	_queue(p,33,191,view,true)
+	_ticker(p,203,163,31,t,float(view.get("revenue",0)))
+	_ledger(p,235,162,float(view.get("cash",0)))
+	_receipt(p,212,169,t)
+	if _bought(view,"strike"):
+		p.rect(208,114,14,8,GOLD)
+		p.rect(210,116,9,3,RUST)
+		p.rect(219,170,5,2,GOLD)
+	_platform(p,306,175,67,10,5,GREY,WOOD)
+	_person(p,366,176,PLUM,1,t)
+	_test_bench(p,333,159,2,view,t)
+	# Foreground book trolley, handrail and inlaid compass wedges.
+	_case(p,85,195,20,6,5,WOOD,STONE,DEEP)
+	for i in 4: p.rect(88+i*4,190+i%3,3,5,[BRICK,STONE,TEAL,PLUM][i])
+	p.dot(89,202,2,INK)
+	p.dot(100,202,2,INK)
+	p.line(304,205,368,187,DEEP,2)
+	for i in 5: p.rect(306+i*15,205-i*4,2,7,DEEP)
+	# Curved lower stair along the open rotunda; one next-to-camera reader settles with a thick volume.
+	for i in 3:
+		p.line(128,212+i*3,197,201+i*3,[GREY,STONE,WOOD][i],2)
+		p.line(197,201+i*3,244,204+i*3,[GREY,STONE,WOOD][i],2)
+	_person(p,261,204,TEAL,1,t,true)
+	if pulse>.1 and view.get("pulse_kind","")=="rack": p.rect(254,128,71,2,Color(MINT,pulse))
 
 
-static func _house(p,x:int,y:int,w:int,c:Color) -> void:
-	p.rect(x,y,w,9,c)
-	_face(p,[x-2,y,x+w/2,y-6,x+w+2,y],BLUE)
-	p.rect(x+3,y+2,2,3,GOLD)
-	p.rect(x+w-6,y+2,2,4,INK)
+static func _trial_city(p,x:int,y:int,confirmed:bool) -> void:
+	var towers:=TEAL if confirmed else WOOD
+	var light:=MINT if confirmed else GOLD
+	p.rect(x-12,y,24,3,INK)
+	p.rect(x-10,y-1,20,2,light)
+	p.rect(x-8,y-5,4,4,towers)
+	p.rect(x-3,y-12,4,11,towers)
+	p.rect(x-2,y-14,2,2,light)
+	p.rect(x+2,y-8,6,7,towers)
+	p.rect(x+5,y-11,2,3,towers)
+	p.rect(x-2,y-9,1,1,light)
+	p.rect(x+3,y-6,1,1,light)
+
+
+static func _furnace_oracle(p,view:Dictionary,t:float) -> void:
+	# Fire forms the thinking profile itself. Open black ribs hold the flame above the kiln.
+	_shadow(p,102,146,100,19)
+	_platform(p,108,139,81,15,11,GREY,WOOD)
+	_case(p,132,119,39,18,11,WOOD,STONE,INK)
+	p.rect(136,122,26,10,INK)
+	for i in 5: p.rect(138+i*5,125,3,5,GOLD if i%3 else BRICK)
+	_face(p,[133,116,124,94,125,80,136,73,163,70,181,78,186,94,172,114,170,120,139,123],INK)
+	_face(p,[135,114,128,94,130,82,139,76,163,74,178,80,180,94,168,112,167,117,141,119],WOOD)
+	_face(p,[139,108,135,98,132,83,140,89,144,77,150,88,155,77,160,83,169,75,165,92,176,85,166,106,155,115],GOLD)
+	_face(p,[142,103,142,93,147,98,151,87,154,97,163,86,159,102,152,110],LIT)
+	for i in 3:
+		p.line(130+i,88+i*9,154,94+i*7,INK,3)
+		p.line(154,94+i*7,176-i*3,83+i*9,DEEP,3)
+	p.rect(145,71,18,8,SLATE)
+	# Lightning-rod plume, aquiline nose, lower lip, inset eye; the map sits within its sightline.
+	_face(p,[139,70,134,61,135,49,128,34,137,38,137,19,148,28,149,8,156,21,167,12,165,27,176,17,173,33,185,31,181,41,182,49,191,56,182,58,183,62,177,63,176,69,166,73,150,71],INK)
+	_face(p,[141,67,138,59,139,48,132,37,141,42,140,26,149,35,151,15,156,29,163,19,160,35,172,23,168,39,180,35,176,45,177,50,185,55,177,56,178,60,173,61,171,67,162,70,151,67],GOLD)
+	_face(p,[144,57,144,46,149,49,146,35,153,42,155,25,160,37,165,31,161,46,174,40,170,48,158,51,152,58],LIT)
+	_face(p,[142,58,149,57,156,55,158,62,168,67,162,70,150,68],BRICK)
+	p.line(165,48,178,46,WOOD,2)
+	p.rect(170,49,6,2,DEEP)
+	p.rect(173,49,2,1,LIT)
+	p.line(175,60,181,59,RUST)
+	# Riveted balance arms carry two city blocks. One can be tested, then registered in the permanent frame.
+	_tube(p,[131,83,116,96,100,99,92,87],7,RUST)
+	_tube(p,[175,84,190,97,204,96,221,76],8,STONE)
+	for joint in [Vector2(129,84),Vector2(113,97),Vector2(179,85),Vector2(199,96)]:
+		p.dot(joint.x,joint.y,5,INK)
+		p.dot(joint.x,joint.y,3,GOLD)
+		p.rect(joint.x-1,joint.y,3,1,WOOD)
+	_face(p,[79,84,85,85,97,83,104,78,110,79,103,88,93,92,84,91],INK)
+	_face(p,[78,82,86,83,99,80,104,76,108,77,101,85,91,88,84,87],GOLD)
+	_face(p,[208,76,214,77,228,74,239,64,243,65,237,75,227,83,214,83],INK)
+	_face(p,[208,74,214,75,227,71,237,63,239,64,233,73,226,78,215,80],STONE)
+	_trial_city(p,92,81,false)
+	_trial_city(p,221,71,bool(view.get("product_learned",false)))
+	if view.get("product_learned",false):
+		# The bronze gauge keeps a registered copy after the work has ended.
+		p.rect(216,52,1,17,MINT)
+		p.rect(216,52,11,1,MINT)
+	for ember in 5:
+		var rise:=int(t*7+ember*6)%33
+		var xx:=143+ember*5+roundi(sin(t+ember)*2)
+		if rise<28: p.rect(xx,36-rise,1,2,LIT)
 
 
 static func _prometheus(p,view:Dictionary,t:float,pulse:float) -> void:
 	_sky(p,3,t)
-	# A whole river bend sits between us and the district. Its geometry places every block on the same shore.
-	_face(p,[0,114,39,94,69,99,117,78,167,94,232,65,285,88,330,70,399,95,399,150,0,150],FOG)
-	_face(p,[0,122,68,107,141,117,209,95,287,107,356,92,399,106,399,155,0,160],SLATE)
-	p.rect(0,135,400,95,Color("#637c82"))
-	_face(p,[0,141,68,123,164,128,258,119,400,102,400,155,303,172,195,164,98,178,0,172],Color("#ab9d83"))
-	_face(p,[0,172,98,178,195,164,303,172,400,155,400,159,302,177,195,169,98,183,0,176],DEEP)
-	_face(p,[0,208,82,198,159,202,229,192,305,199,400,179,400,230,0,230],LEAF)
-	for i in 35:
-		p.rect(i*41%400,180+i*7%22,4+i%5,1,FOG)
-	for i in 21:
-		var x:=i*19-8
-		var y:=126+i*11%15
-		if x<113 or x>239:
-			_house(p,x,y,12+i%4,[WOOD,STONE,GREY][i%3])
-	# Gasometer, structural hoops, hoist and the two projected alternatives in the fire.
-	_case(p,110,107,115,55,16,Color("#846e60"),STONE,RUST)
-	_dome(p,174,98,52,51,Color("#8c6960"),Color("#c79067"))
-	p.rect(122,99,105,43,WOOD)
-	_face(p,[128,131,129,91,138,76,158,62,186,59,205,74,217,92,219,131],INK)
-	_face(p,[134,130,135,93,145,78,159,68,183,65,198,76,211,93,213,130],Color("#ad6a48"))
-	_face(p,[139,129,143,103,149,107,154,83,161,101,168,78,174,94,184,75,191,101,201,84,208,107,210,129],GOLD)
-	_face(p,[145,129,153,112,160,117,171,94,179,110,185,100,192,118,200,111,205,129],LIT)
-	# Two roofline trial pieces, one rejected, one matching the standing real city.
-	_face(p,[147,121,147,115,152,112,157,115,157,121],WOOD)
-	p.rect(189,110,3,12,INK)
-	p.rect(186,112,8,2,INK)
-	p.rect(186,117,8,1,INK)
-	for x in [129,171,211]:
-		p.rect(x,94,3,36,RUST)
-	p.rect(123,99,102,3,RUST)
-	p.rect(122,130,105,5,INK)
-	p.rect(118,136,111,2,STONE)
-	p.rect(158,141,35,17,DEEP)
-	p.rect(161,144,29,10,INK)
-	for i in 6:
-		p.rect(163+i*4,145,2,7,GOLD if i%3!=int(t)%3 else WOOD)
-	# Two old stacks and the visible steam, separated from the research hut.
+	_face(p,[0,100,45,80,64,84,106,65,148,88,191,72,234,85,283,58,309,76,347,65,399,89,399,142,0,142],FOG)
+	_face(p,[0,114,57,95,108,108,160,93,208,104,256,85,288,94,337,82,399,96,399,132,0,142],SLATE)
+	p.rect(0,133,400,97,Color("#617d80"))
+	_face(p,[0,142,67,121,151,118,213,105,316,106,400,93,400,150,320,174,211,167,102,178,0,173],Color("#b2a38b"))
+	_face(p,[0,171,98,176,211,165,322,172,400,148,400,157,321,179,211,172,98,183,0,177],RUST)
+	# Topographic contour paths and twelve distinct housing blocks recede into the test district.
+	for i in 19:
+		var xx:=i*22-12
+		if xx>95 and xx<236: continue
+		var yy:=122+i*7%9
+		var h:=7+i*11%8
+		_case(p,xx,yy-h,11+i%3,h,5,SLATE,STONE,BLUE)
+		for row in 2:
+			p.rect(xx+2,yy-h+2+row*4,2,1,GOLD if i%3 else FOG)
+	_face(p,[0,206,74,194,134,201,205,185,270,194,341,183,400,169,400,230,0,230],Color("#596e66"))
+	for i in 40:
+		var xx:=i*47%400
+		p.rect(xx,180+i*7%14,4+i%5,1,FOG)
+	# Cold water from the race is pumped through two large open exchangers before entering the kiln bed.
 	for i in 2:
-		var x:=94+i*10
-		_face(p,[x,123,x+2,71+i*10,x+8,71+i*10,x+9,123],RUST)
-		p.rect(x+1,72+i*10,8,3,STONE)
-		p.rect(x,68+i*10,10,4,DEEP)
-		for puff in 4:
-			var drift:=int(t*3+puff*5)%20
-			p.rect(x+3+drift,66+i*10-drift/2,3+puff,1,FOG)
-	_case(p,239,130,36,23,8,PLUM,VIOLET,DEEP)
-	_window(p,243,135,19,11,bool(view.get("running",false)))
-	if view.get("running",false):
-		p.rect(250,138,5,3,VIOLET if int(t*4)%3 else LIT)
-	for i in mini(7,3+int(view.get("racks",0))):
-		_rack(p,30+i*12,151,10,12,t+i)
-	_ticker(p,197,149,31,t,float(view.get("revenue",0)))
-	_ledger(p,172,155,float(view.get("cash",0)))
-	for i in _paid_groups(view,9): _tiny_person(p,86+i*16,162+i%2,i)
-	if int(view.get("pending",0))>0:
-		for i in 4: _tiny_person(p,243+i*4,160,i)
-	# Narrow houses and their roofs occupy the near bank as an independent foreground plane.
-	for i in 9:
-		if i==2 or i==6: continue
-		_house(p,i*49-8,209+(i*7)%12,18+i%5,Color("#65736d"))
-	# Four basalt piers and riveted truss span both banks, providing a true district-size reference.
-	for i in 4:
-		p.rect(302+i*12,163+i*4,3,14,BLUE)
-	p.line(295,157,346,176,DEEP,3)
-	p.line(295,149,346,168,BLUE)
-	for i in 5:
-		p.line(296+i*10,151+i*4,301+i*10,161+i*4,SLATE)
-		p.line(301+i*10,161+i*4,306+i*10,155+i*4,SLATE)
-	if pulse>.15 and view.get("pulse_kind","")=="research":
-		p.rect(241,128,33,1,Color(VIOLET,pulse))
+		var xx:=272+i*27
+		p.rect(xx-4,86,12,31,DEEP)
+		_case(p,xx-7,83,27,17,5,SLATE,FOG,BLUE)
+		for fin in 7: p.rect(xx-5+fin*3,85,2,13,TEAL)
+		p.rect(xx-3,99,20,3,INK)
+		_tube(p,[xx+13,103,xx+13,110,xx+17,113],3,TEAL)
+	# Compute is an uncovered bank of exchanger fins and card drums, backlit by the canal.
+	_platform(p,256,134,75,12,6,GREY,BLUE)
+	var installed:=mini(6,2+int(view.get("racks",0)))
+	for i in 6:
+		var xx:=258+i*12
+		p.rect(xx,132,9,2,TEAL)
+		if i<installed:
+			_case(p,xx,113,8,19,6,DEEP,FOG,BLUE)
+			for fin in 4: p.rect(xx+1,116+fin*4,6,1,TEAL)
+			p.rect(xx+2,115,2,2,MINT)
+			_face(p,[xx+8,114,xx+14,110,xx+14,117,xx+8,122],SLATE)
+	_contacts(p,259,135,9,8,0,view)
+	_tube(p,[256,140,245,143,240,145,196,145,186,140],3,WOOD)
+	_tube(p,[310,135,310,141,319,145,321,151],3,TEAL)
+	# A cableway brings the verified cast back across the working shore.
+	p.line(206,125,334,109,DEEP,2)
+	p.rect(329,100,3,20,SLATE)
+	p.line(330,108,336,114,SLATE,2)
+	var cart:=int(t*7)%106
+	var cy:=123-int(cart*.124)
+	p.rect(212+cart,cy,5,2,INK)
+	p.rect(214+cart,cy+2,1,5,WOOD)
+	p.rect(211+cart,cy+7,8,4,STONE)
+	p.rect(212+cart,cy+8,4,1,BRICK)
+	_furnace_oracle(p,view,t)
+	# City-sized open kiln tracks bring test blocks into the operator's palms.
+	p.line(6,145,83,132,DEEP,3)
+	p.line(6,139,83,126,WOOD,2)
+	for rail in 7:
+		p.line(12+rail*10,138-rail*1.6,14+rail*10,143-rail*1.6,STONE,2)
+	_case(p,37,132,17,6,5,GREY,STONE,INK)
+	_trial_city(p,46,131,false)
+	# Audience tiers serve the real subscribers; a second lane outside the arena measures waiting only.
+	for row in 3:
+		var y:=155+row*7
+		p.rect(48-row*3,y,68+row*6,3,[GREY,STONE,WOOD][row])
+		p.rect(48-row*3,y+2,68+row*6,1,SLATE)
+	var occupants:=_paid_groups(view,12)
+	for i in occupants:
+		var x:=52+(i%6)*10+(i/6)*2
+		var y:=155+(i/6)*10
+		_tiny_person(p,x,y,i)
+		p.rect(x+2,y-4,2,2,MINT)
+	_queue(p,40,183,view,true)
+	_ticker(p,197,159,32,t,float(view.get("revenue",0)))
+	_ledger(p,230,159,float(view.get("cash",0)))
+	_receipt(p,208,165,t)
+	if _bought(view,"meter"):
+		# The insurer's standing stamp and the fee slip persist through subsequent idle frames.
+		_case(p,186,149,9,10,3,BRICK,PAPER,WOOD)
+		p.rect(189,146,3,4,WOOD)
+		p.rect(187,144,7,3,GOLD)
+		p.rect(212,173,3,2,BRICK)
+	_platform(p,309,178,67,10,4,GREY,BLUE)
+	_tiny_person(p,358,170,2)
+	_tiny_person(p,362,170,0)
+	_test_bench(p,333,161,3,view,t)
+	# A small tram viaduct crosses the water. It establishes the gulf between a city resident and the oracle.
+	for i in 5: p.rect(290+i*13,177+i*3,3,13,DEEP)
+	p.line(290,173,353,189,INK,3)
+	p.line(290,168,353,184,STONE)
+	for i in 6:
+		p.line(290+i*10,168+i*2.5,295+i*10,175+i*2.5,BLUE)
+		p.line(295+i*10,175+i*2.5,300+i*10,171+i*2.5,BLUE)
+	for i in 8:
+		var x:=i*54-21
+		var y:=208+i*9%12
+		_case(p,x,y,15,9,4,SLATE,GREY,BLUE)
+		_face(p,[x-2,y,x+4,y-6,x+17,y-8,x+20,y-3,x+15,y],DEEP)
+		p.rect(x+4,y+3,2,2,GOLD)
+	if pulse>.12 and view.get("pulse_kind","")=="rack": p.rect(256,133,72,2,Color(MINT,pulse))

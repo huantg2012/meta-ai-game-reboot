@@ -1,0 +1,248 @@
+extends RefCounted
+## Each chapter is an independent, memory-only replay through the ordinary catalog and controls.
+const Session = preload("res://preview/studio_session.gd")
+
+var desk
+var folder: String
+var prefix: String
+var records: Array[Dictionary] = []
+
+func capture(studio: Control, path: String) -> bool:
+	desk = studio
+	folder = path
+	if DirAccess.make_dir_recursive_absolute(path) != OK: return false
+	for level in desk.models.size():
+		desk.session = Session.new()
+		if not desk.session.open(): return false
+		if level > 0 and not desk.session.visit(level): return false
+		desk.research_tab = false
+		desk.page = 0
+		desk.shutter = 0
+		desk.speed = 0
+		desk.clock = 1.0
+		_clear_feedback()
+		desk._refresh()
+		prefix = "%02d-%s" % [level + 1, str(desk.live.model.name).to_lower()]
+		var success: bool = await _chapter(level)
+		if not success:
+			push_error("Sampling stopped at " + prefix)
+			return false
+	var file := FileAccess.open(path.path_join("samples.json"), FileAccess.WRITE)
+	if file == null: return false
+	file.store_string(JSON.stringify(records, "\t", false) + "\n")
+	print("Captured %d playable states across ten generations." % records.size())
+	return true
+
+func _chapter(level: int) -> bool:
+	var compute := "stellar" if level == 9 else "rack"
+	var focus: String = desk.FOCUS_BUYS[level]
+	if level == 7 and not _buy("agent3"): return false
+	if not _fund(_quote(compute).cash): return false
+	_clear_feedback()
+	if not await _shot("", "营业"): return false
+
+	var capacity: float = desk.live.capacity
+	if not _buy(compute) or desk.live.capacity <= capacity: return false
+	if not await _shot("-after", "扩容"): return false
+
+	# ATLAS can register remaining humanity even while new admission is suspended.
+	if level == 8: desk._admission()
+	if not _fund(_quote(focus).cash): return false
+	_clear_feedback()
+	if not await _shot("-order", "专项成交前"): return false
+	if not _buy(focus): return false
+	if not await _shot("-trade", "专项成交"): return false
+	if level == 1:
+		_step(90)
+		if desk.live.policy.get("step") != 6 or not await _shot("-half", "政策恢复一半"): return false
+		_step(90)
+		if not desk.live.policy.is_empty() or not await _shot("-recovery", "政策恢复完成"): return false
+	if level == 8:
+		desk._admission()
+		if not await _shot("-admit", "开放接入"): return false
+
+	var product := _quote("product", true)
+	if not _prepare_job(product.id, false, compute): return false
+	product = _quote("product", true)
+	desk._act(product, "research")
+	if desk.live.job.get("id") != product.id: return false
+	_step(product.duration / 3.0)
+	if not await _shot("-lab", "研究运行"): return false
+	_finish_job()
+	if not desk.world_view.product_learned or not desk.live.job.is_empty(): return false
+	if not await _shot("-learned", "研究完成"): return false
+	if level == 9: return true
+
+	while desk.live.iq < desk.live.evolution.min_iq:
+		var study: Dictionary = desk._quick_item()
+		if study.is_empty() or not _prepare_job(study.id, false, compute): return false
+		desk._quick_research()
+		if desk.live.job.is_empty(): return false
+		_finish_job()
+	if not _prepare_job(desk.live.evolution.id, true, compute): return false
+	desk._evolve()
+	if desk.live.job.get("kind") != "evolve": return false
+	_step(float(desk.live.job.ends - desk.live.time) / 2.0)
+	if not await _shot("-publish", "进化研究"): return false
+	_finish_job()
+	_step(1.4)
+	if desk.live.level != level + 1: return false
+	if not await _shot("-next", "新代上线"): return false
+	if level == 8: return await _atlas_contract()
+	return true
+
+func _atlas_contract() -> bool:
+	# Alternate, explicitly separate from the worldwide human admission replay.
+	desk.session = Session.new()
+	if not desk.session.open() or not desk.session.visit(8): return false
+	desk._refresh()
+	for i in 2:
+		if not _buy("rack"): return false
+	if not _fund(_quote("agent4").cash): return false
+	_clear_feedback()
+	if desk.live.agents[3].count != 0 or not await _shot("-a4-ready", "A4 签约前"): return false
+	if not _buy("agent4") or desk.live.agents[3].count <= 0: return false
+	return await _shot("-a4", "A4 首次实付")
+
+func _prepare_job(id: String, evolution: bool, compute: String) -> bool:
+	# Pause admission while reserving room. Starting the job reopens it under the regular rules.
+	for attempt in 32:
+		var quote: Dictionary = desk.live.evolution if evolution else _quote(id.get_slice("/", 2), true)
+		match str(quote.reason):
+			"": return true
+			"cash":
+				if not _fund(quote.cash): return false
+			"capacity":
+				if not desk.live.paused: desk._admission()
+				if not _buy(compute): return false
+			_:
+				push_error("Unavailable job %s: %s" % [id, quote.reason])
+				return false
+	return false
+
+func _quote(key: String, study := false) -> Dictionary:
+	var rows: Array = desk.live.research if study else desk.live.purchases
+	for row: Dictionary in rows:
+		if str(row.id).get_slice("/", 2) == key: return row
+	return {}
+
+func _fund(cost: float) -> bool:
+	if desk.live.cash >= cost: return true
+	if desk.live.revenue <= 0: return false
+	_step(ceilf((cost - desk.live.cash) * 60.0 / desk.live.revenue) + 1.0)
+	return desk.live.cash >= cost
+
+func _buy(key: String) -> bool:
+	var item := _quote(key)
+	if item.is_empty() or not _fund(item.cash): return false
+	item = _quote(key)
+	if not item.available: return false
+	desk._act(item, "purchase")
+	return _quote(key).count == int(item.count) + 1
+
+func _step(seconds: float) -> void:
+	desk.clock += seconds
+	# Show the latest ordinary two-second receipt even when skipping a long funding wait.
+	if seconds > 2.0:
+		desk._tick(seconds - 2.0)
+		desk.pending_income = 0
+		desk.next_payout = 0
+		desk._tick(2.0)
+	else:
+		desk._tick(seconds)
+
+func _finish_job() -> void:
+	_step(float(desk.live.job.ends) - float(desk.live.time))
+
+func _clear_feedback() -> void:
+	desk.effect = 0
+	desk.payout_age = 0
+	desk.next_payout = 0
+	desk.pending_income = 0
+	desk.receipt_life = 0
+	desk.popup = ""
+	desk.event_kind = ""
+
+func _shot(suffix: String, state: String) -> bool:
+	# Identical animation phase within a chapter makes object changes directly comparable.
+	desk.clock = 1.25
+	desk._refresh()
+	var filename := prefix + suffix + ".png"
+	if not await desk._save_frame(folder.path_join(filename)): return false
+	var v: Dictionary = desk.live
+	var record := {"image": filename, "state": state, "model": v.model.name}
+	for key in ["cash","humans","pending","capacity","revenue","used","free","locked","fee","iq","paused","time"]:
+		record[key] = v[key]
+	record["agent_counts"] = desk.world_view.agent_counts
+	record["a3_load"] = v.agents[2].load
+	record["a3_fee"] = v.agents[2].subscription
+	record["min_iq"] = v.evolution.get("min_iq", 0)
+	record["job"] = v.job
+	record["policy"] = v.policy
+	records.append(record)
+	return true
+
+func capture_layouts(studio: Control, path: String) -> bool:
+	desk = studio
+	if DirAccess.make_dir_recursive_absolute(path) != OK: return false
+	# Resize the same window; this also exercises page counts, input transforms and the lower bound.
+	for target: Vector2i in [Vector2i(1152,648), Vector2i(1440,900), Vector2i(1920,1080), Vector2i(900,600)]:
+		desk.get_window().size = target
+		for i in 5: await desk.get_tree().process_frame
+		var window: Window = desk.get_window()
+		var canvas_size: Vector2 = desk.size
+		var expected_rows := clampi(3 + floori((canvas_size.y - 648.0) / desk.ROW_H), 3, desk.MAX_ROWS)
+		if window.size != target or desk.page_size != expected_rows: return false
+		if target.x >= 1152 and not canvas_size.is_equal_approx(Vector2(target)): return false
+		if not desk.get_rect().encloses(desk.scene_area): return false
+		if not await _click("labtab") or not desk.research_tab: return false
+		if not await _click("buytab") or desk.research_tab: return false
+		if not await _click("admission") or not desk.live.paused: return false
+		if not await _click("admission") or desk.live.paused: return false
+		if not desk.buttons.next.disabled:
+			if not await _click("next") or desk.page != 1: return false
+			if not await _click("prev") or desk.page != 0: return false
+		print("Desk %s, logical %s, camera %s, %d order rows" % [target, canvas_size, desk.image.size, desk.page_size])
+		if not await desk._save_frame(path.path_join("layout-%dx%d.png" % [target.x,target.y])): return false
+
+		# Operate a real row and the bottom research action at their resized coordinates.
+		var saved: Dictionary = desk.session.economy.export_state()
+		if desk.page_size > 3:
+			var slot := mini(desk.page_size, desk.rows.size()) - 1
+			var item: Dictionary = desk.rows[slot]
+			if not _fund(item.cash) or not await _click("row"+str(slot)): return false
+			if desk.rows[slot].count != item.count + 1:
+				push_error("Last visible order missed its target at " + str(target))
+				return false
+			# Recruitment can fill the entire next rack. Replay the research click from the same opening.
+			if not desk.session.economy.restore(saved): return false
+			desk._refresh()
+		if not _fund(desk.rows[0].cash) or not await _click("row0"): return false
+		if not _fund(desk._quick_item().cash) or not await _click("research"): return false
+		if desk.live.job.get("kind") != "research":
+			push_error("Research button missed its target at " + str(target))
+			return false
+		if not desk.session.economy.restore(saved): return false
+		_clear_feedback()
+		desk._refresh()
+	return true
+
+func _click(id: String) -> bool:
+	var button: Button = desk.buttons[id]
+	var center := button.get_global_rect().get_center()
+	var window: Window = desk.get_window()
+	if not desk.get_rect().has_point(center): return false
+	var pixels := window.get_final_transform() * center
+	var move := InputEventMouseMotion.new()
+	move.position = pixels
+	move.global_position = pixels
+	window.push_input(move)
+	for down in [true,false]:
+		var click := InputEventMouseButton.new()
+		click.position = pixels
+		click.global_position = pixels
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		window.push_input(click)
+	await desk.get_tree().process_frame
+	return true

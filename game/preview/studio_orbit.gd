@@ -1,5 +1,5 @@
 extends RefCounted
-## A coastal excavation, a planetary shoulder and a convex mirror.
+## Open-air coastal archive, orbital computer and stellar collector. The model is a projected field.
 ## Fixed plates are generated at the same texel size as the animated machinery.
 
 const INK := Color("#141d2b")
@@ -17,6 +17,7 @@ const LILAC := Color("#ddc5de")
 static var geography: Image
 static var plates: Dictionary = {}
 static var globes: Dictionary = {}
+static var projections: Dictionary = {}
 
 static func paint(p, level: int, view: Dictionary, t: float, pulse: float) -> void:
 	if not plates.has(level):
@@ -174,377 +175,662 @@ static func _block(p, x: int, y: int, w: int, h: int, d: int, top: Color, face: 
 	p.rect(x,y,w,h,face)
 	_form(p,[x+w,y,x+w+d,y-d,x+w+d,y+h-d,x+w,y+h],side)
 
-static func _compute(p, x: int, y: int, v: Dictionary, t: float, pulse: float) -> void:
-	var count := 2+mini(int(v.get("racks",0)),4)
-	var share := clampf(float(v.get("free",0))/maxf(1,float(v.get("capacity",1))),0.0,1.0)
-	var occupied := ceili((1.0-share)*count*3)
-	for i in 6:
-		var ox := x+9*i
-		var oy := y-i*2
-		p.line(ox-1,oy+9,ox+9,oy+7,BLUE)
-		if i>=count: continue
-		_block(p,ox,oy,8,9,3,STEEL,BLUE,DEEP)
-		for row in 3:
-			var led := MINT if i*3+row<occupied else STEEL
-			if v.get("pulse_kind","")=="rack" and pulse>0.2 and i==count-1: led=Color("#dcf1cc")
-			p.rect(ox+1,oy+1+row*2,5,1,led)
-		p.rect(ox+1,oy+7,1,1,MINT if int(t*2+i)%4==0 else STEEL)
+static func _coordinates(numbers: Array) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in range(0,numbers.size(),2):
+		points.append(Vector2(numbers[i],numbers[i+1]))
+	return points
 
-static func _lab(p, x: int, y: int, v: Dictionary, t: float) -> void:
-	var running := bool(v.get("running",false))
-	_block(p,x-10,y+1,18,4,3,STEEL,BLUE,DEEP)
-	p.rect(x-7,y-10,2,12,STEEL)
-	p.rect(x+6,y-11,2,12,DEEP)
-	p.line(x-6,y-11,x-2,y-14,VIOLET)
-	p.line(x-2,y-14,x+3,y-14,LILAC)
-	p.line(x+3,y-14,x+6,y-10,VIOLET)
-	var h := 3 if running else 7
-	p.rect(x-6,y-h,4,2,VIOLET)
-	p.rect(x+3,y-h,4,2,VIOLET)
-	if running:
-		p.dot(x,y-3+roundi(sin(t*4)),2,LILAC)
+static func _film_shape(img: Image, coordinates: Array, color: Color) -> void:
+	var points := _coordinates(coordinates)
+	var bounds := Rect2(points[0],Vector2.ZERO)
+	for at in points:
+		bounds=bounds.expand(at)
+	for y in range(maxi(0,floori(bounds.position.y)),mini(img.get_height(),ceili(bounds.end.y)+1)):
+		for x in range(maxi(0,floori(bounds.position.x)),mini(img.get_width(),ceili(bounds.end.x)+1)):
+			if Geometry2D.is_point_in_polygon(Vector2(x+0.5,y+0.5),points):
+				img.set_pixel(x,y,color)
 
-static func _vault(p, x: int, y: int, v: Dictionary, t: float, pulse: float) -> void:
-	_block(p,x,y,20,9,4,COPPER,CLAY,DEEP)
-	p.rect(x+3,y+1,13,3,INK)
-	var stacks := clampi(floori(log(1.0+maxf(0,float(v.get("cash",0))))/6.0),0,6)
-	for i in stacks:
-		p.rect(x+2+(i%3)*5,y-1-floori(i/3.0)*2,4,2,HONEY)
-	p.rect(x+1,y+8,18,1,Color("#715452"))
-	if float(v.get("revenue",0))>0:
-		var seats := maxf(1.0,float(v.get("humans",0))+float(v.get("agents",0)))
-		var rate := float(v.get("revenue",0))
-		var speed := 2.0 + 0.26*log(1.0+rate)
-		var denomination := clampi(2+roundi(sqrt(rate/seats)),3,10)
-		var y_receipt := y-10+int(fposmod(t*speed,10))
-		p.rect(x+9,y_receipt,denomination,4,Color("#ffdda0"))
-		p.rect(x+9,y_receipt+1,denomination-1,1,COPPER)
-		if v.get("pulse_kind","")=="fee" and pulse>0.15:
-			p.line(x+7,y_receipt-2,x+5,y_receipt-5,HONEY)
-			p.line(x+11+denomination,y_receipt-2,x+13+denomination,y_receipt-5,HONEY)
+static func _ghost(level: int) -> Texture2D:
+	if projections.has(level):
+		return projections[level]
+	# An optical interference print. It has no opaque silhouette; the world's coast, clouds
+	# or stars stay visible through its features. The three masks age with the company.
+	var film := Image.create(112,97,false,Image.FORMAT_RGBA8)
+	film.fill(Color.TRANSPARENT)
+	var tint := Color("#addbd0") if level==7 else Color("#c6d6dc") if level==8 else Color("#efc6aa")
+	var mist := Color(tint,0.22)
+	var skin := Color(tint,0.46)
+	var edge := Color(tint,0.83)
+	var deep := Color("#203747",0.32)
+	_film_shape(film,[6,95,20,81,26,70,21,57,19,41,23,29,34,14,47,8,64,8,76,15,84,26,86,38,84,44,89,56,93,61,88,64,85,64,87,69,84,72,85,77,80,82,70,82,65,88,64,96],mist)
+	# Brow plane, bridge, far eye socket, cheek, lip seam, jaw and rear skull.
+	_film_shape(film,[26,34,33,22,47,13,62,13,75,18,82,28,82,34,73,29,60,25,41,27],skin)
+	_film_shape(film,[30,36,43,32,58,33,70,39,65,43,52,37,39,37],skin)
+	_film_shape(film,[41,42,48,39,59,40,65,44,62,47,57,44,50,43,44,45],edge)
+	_film_shape(film,[45,46,51,43,57,44,60,46,55,47,49,46],deep)
+	_film_shape(film,[70,39,77,36,84,39,84,42,77,41,73,44],edge)
+	_film_shape(film,[72,43,78,42,83,44,81,46,75,46],skin)
+	_film_shape(film,[69,42,72,43,73,51,80,57,86,59,91,60,88,63,78,63,72,60,67,59,71,56],skin)
+	_film_shape(film,[43,51,54,50,63,53,65,57,56,61,47,61],mist)
+	_film_shape(film,[50,66,58,65,67,61,71,61,66,67,58,71],skin)
+	_film_shape(film,[70,69,77,67,85,68,86,70,80,71,72,70],edge)
+	_film_shape(film,[73,73,80,73,84,72,83,75,77,76],skin)
+	_film_shape(film,[44,68,52,74,66,79,79,79,83,77,79,82,69,83,59,81,49,76],edge)
+	_film_shape(film,[20,42,22,37,28,36,32,39,33,51,29,59,25,56,26,47],skin)
+	_film_shape(film,[22,70,29,59,37,64,45,74,55,83,34,78,20,89],mist)
+	if level==7:
+		_film_shape(film,[23,25,31,15,46,9,63,8,68,11,56,12,44,14,29,22],edge)
+		_film_shape(film,[46,28,52,23,58,23,63,28,59,31,52,32],skin)
+		_film_shape(film,[49,28,55,25,61,28,57,29,53,29],edge)
+	elif level==8:
+		_film_shape(film,[16,80,28,73,42,78,57,87,61,94,53,95,41,86,29,81,20,84],skin)
+		_film_shape(film,[17,29,22,19,36,8,53,4,65,6,47,8,32,14,23,22],skin)
+	else:
+		_film_shape(film,[27,29,42,15,58,11,73,14,81,20,90,33,88,34,80,23,72,18,57,15,43,19],edge)
+		_film_shape(film,[14,47,15,34,25,18,39,8,46,6,30,19,21,32],skin)
+		_film_shape(film,[16,63,24,69,31,69,42,74,51,79,37,76,25,74],skin)
+	# Sparse gaps break the neck and back into light, while preserving a stable profile.
+	for y in 97:
+		for x in 112:
+			var col := film.get_pixel(x,y)
+			if col.a==0: continue
+			var fringe := clampf((43.0-x)/38.0,0,1)+clampf((y-77.0)/20.0,0,1)*0.4
+			if (y%7==2 and (x<73 or y>69)) or _hash(x/3,y/2)<floori(80*fringe):
+				col.a*=0.10
+			elif y%4==0: col.a*=0.51
+			film.set_pixel(x,y,col)
+	projections[level]=ImageTexture.create_from_image(film)
+	return projections[level]
 
-static func _settlement(p, x: int, y: int, v: Dictionary, t: float, maximum: int) -> void:
-	var coverage := clampf(float(v.get("humans",0))/8.0e9,0.0,1.0)
-	for i in maximum:
-		var dx := x+i*5
-		var dy := y+roundi(sin(i*0.75)*2)
-		var h := 2+_hash(i,5)%5
-		p.rect(dx,dy-h,4,h,DEEP)
-		p.rect(dx,dy-h,3,1,STEEL)
-		if i<ceili(maximum*coverage):
-			p.rect(dx+1,dy-2,2,1,HONEY if int(t+i)%9!=0 else COPPER)
+static func _apparition(p,level: int, bounds: Rect2,v: Dictionary,t: float,pulse: float) -> void:
+	var learned := bool(v.get("product_learned",false))
+	var complete := str(v.get("pulse_kind",""))=="research" and not bool(v.get("running",false))
+	var light := 1.0 if learned or complete and pulse>0.0 else 0.84
+	var place := bounds
+	place.position.y+=roundi(sin(t*0.74+level)*1.4)
+	p.draw_texture_rect(_ghost(level),place,false,Color(1,1,1,light))
+	var eye := place.position+Vector2(55.0/112*place.size.x,44.0/97*place.size.y)
+	if learned or complete and pulse>0.1:
+		p.rect(eye.x,eye.y,3,1,MINT)
+	if complete and pulse>0.05:
+		var bright := Color(LILAC,pulse*0.65)
+		var r := 8.0+24.0*(1.0-pulse)
+		_arc(p,eye,Vector2(r,r*0.53),0.15,2.7,-0.18,bright,2)
+
+static func _module_count(v: Dictionary, base: int, limit: int) -> int:
+	return mini(limit,base+maxi(0,int(v.get("racks",0))))
+
+static func _server(p, at: Vector2, size: float, index: int, slots: int, v: Dictionary, t: float, pulse: float) -> void:
+	# Unshrouded, upright backplane. Each blade casts its own shadow against the rail.
+	var load := 1.0-clampf(float(v.get("free",0))/maxf(1,float(v.get("capacity",1))),0,1)
+	var full_cols := ceili(load*float(slots)*3)
+	var x := roundi(at.x)
+	var y := roundi(at.y)
+	var w := maxi(5,roundi(13*size))
+	var h := maxi(4,roundi(15*size))
+	var d := maxi(2,roundi(5*size))
+	_block(p,x-2,y,w+3,maxi(2,h/4),d,STEEL,DEEP,INK)
+	if index>=slots:
+		p.line(x,y-1,x+w,y-1,BLUE)
+		return
+	var new_rack := str(v.get("pulse_kind",""))=="rack" and pulse>0.0 and index==slots-1
+	var lift := roundi(pulse*pulse*10.0) if new_rack else 0
+	for blade in 3:
+		var sx := x+blade*maxi(2,roundi(w/3.0))
+		var sy := y-blade-lift
+		var active := index*3+blade<full_cols
+		var face := Color("#62b4a7") if active else Color("#52747b")
+		_form(p,[sx,sy,sx,sy-h,sx+d,sy-h-d,sx+d,sy-d],face)
+		p.line(sx,sy-h,sx+d,sy-h-d,MINT if active or new_rack else PALE)
+		p.line(sx+1,sy-1,sx+1,sy-h+1,Color("#314956"))
+		p.rect(sx+d-1,sy-h+2,1,maxi(2,h/3),MINT if active else STEEL)
+		p.rect(sx+1,sy,2,1,HONEY if (int(t*3.0)+blade+index)%8==0 else STEEL)
+	if new_rack and pulse>0.12:
+		p.line(x-4,y-4,x-6,y-7,MINT,2)
+		p.line(x+w+4,y-h,x+w+7,y-h-3,MINT,2)
+
+static func _lab(p, at: Vector2, level: int, v: Dictionary, t: float,pulse: float) -> void:
+	var x := roundi(at.x)
+	var y := roundi(at.y)
+	var run := bool(v.get("running",false))
+	var complete := str(v.get("pulse_kind",""))=="research" and not run and pulse>0.08
+	var learned := bool(v.get("product_learned",false))
+	var cy := y-10+(roundi(sin(t*3.6)*2) if run else 0)
+	if level==7:
+		# A geological core is lifted into an uncased vertical sample rack.
+		_block(p,x-16,y+1,29,5,6,PALE,BLUE,DEEP)
+		for side: int in [-1,1]:
+			p.line(x+side*13,y,x+side*9,y-27,STEEL,3)
+			p.line(x+side*12,y-7,x+side*8,y-20,VIOLET)
+		p.line(x-9,y-27,x+9,y-27,PALE,3)
+		p.line(x,y-27,x,cy-5,LILAC)
+		_block(p,x-4,cy-5,7,11,3,VIOLET,Color("#866f91"),DEEP)
+		p.rect(x-4,cy-3,7,2,LILAC)
+		p.rect(x-4,cy+2,7,1,COPPER)
+		if run: p.line(x-8,cy+1,x+7,cy+1,LILAC)
+	elif level==8:
+		# Three free-flying interferometers point visibly towards one open target.
+		for offset: Vector2 in [Vector2(-17,-4),Vector2(14,-4),Vector2(3,-23)]:
+			var o := at+offset
+			var f := (Vector2(x,cy)-o).normalized()
+			var q := Vector2(-f.y,f.x)
+			p.poly(PackedVector2Array([o-q*7,o-f*4-q*4,o-f*4+q*4,o+q*7,o+f*2]),VIOLET)
+			p.line(o.x-q.x*6,o.y-q.y*6,o.x+q.x*6,o.y+q.y*6,LILAC)
+			p.line(o.x,o.y,o.x+f.x*5,o.y+f.y*5,PALE)
+			if run: p.line(o.x+f.x*5,o.y+f.y*5,x,cy,Color(LILAC,0.74))
+		p.dot(x,cy,4,LILAC if run else VIOLET)
+		p.rect(x,cy-2,2,2,MINT if learned else BLUE)
+	else:
+		# The stellar-scale experiment uses two separately orbiting pieces of one gravity mirror.
+		_arc(p,Vector2(x,cy),Vector2(19,12),1.53,3.76,-0.21,VIOLET,3)
+		_arc(p,Vector2(x,cy),Vector2(19,12),4.35,6.47,-0.21,LILAC,3)
+		_arc(p,Vector2(x,cy),Vector2(15,10),1.76,3.63,-0.21,STEEL)
+		_arc(p,Vector2(x,cy),Vector2(15,10),4.52,6.26,-0.21,STEEL)
+		_block(p,x-4,y+3,11,3,3,STEEL,BLUE,INK)
+		p.dot(x,cy,4,Color("#e5bb88") if run else VIOLET)
+		p.dot(x+1,cy-1,3,INK)
+		if run:
+			_arc(p,Vector2(x,cy),Vector2(10,3),t*2.7,t*2.7+4.5,-0.3,LILAC)
+	if learned:
+		p.rect(x+9,y+2,5,3,LILAC)
+		p.rect(x+10,y+1,3,1,MINT)
+	if complete:
+		var rad := 8.0+(1.0-pulse)*22
+		_arc(p,Vector2(x,cy),Vector2(rad,rad*0.63),0.1,2.9,0.1,Color(LILAC,pulse),2)
+		_arc(p,Vector2(x,cy),Vector2(rad,rad*0.63),3.4,5.8,0.1,Color(LILAC,pulse),2)
+
+static func _person(p, pos: Vector2, i: int, active: bool,t: float) -> void:
+	var x := roundi(pos.x)
+	var y := roundi(pos.y)
+	p.rect(x-2,y-9,4,3,COPPER if i%2 else PALE)
+	p.rect(x-2,y-10,4,2,DEEP if i%3 else CLAY)
+	p.rect(x-2,y-6,4,5,Color("#b37360") if i%2 else Color("#a0afa7"))
+	p.line(x-1,y-1,x-1,y+1,INK)
+	p.line(x+2,y-2,x+2,y,INK)
+	if active:
+		p.rect(x+3,y-6,2,3,HONEY if (int(t*2)+i)%11 else PALE)
+		p.rect(x+1,y-4,3,1,COPPER)
+
+static func _people(p, at: Vector2,v: Dictionary,t: float) -> void:
+	var coverage := clampf(float(v.get("humans",0))/8.0e9,0,1)
+	for i in 8:
+		var pos := at+Vector2(i*6,-(i%3)*2)
+		p.rect(pos.x,pos.y+1,6,1,STEEL)
+		if i<ceili(coverage*8): _person(p,pos,i,true,t)
+
+static func _agent(p, pos: Vector2, generation: int, active: bool,t: float,flash: float=0.0) -> void:
+	var x := roundi(pos.x)
+	var y := roundi(pos.y)
+	var lit := LILAC if active else STEEL
+	var mid := Color("#927f9d") if active else BLUE
+	var cycle := roundi(sin(t*2.4+generation)) if active else 0
+	match generation:
+		0: # A1 walking pair with a docket gripper
+			p.rect(x-4,y-7,8,5,mid)
+			p.rect(x-3,y-11,7,4,lit)
+			p.rect(x-1,y-10,4,1,INK)
+			p.line(x-3,y-2,x-4-cycle,y+1,STEEL,2)
+			p.line(x+2,y-2,x+3+cycle,y+1,STEEL,2)
+		1: # A2 subcontracts from a suspended hook
+			p.line(x-4,y,x-3,y-9,STEEL,2)
+			p.line(x-3,y-9,x+2,y-15,mid,3)
+			p.line(x+2,y-15,x+8,y-12+cycle,lit,2)
+			p.line(x+8,y-12+cycle,x+7,y-8+cycle,lit)
+		2: # A3 open binocular audit cradle
+			_oval(p,x,y-1,6,2,STEEL)
+			p.line(x,y-2,x,y-8,mid,2)
+			_form(p,[x-6,y-9,x-3,y-13,x+6,y-12,x+8,y-8,x+3,y-5,x-4,y-6],mid)
+			p.rect(x-3,y-10,3,3,lit)
+			p.rect(x+2,y-10,3,3,lit)
+		3: # A4 repair sled with distinct spindles
+			p.rect(x-6,y-4,13,4,mid)
+			p.rect(x-4,y-10,3,6,lit)
+			p.rect(x+2,y-13+cycle,3,9-cycle,lit)
+			p.rect(x-6,y-11,7,2,STEEL)
+			p.rect(x,y-14+cycle,7,2,STEEL)
+		4: # A5 ceramic fin with a split actuator
+			_form(p,[x-7,y,x-3,y-8,x+2,y-16,x+7,y-19,x+9,y-16,x+5,y-12,x+2,y-2],mid)
+			p.line(x-3,y-5,x+5,y-16,lit,2)
+			p.rect(x+4,y-15,3,2,INK)
+			p.line(x+1,y-5,x+6,y-8+cycle,STEEL,2)
+	if active:
+		p.rect(x+6,y-4+cycle,3,2,HONEY)
+	if flash>0.12:
+		p.line(x-7,y-12,x-11,y-15,Color(LILAC,flash),2)
+		p.line(x+8,y-14,x+11,y-18,Color(HONEY,flash),2)
+
+static func _cohort(p, at: Vector2, gen: int,v: Dictionary,t: float,pulse: float) -> void:
+	var counts: Array=v.get("agent_counts",[])
+	var many := float(counts[gen]) if counts.size()>gen else 0.0
+	# Inactive hulls are absent. The bare berth signals qualification before a contract.
+	_block(p,roundi(at.x)-9,roundi(at.y)+2,20,3,3,STEEL,BLUE,INK)
+	if many<=0: return
+	var flash := pulse if v.get("pulse_kind","")=="agent" and gen==int(v.get("level",9))-5 else 0.0
+	_agent(p,at,gen,true,t,flash)
+	if many>=1.0e8:
+		_agent(p,at+Vector2(11,3),gen,true,t+1.9,flash)
+
+static func _payoffice(p, at: Vector2, v: Dictionary, t: float, pulse: float) -> void:
+	var x := roundi(at.x)
+	var y := roundi(at.y)
+	var income := float(v.get("revenue",0))
+	var wallet := maxf(0,float(v.get("cash",0)))
+	# No roof: one can trace the tape over the visible roller into the company bin.
+	_block(p,x-18,y+2,36,4,6,STEEL,BLUE,DEEP)
+	_oval(p,x-8,y-5,9,8,INK)
+	_oval(p,x-8,y-7,9,7,COPPER)
+	_oval(p,x-8,y-7,6,5,Color("#795952"))
+	for i in 4:
+		var a := (t*0.85 if income>0 else 0.0)+i*PI/2
+		p.line(x-8,y-7,x-8+5*cos(a),y-7+4*sin(a),PALE)
+	p.rect(x-9,y-8,3,2,HONEY)
+	if income>0:
+		_form(p,[x-8,y-14,x-3,y-14,x+8,y-9,x+11,y-7,x+17,y-9,x+18,y-7,x+11,y-4,x+5,y-7],HONEY)
+		var seq := x-2+int(fposmod(t*(1.5+log(1.0+income)*0.30),8))
+		p.rect(seq,y-13+(seq-x+2)/2,2,1,CLAY)
+	var bundles := clampi(ceili(log(1.0+wallet)/3.0),0,14)
+	for i in bundles:
+		var sx := x+2+(i%4)*5
+		var sy := y+1-(i%4)-floori(i/4.0)*2
+		p.rect(sx,sy,5,2,COPPER)
+		p.rect(sx,sy,4,1,HONEY)
+	if v.get("pulse_kind","")=="fee" and pulse>0.12:
+		p.line(x+22,y-9,x+26,y-13,HONEY,2)
+		p.line(x+16,y-12,x+16,y-17,HONEY,2)
+
+static func _receipt(p,start:Vector2, bend:Vector2, end:Vector2,v:Dictionary,t:float,phase:float,stamped:bool=false) -> void:
+	if float(v.get("revenue",0))<=0: return
+	var f := fposmod(t*0.28+phase,1.0)
+	var pos := start.lerp(bend,f).lerp(bend.lerp(end,f),f)
+	p.rect(pos.x,pos.y,7 if stamped else 5,4 if stamped else 3,HONEY)
+	p.rect(pos.x+1,pos.y+1,3,1,CLAY)
+	if stamped: p.rect(pos.x+5,pos.y+2,2,2,VIOLET)
+
+static func _paid(v: Dictionary, gen: int) -> bool:
+	var counts: Array=v.get("agent_counts",[])
+	return counts.size()>gen and int(counts[gen])>0
+
+static func _audit_signed(v: Dictionary) -> bool:
+	for quote in v.get("purchases",[]):
+		if str(quote.id).ends_with("/audit"):
+			return int(quote.count)>0
+	return false
+
+static func _audit_connection(p,v:Dictionary,t:float,signed:bool) -> void:
+	# Meter on the open A3 dock. One of four service leads is released by the 0.75 contract.
+	for port in 4:
+		var x := 211+port*5
+		var engaged := _paid(v,2) and (port<3 or not signed)
+		var color := MINT if engaged else BLUE
+		p.rect(x,173,4,4,STEEL)
+		p.rect(x+1,174,2,2,color)
+		if engaged:
+			p.line(x+2,173,x+5,168,color)
+			p.line(x+5,168,235+port,161,Color("#538987"))
+		else:
+			p.line(x+2,173,x+6,176,BLUE)
+			p.rect(x+5,176,3,2,STEEL)
+	if _paid(v,2):
+		p.rect(243,151,5,2,INK)
+		var lift := int(fposmod(t*2.1,3))
+		p.rect(244,147-lift,7 if signed else 5,4 if signed else 3,HONEY)
+		if signed: p.rect(249,149-lift,2,2,VIOLET)
+
+static func _deck(p, contour: Array) -> void:
+	var body := contour.duplicate()
+	body.append_array([400,230,0,230])
+	_form(p,body,DEEP)
+	for i in range(0,contour.size()-2,2):
+		var a := Vector2(contour[i],contour[i+1])
+		var b := Vector2(contour[i+2],contour[i+3])
+		p.line(a.x,a.y,a.x+(b.x-a.x),b.y,STEEL,3)
+		p.line(a.x,a.y+4,b.x,b.y+4,INK)
+		var n := maxi(1,roundi(a.distance_to(b)/12.0))
+		for j in n:
+			var c := a.lerp(b,float(j)/n)
+			p.line(c.x,c.y+5,c.x+4,c.y+12,BLUE)
+			p.line(c.x+4,c.y+12,c.x+10,c.y+5,BLUE)
 
 static func _well(p, v: Dictionary, t: float, pulse: float) -> void:
-	var center := Vector2(190,119)
-	# The lower faces taper toward the viewer; the terraced void is cut into the same land.
-	_oval(p,190,134,123,45,Color("#334956"))
-	_oval(p,188,123,124,43,Color("#596c71"))
-	_oval(p,189,118,124,42,Color("#aaa48b"))
-	_oval(p,190,116,118,37,Color("#354953"))
+	# A continental coastline is physically cut by a circular archive; trains and piers
+	# turn through its terraces. Settlements on the far coast give the cut its true size.
+	for i in 44:
+		var gx := 8+i*9
+		var gy := 60+roundi(sin(i*0.34)*7)+(i%4)*2
+		var h := 2+_hash(i,11)%5
+		_block(p,gx,gy-h,3+(i%3),h,2,Color("#a6a897"),STEEL,BLUE)
+		if i<float(v.get("humans",0))/8.0e9*44: p.rect(gx+1,gy-2,2,1,HONEY)
+	_oval(p,190,124,116,39,BLUE)
+	_oval(p,189,114,117,37,Color("#a8a58d"))
+	_oval(p,189,112,111,33,Color("#344b59"))
 	for tier in 5:
-		_oval(p,190,116+tier*2,114-tier*16,34-tier*4,Color("#526773") if tier%2==0 else Color("#455766"))
-		_oval(p,190,113+tier*2,112-tier*16,31-tier*4,Color("#203343") if tier%2==0 else Color("#2a3d4d"))
-		_arc(p,Vector2(190,115+tier*2),Vector2(113-tier*16,32-tier*4),0.28,2.72,0.0,Color("#92a49a"))
-		for j in 10:
-			var a := 3.34+j*0.285
-			var gate := Vector2(190,115+tier*2)+Vector2((110-tier*16)*cos(a),(29-tier*4)*sin(a))
-			p.rect(gate.x,gate.y,2,2,Color("#788988") if (j+tier)%3 else Color("#b1aa8f"))
-	for i in 18:
-		var a := TAU*i/18.0
-		var base := center+Vector2(cos(a)*120,sin(a)*39)
-		p.line(base.x,base.y,base.x+cos(a)*5,base.y+sin(a)*2,Color("#817e72"),2)
-	_oval(p,190,122,31,11,INK)
-	# An observing eye is physically hoisted up from the records.
-	p.line(154,81,186,115,DEEP,3)
-	p.line(154,80,186,114,STEEL)
-	p.line(221,78,197,113,DEEP,3)
-	p.line(221,77,197,112,STEEL)
-	for dock in [154,221]:
-		_block(p,dock-5,81,10,5,3,PALE,BLUE,DEEP)
-		p.rect(dock,69,2,13,DEEP)
-		p.line(dock-3,78,dock+1,70,STEEL)
-		p.rect(dock-2,68,7,3,COPPER)
-	var ey := 117+roundi(sin(t*0.8)*2)
-	_oval(p,191,ey,18,7,CLAY)
-	_oval(p,191,ey-2,18,6,COPPER)
-	_oval(p,191,ey-2,12,4,Color("#e9cf9e"))
-	_oval(p,192,ey-2,4,4,INK)
-	p.rect(192,ey-4,1,2,MINT)
-	_settlement(p,21,84,v,t,13)
-	for i in 14:
-		var x := 285+(i%7)*7+(i/7)*3
-		var y := 60+(i%4)+(i/7)*6
-		var h := 2+_hash(i,12)%6
-		_block(p,x,y-h,3,h,2,Color("#b3ad97"),STEEL,BLUE)
-	for i in 9:
-		_block(p,269+i*8,84+(i%3)*2,5,3,3,PALE,STEEL,BLUE)
-	# The narrow gauge railway follows the near retaining wall to the audit workshops.
-	_form(p,[0,187,118,160,176,161,243,151,322,160,400,149,400,164,318,174,244,165,178,176,111,173,0,202],Color("#3b4e58"))
-	_form(p,[0,186,118,159,175,160,244,150,324,159,400,148,400,152,324,164,244,155,175,165,118,164,0,191],Color("#b0a78e"))
-	for i in 9:
-		var x := 80+i*12
-		p.line(x,181-i,x+3,177-i,Color("#7b8581"))
-	_compute(p,48,180,v,t,pulse)
-	var counts: Array = v.get("agent_counts",[])
-	var auditors := int(counts[2]) if counts.size()>2 else 0
-	for i in 4:
-		var x := 221+i*17
-		var y := 163+i*2
-		_block(p,x,y,12,7,4,Color("#b4b0a0"),STEEL,BLUE)
-		if auditors>0:
-			p.rect(x+3,y+2,5,2,VIOLET)
-			p.rect(x+3+(int(t*3)+i)%4,y+2,1,1,LILAC)
-	_lab(p,320,161,v,t)
-	_vault(p,159,172,v,t,pulse)
-
-static func _joint(p, x: int, y: int, rx: int, ry: int) -> void:
-	_oval(p,x+1,y+2,rx,ry,INK)
-	_oval(p,x,y,rx,ry,COPPER)
-	_oval(p,x+1,y+1,rx-3,ry-3,CLAY)
-	_oval(p,x,y,rx-5,ry-5,DEEP)
-	p.rect(x-2,y-1,4,3,STEEL)
-
-static func _atlas(p, v: Dictionary, t: float, pulse: float) -> void:
-	# Cool rim against the bronze shoulder. The supporting forearm covers the lower limb.
-	_arc(p,Vector2(241,95),Vector2(117,30),PI,TAU,-0.15,BLUE)
-	p.draw_texture(_globe(84), Vector2(155,9))
-	# Sentinel in side view: stepped brow, bridge, cheek recess and respirator.
-	_form(p,[0,209,12,172,30,154,44,117,51,94,58,72,72,64,86,50,111,44,126,49,137,62,139,76,132,86,129,99,140,112,157,118,169,138,175,166,154,194,118,222,0,230],INK)
-	_form(p,[0,211,15,173,38,149,48,120,64,101,77,100,97,115,122,105,145,121,155,149,138,180,91,210,38,229,0,229],Color("#7e5754"))
-	_form(p,[18,175,39,150,52,120,68,112,79,120,68,139,48,158,31,180],COPPER)
-	_form(p,[59,96,55,82,65,67,79,60,87,50,110,47,124,51,134,63,133,73,126,82,125,96,111,108,100,116,80,110,69,103],Color("#b88866"))
-	_form(p,[56,81,65,68,80,63,90,54,108,50,119,52,101,58,89,67,74,72,68,83],Color("#e4bc86"))
-	_form(p,[58,86,70,76,84,74,83,80,72,84,68,91,61,91],DEEP)
-	p.rect(65,84,9,2,MINT)
-	_form(p,[58,91,65,89,67,92,62,98,65,101,61,105,54,104,55,100,52,98],COPPER)
-	_form(p,[67,96,78,89,85,89,82,101,76,110,67,106],Color("#77514d"))
-	for i in 4:
-		p.line(71+i*3,101-i,68+i*3,107-i,DEEP)
-	_form(p,[91,68,106,61,118,64,126,72,126,84,118,95,106,101,91,95,85,84],Color("#986952"))
-	_joint(p,108,79,14,12)
-	for i in 4:
-		p.line(118+i*3,84+i,129+i*2,103+i*2,DEEP,2)
-	# Chunky peened shoulder plates and separate telescoping piston.
-	_form(p,[70,122,95,111,117,111,137,121,150,139,147,151,127,147,103,146,74,149,58,142],COPPER)
-	_form(p,[67,124,95,114,117,115,128,120,111,119,92,122,70,132],Color("#ddba86"))
-	_form(p,[61,149,81,152,107,148,124,151,108,160,77,163,54,161],Color("#936750"))
-	_form(p,[50,164,77,167,104,164,116,165,97,176,65,178,42,175],Color("#ab7958"))
-	for rivet in [Vector2(76,141),Vector2(131,143),Vector2(61,158),Vector2(49,172)]:
-		p.rect(rivet.x,rivet.y,2,2,DEEP)
-	# This massive, stepped service arm physically cradles the bottom of Earth.
-	_form(p,[102,216,128,176,155,159,195,151,212,152,239,160,269,151,292,136,315,128,335,121,351,108,358,112,353,132,332,145,308,153,289,170,263,182,229,189,196,183,170,188,145,221,130,230,100,230],INK)
-	_form(p,[117,208,140,179,163,164,196,156,218,160,236,166,264,162,287,151,313,136,336,128,352,118,347,129,326,141,303,149,284,166,257,177,228,183,198,177,167,183,139,214],Color("#8b6252"))
-	_form(p,[140,179,162,163,198,154,216,157,231,162,222,164,197,160,166,168,147,183],Color("#ddba86"))
-	_form(p,[242,166,267,158,292,143,310,136,306,142,287,153,269,164,250,169],COPPER)
-	# Fingers curl against the night-side limb; daylight edges reveal each hinge.
-	_form(p,[293,150,304,137,310,128,312,117,317,113,320,119,317,130,310,142,304,147],Color("#a57d60"))
-	p.line(311,130,315,118,PALE)
-	_form(p,[304,146,321,134,329,126,333,113,339,108,342,112,337,126,328,137,319,142],COPPER)
-	p.line(331,125,337,112,Color("#e1be86"))
-	_form(p,[320,139,338,129,348,121,351,111,357,106,359,111,355,122,347,131,337,136],Color("#8c6c5a"))
-	for i in 4:
-		p.line(43+i*5,172,40+i*5,178,DEEP)
-	for i in 5:
-		var ox := 71+i*10
-		var oy := 132-roundi(sin(i*0.7)*4)
-		p.line(ox,oy,ox+7,oy-1,Color("#a57757"))
-		p.rect(ox+1,oy+3,1,1,Color("#e3b880"))
-	# Maintenance stair and the torso counterweight remain legible at full silhouette scale.
-	p.line(30,186,63,167,DEEP,2)
+		var rx := 105-tier*16
+		var ry := 28-tier*4
+		var cy := 110+tier*2
+		_oval(p,189,cy,rx,ry,Color("#456475") if tier%2 else Color("#536f77"))
+		_oval(p,189,cy-1,rx-3,ry-3,Color("#223747"))
+		_arc(p,Vector2(189,cy),Vector2(rx,ry),0.25,2.85,0,Color("#92a49a"))
+		for i in 10:
+			var a := 3.35+i*0.29
+			p.rect(189+cos(a)*(rx-2),cy+sin(a)*(ry-2),2,2,Color("#81919a"))
+	# The data beam and the free-standing projection are separate from every piece of hardware.
+	_oval(p,189,118,23,6,INK)
+	for i in 3:
+		var x := 184+i*5
+		p.line(x,117,x-3,72,Color(MINT,0.12+i*0.04))
+	_apparition(p,7,Rect2(145,12,90,98),v,t,pulse)
+	_arc(p,Vector2(190,118),Vector2(23,5),0,TAU,0,STEEL)
+	_deck(p,[0,175,66,159,123,172,148,192,170,188,203,163,237,152,265,157,307,151,349,145,400,153])
+	# Rows run across the continent at three scales, each row leaves empty installation sockets.
+	var modules := _module_count(v,2,7)
 	for i in 7:
-		p.rect(29+i*5,185-i*3,4,1,STEEL)
-	_form(p,[68,181,74,179,94,177,90,186,78,192,63,194],DEEP)
-	for i in 4: p.line(69+i*5,184,67+i*5,189,STEEL)
-	_joint(p,153,184,16,12)
-	p.line(166,185,207,175,STEEL,3)
-	p.line(168,184,207,174,PALE)
-	_arc(p,Vector2(241,95),Vector2(117,30),0.05,2.5,-0.15,Color("#a39986"))
-	for i in 9:
-		var a := 0.21+i*0.25
-		var stop := Vector2(241,95)+Vector2(117*cos(a),30*sin(a)).rotated(-0.15)
-		p.rect(stop.x-1,stop.y-1,2,2,STEEL if i%3 else COPPER)
-	# Foreground service deck provides an unbroken baseline for the interactive modules.
-	_form(p,[0,213,36,202,89,198,141,210,204,200,267,203,306,192,352,196,400,181,400,230,0,230],DEEP)
-	_form(p,[0,211,39,200,87,196,141,207,205,197,269,200,306,190,352,193,400,179,400,183,352,198,306,195,269,204,205,202,141,212,87,201,39,205,0,216],STEEL)
-	_settlement(p,2,204,v,t,13)
-	_compute(p,172,187,v,t,pulse)
-	_lab(p,292,192,v,t)
-	_vault(p,243,200,v,t,pulse)
-	var counts: Array = v.get("agent_counts",[])
-	var a4 := int(counts[3]) if counts.size()>3 else 0
-	for i in 4:
-		_block(p,322+i*12,187-i*3,8,6,3,STEEL,BLUE,INK)
-		if a4>0: p.rect(323+i*12,188-i*3,4,1,VIOLET if (int(t)+i)%3 else LILAC)
+		_server(p,Vector2(21+i*9,95-i*2),0.46,i,modules,v,t,pulse)
+		_server(p,Vector2(297+i*9,83+i),0.40,i,modules,v,t,pulse)
+		_server(p,Vector2(7+i*15,170-i*3),0.94,i,modules,v,t,pulse)
+	# The viewing platform has no walls: humans and machine customers can both be counted.
+	_form(p,[22,210,88,198,112,202,45,216],BLUE)
+	_people(p,Vector2(42,206),v,t)
+	var signed := _audit_signed(v)
+	for g in 3:
+		var berth := Vector2(204+g*18,157-g*3)
+		_cohort(p,berth,g,v,t,pulse)
+		if _paid(v,g):
+			_receipt(p,berth+Vector2(6,-5),Vector2(198,171+g*2),Vector2(143,180),v,t,0.17+g*0.31,signed and g==2)
+	_audit_connection(p,v,t,signed)
+	_lab(p,Vector2(322,145),7,v,t,pulse)
+	_payoffice(p,Vector2(144,188),v,t,pulse)
+	if int(v.get("humans",0))>0:
+		_receipt(p,Vector2(78,201),Vector2(112,191),Vector2(143,180),v,t,0.02)
 
-static func _mirror_texture() -> Texture2D:
-	if globes.has("lens"): return globes["lens"]
-	var r := 80
-	var img := Image.create(2*r+3,2*r+3,false,Image.FORMAT_RGBA8)
+static func _orbit_pos(center: Vector2, axes: Vector2, a: float, tilt: float) -> Vector2:
+	return center+Vector2(axes.x*cos(a),axes.y*sin(a)).rotated(tilt)
+
+static func _ring(p,center:Vector2,axes:Vector2,tilt:float,start:float,end:float,v:Dictionary,t:float,pulse:float,front:bool) -> void:
+	var n := 32 if front else 23
+	var width := 5 if front else 2
+	_arc(p,center+Vector2(0,width),axes,start,end,tilt,DEEP,width+2)
+	_arc(p,center,axes,start,end,tilt,STEEL,width)
+	_arc(p,center-Vector2(0,2),axes,start,end,tilt,Color("#b4b6a4") if front else BLUE)
+	var slots := _module_count(v,15,29)
+	for k in n:
+		var a := start+(end-start)*(k+0.45)/n
+		var at := _orbit_pos(center,axes,a,tilt)
+		var forward := (_orbit_pos(center,axes,a+0.012,tilt)-at).normalized()
+		var outside := Vector2(forward.y,-forward.x)
+		if outside.y>0: outside=-outside
+		var lit := (k*7+5)%n<slots if front else (k*3+1)%n<slots
+		var reach := (15.0+5*sin(a)) if front else 6.0
+		var w := 4.6 if front else 2.6
+		if not lit:
+			p.line(at.x,at.y,at.x+outside.x*3,at.y+outside.y*3,BLUE,2)
+			continue
+		# Pair of exposed cooling wings and central register. Rails visibly recede behind the globe.
+		for side: int in [-1,1]:
+			var top := at+outside*reach
+			var a1 := at+forward*side*w
+			var end_wing := top+forward*side*(w+1.5)
+			p.poly(PackedVector2Array([a1,at+outside*2,top,end_wing]),Color("#609d9f") if front else BLUE)
+			p.line(top.x,top.y,end_wing.x,end_wing.y,MINT if front else STEEL)
+			if front:
+				var rib := at+outside*reach*0.50
+				p.line(rib.x,rib.y,rib.x+forward.x*side*w,rib.y+forward.y*side*w,BLUE)
+		if front and (int(t*2)+k)%10==1: p.rect(at.x,at.y,2,1,HONEY)
+		if front and v.get("pulse_kind","")=="rack" and pulse>0.10 and (k*7+5)%n==slots-1:
+			_arc(p,at+outside*reach,Vector2(9,5),PI,TAU,0,Color(MINT,pulse),2)
+
+static func _atlas(p,v:Dictionary,t:float,pulse:float) -> void:
+	var center := Vector2(193,93)
+	var rails := Vector2(184,50)
+	var tilt := -0.26
+	_ring(p,center,rails,tilt,PI,TAU,v,t,pulse,false)
+	_arc(p,center,Vector2(168,48),PI,TAU,tilt,Color("#536176"))
+	p.draw_texture(_globe(77),center-Vector2(79,79))
+	# The human is an intermittent wavefront larger than the Earth's night side.
+	# Its transparent rendering lets the terminator cut straight through its cheeks.
+	_surface_customers(p,center,77,v,t)
+	_apparition(p,8,Rect2(147,-9,230,167),v,t,pulse)
+	_ring(p,center,rails,tilt,0,PI,v,t,pulse,true)
+	_arc(p,center+Vector2(0,7),Vector2(182,51),0.10,3.04,tilt,Color("#718b83"))
+	_deck(p,[0,211,42,208,87,199,124,190,151,188,184,191,221,180,263,164,281,169,316,155,348,151,400,143])
+	# Additional packs build a bank of larger blades facing the populated side of the ring.
+	var modules := _module_count(v,3,7)
+	for i in 7:
+		var x := 94+i*14
+		var y := 144-roundi(sin(i*0.43)*8)
+		_server(p,Vector2(x,y),0.66,i,modules,v,t,pulse)
+	_ground_uplink(p,v,t)
+	for g in 4:
+		var berth := Vector2(214+g*21,177-g*4)
+		_cohort(p,berth,g,v,t,pulse)
+		if _paid(v,g):
+			_receipt(p,berth,Vector2(197,189),Vector2(126,179),v,t,0.12+g*0.23)
+	_lab(p,Vector2(331,150),8,v,t,pulse)
+	_payoffice(p,Vector2(124,186),v,t,pulse)
+	if int(v.get("humans",0))>0:
+		_receipt(p,Vector2(66,192),Vector2(92,194),Vector2(126,179),v,t,0.33)
+
+static func _sun() -> Texture2D:
+	if globes.has("sun"): return globes["sun"]
+	var radius := 66
+	var size := 177
+	var img := Image.create(size,size,false,Image.FORMAT_RGBA8)
 	img.fill(Color.TRANSPARENT)
-	var shells := PackedColorArray([Color("#141b28"),Color("#1b2736"),Color("#233443"),Color("#2d4451"),Color("#49606a"),Color("#798488")])
-	for y in img.get_height():
-		for x in img.get_width():
-			var u := (x-r-1)/float(r)
-			var v := (y-r-1)/float(r)
-			var d := u*u+v*v
-			if d>1: continue
-			var fresnel := pow(d,3.4)
-			var key := clampf((0.66-u*0.47-v*0.68),0.0,1.0)
-			var c := shells[clampi(floori(fresnel*(2.0+key*3.3)),0,5)]
-			# The large bent reflection is cut by the lens rim and changes width with curvature.
-			var reflected := v+0.58*u+0.89-0.28*u*u
-			if reflected>0 and reflected<0.10+0.14*fresnel and u<0.2:
-				c=Color("#374553") if reflected<0.085 else Color("#263342")
-			if d>0.96 and key>0.77: c=PALE
-			if d>0.968 and u>0.2 and v>0.2: c=Color("#a78478")
-			img.set_pixel(x,y,c)
-	globes["lens"]=ImageTexture.create_from_image(img)
-	return globes["lens"]
+	var hot := PackedColorArray([Color("#a95645"),Color("#cd7052"),Color("#df8e5f"),Color("#edaa70"),Color("#efbc86"),Color("#f1cf94")])
+	for y in size:
+		for x in size:
+			var u := (x-88.0)/radius
+			var vv := (y-88.0)/radius
+			var rr := sqrt(u*u+vv*vv)
+			var a := atan2(vv,u)
+			if rr<=1.0:
+				var nz := sqrt(maxf(0,1.0-rr*rr))
+				var east := atan2(u,nz)
+				var bands := sin(vv*15+sin(east*3-vv*4)*1.7)
+				var swift := cos(vv*37+east*3+sin(east*4.8)*1.8)
+				var light := 1.2+nz*2.6+0.85*bands+0.62*swift
+				var shade := clampi(floori(light),0,5)
+				img.set_pixel(x,y,hot[shade])
+			else:
+				var flare := 0.036+pow(maxf(0,cos(9*a+sin(a*6))),10)*0.13+pow(maxf(0,cos(17*a-1)),15)*0.11
+				var d := rr-1
+				if d<flare*0.32: img.set_pixel(x,y,Color("#e0a477"))
+				elif d<flare*0.65: img.set_pixel(x,y,Color("#985c56"))
+				elif d<flare and (x+2*y)%5<3: img.set_pixel(x,y,Color("#614653"))
+	globes["sun"]=ImageTexture.create_from_image(img)
+	return globes["sun"]
 
-static func _window(p, x: int, y: int, t: float) -> void:
-	# The original room as a real architectural reflection, down to the tiny desk and CRT.
-	_form(p,[x,y+4,x+37,y,x+39,y+26,x+1,y+32],Color("#745252"))
-	_form(p,[x+2,y+5,x+35,y+2,x+36,y+23,x+4,y+28],Color("#c79262"))
-	_form(p,[x+3,y+6,x+33,y+3,x+33,y+12,x+3,y+16],Color("#e8bf82"))
-	p.line(x+4,y+15,x+32,y+11,CLAY)
-	p.line(x+3,y+5,x+34,y+1,COPPER)
-	p.line(x+7,y+24,x+34,y+20,DEEP,2)
-	p.rect(x+21,y+13,10,8,Color("#605754"))
-	p.rect(x+22,y+14,7,5,INK)
-	p.rect(x+23,y+15,5,3,MINT if int(t)%5 else STEEL)
-	p.rect(x+24,y+18,2,1,Color("#e2d8ba"))
-	p.rect(x+12,y+17,3,4,DEEP)
-	p.rect(x+10,y+20,6,5,DEEP)
-	p.line(x+7,y+5,x+8,y+26,Color("#925f4e"))
-	p.rect(x+32,y+20,1,4,Color("#eadfc0"))
+static func _stellar_blades(p,v:Dictionary,t:float,pulse:float) -> void:
+	# Each open black-violet tile is a stellar photovoltaic collector connected to a compute blade.
+	# The rails overlap the star and the apparent orbital distance collapses toward the far rim.
+	var center := Vector2(6,57)
+	var tilt := -0.33
+	var cells := _module_count(v,4,14)
+	for track in 2:
+		var axes := Vector2(157+track*17,68+track*17)
+		_arc(p,center,axes,-0.8,2.4,tilt,BLUE,3)
+		_arc(p,center+Vector2(0,2),axes,-0.8,2.4,tilt,STEEL)
+		for j in 14:
+			var a := -0.49+2.15*j/13.0
+			var loc := _orbit_pos(center,axes,a,tilt)
+			var f := (_orbit_pos(center,axes,a+0.015,tilt)-loc).normalized()
+			var normal := Vector2(-f.y,f.x)
+			var socket := (5*j+4)%14
+			if socket>=cells:
+				p.rect(loc.x-1,loc.y,3,2,STEEL)
+				continue
+			var w := 3.5+track
+			var h := 7+track*3
+			for side: int in [-1,1]:
+				var tip := loc+normal*h*side
+				var panel := PackedVector2Array([loc-f*w,loc+f*w,tip+f*(w+1),tip-f*(w+1)])
+				p.poly(panel,Color("#54777e") if track else Color("#465b6b"))
+				p.line(tip.x-f.x*w,tip.y-f.y*w,tip.x+f.x*w,tip.y+f.y*w,MINT if track else STEEL)
+				p.line(loc.x,loc.y,tip.x,tip.y,DEEP)
+			if pulse>0.15 and v.get("pulse_kind","")=="rack" and socket==cells-1:
+				p.rect(loc.x-2,loc.y-3,5,5,Color(MINT,pulse))
 
-static func _lens(p, v: Dictionary, t: float, pulse: float) -> void:
-	var center := Vector2(240,96)
-	# A thin backlit crescent grounds the impossible mirror in a real orbital installation.
-	_arc(p,center,Vector2(91,85),3.2,6.11,-0.38,Color("#514a5b"),2)
-	_arc(p,center,Vector2(84,83),2.8,5.63,0,Color("#ab8880"),2)
-	# A machined optical housing, with cast toes and three independently bolted arc segments.
-	for seg in 3:
-		var start := 0.36+0.66*seg
-		_arc(p,center,Vector2(86,85),start,start+0.57,0,BLUE,5)
-		_arc(p,center,Vector2(88,87),start,start+0.49,0,STEEL)
-		for j in 3:
-			var angle := start+0.09+j*0.17
-			var pos := center+Vector2(86*cos(angle),85*sin(angle))
-			p.rect(pos.x,pos.y,2,2,COPPER)
-	_form(p,[177,151,184,154,178,165,175,176,160,180,167,173,171,159],DEEP)
-	p.line(169,174,178,157,STEEL,2)
-	_form(p,[305,150,313,141,323,143,331,156,344,159,333,163,322,159,316,148,312,151],BLUE)
-	p.draw_texture(_mirror_texture(),center-Vector2(81,81))
-	p.draw_texture(_globe(31),Vector2(249,38))
-	_arc(p,Vector2(281,70),Vector2(37,11),0.2,2.7,-0.28,Color("#79939a"))
-	_window(p,188,102,t)
-	for reflection in [Vector2(203,83),Vector2(229,55),Vector2(246,107),Vector2(274,106),Vector2(250,140)]:
-		p.rect(reflection.x,reflection.y,1,1,BLUE)
-	_arc(p,center,Vector2(77,77),3.65,4.68,0,Color("#8f999b"))
-	_arc(p,center,Vector2(79,76),0.17,1.36,0,Color("#b39078"))
-	# The near limb hides the rear rails. Five real contract cohorts share its foundry.
-	var counts: Array = v.get("agent_counts",[])
-	# Their outer ends are embedded in the near face of one orbital colony.
-	_form(p,[0,20,11,17,16,26,12,47,17,58,13,77,21,89,18,108,26,120,22,140,32,154,28,176,39,189,33,210,0,226],DEEP)
-	for j in 5:
-		var by := 32+j*27
-		var bx := j*3
-		_form(p,[bx,by,bx+12,by-4,bx+20,by-1,bx+18,by+4,bx+5,by+7,bx+2,by+18,bx,by+18],BLUE)
-		p.line(bx+2,by+5,bx+16,by+1,STEEL)
-		p.line(bx+5,by+9,bx+12,by+17,BLUE,2)
-	for g in 5:
-		var cy := 36+g*27
-		var x0 := -8+g*4
-		# The furthest tracks approach the lens limb and turn away at its surface.
-		var span := int([190,165,151,145,155][g])
-		var x1 := x0+span
-		var y1 := cy+24
-		var steel := BLUE.lightened(g*0.028)
-		_form(p,[x0,cy+1,x0+25,cy-1,x0+span*0.57,cy+3,x0+span*0.86,cy+12,x1,cy+20,x1+9,y1+7,x1+3,y1+9,x0+span*0.86,cy+17,x0+span*0.54,cy+10,x0+25,cy+5,x0,cy+7],DEEP)
-		_form(p,[x0,cy,x0+23,cy-3,x0+span*0.57,cy+1,x0+span*0.86,cy+10,x1+3,cy+20,x1+6,cy+24,x0+span*0.86,cy+13,x0+span*0.56,cy+5,x0+22,cy,x0,cy+3],steel)
-		var clasp := x0+roundi(span*0.83)
-		_block(p,clasp,cy+6,6,4,2,STEEL,BLUE,DEEP)
-		# The service galleries have recessed doors and repeatable supporting arches.
-		for bay in 4:
-			var bx := x0+22+bay*19
-			var by := cy+4+maxi(0,bay-1)
-			p.line(bx,by,bx+3,by+7,BLUE,2)
-			p.line(bx+3,by+7,bx+10,by,BLUE)
-			p.rect(bx+2,by+2,2,1,Color("#a4a7a1"))
-		for k in 3:
-			var x := x0+19+k*23
-			var y := cy-2+maxi(0,k*5-3)
-			var active := counts.size()>g and int(counts[g])>0
-			_block(p,x,y-6,11,6,3,Color("#839397"),BLUE,DEEP)
-			match g:
-				0:
-					p.line(x+2,y-5,x+6,y-10,PALE)
-					p.rect(x+5,y-11,4,2,STEEL)
-				1:
-					p.rect(x+3,y-12,2,7,COPPER)
-					p.line(x+2,y-12,x+10,y-12,STEEL)
-					p.rect(x+9,y-12,1,4,PALE)
-				2:
-					_form(p,[x+1,y-7,x+3,y-12,x+8,y-14,x+12,y-11,x+10,y-8,x+6,y-6],STEEL)
-					p.rect(x+6,y-13,3,2,VIOLET)
-				3:
-					p.rect(x+1,y-12,3,7,CLAY)
-					p.rect(x+7,y-15,3,9,COPPER)
-					p.rect(x,y-13,5,2,STEEL)
-					p.rect(x+6,y-15,5,2,PALE)
-				4:
-					_form(p,[x-2,y-6,x+4,y-17,x+9,y-19,x+11,y-16,x+7,y-13,x+4,y-6],VIOLET)
-					p.line(x+4,y-15,x+8,y-17,LILAC)
-					p.rect(x+8,y-17,1,2,INK)
-			if active:
-				p.rect(x+1,y-4,7,1,VIOLET if g<4 else LILAC)
-				p.rect(x+6,y-12+(int(t*1.7+k)%2),2,1,HONEY)
-		if counts.size()>g and int(counts[g])>0:
-			var f := fposmod(t*0.19+g*0.19,1.0)
-			var px := x0+span*0.50+span*0.48*f
-			var py := cy+3+8.5*f+8.0*f*f
-			p.rect(px,py-3,5,3,HONEY)
-			p.rect(px+1,py-2,3,1,CLAY)
-			if v.get("pulse_kind","")=="agent" and pulse>0.15 and g==4:
-				p.line(x1-13,y1-5,x1-1,y1-1,LILAC,2)
-	# Counterweight, cooling vent sections and foreground print works.
-	_form(p,[0,219,42,207,97,202,135,191,174,190,208,176,246,178,276,164,315,164,354,154,400,157,400,230,0,230],INK)
-	_form(p,[0,216,42,203,99,198,134,187,173,186,208,172,246,174,277,160,313,160,354,150,400,153,400,160,354,156,315,166,278,167,248,180,208,178,174,192,135,194,100,204,43,209,0,222],STEEL)
+static func _lens(p,v:Dictionary,t:float,pulse:float) -> void:
+	# The solar photosphere fills the entire left side. Earth is now one tiny customer world.
+	# The opposite profile forms in the star field; no solid body holds the model in place.
+	p.draw_texture(_sun(),Vector2(-61,-37))
+	_arc(p,Vector2(17,56),Vector2(161,47),-1.19,1.4,-0.10,Color("#55515c"))
+	p.draw_texture(_globe(8),Vector2(139,69))
+	p.rect(162,76,2,2,PALE)
+	_arc(p,Vector2(149,79),Vector2(12,3),0.1,PI,-0.3,BLUE)
+	# Distant polarized starlight follows a single caustic across the face of ALEPH.
 	for i in 6:
-		var x := 263+i*21
-		p.line(x,174-i*2,x+6,189-i*2,BLUE,2)
-		p.line(x+6,189-i*2,x+15,172-i*2,DEEP,2)
-	_compute(p,277,157,v,t,pulse)
-	_lab(p,362,152,v,t)
-	_settlement(p,199,175,v,t,10)
-	_vault(p,137,187,v,t,pulse)
-	# Paper takes a real path round the pay-office drum and down into its receiving tray.
-	_block(p,78,203,30,7,6,STEEL,DEEP,INK)
-	_oval(p,93,194,13,11,INK)
-	_oval(p,92,192,13,10,COPPER)
-	_oval(p,91,192,9,7,Color("#70574c"))
-	for spoke in 4:
-		var angle := spoke*PI/2 + (t*0.7 if float(v.get("revenue",0))>0 else 0.0)
-		p.line(91,192,91+cos(angle)*8,192+sin(angle)*6,COPPER)
-	p.rect(90,191,3,2,HONEY)
-	if float(v.get("revenue",0))>0.0:
-		_form(p,[94,182,99,182,111,185,115,189,120,190,131,188,132,190,120,193,113,192,109,188],Color("#e6c587"))
-		var dx := 102+int(fposmod(t*5,9))
-		p.rect(dx,184+(dx-102)/4,3,1,CLAY)
-	var note_piles := clampi(floori(log(1.0+maxf(0.0,float(v.get("cash",0))))/3),0,13)
-	for k in note_piles:
-		var ix := 114+(k%4)*5
-		var iy := 194-floori(k/4.0)*3-(k%4)
-		p.rect(ix,iy,6,3,COPPER)
-		p.rect(ix,iy,5,1,HONEY)
-		p.rect(ix+1,iy+1,2,1,Color("#f6d9aa"))
-	# The paper from each shift joins the same physical archive spindle.
-	for i in 4:
-		var x := 161+i*19
-		var y := 190-i*4
-		_block(p,x,y,13,6,4,COPPER,Color("#8c7059"),DEEP)
-		for jj in 2: p.rect(x+1,y+1+jj*2,10,1,Color("#d6ad79"))
-	p.line(132,211,199,198,BLUE)
-	p.line(205,198,249,198,BLUE)
-	for i in 7: p.rect(128+i*16,216-(i%5)*3,4,1,BLUE)
+		var center := Vector2(277,76)
+		var axes := Vector2(83+i*4,49+i*4)
+		_arc(p,center,axes,3.52+i*0.04,5.18+i*0.035,-0.22,Color("#534657") if i%3 else Color("#776276"))
+	_cosmic_gaze(p,v,t,pulse)
+	_stellar_blades(p,v,t,pulse)
+	# Open collectors banking into the foreground make the nested system one continuous place.
+	_deck(p,[0,188,48,172,72,158,106,162,127,181,157,177,191,162,214,156,246,160,282,155,318,144,347,145,375,140,400,140])
+	var cells := _module_count(v,2,8)
+	for i in 8:
+		_server(p,Vector2(11+i*12,151-i*2),0.83,i,cells,v,t,pulse)
+	# A1 through A5 each have their own exposed operating berth on the same settlement rail.
+	# The cutaway near lip is close enough to follow the human payment without magnifying Earth.
+	_world_accounts(p,v,t)
+	var seats := [Vector2(34,210),Vector2(77,204),Vector2(157,207),Vector2(181,178),Vector2(210,152)]
+	for g in 5: _stellar_customers(p,seats[g],g,v,t,pulse)
+	_lab(p,Vector2(343,144),9,v,t,pulse)
+	_payoffice(p,Vector2(123,184),v,t,pulse)
+	for g in 5:
+		var counts: Array = v.get("agent_counts",[])
+		if counts.size()>g and int(counts[g])>0:
+			_receipt(p,seats[g]+Vector2(10,-8),Vector2(seats[g].x,182+(g%2)*8),Vector2(126,177),v,t,g*0.19)
+
+static func _surface_customers(p, center: Vector2, radius: int,v:Dictionary,t:float) -> void:
+	# Project paid footprints into the same geographic coordinates and camera as the base earth.
+	var coverage := clampf(float(v.get("humans",0))/8.0e9,0,1)
+	var cities := [Vector2(72,25),Vector2(9,48),Vector2(110,31),Vector2(30,30),Vector2(15,0),Vector2(77,19),Vector2(101,14),Vector2(27,-27),Vector2(-4,43),Vector2(73,35),Vector2(47,-19),Vector2(125,37),Vector2(24,59),Vector2(3,10),Vector2(80,12),Vector2(36,38)]
+	for i in ceili(coverage*cities.size()):
+		var ll: Vector2=cities[i]
+		var lat := deg_to_rad(ll.y)
+		var lon := deg_to_rad(ll.x)-0.84
+		var z := cos(lat)*cos(lon)
+		var y := -sin(lat)*cos(0.34)+z*sin(0.34)
+		if z*cos(0.34)+sin(lat)*sin(0.34)<0.08: continue
+		var a := center+radius*Vector2(cos(lat)*sin(lon),y)
+		for j in 4:
+			var dx := _hash(i*4+j,2)%5-2
+			var dy := _hash(i*4+j,5)%3-1
+			p.rect(a.x+dx,a.y+dy,2,1,HONEY if (int(t*1.6)+i)%9 else COPPER)
+		if i%3==0 and (int(t*1.5)+i)%4==0:
+			_arc(p,a,Vector2(5,2),2.9,6.1,-0.2,COPPER)
+
+static func _ground_uplink(p,v:Dictionary,t:float) -> void:
+	# A golden downlink couples the terrestrial subscriber traces with the orbiting till.
+	var origin := Vector2(147,126)
+	var dock := Vector2(66,196)
+	p.line(origin.x,origin.y,dock.x,dock.y,Color("#635c56"))
+	_block(p,49,197,27,4,5,STEEL,BLUE,INK)
+	_oval(p,63,191,10,4,COPPER)
+	p.line(62,191,67,184,HONEY,2)
+	if int(v.get("humans",0))>0:
+		var q := origin.lerp(dock,fposmod(t*0.28,1.0))
+		p.rect(q.x,q.y,3,2,HONEY)
+
+static func _world_accounts(p,v:Dictionary,t:float) -> void:
+	# At this distance the whole terrestrial market has become a single tiny lit planet.
+	var c := Vector2(149,79)
+	var coverage := clampf(float(v.get("humans",0))/8.0e9,0,1)
+	for i in ceili(coverage*8):
+		var a := 0.15+i*0.34
+		p.rect(c.x+cos(a)*6,c.y+sin(a)*5,2,1,HONEY if (int(t*2)+i)%7 else COPPER)
+	if coverage>0.0:
+		var pos := c.lerp(Vector2(135,99),fposmod(t*0.33,1))
+		p.rect(pos.x,pos.y,2,1,HONEY)
+
+static func _cosmic_gaze(p,v:Dictionary,t:float,pulse:float) -> void:
+	# A caustic with a sightline and a black pupil, smaller echoes appear inside the pupil.
+	# The lids are built from separate arcs of starlight; there is no supporting shell or screen.
+	var center := Vector2(276,68)
+	var eye := center+Vector2(-8+roundi(sin(t*0.36)*2),0)
+	var opening := 24.0
+	var blink := fposmod(t,8.0)
+	if blink>7.64: opening*=0.62+0.38*absf(blink-7.82)/0.18
+	for side: int in [-1,1]:
+		for k in 4:
+			var previous := Vector2.ZERO
+			for j in 39:
+				var u := j/38.0
+				var x := center.x-83+u*166
+				var arch := pow(maxf(0,sin(u*PI)),0.82)*(opening+k*3.8)
+				var y := center.y+side*arch-(u-0.5)*17.0+k*side
+				var point:=Vector2(x,y)
+				if j>0 and not (k>0 and (j+k*4)%13<3):
+					var col := [Color("#d4ac9a"),Color("#957d85"),Color("#6a6273"),Color("#454b62")][k] as Color
+					p.line(previous.x,previous.y,x,y,col,2 if k==0 else 1)
+				previous=point
+	for k in 5:
+		_arc(p,eye,Vector2(23+k,20+k),2.8+k*0.05,6.14-k*0.09,-0.13,Color("#725f71") if k%2 else Color("#a4959b"))
+	p.dot(eye.x,eye.y,19,INK)
+	_arc(p,eye,Vector2(17,17),0.2,2.7,0,Color("#d6aa82"),2)
+	_arc(p,eye,Vector2(15,15),3.3,4.9,0,Color("#79959b"))
+	_arc(p,eye,Vector2(9,4),0.12,3.05,-0.15,VIOLET)
+	_arc(p,eye,Vector2(9,4),3.26,6.18,-0.15,COPPER)
+	p.dot(eye.x-2,eye.y,3,Color("#1a2030"))
+	p.rect(eye.x-3,eye.y-2,2,2,HONEY)
+	if bool(v.get("product_learned",false)) or (v.get("pulse_kind","")=="research" and not bool(v.get("running",false)) and pulse>0.1):
+		_arc(p,eye,Vector2(30,25),0.3,2.9,-0.15,VIOLET)
+		p.rect(eye.x,eye.y,1,1,MINT)
+
+static func _stellar_customers(p,at:Vector2,g:int,v:Dictionary,t:float,pulse:float) -> void:
+	var counts: Array=v.get("agent_counts",[])
+	var active := counts.size()>g and float(counts[g])>0
+	var x:=roundi(at.x)
+	var y:=roundi(at.y)
+	_block(p,x-13,y+2,27,4,6,STEEL,BLUE,INK)
+	p.line(x-12,y+6,x-5,y+13,STEEL)
+	p.line(x-5,y+13,x+7,y+6,BLUE)
+	if not active:
+		p.line(x-7,y-2,x-7,y-6,BLUE,2)
+		p.line(x+7,y-2,x+7,y-6,BLUE,2)
+		return
+	match g:
+		0: # An ambulant A1 buys service after unloading its cargo basket.
+			_block(p,x-9,y-15,13,7,4,LILAC,VIOLET,BLUE)
+			_block(p,x-4,y-23,11,7,3,PALE,BLUE,DEEP)
+			p.rect(x-2,y-21,6,2,MINT)
+			p.line(x-5,y-8,x-8,y+1,STEEL,3)
+			p.line(x+2,y-8,x+5,y+1,STEEL,3)
+			_block(p,x+8,y-8,6,5,2,COPPER,CLAY,DEEP)
+		1: # A2 is a bridge crane with a second crane hanging from it.
+			p.line(x-8,y+1,x-7,y-19,STEEL,3)
+			p.line(x-7,y-19,x+12,y-19,LILAC,3)
+			p.line(x-7,y-18,x+3,y-27,VIOLET,2)
+			p.line(x+3,y-27,x+12,y-18,STEEL)
+			p.line(x+7,y-18,x+7,y-8,VIOLET)
+			_block(p,x+3,y-7,9,4,3,LILAC,VIOLET,DEEP)
+		2: # A3 has a wide binocular aperture and a card reader.
+			p.line(x,y,x+1,y-12,STEEL,4)
+			_form(p,[x-14,y-15,x-10,y-22,x+10,y-21,x+15,y-15,x+10,y-10,x-7,y-10],VIOLET)
+			for q in [-6,5]:
+				_oval(p,x+q,y-16,4,4,LILAC)
+				_oval(p,x+q+1,y-16,2,2,DEEP)
+			p.rect(x+9,y-6,6,2,HONEY)
+		3: # A4 keeps spare parts inside an open repair hoop.
+			_arc(p,Vector2(x,y-11),Vector2(13,12),2.45,6.88,-0.2,STEEL,3)
+			_arc(p,Vector2(x,y-11),Vector2(11,10),2.68,6.7,-0.2,VIOLET)
+			p.line(x-8,y-5,x-8,y+1,PALE,3)
+			p.line(x+8,y-5,x+8,y+1,PALE,3)
+			var gear := Vector2(x+1,y-11+roundi(sin(t*2)))
+			_form(p,[gear.x-5,gear.y,gear.x,gear.y-5,gear.x+5,gear.y,gear.x,gear.y+4],LILAC)
+		4: # Three jointed ceramic fins unfold like a flock when the night shift first signs.
+			for i in 3:
+				var bx := x-10+i*7
+				var by := y+(i%2)*2
+				var rise := 15+(2-i)*3
+				_form(p,[bx-3,by,bx,by-9,bx+5,by-rise,bx+10,by-rise-3,bx+12,by-rise,bx+7,by-rise+4,bx+4,by-3],VIOLET if i==1 else Color("#887997"))
+				p.line(bx+1,by-9,bx+8,by-rise-1,LILAC,2)
+				p.rect(bx+8,by-rise,2,2,INK)
+	# Each receipt originates at the agent's own outgoing tray.
+	var issue := int(fposmod(t*3.5+g,5))
+	_block(p,x+11,y-5,5,4,2,COPPER,DEEP,INK)
+	p.rect(x+13,y-6-issue,4,3,HONEY)
+	p.rect(x+13,y-5-issue,2,1,CLAY)
+	if str(v.get("pulse_kind",""))=="agent" and g==4 and pulse>0.12:
+		_arc(p,Vector2(x+2,y-9),Vector2(20+(1-pulse)*6,9),3.3,5.8,0,Color(LILAC,pulse),2)

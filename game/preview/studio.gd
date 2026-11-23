@@ -2,6 +2,7 @@ extends Control
 const Session = preload("res://preview/studio_session.gd")
 const World = preload("res://preview/studio_world.gd")
 const Icons = preload("res://preview/studio_icons.gd")
+const Sampler = preload("res://preview/studio_sampling.gd")
 const Type = preload("res://preview/studio_type.gd")
 
 const DESIGN := Vector2i(1152,648)
@@ -18,7 +19,7 @@ const PAPER := Color("#d3c29e")
 const PRINT := Color("#263638")
 const DIM_INK := Color("#475556")
 const SPEEDS := [1,10,60,600,3600]
-const PLACES := ["临街出租屋","神使通讯楼","档案街区","城区验证炉","青铜船坞","分包港湾","冲积平原","大陆档案井","地球轨道","行星透镜"]
+const PLACES := ["临街出租屋","露天接线台","机械总账","城区试验场","青铜船坞","分包港湾","冲积平原","大陆档案井","地球轨道","恒星透镜"]
 const FOCUS_BUYS := ["market","egg","strike","meter","agent1","agent2","charter","audit","census","agent5"]
 const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智力不足","learned":"已完成","slot_busy":"实验席占用","ratio_cap":"比例已满","purchase_cap":"已购满","policy_active":"恢复中"}
 const ROW_TOP := 151
@@ -48,21 +49,34 @@ var main_font := SystemFont.new()
 var heavy := SystemFont.new()
 var mono := SystemFont.new()
 var world_view: Dictionary = {}
+var image := TextureRect.new()
 var overlay := Control.new()
+var button_areas: Dictionary = {}
+var scene_area := Rect2()
+var page_size := 3
+const MAX_ROWS := 9
 var prior_world: Dictionary = {}
 var payout_age := 0.0
 var payout := 0.0
 var pending_income := 0.0
 var next_payout := 0.0
 var popup := ""
-const TILLS := [Vector2(214,122),Vector2(171,163),Vector2(188,153),Vector2(209,148),Vector2(243,170),Vector2(250,199),Vector2(320,150),Vector2(159,172),Vector2(243,200),Vector2(137,187)]
-const LABS := [Vector2(239,131),Vector2(207,120),Vector2(204,160),Vector2(248,136),Vector2(342,140),Vector2(369,123),Vector2(339,175),Vector2(320,161),Vector2(292,192),Vector2(362,152)]
+# Anchors in the scene's native 400 × 230 camera.
+const TILLS := [Vector2(214,122),Vector2(217,162),Vector2(217,165),Vector2(211,162),Vector2(242,170),Vector2(250,164),Vector2(251,172),Vector2(144,188),Vector2(124,186),Vector2(123,184)]
+const LABS := [Vector2(247,124),Vector2(335,155),Vector2(333,158),Vector2(333,161),Vector2(332,149),Vector2(334,149),Vector2(334,146),Vector2(322,145),Vector2(331,150),Vector2(343,144)]
+const COMPUTE := [Vector2(293,99),Vector2(292,103),Vector2(284,114),Vector2(295,123),Vector2(62,145),Vector2(62,132),Vector2(62,133),Vector2(65,158),Vector2(144,132),Vector2(78,129)]
+const AGENT_DESKS := [Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2(249,164),Vector2(284,152),Vector2(285,160),Vector2(239,151),Vector2(278,166),Vector2(210,153)]
 
 func _ready() -> void:
 	get_window().title = "模型公司 · 夜班营业所"
 	get_window().content_scale_size = DESIGN
-	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
-	get_window().size = DESIGN
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	get_window().min_size = Vector2i(800, 500)
+	var args := OS.get_cmdline_user_args()
+	if get_window().size == Vector2i(980,760) or DisplayServer.get_name() == "headless" or "--capture-studio" in args or "--capture-shift" in args:
+		get_window().size = DESIGN
+	_sync_window_scale()
+	get_window().size_changed.connect(_sync_window_scale)
 	main_font.font_names = PackedStringArray(["PingFang SC","Noto Sans CJK SC","Microsoft YaHei","sans-serif"])
 	heavy.font_names = main_font.font_names
 	heavy.font_weight = 720
@@ -77,26 +91,28 @@ func _ready() -> void:
 	frame.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	add_child(frame)
 	frame.add_child(world)
-	var image := TextureRect.new()
-	image.position = Vector2(16,89)
-	image.size = Vector2(800,460)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	image.texture = frame.get_texture()
 	add_child(image)
-	overlay.position=image.position
-	overlay.size=image.size
+	overlay.size=Vector2(800,460)
 	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	overlay.clip_contents=true
 	add_child(overlay)
 	overlay.draw.connect(_on_overlay_draw)
 	_controls()
+	resized.connect(_layout)
+	_layout()
 	_refresh()
-	var args := OS.get_cmdline_user_args()
 	var capture_index := args.find("--capture-studio")
 	if capture_index >= 0 and capture_index+1 < args.size():
 		is_capturing = true
 		_capture.call_deferred(args[capture_index+1])
+	var layout_index := args.find("--capture-layouts")
+	if layout_index >= 0 and layout_index + 1 < args.size():
+		is_capturing = true
+		_capture_layouts.call_deferred(args[layout_index + 1])
 	var reel_index:=args.find("--capture-shift")
 	if reel_index>=0 and reel_index+1<args.size():
 		is_capturing=true
@@ -106,7 +122,7 @@ func _controls() -> void:
 	_hit("model",Rect2(12,5,176,66),_select_model,"选择观测代际（← →），返回时保留本次操作。")
 	_hit("buytab",Rect2(843,99,124,39),_tab.bind(false),"浏览本代购买项")
 	_hit("labtab",Rect2(971,99,125,39),_tab.bind(true),"浏览本代能力研究")
-	for i in 3:
+	for i in MAX_ROWS:
 		_hit("row"+str(i),Rect2(844,ROW_TOP+i*ROW_H,285,ROW_H-6),_order.bind(i),"")
 	_hit("prev",Rect2(846,497,53,34),_page.bind(-1),"上一页")
 	_hit("next",Rect2(1076,497,53,34),_page.bind(1),"下一页")
@@ -135,6 +151,44 @@ func _hit(id:String, area:Rect2, fn:Callable, tip:String) -> void:
 	b.focus_exited.connect(queue_redraw)
 	add_child(b)
 	buttons[id]=b
+	button_areas[id]=area
+
+# In larger windows a HUD pixel stays a pixel. Small windows fit the entire desk.
+func _sync_window_scale() -> void:
+	var client := Vector2(get_window().size)
+	var fit := minf(1.0, minf(client.x / DESIGN.x, client.y / DESIGN.y))
+	if fit > 0:
+		var target := Vector2i((client / fit).ceil())
+		if get_window().content_scale_size != target:
+			get_window().content_scale_size = target
+
+func _layout() -> void:
+	if buttons.is_empty(): return
+	var extra := size - Vector2(DESIGN)
+	scene_area = Rect2(Vector2(16,89), Vector2(800,460) + extra)
+	var zoom := minf(scene_area.size.x / 800.0, scene_area.size.y / 460.0)
+	image.size = (Vector2(800,460) * zoom).floor()
+	image.position = (scene_area.get_center() - image.size / 2.0).round()
+	overlay.position = image.position
+	overlay.scale = image.size / overlay.size
+	var first_visible := page * page_size
+	page_size = clampi(3 + floori(extra.y / ROW_H), 3, MAX_ROWS)
+	page = floori(float(first_visible) / page_size)
+	for id: String in buttons:
+		var area: Rect2 = button_areas[id]
+		var offset := Vector2.ZERO
+		if id == "admission" or id in ["prev","next","speed","evolve"]:
+			offset = extra
+		elif id == "research":
+			offset = Vector2(roundf(extra.x * 0.55), extra.y)
+		elif id != "model":
+			offset.x = extra.x
+		var button: Button = buttons[id]
+		button.position = area.position + offset
+		button.size = area.size
+		if id.begins_with("row"):
+			button.visible = int(id.trim_prefix("row")) < page_size
+	if not live.is_empty(): _refresh()
 
 func _hover(id:String) -> void:
 	pointer=id
@@ -170,7 +224,7 @@ func _page(direction:int) -> void:
 	_refresh()
 
 func _pages() -> int:
-	return maxi(1,ceili(rows.size()/3.0))
+	return maxi(1,ceili(float(rows.size())/page_size))
 
 func _change_speed() -> void:
 	speed=(speed+1)%SPEEDS.size()
@@ -195,8 +249,8 @@ func _evolve() -> void:
 	if not live.evolution.is_empty() and live.evolution.available: _act(live.evolution,"evolve")
 
 func _order(slot:int) -> void:
-	var idx:=page*3+slot
-	if idx<rows.size() and rows[idx].available:
+	var idx:=page*page_size+slot
+	if slot<page_size and idx<rows.size() and rows[idx].available:
 		_act(rows[idx],"research" if research_tab else "purchase")
 
 func _act(item:Dictionary,kind:String) -> void:
@@ -214,7 +268,8 @@ func _act(item:Dictionary,kind:String) -> void:
 	var gained:=int(live.humans)-int(before.humans)
 	var details:=PackedStringArray(["−"+_n(item.cash)])
 	if live.capacity>before.capacity: details.append("算力 +"+_n(live.capacity-before.capacity))
-	if gained>0: details.append("付费人类 +"+_n(gained))
+	if gained!=0: details.append("付费人类 "+("+" if gained>0 else "")+_n(gained))
+	if live.pending>before.pending: details.append("候补 +"+_n(live.pending-before.pending))
 	if new_agents>0: details.append("Agent +"+_n(new_agents))
 	if absf(change)>0.01: details.append("收入 %s%s/分" % ["+" if change>0 else "",_n(change)])
 	if kind!="purchase": details.append("锁定 "+_n(live.locked)+" 算力")
@@ -227,6 +282,8 @@ func _act(item:Dictionary,kind:String) -> void:
 			if delta>0: growth.append("A%d +%s" % [i+1,_n(delta)])
 		popup=growth[0] if growth.size()==1 else "付费 Agent  +"+_n(new_agents)
 	elif gained>0: popup="新付费  +"+_n(gained)
+	elif gained<0: popup="暂时停付  "+_n(-gained)
+	elif live.pending>before.pending: popup="新增候补  +"+_n(live.pending-before.pending)
 	elif live.capacity>before.capacity: popup="算力  +"+_n(live.capacity-before.capacity)
 	elif kind!="purchase": popup="实验开工  ·  锁定 "+_n(live.locked)
 	elif absf(change)>0.01: popup="收入  "+("+" if change>0 else "")+_n(change)+"/分"
@@ -288,10 +345,10 @@ func _refresh() -> void:
 	for row:Dictionary in source:
 		if not rows.has(row): rows.append(row)
 	page=clampi(page,0,_pages()-1)
-	for i in 3:
-		var idx:=page*3+i
+	for i in MAX_ROWS:
+		var idx:=page*page_size+i
 		var b:Button=buttons["row"+str(i)]
-		b.disabled=idx>=rows.size() or not rows[idx].available
+		b.disabled=i>=page_size or idx>=rows.size() or not rows[idx].available
 		b.tooltip_text=(str(rows[idx].description)+"  "+_reason(rows[idx])) if idx<rows.size() else ""
 	buttons.prev.disabled=page==0
 	buttons.next.disabled=page>=_pages()-1
@@ -338,7 +395,7 @@ func _input(event:InputEvent) -> void:
 	match event.keycode:
 		KEY_LEFT: _jump(maxi(0,int(live.level)-1))
 		KEY_RIGHT: _jump(mini(models.size()-1,int(live.level)+1))
-		KEY_1, KEY_2, KEY_3: _order(event.keycode-KEY_1)
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: _order(event.keycode-KEY_1)
 		KEY_R: _quick_research()
 		KEY_T: _change_speed()
 		_: return
@@ -346,14 +403,19 @@ func _input(event:InputEvent) -> void:
 
 func _draw() -> void:
 	if live.is_empty(): return
-	_p(0,0,1152,648,BG)
-	_p(0,0,1152,3,MINT.darkened(0.15))
+	var extra := size - Vector2(DESIGN)
+	_p(0,0,size.x,size.y,BG)
+	_p(0,0,size.x,3,MINT.darkened(0.15))
 	_header()
-	_p(13,86,806,466,Color("#09191e"))
-	_p(15,88,802,462,EDGE)
+	draw_rect(scene_area.grow(3), Color("#09191e"))
+	draw_rect(scene_area.grow(1), EDGE)
+	draw_rect(scene_area, Color("#122027"))
+	draw_set_transform(Vector2(0,extra.y),0.0)
 	_status()
-	_shop()
 	_lab()
+	draw_set_transform(Vector2(extra.x,0),0.0)
+	_shop()
+	draw_set_transform(Vector2.ZERO,0.0)
 
 func _header() -> void:
 	var rank:=int(live.level)
@@ -370,14 +432,16 @@ func _header() -> void:
 	]
 	for i in columns.size():
 		var col:Array=columns[i]
-		var x:int=col[0]
+		var stretch := (size.x - 199.0) / (DESIGN.x - 199.0)
+		var x := 199 + roundi((col[0]-199)*stretch)
+		var width := roundi(col[1]*stretch)
 		_p(x-8,17,1,49,EDGE.darkened(0.2))
-		_text(x+4,31,col[2],13,SOFT,col[1])
+		_text(x+4,31,col[2],13,SOFT,width)
 		var value:=_n(floorf(col[3]) if i==0 else col[3])
 		if i==1: value="+"+value
 		if i==4: value=_n(live.free)+" / "+_n(live.capacity)
-		_counter(x+3,40,value,col[1]-6,col[4])
-	_p(14,78,1123,1,EDGE)
+		_counter(x+3,40,value,width-6,col[4])
+	_p(14,78,size.x-29,1,EDGE)
 	_p(15,78,88,2,MINT)
 
 func _status() -> void:
@@ -387,20 +451,21 @@ func _status() -> void:
 	elif live.pending>0: detail="候补 "+_n(live.pending)+(" 人  ·  已暂停，恢复接入" if live.paused else " 人  ·  算力不足，扩容可接入")
 	elif live.paused: detail="已暂停新接入，现有订阅继续结算"
 	else: detail="营业中   ·   候补 0"
-	_p(16,551,800,31,DECK)
+	_p(16,551,scene_area.size.x,31,DECK)
 	_p(17,552,3,29,GOLD if receipt_life>0 else MINT)
 	_text(25,572,message,14,PALE,110,heavy)
 	_p(137,556,1,20,EDGE)
-	_text(149,572,detail,14,GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT),536)
-	_plate("admission",Rect2(692,554,124,26),"恢复接入" if live.paused else "暂停新接入",13,DECK.lightened(0.06),SOFT)
+	_text(149,572,detail,14,GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT),536+size.x-DESIGN.x)
+	_plate("admission",Rect2(692+size.x-DESIGN.x,554,124,26),"恢复接入" if live.paused else "暂停新接入",13,DECK.lightened(0.06),SOFT)
 
 func _shop() -> void:
-	_p(830,87,309,454,Color("#0e1d22"))
-	_p(834,89,303,448,Color("#718481"))
-	_p(837,92,297,442,PAPER)
+	var extra := size.y - DESIGN.y
+	_p(830,87,309,454+extra,Color("#0e1d22"))
+	_p(834,89,303,448+extra,Color("#718481"))
+	_p(837,92,297,442+extra,PAPER)
 	# Fold & edge of the bound order pad.
-	_p(837,92,5,442,Color("#a59375"))
-	_p(1130,94,2,437,Color("#a39375"))
+	_p(837,92,5,442+extra,Color("#a59375"))
+	_p(1130,94,2,437+extra,Color("#a39375"))
 	var active:=Rect2(844 if not research_tab else 973,100,121,33)
 	_p(845,100,247,34,Color("#bdad90"))
 	draw_rect(active,PRINT)
@@ -410,14 +475,14 @@ func _shop() -> void:
 		_p(1115,rivet_y,7,3,Color("#796f5d"))
 		_p(1115,rivet_y,5,1,Color("#f1e0c0"))
 	_p(844,141,278,2,DIM_INK)
-	for slot in 3:
-		var index:=page*3+slot
+	for slot in page_size:
+		var index:=page*page_size+slot
 		if index<rows.size(): _row(slot,rows[index])
-	for x in range(849,1129,9): _p(x,493,5,1,DIM_INK)
-	_plate("prev",Rect2(846,499,51,28),"‹",21,Color("#b3a386"),PRINT)
-	_plate("next",Rect2(1077,499,51,28),"›",21,Color("#b3a386"),PRINT)
-	_text_center(905,519,"第 %d / %d 页" % [page+1,_pages()],13,DIM_INK,165)
-	_plate("speed",Rect2(835,548,299,33),"试演速度     ×%d     ▸" % SPEEDS[speed],14,DECK,SOFT)
+	for x in range(849,1129,9): _p(x,493+extra,5,1,DIM_INK)
+	_plate("prev",Rect2(846,499+extra,51,28),"‹",21,Color("#b3a386"),PRINT)
+	_plate("next",Rect2(1077,499+extra,51,28),"›",21,Color("#b3a386"),PRINT)
+	_text_center(905,519+extra,"第 %d / %d 页" % [page+1,_pages()],13,DIM_INK,165)
+	_plate("speed",Rect2(835,548+extra,299,33),"试演速度     ×%d     ▸" % SPEEDS[speed],14,DECK,SOFT)
 
 func _row(slot:int, item:Dictionary) -> void:
 	var x:=846
@@ -458,8 +523,9 @@ func _item_info(item:Dictionary) -> String:
 	return str(item.description).get_slice("。",0)
 
 func _lab() -> void:
-	_p(0,588,1152,60,Color("#1c2c32"))
-	_p(16,590,1119,1,EDGE)
+	var extra := size.x - DESIGN.x
+	_p(0,588,size.x,60,Color("#1c2c32"))
+	_p(16,590,size.x-33,1,EDGE)
 	Icons.stamp(self,Vector2(21,604),"research",2,LILAC,Color("#776581"),PALE)
 	_text(54,612,"智力",12,SOFT,98)
 	_text(54,634,_n(live.iq),21,LILAC,117,heavy)
@@ -480,8 +546,8 @@ func _lab() -> void:
 		_p(191,640,292*clampf(progress,0,1),3,LILAC)
 	elif not item.is_empty():
 		lab_state="开工  ¥"+_n(item.cash) if item.available else _reason(item)
-	_plate("research",Rect2(491,599,176,37),lab_state,15,Color("#5e5367") if not buttons.research.disabled else DECK,LILAC)
-	_p(682,599,1,39,EDGE)
+	_plate("research",Rect2(491+roundf(extra*0.55),599,176,37),lab_state,15,Color("#5e5367") if not buttons.research.disabled else DECK,LILAC)
+	_p(682+extra,599,1,39,EDGE)
 	var evo:Dictionary=live.evolution
 	var label:="终代 · 持续经营" if evo.is_empty() else "进化   "+str(evo.next.name)
 	var gate:=""
@@ -491,9 +557,9 @@ func _lab() -> void:
 		if evo.reason=="cash": gate="需 ¥"+_n(evo.cash)
 		if evo.reason=="capacity": gate="需总算力 "+_n(evo.required_capacity)
 	var end_color:=GOLD if not evo.is_empty() and evo.available else SOFT
-	_plate("evolve",Rect2(695,599,437,37),"",15,DECK,end_color)
-	_text(706,624,label,17,end_color,228,heavy)
-	_text_right(937,623,gate,13,SOFT,181)
+	_plate("evolve",Rect2(695+extra,599,437,37),"",15,DECK,end_color)
+	_text(706+extra,624,label,17,end_color,228,heavy)
+	_text_right(937+extra,623,gate,13,SOFT,181)
 
 func _plate(id:String, area:Rect2, text:String, pt:int, fill:Color, ink:Color) -> void:
 	var hover:bool=(pointer==id or buttons[id].has_focus()) and not buttons[id].disabled
@@ -565,9 +631,8 @@ func _on_overlay_draw() -> void:
 	var place:Vector2=TILLS[int(live.level)]*2
 	if not paying:
 		if event_kind=="research": place=LABS[int(live.level)]*2
-		elif live.level==5 and event_kind=="agent": place=Vector2(282,118)*2
-		elif live.level==9 and event_kind=="agent": place=Vector2(70,135)*2
-		elif live.level==0 and event_kind=="rack": place=Vector2(311,72)*2
+		elif event_kind=="agent": place=AGENT_DESKS[int(live.level)]*2
+		elif event_kind=="rack": place=COMPUTE[int(live.level)]*2
 	var drift:=1.0-(payout_age/0.88 if paying else effect)
 	var font_size:=14 if paying else 18
 	var width:=ceilf(heavy.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)+18
@@ -583,35 +648,14 @@ func _duration(seconds:float) -> String:
 	return "%d时%02d分"%[n/3600,(n%3600)/60]
 
 func _capture(path:String) -> void:
-	if DirAccess.make_dir_recursive_absolute(path)!=OK:
-		get_tree().quit(1)
-		return
-	var images:=0
-	for level in models.size():
-		if level!=0: _jump(level)
-		clock=1.0
-		_refresh()
-		if level in [5,9]:
-			_order(1)
-			clock=1.5
-			_refresh()
-		var stem:="%02d-%s"%[level+1,str(live.model.name).to_lower()]
-		if not await _save_frame(path.path_join(stem+".png")): return
-		images+=1
-		if level==0:
-			assert(live.pending==25 and live.cash==840)
-			_order(0)
-			assert(live.pending==0 and live.humans==65 and live.cash==725)
-			clock=1.7
-			_refresh()
-			if not await _save_frame(path.path_join("01-echo-after.png")): return
-			_quick_research()
-			assert(live.locked==61)
-			_tick(12)
-			if not await _save_frame(path.path_join("01-echo-lab.png")): return
-			images+=2
-	print("Captured %d live Godot frames." % images)
-	get_tree().quit()
+	var sampler := Sampler.new()
+	var success: bool = await sampler.capture(self, path)
+	get_tree().quit(0 if success else 1)
+
+func _capture_layouts(path: String) -> void:
+	var sampler := Sampler.new()
+	var success: bool = await sampler.capture_layouts(self, path)
+	get_tree().quit(0 if success else 1)
 
 func _save_frame(path:String) -> bool:
 	await get_tree().process_frame

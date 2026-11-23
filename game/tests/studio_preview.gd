@@ -13,6 +13,16 @@ func _initialize() -> void:
 func _run() -> void:
 	studio = Scene.instantiate()
 	root.add_child(studio)
+	if not studio.has_method("_order") or studio.get("live") == null or studio.live.is_empty():
+		printerr("Studio preview failed to load the playable scene")
+		quit(1)
+		return
+	for file in ["studio_interiors", "studio_harbor", "studio_orbit"]:
+		var art: GDScript = load("res://preview/%s.gd" % file)
+		if art == null or not art.can_instantiate() or not art.has_method("paint"):
+			printerr("Studio preview failed to load " + file)
+			quit(1)
+			return
 	studio.set_process(false)
 	_echo()
 	if failures.is_empty():
