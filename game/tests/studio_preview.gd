@@ -17,13 +17,14 @@ func _run() -> void:
 		printerr("Studio preview failed to load the playable scene")
 		quit(1)
 		return
-	for file in ["studio_interiors", "studio_harbor", "studio_orbit"]:
+	for file in ["studio_facility", "studio_orbit"]:
 		var art: GDScript = load("res://preview/%s.gd" % file)
 		if art == null or not art.can_instantiate() or not art.has_method("paint"):
 			printerr("Studio preview failed to load " + file)
 			quit(1)
 			return
 	studio.set_process(false)
+	_capacity_scale()
 	_echo()
 	if failures.is_empty():
 		_combined_expansion()
@@ -53,6 +54,15 @@ func _press(key: String) -> bool:
 		return false
 	button.pressed.emit()
 	return true
+
+
+func _capacity_scale() -> void:
+	var facility = studio.world.Facility
+	_check(facility.compressed_capacity(0.0) == 0.0, "empty capacity leaves all rack sockets empty")
+	for index in 5:
+		var capacity := pow(10.0, index)
+		_check(ceili(facility.compressed_capacity(capacity)) == index + 1, "fixed camera distinguishes capacities from 1 to 10000")
+	_check(ceili(facility.compressed_capacity(156.0)) > ceili(facility.compressed_capacity(40.0)), "the first ECHO order installs a third rack")
 
 
 func _echo() -> void:
@@ -147,7 +157,8 @@ func _publish() -> void:
 	if not _fund(studio.live.evolution.cash) or not _press("evolve"): return
 	_check(studio.live.locked > 0 and studio.live.model.name == "ECHO", "publication locks the laboratory and keeps ECHO online")
 	if not _finish_job(): return
-	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication changes model and starts a scene transition")
+	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication refits the shared facility")
+	_check(studio.shutter == 0, "early evolution preserves the open view of the same facility")
 	studio._process(2)
 	_check(studio.world.view.level == 1 and studio.shutter == 0, "the new scene remains visible after its transition")
 

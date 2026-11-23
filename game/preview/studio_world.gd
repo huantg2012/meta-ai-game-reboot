@@ -1,7 +1,6 @@
 extends Node2D
 ## Draw inside a physical 400 × 230 framebuffer. HUD and typography live outside this node.
-const Interiors = preload("res://preview/studio_interiors.gd")
-const Harbor = preload("res://preview/studio_harbor.gd")
+const Facility = preload("res://preview/studio_facility.gd")
 const Orbit = preload("res://preview/studio_orbit.gd")
 var view: Dictionary = {}
 var t := 0.0
@@ -11,10 +10,8 @@ func _draw() -> void:
 	if view.is_empty():
 		return
 	var level := int(view.level)
-	if level < 4:
-		Interiors.paint(self, level, view, t, pulse)
-	elif level < 7:
-		Harbor.paint(self, level, view, t, pulse)
+	if level < 7:
+		Facility.paint(self, view, t, pulse)
 	else:
 		Orbit.paint(self, level, view, t, pulse)
 

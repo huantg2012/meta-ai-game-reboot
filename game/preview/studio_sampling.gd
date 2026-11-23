@@ -40,8 +40,8 @@ func _open_chapter(level: int) -> bool:
 func capture_workplaces(studio: Control, path: String) -> bool:
 	desk = studio
 	if DirAccess.make_dir_recursive_absolute(path) != OK: return false
-	# Six six-second takes. At two seconds the player buys the tier's featured order at 1×.
-	for level in range(1, 7):
+	# Seven six-second takes. At two seconds the player buys the tier's featured order at 1×.
+	for level in range(7):
 		if not _open_chapter(level) or not _buy("rack"): return false
 		var key: String = desk.FOCUS_BUYS[level]
 		var order := _quote(key)
@@ -52,9 +52,9 @@ func capture_workplaces(studio: Control, path: String) -> bool:
 				desk._order(1)
 				if _quote(key).count != order.count + 1: return false
 			_step(0.1)
-			var filename := "%03d.png" % ((level - 1) * 60 + frame_index)
+			var filename := "%03d.png" % (level * 60 + frame_index)
 			if not await desk._save_frame(path.path_join(filename)): return false
-	print("Captured six live workplace orders at 10 frames per second.")
+	print("Captured seven live orders in the shared facility at 10 frames per second.")
 	return true
 
 func _chapter(level: int) -> bool:

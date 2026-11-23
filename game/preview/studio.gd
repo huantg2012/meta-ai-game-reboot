@@ -19,7 +19,8 @@ const PAPER := Color("#d3c29e")
 const PRINT := Color("#263638")
 const DIM_INK := Color("#475556")
 const SPEEDS := [1,10,60,600,3600]
-const PLACES := ["临街出租屋","接线交换台","双轨校勘线","并行预测台","自主生产单元","分包工作站","协议执行中枢","大陆档案井","地球轨道","恒星透镜"]
+const FACILITY_NAME := "共享推理工场"
+const LATE_PLACES := ["大陆档案井","地球轨道","恒星透镜"]
 const FOCUS_BUYS := ["market","egg","strike","meter","agent1","agent2","charter","audit","census","agent5"]
 const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智力不足","learned":"已完成","slot_busy":"实验席占用","ratio_cap":"比例已满","purchase_cap":"已购满","policy_active":"恢复中"}
 const ROW_TOP := 151
@@ -38,6 +39,7 @@ var clock := 0.0
 var since_draw := 0.0
 var effect := 0.0
 var event_kind := ""
+var spending := false
 var receipt := ""
 var receipt_life := 0.0
 var shutter := 0.0
@@ -61,11 +63,11 @@ var payout := 0.0
 var pending_income := 0.0
 var next_payout := 0.0
 var popup := ""
-# Anchors in the scene's native 400 × 230 camera.
-const TILLS := [Vector2(214,122),Vector2(216,161),Vector2(239,158),Vector2(207,176),Vector2(258,165),Vector2(271,163),Vector2(242,166),Vector2(144,188),Vector2(124,186),Vector2(123,184)]
-const LABS := [Vector2(247,124),Vector2(316,152),Vector2(292,94),Vector2(290,159),Vector2(310,143),Vector2(315,147),Vector2(316,157),Vector2(322,145),Vector2(331,150),Vector2(343,144)]
-const COMPUTE := [Vector2(293,99),Vector2(277,102),Vector2(179,173),Vector2(294,113),Vector2(78,149),Vector2(78,161),Vector2(84,154),Vector2(65,158),Vector2(144,132),Vector2(78,129)]
-const AGENT_DESKS := [Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2(222,135),Vector2(280,100),Vector2(247,139),Vector2(239,151),Vector2(278,166),Vector2(210,153)]
+# Anchors for the three late-generation scenes, in their native 400 × 230 camera.
+const TILLS := [Vector2(144,188),Vector2(124,186),Vector2(123,184)]
+const LABS := [Vector2(322,145),Vector2(331,150),Vector2(343,144)]
+const COMPUTE := [Vector2(65,158),Vector2(144,132),Vector2(78,129)]
+const AGENT_DESKS := [Vector2(239,151),Vector2(278,166),Vector2(210,153)]
 
 func _ready() -> void:
 	get_window().title = "模型公司 · 夜班营业所"
@@ -201,6 +203,7 @@ func _jump(level:int) -> void:
 	shutter=0.0
 	receipt_life=0.0
 	event_kind=""
+	spending=false
 	popup=""
 	payout=0
 	payout_age=0
@@ -254,6 +257,7 @@ func _act(item:Dictionary,kind:String) -> void:
 		_refresh()
 		return
 	event_kind=_item_kind(item) if kind=="purchase" else "research"
+	spending=true
 	effect=1
 	receipt_life=4
 	_refresh()
@@ -312,7 +316,9 @@ func _tick(elapsed:float) -> void:
 		payout_age=0.88
 	if before.level != live.level:
 		event_kind="evolve"
-		shutter=1
+		spending=false
+		# Early releases refit the existing floor plan. The cut marks the change of scene at L08.
+		shutter=1 if int(live.level)>=7 else 0
 		prior_world=old_world
 		popup="发布  "+str(live.model.name)
 		page=0
@@ -322,6 +328,7 @@ func _tick(elapsed:float) -> void:
 		_refresh()
 	elif not before.job.is_empty() and live.job.is_empty():
 		event_kind="research"
+		spending=false
 		popup="研究完成  ·  智力 "+_n(live.iq)
 		receipt="%s完成   ·   智力 %s → %s   ·   释放算力 %s" % [before.job.name,_n(before.iq),_n(live.iq),_n(before.locked)]
 		effect=1
@@ -361,6 +368,7 @@ func _refresh() -> void:
 			world_view["product_learned"]=study.learned
 			break
 	world_view["pulse_kind"]=event_kind
+	world_view["spending"]=spending and effect>0
 	var racks:=0
 	for row:Dictionary in live.purchases:
 		if _adds_capacity(row): racks+=int(row.count)
@@ -444,7 +452,8 @@ func _header() -> void:
 	_p(15,78,88,2,MINT)
 
 func _status() -> void:
-	var message:=str(PLACES[int(live.level)])
+	var rank := int(live.level)
+	var message: String = FACILITY_NAME if rank < 7 else LATE_PLACES[rank-7]
 	var detail: String
 	if receipt_life>0: detail=receipt
 	elif live.pending>0: detail="候补 "+_n(live.pending)+(" 人  ·  已暂停，恢复接入" if live.paused else " 人  ·  算力不足，扩容可接入")
@@ -628,22 +637,32 @@ func _on_overlay_draw() -> void:
 	var label:="+ "+_n(payout) if paying else popup
 	var ink:=GOLD if paying or event_kind in ["fee","market"] else (LILAC if event_kind in ["agent","research"] else MINT)
 	var rank := int(live.level)
-	var place:Vector2=TILLS[rank]*2
-	if not paying:
-		if event_kind=="research": place=LABS[rank]*2
-		elif event_kind=="agent": place=AGENT_DESKS[rank]*2
-		elif event_kind=="rack": place=COMPUTE[rank]*2
+	var place := _feedback_anchor(rank, "cash" if paying else event_kind) * 2
 	var drift:=1.0-(payout_age/0.88 if paying else effect)
 	var font_size:=14 if paying else 18
 	var width:=ceilf(heavy.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)+18
 	var height := place.y - 30 - drift * 15
-	if not paying and rank >= 1 and rank <= 6:
+	if not paying and rank < 7:
 		# Keep the miniature's equipment visible while reporting the result of an action.
 		height = 28 - drift * 10
 	var corner:=Vector2(clampf(place.x-width/2,4,795-width),clampf(height,5,424)).round()
 	overlay.draw_rect(Rect2(corner,Vector2(width,font_size+12)),Color("#15242dee"))
 	overlay.draw_rect(Rect2(corner,Vector2(3,font_size+12)),ink)
 	overlay.draw_string(heavy,corner+Vector2(9,font_size+2),label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,ink)
+
+func _feedback_anchor(rank: int, kind: String) -> Vector2:
+	if rank < 7:
+		match kind:
+			"research": return World.Facility.RESEARCH
+			"agent": return World.Facility.AGENTS
+			"rack": return World.Facility.COMPUTE
+			"evolve": return World.Facility.INTELLIGENCE
+			_: return World.Facility.CASHIER
+	match kind:
+		"research": return LABS[rank-7]
+		"agent": return AGENT_DESKS[rank-7]
+		"rack": return COMPUTE[rank-7]
+		_: return TILLS[rank-7]
 
 func _duration(seconds:float) -> String:
 	var n:=maxi(0,ceili(seconds))

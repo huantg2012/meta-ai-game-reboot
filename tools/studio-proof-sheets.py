@@ -135,19 +135,20 @@ def write_stage(source, output, level, stage, records, items, fonts):
 
 def write_operating_scenes(source, output, stages, fonts):
     scenes = [
-        ("recovery", "三组插线台恢复接听"),
-        ("trade", "显影与印字合并校勘"),
-        ("learned", "双线预测交出验证结果"),
-        ("trade", "第一批 A1 领工具并自付"),
-        ("trade", "上下层工作站交接 A1 与 A2 工单"),
-        ("trade", "一张契约驱动多列接入框"),
+        (1, "after", "第一组扩容机柜插入轨道"),
+        (2, "recovery", "停付席恢复付费，收银票据继续入柜"),
+        (3, "trade", "校勘席扩张，收银台加装封签"),
+        (4, "learned", "风冷机柜上架，智力核心保留研究增量"),
+        (5, "trade", "第一批双轮 A1 自付"),
+        (6, "trade", "三足 A2 在相邻工位自付"),
+        (7, "trade", "双风扇液冷柜与多组实付终端"),
+        (7, "learned", "同一设施内完成规则可执行化"),
     ]
     header = 64
     row_height = header + CAMERA[3] - CAMERA[1] + GAP
-    sheet = Image.new("RGB", (2 * CELL + 3 * GAP, 3 * row_height + GAP), DARK)
+    sheet = Image.new("RGB", (2 * CELL + 3 * GAP, 4 * row_height + GAP), DARK)
     draw = ImageDraw.Draw(sheet)
-    for index, (state, action) in enumerate(scenes):
-        level = index + 2
+    for index, (level, state, action) in enumerate(scenes):
         name = stages[level - 1]["name"]
         x = GAP + (index % 2) * (CELL + GAP)
         y = GAP + (index // 2) * row_height
@@ -155,12 +156,12 @@ def write_operating_scenes(source, output, stages, fonts):
         draw.text((x + CELL, y + 8), action, font=fonts[23], fill=PALE, anchor="rt")
         with Image.open(source / f"{level:02d}-{name.lower()}-{state}.png") as frame:
             sheet.paste(frame.crop(CAMERA), (x, y + header))
-    sheet.save(output / "02-07-overview.png", optimize=True)
+    sheet.save(output / "01-07-shared-facility.png", optimize=True)
 
 
 def write_workplace_reel(frames, output):
     images = []
-    for index in range(360):
+    for index in range(420):
         with Image.open(frames / f"{index:03d}.png") as frame:
             images.append(frame.convert("RGB"))
     images[0].save(output, save_all=True, append_images=images[1:],
@@ -171,7 +172,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--output", type=Path, help="默认写入采样目录下的 sheets")
-    parser.add_argument("--workplace-frames", type=Path, help="将 --capture-workplaces 的 360 帧编成实机录像")
+    parser.add_argument("--workplace-frames", type=Path, help="将 --capture-workplaces 的 420 帧编成实机录像")
     args = parser.parse_args()
     out = args.output or args.source / "sheets"
     out.mkdir(parents=True, exist_ok=True)
@@ -187,8 +188,8 @@ def main():
         write_stage(args.source, out, level, stage, records, items, fonts)
     write_operating_scenes(args.source, out, rules["stages"], fonts)
     if args.workplace_frames:
-        write_workplace_reel(args.workplace_frames, args.source / "six-workplaces.webp")
-    print(f"已编入 {len(names)} 个真实状态，写入十代图版与 L02～L07 经营场景总览。")
+        write_workplace_reel(args.workplace_frames, args.source / "shared-facility.webp")
+    print(f"已编入 {len(names)} 个真实状态，写入十代图版与 L01～L07 共用设施总览。")
 
 
 if __name__ == "__main__":
