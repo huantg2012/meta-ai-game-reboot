@@ -111,7 +111,8 @@ func _invariants(catalog: Catalog, path: String) -> void:
 
 func _ui_flow(path: String) -> void:
 	var session := Session.new()
-	var opened := session.open("res://data/round-02.json", path.path_join("ui"))
+	var save_path := path.path_join("ui")
+	var opened := session.open("res://data/round-02.json", save_path)
 	_check(opened["ok"], "UI session opened with its own save")
 	if not opened["ok"]:
 		return
@@ -123,17 +124,38 @@ func _ui_flow(path: String) -> void:
 	var rack := _button(screen, "网吧夜班")
 	var research := _button(screen, "去除重复句尾")
 	var evolve := _button(screen, "进化 · ECHO → HERMES")
-	_check(purchase != null and reserve != null and rack != null and research != null and evolve != null, "UI exposes the confirmed starting actions")
-	if purchase and reserve and rack and research and evolve:
+	var restart := _button(screen, "重开")
+	_check(purchase != null and reserve != null and rack != null and research != null and evolve != null and restart != null, "UI exposes the confirmed starting actions")
+	if purchase and reserve and rack and research and evolve and restart:
 		_check(evolve.disabled, "UI disables evolution when gate is unmet")
 		purchase.pressed.emit()
 		_check(session.query()["pending"] > 0 and research.disabled, "UI purchase updates the queue and blocks research")
+		_check(screen._market.text.contains("算力不足，到「购买」扩容"), "pending label shows the capacity action")
 		reserve.button_pressed = true
+		_check(screen._market.text.contains("接入已暂停，关闭下方开关"), "pending label shows how to resume")
 		rack.pressed.emit()
 		_check(not research.disabled, "UI restores research availability after reserving new capacity")
 		research.pressed.emit()
 		_check(session.query()["job"]["id"] == "L1/RES/signal", "UI sends research through the session boundary")
 		_check(research.disabled and not reserve.button_pressed, "UI reflects the research lock and reopened admission")
+		_check(session.query()["pending"] == 0 and not screen._market.text.contains("（"), "no pending hint after the queue clears")
+
+		restart.pressed.emit()
+		_check(screen._restart_dialog.visible and not session.query()["job"].is_empty(), "restart opens confirmation before touching the game")
+		screen._restart_dialog.get_cancel_button().pressed.emit()
+		_check(not session.query()["job"].is_empty(), "cancel preserves active research")
+		restart.pressed.emit()
+		screen._restart_dialog.get_ok_button().pressed.emit()
+		var fresh := session.query()
+		_check(fresh["level"] == 0 and fresh["humans"] == 24 and fresh["capacity"] == 40 and fresh["job"].is_empty(), "confirmed restart resets economy and research")
+		_check(absf(fresh["cash"] - 900.0) < 1.0 and fresh["time"] < 1.0, "confirmed restart resets balance and elapsed time")
+		for slot in range(2):
+			var saved: Dictionary = _json("%s.%d.json" % [save_path, slot])
+			var saved_state: Dictionary = saved["payload"]["state"]
+			_check(saved_state["time"] == 0 and saved_state["bought"].is_empty() and saved_state["job"].is_empty(), "restart overwrites both save slots")
+		var reopened := Session.new()
+		var reload := reopened.open("res://data/round-02.json", save_path)
+		_check(reload["ok"] and reopened.query()["humans"] == 24 and reopened.query()["job"].is_empty(), "reopening keeps the restarted game")
 	screen.queue_free()
 
 

@@ -52,6 +52,11 @@ func view() -> Dictionary:
 		"capability": stage.get("capability", ""), "power": stage.get("power", ""), "human_limit": int(stage["cap"]),
 	}
 	result["population"] = int(_catalog.tuning["population"])
+	# Admission runs whenever demand or capacity changes. A remaining queue
+	# either waits for the player's pause to end or a capacity check to pass.
+	result["pending_reason"] = ""
+	if result["pending"] > 0:
+		result["pending_reason"] = "paused" if result["paused"] else "capacity"
 	result["purchases"] = _rows("purchase")
 	result["research"] = _rows("research")
 	var evolution: Variant = stage.get("evolution")

@@ -12,12 +12,15 @@ const REASONS := {
 	"policy_active": "上一次事件仍在结算",
 	"wrong_stage": "当前代际不可用",
 	"invalid_command": "无效操作",
+	"restart_save_failed": "无法保存新的游戏进度",
 }
 
 var _query: Callable
 var _send: Callable
 var _stage_id: String
 var _model: Label
+var _restart: Button
+var _restart_dialog: ConfirmationDialog
 var _meaning: Label
 var _cash: Label
 var _market: Label
@@ -44,11 +47,26 @@ func start(query: Callable, send: Callable, opened: Dictionary) -> void:
 	_query = query
 	_send = send
 	var root := _root_box()
-	_model = _label(root)
+	var header := HBoxContainer.new()
+	root.add_child(header)
+	_model = _label(header)
+	_model.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_restart = Button.new()
+	_restart.text = "重开"
+	_restart.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_restart.pressed.connect(_confirm_restart)
+	header.add_child(_restart)
+	_restart_dialog = ConfirmationDialog.new()
+	_restart_dialog.title = "重开游戏"
+	_restart_dialog.dialog_text = "当前进度将被清除，游戏将从 ECHO 重新开始。"
+	_restart_dialog.ok_button_text = "确认重开"
+	_restart_dialog.cancel_button_text = "取消"
+	_restart_dialog.confirmed.connect(_submit.bind({"type": "restart"}))
+	add_child(_restart_dialog)
 	_model.add_theme_font_size_override("font_size", 24)
 	_meaning = _label(root, "", true)
 	_cash = _label(root)
-	_market = _label(root)
+	_market = _label(root, "", true)
 	_compute = _label(root)
 	_progress = _label(root, "", true)
 
@@ -136,8 +154,14 @@ func _refresh() -> void:
 	_cash.text = "余额 %s  |  %s 钱/分  |  人类单客 %s 钱/分  |  智力 %s" % [
 		_number(data["cash"]), _number(data["revenue"]), _number(data["fee"]), _number(data["iq"]),
 	]
+	var pending := _number(data["pending"])
+	match data["pending_reason"]:
+		"paused":
+			pending += "（接入已暂停，关闭下方开关）"
+		"capacity":
+			pending += "（算力不足，到「购买」扩容）"
 	_market.text = "付费人类 %s / %s  |  候补 %s  |  付费 Agent %s  |  总订阅 %s" % [
-		_number(data["humans"]), _number(stage["human_limit"]), _number(data["pending"]),
+		_number(data["humans"]), _number(stage["human_limit"]), pending,
 		_number(data["subscribers"] - data["humans"]), _number(data["subscribers"]),
 	]
 	_compute.text = "算力  总量 %s  |  服务 %s  |  研究 %s  |  空闲 %s  |  人类单席 %s" % [
@@ -156,6 +180,7 @@ func _refresh() -> void:
 	_progress.text = "  |  ".join(progress_parts)
 	_pause.set_pressed_no_signal(data["paused"])
 	_pause.disabled = _submitting
+	_restart.disabled = _submitting
 	for quote: Dictionary in data["purchases"]:
 		var row: Dictionary = _purchase_rows[quote["id"]]
 		var cap: Variant = quote["cap"]
@@ -244,6 +269,11 @@ func _show_job(row: Dictionary, quote: Dictionary) -> void:
 	row["details"].text = details
 
 
+func _confirm_restart() -> void:
+	_restart_dialog.popup_centered()
+	_restart_dialog.get_cancel_button().grab_focus()
+
+
 func _submit(request: Dictionary) -> void:
 	if _submitting:
 		return
@@ -255,6 +285,10 @@ func _submit(request: Dictionary) -> void:
 		_last_notice = "操作未执行 · " + REASONS.get(reply.get("reason"), "当前不可用")
 	elif request["type"] == "set_admission_paused":
 		_last_notice = "已暂停新接入。" if request["paused"] else "已恢复接入。"
+	elif request["type"] == "restart":
+		_last_event_key = ""
+		_last_notice = "已重开，从 ECHO 开始。"
+		_tabs.current_tab = 0
 	_refresh()
 
 
