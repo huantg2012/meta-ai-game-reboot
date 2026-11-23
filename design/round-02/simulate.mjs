@@ -175,7 +175,7 @@ export function createEconomy(loadStep = config.loadStep) {
   return {s,snapshot,quote,buy,start,need,jobQuote,advance,nextEvent,setPaused};
 }
 
-export function run(route,scenario) {
+export function run(route,scenario,onLevelEntered) {
   const game=createEconomy(scenario.load), {s,snapshot,quote,buy,start,need,jobQuote,advance,nextEvent,setPaused}=game;
   const events=[], chapters=[];
   let chapter;
@@ -190,6 +190,7 @@ export function run(route,scenario) {
     if(item.key==='evolve') {
       chapter.before=item.before;
       chapter.after=snapshot();
+      onLevelEntered?.(structuredClone(s));
     }
   }
   function checkIn(time) {
@@ -264,6 +265,7 @@ export function run(route,scenario) {
     for(const rule of agentRules) for(let i=0;i<count;i++) purchase('agent'+rule.generation);
   }
   log('开局','start');
+  onLevelEntered?.(structuredClone(s));
   while(s.level<stages.length-1) {
     chapter={level:s.level,entry:snapshot(),first:events.length,cashWait:0,returnWait:0,research:0};
     const specials=purchases.filter(x=>x.level===s.level&&x.group==='事件购买');

@@ -4,6 +4,7 @@ const Catalog = preload("res://core/catalog.gd")
 const Economy = preload("res://core/economy.gd")
 const SaveStore = preload("res://local/save_store.gd")
 const Session = preload("res://local/session.gd")
+const PlaytestSession = preload("res://local/playtest_session.gd")
 const Dashboard = preload("res://ui/dashboard.gd")
 
 var _errors: Array[String] = []
@@ -32,12 +33,13 @@ func _verify() -> void:
 			break
 	_invariants(catalog, args[1])
 	_ui_flow(args[1])
+	_playtest_flow(args[1])
 	if not _errors.is_empty():
 		for issue in _errors.slice(0, 12):
 			printerr(issue)
 		quit(1)
 		return
-	print("Godot verified: %d routes, %d event snapshots, save recovery, offline income and UI actions." % [fixtures.size(), actions])
+	print("Godot verified: %d routes, %d event snapshots, save recovery, offline income, UI actions and playtest isolation." % [fixtures.size(), actions])
 	quit(0)
 
 
@@ -156,6 +158,65 @@ func _ui_flow(path: String) -> void:
 		var reopened := Session.new()
 		var reload := reopened.open("res://data/round-02.json", save_path)
 		_check(reload["ok"] and reopened.query()["humans"] == 24 and reopened.query()["job"].is_empty(), "reopening keeps the restarted game")
+	screen.queue_free()
+
+
+func _playtest_flow(path: String) -> void:
+	var normal_path := path.path_join("normal-mode")
+	var playtest_path := path.path_join("playtest-mode")
+	var normal := Session.new()
+	var opened := normal.open(Session.DATA_PATH, normal_path)
+	_check(opened["ok"], "normal profile opens")
+	if not opened["ok"]:
+		return
+	_check(normal.submit({"type": "purchase", "id": "L1/BUY/rack"})["ok"], "normal profile has real progress")
+	_check(normal.flush() == OK, "normal profile is saved")
+	var original: Array[String] = []
+	for slot in range(2):
+		original.append(FileAccess.get_file_as_string("%s.%d.json" % [normal_path, slot]))
+	_check(not normal.submit({"type": "playtest_jump", "id": "L10"})["ok"], "normal profile rejects jumps")
+	_check(not normal.submit({"type": "playtest_set_speed", "speed": 3600})["ok"], "normal profile rejects speed changes")
+
+	var test_session := PlaytestSession.new()
+	var started := test_session.open_playtest(playtest_path)
+	_check(started["ok"], "independent playtest profile opens")
+	if not started["ok"]:
+		return
+	var stages: Array = started["playtest"]["stages"]
+	_check(stages.size() == 10 and started["playtest"]["speeds"].has(3600), "playtest exposes all generations and fast speeds")
+	_check(not test_session.submit({"type": "playtest_jump", "id": "L99"})["ok"], "invalid generation is rejected")
+	for stage: Dictionary in stages:
+		var id: String = stage["id"]
+		_check(test_session.submit({"type": "playtest_jump", "id": id})["ok"], "load generation checkpoint " + id)
+		var state := test_session.query()
+		_check(state["model"]["id"] == id and state["job"].is_empty(), "checkpoint matches the published model and a free research slot")
+
+	var screen := Dashboard.new()
+	root.add_child(screen)
+	screen.start(test_session.query, test_session.submit, started, func() -> void: pass)
+	_check(_button(screen, "返回正常玩法") != null, "playtest dashboard can return to normal mode")
+	screen._stage_select.select(4)
+	screen._jump_button.pressed.emit()
+	_check(test_session.query()["model"]["id"] == "L5" and screen._model.text.contains("TALOS"), "jump control updates the playtest dashboard")
+	screen._speed_select.item_selected.emit(screen._speed_select.get_item_index(3600))
+	_check(test_session.query()["playtest_speed"] == 3600, "speed control updates only the playtest session")
+	_check(not test_session.submit({"type": "playtest_set_speed", "speed": 9000})["ok"], "unsupported speed is rejected")
+	test_session.submit({"type": "set_admission_paused", "paused": true})
+	_check(test_session.submit({"type": "purchase", "id": "L5/BUY/rack"})["ok"], "playtest keeps stage purchases functional")
+	_check(test_session.submit({"type": "research", "id": "L5/RES/signal"})["ok"], "playtest keeps stage research functional")
+	var before := test_session.query()
+	test_session._last_ticks -= 1000000
+	var later := test_session.query()
+	_check(later["time"] - before["time"] >= 3600, "one real second advances at least one simulated hour at ×3600")
+	_check(later["cash"] > before["cash"] and normal.query()["time"] < 10, "accelerated income does not change normal time")
+	_check(later["job"].is_empty() and later["iq"] > before["iq"], "accelerated time completes research")
+	_check(test_session.flush() == OK, "playtest progress persists")
+	for slot in range(2):
+		_check(FileAccess.get_file_as_string("%s.%d.json" % [normal_path, slot]) == original[slot], "playtest never writes normal save slots")
+	var resumed := PlaytestSession.new()
+	var reopened := resumed.open_playtest(playtest_path)
+	_check(reopened["ok"] and resumed.query()["model"]["id"] == "L5", "reentering playtest restores that profile")
+	_check(resumed.query()["playtest_speed"] == 1, "playtest reopens at normal speed")
 	screen.queue_free()
 
 

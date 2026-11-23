@@ -13,6 +13,12 @@ const REASONS := {
 	"wrong_stage": "当前代际不可用",
 	"invalid_command": "无效操作",
 	"restart_save_failed": "无法保存新的游戏进度",
+	"playtest_checkpoints": "试玩检查点缺失或与当前规则不兼容",
+	"playtest_save_failed": "无法写入试玩存档",
+	"content_unavailable": "找不到本地配置数据",
+	"content_invalid": "本地配置版本不匹配或内容无效",
+	"unsupported_save": "存档版本和当前规则不兼容，原文件已保留",
+	"invalid_save": "无法读取存档与备份，原文件已保留",
 }
 
 var _query: Callable
@@ -20,6 +26,10 @@ var _send: Callable
 var _stage_id: String
 var _model: Label
 var _restart: Button
+var _mode_button: Button
+var _speed_select: OptionButton
+var _stage_select: OptionButton
+var _jump_button: Button
 var _restart_dialog: ConfirmationDialog
 var _meaning: Label
 var _cash: Label
@@ -43,7 +53,7 @@ var _return_notice: String
 var _last_notice: String
 
 
-func start(query: Callable, send: Callable, opened: Dictionary) -> void:
+func start(query: Callable, send: Callable, opened: Dictionary, toggle_mode: Callable = Callable()) -> void:
 	_query = query
 	_send = send
 	var root := _root_box()
@@ -51,6 +61,13 @@ func start(query: Callable, send: Callable, opened: Dictionary) -> void:
 	root.add_child(header)
 	_model = _label(header)
 	_model.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var playtest: Dictionary = opened.get("playtest", {})
+	if toggle_mode.is_valid():
+		_mode_button = Button.new()
+		_mode_button.text = "返回正常玩法" if not playtest.is_empty() else "试玩测试"
+		_mode_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_mode_button.pressed.connect(toggle_mode)
+		header.add_child(_mode_button)
 	_restart = Button.new()
 	_restart.text = "重开"
 	_restart.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -64,6 +81,8 @@ func start(query: Callable, send: Callable, opened: Dictionary) -> void:
 	_restart_dialog.confirmed.connect(_submit.bind({"type": "restart"}))
 	add_child(_restart_dialog)
 	_model.add_theme_font_size_override("font_size", 24)
+	if not playtest.is_empty():
+		_add_playtest_controls(root, playtest)
 	_meaning = _label(root, "", true)
 	_cash = _label(root)
 	_market = _label(root, "", true)
@@ -100,13 +119,39 @@ func start(query: Callable, send: Callable, opened: Dictionary) -> void:
 
 
 func show_start_error(reason: String) -> void:
-	var messages := {
-		"content_unavailable": "找不到本地配置数据。",
-		"content_invalid": "本地配置版本不匹配或内容无效。",
-		"unsupported_save": "存档版本和当前规则不兼容，原文件已保留。",
-		"invalid_save": "无法读取存档与备份，原文件已保留。",
-	}
-	_label(_root_box(), messages.get(reason, "启动失败。"), true)
+	_label(_root_box(), REASONS.get(reason, "启动失败") + "。", true)
+
+
+func show_mode_error(reason: String) -> void:
+	_last_notice = "无法切换模式 · " + REASONS.get(reason, "当前不可用")
+	_refresh()
+
+
+func _add_playtest_controls(root: VBoxContainer, playtest: Dictionary) -> void:
+	var toolbar := HFlowContainer.new()
+	toolbar.add_theme_constant_override("h_separation", 9)
+	root.add_child(toolbar)
+	_label(toolbar, "试玩测试 · 独立存档   速度")
+	_speed_select = OptionButton.new()
+	for speed: int in playtest["speeds"]:
+		_speed_select.add_item("×%d" % speed, speed)
+	_speed_select.item_selected.connect(func(index: int) -> void:
+		_submit({"type": "playtest_set_speed", "speed": _speed_select.get_item_id(index)})
+	)
+	toolbar.add_child(_speed_select)
+	_label(toolbar, "代际")
+	_stage_select = OptionButton.new()
+	for stage: Dictionary in playtest["stages"]:
+		_stage_select.add_item("%s %s" % [stage["id"], stage["name"]])
+		_stage_select.set_item_metadata(_stage_select.item_count - 1, stage["id"])
+	toolbar.add_child(_stage_select)
+	_jump_button = Button.new()
+	_jump_button.text = "跳转"
+	_jump_button.pressed.connect(func() -> void:
+		_submit({"type": "playtest_jump", "id": _stage_select.get_selected_metadata()})
+	)
+	toolbar.add_child(_jump_button)
+	_label(root, "跳转会以该代刚发布时的参考进度覆盖当前试玩存档。")
 
 
 func show_save_error(error: Error) -> void:
@@ -148,6 +193,8 @@ func _refresh() -> void:
 	if _stage_id != stage["id"]:
 		_stage_id = stage["id"]
 		_build_rows(data)
+		if _stage_select != null:
+			_stage_select.select(int(data["level"]))
 	var meaning: Dictionary = stage["meaning"]
 	_model.text = "%s  %s · %s" % [stage["id"], stage["name"], meaning.get("gloss", "")]
 	_meaning.text = "%s\n%s %s" % [stage["capability"], meaning.get("connection", ""), stage["power"]]
@@ -181,6 +228,13 @@ func _refresh() -> void:
 	_pause.set_pressed_no_signal(data["paused"])
 	_pause.disabled = _submitting
 	_restart.disabled = _submitting
+	if _mode_button != null:
+		_mode_button.disabled = _submitting
+	if _speed_select != null:
+		_speed_select.disabled = _submitting
+		_stage_select.disabled = _submitting
+		_jump_button.disabled = _submitting
+		_speed_select.select(_speed_select.get_item_index(data["playtest_speed"]))
 	for quote: Dictionary in data["purchases"]:
 		var row: Dictionary = _purchase_rows[quote["id"]]
 		var cap: Variant = quote["cap"]
@@ -289,6 +343,12 @@ func _submit(request: Dictionary) -> void:
 		_last_event_key = ""
 		_last_notice = "已重开，从 ECHO 开始。"
 		_tabs.current_tab = 0
+	elif request["type"] == "playtest_jump":
+		_last_event_key = ""
+		_last_notice = "已载入 %s 刚发布时的试玩进度。" % request["id"]
+		_tabs.current_tab = 0
+	elif request["type"] == "playtest_set_speed":
+		_last_notice = "试玩时间速度已设为 ×%d。" % request["speed"]
 	_refresh()
 
 

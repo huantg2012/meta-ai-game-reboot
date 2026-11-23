@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { initial, parameters, stages, purchases, research, agentRules, purchaseEffects, researchEffects, ratioEffect } from '../design/round-02/economy.mjs';
+import { initial, parameters, stages, purchases, research, agentRules, purchaseEffects, researchEffects, ratioEffect, routes, scenarios } from '../design/round-02/economy.mjs';
+
+import { run } from '../design/round-02/simulate.mjs';
 
 // Translate the design baseline to declarative, versioned rules. Both local and
 // eventual remote rulesets use this same shape and stable catalog identifiers.
@@ -38,7 +40,33 @@ const data = {
     generation,stage:stages[unlock].id,max,load,fee,job_yield:jobYield,work,
   })),
 };
-const document = JSON.stringify(data, null, 2)+'\n';
-const path = new URL('../game/data/round-02.json', import.meta.url);
-if(process.argv.includes('--check')) assert.equal(readFileSync(path,'utf8'),document,'Run node tools/export-game-data.mjs');
-else writeFileSync(path, document);
+const checkpoints = {};
+const route = routes.find(row => row.id === 'standard');
+const scenario = scenarios.find(row => row.id === 'active');
+
+run(route, scenario, stage => {
+  const id = stages[stage.level].id;
+  assert(!stage.job && !stage.policy && !stage.paused, id + ' checkpoint must be ready to play');
+  assert(!Object.keys(stage.bought).length && !stage.learned.size, id + ' checkpoint must precede current-stage purchases');
+  checkpoints[id] = {
+    schema:1, ruleset:data.ruleset,
+    state:{
+      time:0, level:stage.level, cash:stage.cash, seats:stage.humanSeats, capacity:stage.capacity,
+      pending:stage.waiting, agents:stage.agents, ratios:stage.ratios, points:stage.points,
+      fee:stage.fee, human_fee:stage.humanFee, agent_fee:stage.agentFee,
+      audit_load:stage.auditLoad, audit_fee:stage.auditFee, efficiency:stage.efficiency, permit:stage.permit,
+      paused:false, policy:{}, job:{}, bought:{}, learned:{},
+    },
+  };
+});
+assert.equal(Object.keys(checkpoints).length, stages.length);
+
+writeData('round-02.json',data);
+writeData('playtest-checkpoints.json',{schema:1, ruleset:data.ruleset, checkpoints});
+
+function writeData(name, value) {
+  const document = JSON.stringify(value, null, 2)+'\n';
+  const path = new URL('../game/data/'+name, import.meta.url);
+  if(process.argv.includes('--check')) assert.equal(readFileSync(path,'utf8'),document,'Run node tools/export-game-data.mjs');
+  else writeFileSync(path, document);
+}

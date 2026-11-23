@@ -5,6 +5,8 @@ const Catalog = preload("res://core/catalog.gd")
 const Economy = preload("res://core/economy.gd")
 const SaveStore = preload("res://local/save_store.gd")
 const AUTOSAVE_SECONDS := 15.0
+const DATA_PATH := "res://data/round-02.json"
+const SAVE_PATH := "user://company"
 
 var _catalog: Catalog
 var _economy: Economy
@@ -17,7 +19,7 @@ var _save_error: Error = OK
 var _opened := false
 
 
-func open(data_path: String = "res://data/round-02.json", save_path: String = "user://company") -> Dictionary:
+func open(data_path: String = DATA_PATH, save_path: String = SAVE_PATH) -> Dictionary:
 	var content := FileAccess.open(data_path, FileAccess.READ)
 	if content == null:
 		return {"ok": false, "reason": "content_unavailable"}
@@ -67,19 +69,22 @@ func submit(request: Dictionary) -> Dictionary:
 
 
 func _restart(ticks: int) -> Dictionary:
-	var fresh := Economy.new(_catalog)
+	var error := _replace_game(Economy.new(_catalog), ticks)
+	return {"ok": true} if error == OK else {"ok": false, "reason": "restart_save_failed"}
+
+
+func _replace_game(fresh: Economy, ticks: int) -> Error:
 	var payload := fresh.export_state()
 	var wall := _wall_at(ticks)
 	_save_error = _store.save(payload, wall)
 	if _save_error != OK:
-		return {"ok": false, "reason": "restart_save_failed"}
+		return _save_error
 
 	_economy = fresh
 	_last_save_ticks = ticks
-	# The restart is committed. Rotate once more so backup recovery also
-	# uses the new game. A failed backup write is retried by autosave.
+	# Rotate once more so backup recovery also uses the replacement game. A failed backup write is retried by autosave.
 	_save_error = _store.save(payload, wall)
-	return {"ok": true}
+	return OK
 
 
 func flush() -> Error:
@@ -88,9 +93,13 @@ func flush() -> Error:
 
 func _sync() -> int:
 	var ticks := Time.get_ticks_usec()
-	_economy.advance((ticks - _last_ticks) / 1000000.0)
+	_advance_online((ticks - _last_ticks) / 1000000.0)
 	_last_ticks = ticks
 	return ticks
+
+
+func _advance_online(seconds: float) -> void:
+	_economy.advance(seconds)
 
 
 func _persist(ticks: int) -> Error:
