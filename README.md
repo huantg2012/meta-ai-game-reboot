@@ -4,7 +4,7 @@
 
 ## 主画面表现设计
 
-**当前评审版是可操作的 Godot 样机。** 在仓库根目录运行 `godot --path game res://preview/studio.tscn`。开场点「网吧夜班」，可在同一机位看到机架接入、25 位候补开始缴费，并接着开工研究。点左上代号切换十代，右侧订单按实际价格成交。[运行方法、实机录像与十代截图](design/presentation/godot/README.md)
+**当前评审版是可操作的 Godot 样机。** 在仓库根目录运行 `godot --path game res://preview/studio.tscn`。开场点「网吧夜班」，可在同一机位看到机架接入、25 位候补开始缴费，并接着开工研究。点左上代号切换十代，右侧订单按实际价格成交。[十代主画面与设计](design/presentation/godot/README.md)
 
 [上一轮 GPT Image 概念稿归档](design/presentation/concepts/README.md)
 
