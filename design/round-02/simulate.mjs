@@ -174,7 +174,7 @@ export function createEconomy(loadStep = config.loadStep) {
   return {s,snapshot,quote,buy,start,need,jobQuote,advance,nextEvent,setPaused};
 }
 
-export function run(route,scenario,onLevelEntered) {
+export function run(route,scenario,{onLevelEntered,onLevelExpanded}={}) {
   const game=createEconomy(scenario.load), {s,snapshot,quote,buy,start,need,jobQuote,advance,nextEvent,setPaused}=game;
   const events=[], chapters=[];
   let chapter;
@@ -274,6 +274,7 @@ export function run(route,scenario,onLevelEntered) {
     for(const key of route.end) purchase(key);
     racksUntil(()=>s.waiting===0,'兑现人类候补');
     agentContracts(route.id==='satire'?3:2);
+    onLevelExpanded?.(structuredClone(s), snapshot().revenue, quote('rack').cash);
     doJob('evolve');
     chapter.last=events.length;
     chapters.push(chapter);
@@ -286,6 +287,7 @@ export function run(route,scenario,onLevelEntered) {
     assert(purchase('stellar','（承接递归订阅）'));
   }
   const endgame=snapshot();
+  onLevelExpanded?.(structuredClone(s), endgame.revenue, quote('stellar').cash);
   chapter.last=events.length;
   for(const row of chapters) {
     const time=row.after.time+config.postReleaseSeconds;

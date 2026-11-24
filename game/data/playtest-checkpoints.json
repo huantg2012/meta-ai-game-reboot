@@ -1,395 +1,897 @@
 {
-  "schema": 1,
+  "schema": 2,
   "ruleset": "round-02-v3",
-  "checkpoints": {
-    "L1": {
-      "schema": 1,
-      "ruleset": "round-02-v3",
-      "state": {
-        "time": 0,
-        "level": 0,
-        "cash": 900,
-        "seats": 24,
-        "capacity": 40,
-        "pending": 0,
-        "agents": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "ratios": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "points": 0,
-        "fee": 1,
-        "human_fee": 1,
-        "agent_fee": 1,
-        "audit_load": 1,
-        "audit_fee": 1,
-        "efficiency": 1,
-        "permit": 1,
-        "paused": false,
-        "policy": {},
-        "job": {},
-        "bought": {},
-        "learned": {}
+  "presets": {
+    "release": {
+      "L1": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 0,
+          "cash": 900,
+          "seats": 24,
+          "capacity": 40,
+          "pending": 0,
+          "agents": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "points": 0,
+          "fee": 1,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {},
+          "learned": {}
+        }
+      },
+      "L2": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 1,
+          "cash": 3138.0906666666683,
+          "seats": 1210,
+          "capacity": 2437,
+          "pending": 0,
+          "agents": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "points": 0,
+          "fee": 1.12,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {},
+          "learned": {}
+        }
+      },
+      "L3": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 2,
+          "cash": 745334.0045226668,
+          "seats": 28944,
+          "capacity": 93319,
+          "pending": 0,
+          "agents": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "points": 0,
+          "fee": 1.2544000000000002,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {},
+          "learned": {}
+        }
+      },
+      "L4": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 3,
+          "cash": 77965060.91839236,
+          "seats": 596121,
+          "capacity": 3245731,
+          "pending": 0,
+          "agents": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "points": 0,
+          "fee": 1.4049280000000004,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {},
+          "learned": {}
+        }
+      },
+      "L5": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 4,
+          "cash": 6334540303.147343,
+          "seats": 10590458,
+          "capacity": 109720267,
+          "pending": 0,
+          "agents": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "points": 0,
+          "fee": 1.5735193600000006,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {},
+          "learned": {}
+        }
+      },
+      "L6": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 5,
+          "cash": 410689642286.2689,
+          "seats": 130374274,
+          "capacity": 2289017016,
+          "pending": 0,
+          "agents": [
+            75617078,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            0.58,
+            0,
+            0,
+            0,
+            0
+          ],
+          "points": 0,
+          "fee": 1.7623416832000007,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {},
+          "learned": {}
+        }
+      },
+      "L7": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 6,
+          "cash": 11360437840207.576,
+          "seats": 1054297698,
+          "capacity": 30105719475,
+          "pending": 0,
+          "agents": [
+            771831834,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            1.16,
+            0.58,
+            0,
+            0,
+            0
+          ],
+          "points": 0,
+          "fee": 1.973822685184001,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {},
+          "learned": {}
+        }
+      },
+      "L8": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 7,
+          "cash": 192391359714455.12,
+          "seats": 4654562402,
+          "capacity": 226975594251,
+          "pending": 0,
+          "agents": [
+            3507434290,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            1.74,
+            1.16,
+            0,
+            0,
+            0
+          ],
+          "points": 0,
+          "fee": 2.2106814074060814,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {},
+          "learned": {}
+        }
+      },
+      "L9": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 8,
+          "cash": 1641271925571604,
+          "seats": 13087751195,
+          "capacity": 1155260153863,
+          "pending": 0,
+          "agents": [
+            13893279866,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            2.32,
+            1.74,
+            0.58,
+            0,
+            0
+          ],
+          "points": 0,
+          "fee": 2.4759631762948113,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {},
+          "learned": {}
+        }
+      },
+      "L10": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 9,
+          "cash": 7837084226131075,
+          "seats": 29800865206,
+          "capacity": 4037531516373,
+          "pending": 0,
+          "agents": [
+            16983530144,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            2.9,
+            2.32,
+            1.16,
+            0.58,
+            0
+          ],
+          "points": 0,
+          "fee": 2.773078757450189,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {},
+          "learned": {}
+        }
       }
     },
-    "L2": {
-      "schema": 1,
-      "ruleset": "round-02-v3",
-      "state": {
-        "time": 0,
-        "level": 1,
-        "cash": 3138.0906666666683,
-        "seats": 1210,
-        "capacity": 2437,
-        "pending": 0,
-        "agents": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "ratios": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "points": 0,
-        "fee": 1.12,
-        "human_fee": 1,
-        "agent_fee": 1,
-        "audit_load": 1,
-        "audit_fee": 1,
-        "efficiency": 1,
-        "permit": 1,
-        "paused": false,
-        "policy": {},
-        "job": {},
-        "bought": {},
-        "learned": {}
-      }
-    },
-    "L3": {
-      "schema": 1,
-      "ruleset": "round-02-v3",
-      "state": {
-        "time": 0,
-        "level": 2,
-        "cash": 745334.0045226668,
-        "seats": 28944,
-        "capacity": 93319,
-        "pending": 0,
-        "agents": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "ratios": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "points": 0,
-        "fee": 1.2544000000000002,
-        "human_fee": 1,
-        "agent_fee": 1,
-        "audit_load": 1,
-        "audit_fee": 1,
-        "efficiency": 1,
-        "permit": 1,
-        "paused": false,
-        "policy": {},
-        "job": {},
-        "bought": {},
-        "learned": {}
-      }
-    },
-    "L4": {
-      "schema": 1,
-      "ruleset": "round-02-v3",
-      "state": {
-        "time": 0,
-        "level": 3,
-        "cash": 77965060.91839236,
-        "seats": 596121,
-        "capacity": 3245731,
-        "pending": 0,
-        "agents": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "ratios": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "points": 0,
-        "fee": 1.4049280000000004,
-        "human_fee": 1,
-        "agent_fee": 1,
-        "audit_load": 1,
-        "audit_fee": 1,
-        "efficiency": 1,
-        "permit": 1,
-        "paused": false,
-        "policy": {},
-        "job": {},
-        "bought": {},
-        "learned": {}
-      }
-    },
-    "L5": {
-      "schema": 1,
-      "ruleset": "round-02-v3",
-      "state": {
-        "time": 0,
-        "level": 4,
-        "cash": 6334540303.147343,
-        "seats": 10590458,
-        "capacity": 109720267,
-        "pending": 0,
-        "agents": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "ratios": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "points": 0,
-        "fee": 1.5735193600000006,
-        "human_fee": 1,
-        "agent_fee": 1,
-        "audit_load": 1,
-        "audit_fee": 1,
-        "efficiency": 1,
-        "permit": 1,
-        "paused": false,
-        "policy": {},
-        "job": {},
-        "bought": {},
-        "learned": {}
-      }
-    },
-    "L6": {
-      "schema": 1,
-      "ruleset": "round-02-v3",
-      "state": {
-        "time": 0,
-        "level": 5,
-        "cash": 410689642286.2689,
-        "seats": 130374274,
-        "capacity": 2289017016,
-        "pending": 0,
-        "agents": [
-          75617078,
-          0,
-          0,
-          0,
-          0
-        ],
-        "ratios": [
-          0.58,
-          0,
-          0,
-          0,
-          0
-        ],
-        "points": 0,
-        "fee": 1.7623416832000007,
-        "human_fee": 1,
-        "agent_fee": 1,
-        "audit_load": 1,
-        "audit_fee": 1,
-        "efficiency": 1,
-        "permit": 1,
-        "paused": false,
-        "policy": {},
-        "job": {},
-        "bought": {},
-        "learned": {}
-      }
-    },
-    "L7": {
-      "schema": 1,
-      "ruleset": "round-02-v3",
-      "state": {
-        "time": 0,
-        "level": 6,
-        "cash": 11360437840207.576,
-        "seats": 1054297698,
-        "capacity": 30105719475,
-        "pending": 0,
-        "agents": [
-          771831834,
-          0,
-          0,
-          0,
-          0
-        ],
-        "ratios": [
-          1.16,
-          0.58,
-          0,
-          0,
-          0
-        ],
-        "points": 0,
-        "fee": 1.973822685184001,
-        "human_fee": 1,
-        "agent_fee": 1,
-        "audit_load": 1,
-        "audit_fee": 1,
-        "efficiency": 1,
-        "permit": 1,
-        "paused": false,
-        "policy": {},
-        "job": {},
-        "bought": {},
-        "learned": {}
-      }
-    },
-    "L8": {
-      "schema": 1,
-      "ruleset": "round-02-v3",
-      "state": {
-        "time": 0,
-        "level": 7,
-        "cash": 192391359714455.12,
-        "seats": 4654562402,
-        "capacity": 226975594251,
-        "pending": 0,
-        "agents": [
-          3507434290,
-          0,
-          0,
-          0,
-          0
-        ],
-        "ratios": [
-          1.74,
-          1.16,
-          0,
-          0,
-          0
-        ],
-        "points": 0,
-        "fee": 2.2106814074060814,
-        "human_fee": 1,
-        "agent_fee": 1,
-        "audit_load": 1,
-        "audit_fee": 1,
-        "efficiency": 1,
-        "permit": 1,
-        "paused": false,
-        "policy": {},
-        "job": {},
-        "bought": {},
-        "learned": {}
-      }
-    },
-    "L9": {
-      "schema": 1,
-      "ruleset": "round-02-v3",
-      "state": {
-        "time": 0,
-        "level": 8,
-        "cash": 1641271925571604,
-        "seats": 13087751195,
-        "capacity": 1155260153863,
-        "pending": 0,
-        "agents": [
-          13893279866,
-          0,
-          0,
-          0,
-          0
-        ],
-        "ratios": [
-          2.32,
-          1.74,
-          0.58,
-          0,
-          0
-        ],
-        "points": 0,
-        "fee": 2.4759631762948113,
-        "human_fee": 1,
-        "agent_fee": 1,
-        "audit_load": 1,
-        "audit_fee": 1,
-        "efficiency": 1,
-        "permit": 1,
-        "paused": false,
-        "policy": {},
-        "job": {},
-        "bought": {},
-        "learned": {}
-      }
-    },
-    "L10": {
-      "schema": 1,
-      "ruleset": "round-02-v3",
-      "state": {
-        "time": 0,
-        "level": 9,
-        "cash": 7837084226131075,
-        "seats": 29800865206,
-        "capacity": 4037531516373,
-        "pending": 0,
-        "agents": [
-          16983530144,
-          0,
-          0,
-          0,
-          0
-        ],
-        "ratios": [
-          2.9,
-          2.32,
-          1.16,
-          0.58,
-          0
-        ],
-        "points": 0,
-        "fee": 2.773078757450189,
-        "human_fee": 1,
-        "agent_fee": 1,
-        "audit_load": 1,
-        "audit_fee": 1,
-        "efficiency": 1,
-        "permit": 1,
-        "paused": false,
-        "policy": {},
-        "job": {},
-        "bought": {},
-        "learned": {}
+    "expanded": {
+      "L1": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 0,
+          "cash": 19819.520000000004,
+          "seats": 553,
+          "capacity": 852,
+          "pending": 0,
+          "agents": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "points": 0.6399999999999999,
+          "fee": 1.12,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {
+            "L1/BUY/rack": 7,
+            "L1/BUY/market": 3,
+            "L1/BUY/fee": 1,
+            "L1/BUY/civic": 3
+          },
+          "learned": {
+            "L1/RES/signal": true,
+            "L1/RES/reason": true,
+            "L1/RES/product": true
+          }
+        }
+      },
+      "L2": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 1,
+          "cash": 850731.0045226669,
+          "seats": 15994,
+          "capacity": 41605,
+          "pending": 0,
+          "agents": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "points": 0.6399999999999999,
+          "fee": 1.2544000000000002,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {
+            "L2/BUY/rack": 5,
+            "L2/BUY/market": 3,
+            "L2/BUY/fee": 1,
+            "L2/BUY/civic": 3,
+            "L2/BUY/reserve": 2
+          },
+          "learned": {
+            "L2/RES/signal": true,
+            "L2/RES/reason": true,
+            "L2/RES/product": true
+          }
+        }
+      },
+      "L3": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 2,
+          "cash": 37996882.54623234,
+          "seats": 320241,
+          "capacity": 1341799,
+          "pending": 0,
+          "agents": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "points": 0.6399999999999999,
+          "fee": 1.4049280000000004,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {
+            "L3/BUY/rack": 5,
+            "L3/BUY/market": 3,
+            "L3/BUY/fee": 1,
+            "L3/BUY/civic": 3,
+            "L3/BUY/reserve": 2
+          },
+          "learned": {
+            "L3/RES/signal": true,
+            "L3/RES/reason": true,
+            "L3/RES/product": true
+          }
+        }
+      },
+      "L4": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 3,
+          "cash": 2319585613.3303156,
+          "seats": 6801658,
+          "capacity": 51000091,
+          "pending": 0,
+          "agents": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "points": 0.6399999999999999,
+          "fee": 1.5735193600000006,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {
+            "L4/BUY/rack": 6,
+            "L4/BUY/market": 3,
+            "L4/BUY/fee": 1,
+            "L4/BUY/civic": 3,
+            "L4/BUY/reserve": 2
+          },
+          "learned": {
+            "L4/RES/signal": true,
+            "L4/RES/reason": true,
+            "L4/RES/product": true
+          }
+        }
+      },
+      "L5": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 4,
+          "cash": 108637568112.13347,
+          "seats": 95814274,
+          "capacity": 1232242507,
+          "pending": 0,
+          "agents": [
+            43149978,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            0.58,
+            0,
+            0,
+            0,
+            0
+          ],
+          "points": 0.6399999999999999,
+          "fee": 1.7623416832000007,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {
+            "L5/BUY/rack": 4,
+            "L5/BUY/market": 3,
+            "L5/BUY/fee": 1,
+            "L5/BUY/civic": 3,
+            "L5/BUY/reserve": 2,
+            "L5/BUY/agent1": 2
+          },
+          "learned": {
+            "L5/RES/signal": true,
+            "L5/RES/reason": true,
+            "L5/RES/product": true
+          }
+        }
+      },
+      "L6": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 5,
+          "cash": 4014128105561.4424,
+          "seats": 907753698,
+          "capacity": 19463607288,
+          "pending": 0,
+          "agents": [
+            330877162,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            1.16,
+            0.58,
+            0,
+            0,
+            0
+          ],
+          "points": 0.6399999999999999,
+          "fee": 1.973822685184001,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {
+            "L6/BUY/rack": 4,
+            "L6/BUY/market": 3,
+            "L6/BUY/fee": 1,
+            "L6/BUY/civic": 3,
+            "L6/BUY/reserve": 2,
+            "L6/BUY/agent1": 2,
+            "L6/BUY/agent2": 2
+          },
+          "learned": {
+            "L6/RES/signal": true,
+            "L6/RES/reason": true,
+            "L6/RES/product": true
+          }
+        }
+      },
+      "L7": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 6,
+          "cash": 92713472673251.11,
+          "seats": 4350602402,
+          "capacity": 163924402011,
+          "pending": 0,
+          "agents": [
+            2225496914,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            1.74,
+            1.16,
+            0,
+            0,
+            0
+          ],
+          "points": 0.6399999999999999,
+          "fee": 2.2106814074060814,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {
+            "L7/BUY/rack": 4,
+            "L7/BUY/market": 3,
+            "L7/BUY/fee": 1,
+            "L7/BUY/civic": 3,
+            "L7/BUY/reserve": 2,
+            "L7/BUY/agent1": 2,
+            "L7/BUY/agent2": 2
+          },
+          "learned": {
+            "L7/RES/signal": true,
+            "L7/RES/reason": true,
+            "L7/RES/product": true
+          }
+        }
+      },
+      "L8": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 7,
+          "cash": 1070129809559561.8,
+          "seats": 12613511195,
+          "capacity": 909450875188,
+          "pending": 0,
+          "agents": [
+            9205231060,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            2.32,
+            1.74,
+            0.58,
+            0,
+            0
+          ],
+          "points": 0.8099999999999999,
+          "fee": 2.4759631762948113,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {
+            "L8/BUY/rack": 5,
+            "L8/BUY/market": 3,
+            "L8/BUY/fee": 1,
+            "L8/BUY/civic": 3,
+            "L8/BUY/reserve": 2,
+            "L8/BUY/agent1": 2,
+            "L8/BUY/agent2": 2,
+            "L8/BUY/agent3": 2
+          },
+          "learned": {
+            "L8/RES/signal": true,
+            "L8/RES/reason": true,
+            "L8/RES/product": true,
+            "L8/RES/bridge": true
+          }
+        }
+      },
+      "L9": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 8,
+          "cash": 6073659306100059,
+          "seats": 29305345206,
+          "capacity": 3365180111178,
+          "pending": 0,
+          "agents": [
+            12633454066,
+            0,
+            0,
+            0,
+            0
+          ],
+          "ratios": [
+            2.9,
+            2.32,
+            1.16,
+            0.58,
+            0
+          ],
+          "points": 0.8099999999999999,
+          "fee": 2.773078757450189,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 1,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {
+            "L9/BUY/rack": 5,
+            "L9/BUY/market": 3,
+            "L9/BUY/fee": 1,
+            "L9/BUY/civic": 3,
+            "L9/BUY/reserve": 2,
+            "L9/BUY/census": 1,
+            "L9/BUY/agent1": 2,
+            "L9/BUY/agent2": 2,
+            "L9/BUY/agent3": 2,
+            "L9/BUY/agent4": 2
+          },
+          "learned": {
+            "L9/RES/signal": true,
+            "L9/RES/reason": true,
+            "L9/RES/product": true,
+            "L9/RES/bridge": true
+          }
+        }
+      },
+      "L10": {
+        "schema": 1,
+        "ruleset": "round-02-v3",
+        "state": {
+          "time": 0,
+          "level": 9,
+          "cash": 4583655715002175,
+          "seats": 29800865206,
+          "capacity": 30267272391516,
+          "pending": 0,
+          "agents": [
+            86422509097,
+            200500221105,
+            232580256481,
+            134896548758,
+            24461068676
+          ],
+          "ratios": [
+            2.9,
+            2.32,
+            1.16,
+            0.58,
+            0.52
+          ],
+          "points": 0,
+          "fee": 2.773078757450189,
+          "human_fee": 1,
+          "agent_fee": 1,
+          "audit_load": 1,
+          "audit_fee": 1,
+          "efficiency": 0.94,
+          "permit": 1,
+          "paused": false,
+          "policy": {},
+          "job": {},
+          "bought": {
+            "L10/BUY/sun": 1,
+            "L10/BUY/agent5": 1,
+            "L10/BUY/stellar": 11
+          },
+          "learned": {}
+        }
       }
     }
   }

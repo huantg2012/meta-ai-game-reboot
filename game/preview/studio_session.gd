@@ -14,7 +14,7 @@ func open() -> bool:
 	var document = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json"))
 	if catalog == null or not document is Dictionary or document.get("ruleset") != catalog.ruleset:
 		return false
-	checkpoints = document["checkpoints"]
+	checkpoints = document["presets"]["release"]
 	return visit(0)
 
 

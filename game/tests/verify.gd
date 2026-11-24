@@ -280,11 +280,19 @@ func _playtest_flow(path: String) -> void:
 	var stages: Array = started["playtest"]["stages"]
 	_check(stages.size() == 10 and started["playtest"]["speeds"].has(3600), "playtest exposes all generations and fast speeds")
 	_check(not test_session.submit({"type": "playtest_jump", "id": "L99"})["ok"], "invalid generation is rejected")
+	_check(not test_session.submit({"type": "playtest_jump", "id": "L1", "preset": "missing"})["ok"], "invalid preset is rejected")
 	for stage: Dictionary in stages:
 		var id: String = stage["id"]
 		_check(test_session.submit({"type": "playtest_jump", "id": id})["ok"], "load generation checkpoint " + id)
 		var state := test_session.query()
 		_check(state["model"]["id"] == id and state["job"].is_empty(), "checkpoint matches the published model and a free research slot")
+		_check(test_session.submit({"type": "playtest_jump", "id": id, "preset": "expanded"})["ok"], "load expanded checkpoint " + id)
+		var expanded := test_session.query()
+		_check(expanded["model"]["id"] == id and expanded["capacity"] > state["capacity"] and expanded["job"].is_empty(),
+			"expanded checkpoint keeps the model and adds capacity with a free research slot")
+		var capacity_order := "stellar" if id == "L10" else "rack"
+		_check(expanded["purchases"].any(func(row: Dictionary) -> bool: return row.id.ends_with("/"+capacity_order) and row.available),
+			"expanded checkpoint can afford another capacity order")
 
 	var screen := Dashboard.new()
 	root.add_child(screen)
@@ -328,6 +336,7 @@ func _live_studio_flow(path: String) -> void:
 	_check(studio.shared_voxel and studio.argus.hardware_level == 0 and studio.argus.active_slots == 1,
 		"normal pixel game begins with one ECHO cabinet")
 	_check(not studio.buttons.has("speed") and studio.models.is_empty(), "normal pixel game cannot change speed or jump")
+	_check(not studio.buttons.has("playtest_level_0") and not studio.buttons.has("playtest_preset_expanded"), "normal pixel game has no playtest shortcuts")
 	studio.buttons.row0.pressed.emit()
 	_check(normal.query()["capacity"] == 156 and studio.argus.active_slots > 1,
 		"the live compute order expands both capacity and equipment")
@@ -349,13 +358,20 @@ func _live_studio_flow(path: String) -> void:
 	root.add_child(studio)
 	studio.set_process(false)
 	for level in 10:
-		studio.model_menu.id_pressed.emit(level)
+		studio.buttons["playtest_level_%d" % level].pressed.emit()
 		_check(studio.live.level == level, "pixel game jumps to checkpoint %d" % (level+1))
 		if level < 7:
 			_check(studio.argus.visible and studio.argus.knowledge.generation == level+1,
 				"three-dimensional workshop installs model %d" % (level+1))
 		else:
 			_check(studio.world.visible and not studio.argus.visible, "the late-scale scene replaces the workshop")
+	studio.buttons.playtest_preset_expanded.pressed.emit()
+	_check(studio.live.level == 9 and studio.live.agents[4].count > 0, "expanded ALEPH preset has a paying A5 population")
+	studio.buttons.playtest_level_2.pressed.emit()
+	_check(studio.live.level == 2 and studio.live.iq > studio.live.base_iq, "the next model shortcut uses the selected preset")
+	studio.buttons.playtest_preset_release.pressed.emit()
+	_check(studio.live.level == 2 and studio.live.iq == studio.live.base_iq, "release preset reloads the current generation")
+	studio.model_menu.id_pressed.emit(9)
 	studio.buttons.speed.pressed.emit()
 	_check(test_session.query()["playtest_speed"] == 10, "pixel game changes the real test session's speed")
 	studio.model_menu.id_pressed.emit(102)

@@ -39,29 +39,42 @@ const data = {
     generation,stage:stages[unlock].id,load,fee,job_yield:jobYield,work,
   })),
 };
-const checkpoints = {};
+const presets = {release:{}, expanded:{}};
 const route = routes.find(row => row.id === 'standard');
 const scenario = scenarios.find(row => row.id === 'active');
 
-run(route, scenario, stage => {
+function checkpoint(stage) {
   const id = stages[stage.level].id;
   assert(!stage.job && !stage.policy && !stage.paused, id + ' checkpoint must be ready to play');
-  assert(!Object.keys(stage.bought).length && !stage.learned.size, id + ' checkpoint must precede current-stage purchases');
-  checkpoints[id] = {
+  return {
     schema:1, ruleset:data.ruleset,
     state:{
       time:0, level:stage.level, cash:stage.cash, seats:stage.humanSeats, capacity:stage.capacity,
       pending:stage.waiting, agents:stage.agents, ratios:stage.ratios, points:stage.points,
       fee:stage.fee, human_fee:stage.humanFee, agent_fee:stage.agentFee,
       audit_load:stage.auditLoad, audit_fee:stage.auditFee, efficiency:stage.efficiency, permit:stage.permit,
-      paused:false, policy:{}, job:{}, bought:{}, learned:{},
+      paused:false, policy:{}, job:{},
+      bought:Object.fromEntries(Object.entries(stage.bought).map(([key, count]) => [id+'/BUY/'+key, count])),
+      learned:Object.fromEntries([...stage.learned].map(key => [id+'/RES/'+key, true])),
     },
   };
+}
+
+run(route, scenario, {
+  onLevelEntered(stage) {
+    assert(!Object.keys(stage.bought).length && !stage.learned.size, 'Release must precede current-stage purchases');
+    presets.release[stages[stage.level].id] = checkpoint(stage);
+  },
+  onLevelExpanded(stage, revenue, nextCapacityPrice) {
+    // Leave an operating budget and guarantee one more expansion is testable.
+    stage.cash = Math.max(stage.cash + revenue * 10, nextCapacityPrice);
+    presets.expanded[stages[stage.level].id] = checkpoint(stage);
+  },
 });
-assert.equal(Object.keys(checkpoints).length, stages.length);
+for (const group of Object.values(presets)) assert.equal(Object.keys(group).length, stages.length);
 
 writeData('round-02.json',data);
-writeData('playtest-checkpoints.json',{schema:1, ruleset:data.ruleset, checkpoints});
+writeData('playtest-checkpoints.json',{schema:2, ruleset:data.ruleset, presets});
 
 function writeData(name, value) {
   const document = JSON.stringify(value, null, 2)+'\n';

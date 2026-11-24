@@ -29,6 +29,7 @@ const FOCUS_BUYS := ["market","egg","strike","meter","agent1","agent2","charter"
 const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智力不足","learned":"已完成","slot_busy":"实验席占用","purchase_cap":"事件次数用尽","policy_active":"恢复中"}
 const ROW_TOP := 151
 const ROW_H := 113
+const PLAYTEST_ROW_HEIGHT := 31
 
 var session := Session.new()
 var world := World.new()
@@ -76,6 +77,8 @@ var game_submit: Callable
 var toggle_mode: Callable
 var opened_game: Dictionary
 var playtest_stages: Array = []
+var playtest_presets: Array = []
+var playtest_preset := ""
 var restart_dialog: ConfirmationDialog
 var details_dialog: AcceptDialog
 var host_window: Window
@@ -90,7 +93,11 @@ func configure_game(query: Callable, submit: Callable, opened: Dictionary, toggl
 	game_submit = submit
 	opened_game = opened
 	toggle_mode = toggle
-	playtest_stages = opened.get("playtest",{}).get("stages",[])
+	var playtest: Dictionary = opened.get("playtest",{})
+	playtest_stages = playtest.get("stages",[])
+	playtest_presets = playtest.get("presets",[])
+	if not playtest_presets.is_empty():
+		playtest_preset = playtest_presets[0].id
 
 func show_notice(text: String) -> void:
 	receipt = text
@@ -175,6 +182,13 @@ func _controls() -> void:
 	if game_query.is_valid():
 		if not playtest_stages.is_empty():
 			_hit("speed",Rect2(835,548,145,33),_change_speed,"切换独立试玩存档的速度")
+			for level in playtest_stages.size():
+				_hit("playtest_level_%d" % level,Rect2(16+level*49,86,44,26),_jump.bind(level),
+					"载入 %s 的所选预设，覆盖当前试玩进度" % playtest_stages[level].name)
+			for index in playtest_presets.size():
+				var preset: Dictionary = playtest_presets[index]
+				_hit("playtest_preset_"+str(preset.id),Rect2(559+index*77,86,72,26),_select_playtest_preset.bind(preset.id),
+					"载入当前模型的「%s」预设，覆盖当前试玩进度" % preset.label)
 		var mode_x := 985 if not playtest_stages.is_empty() else 835
 		_hit("mode",Rect2(mode_x,548,1134-mode_x,33),toggle_mode,"在正常存档和独立试玩存档间切换")
 	else:
@@ -224,7 +238,8 @@ func _sync_window_scale() -> void:
 func _layout() -> void:
 	if buttons.is_empty(): return
 	var extra := size - Vector2(DESIGN)
-	scene_area = Rect2(Vector2(16,89), Vector2(800,460) + extra)
+	var playtest_inset := 0 if playtest_stages.is_empty() else PLAYTEST_ROW_HEIGHT
+	scene_area = Rect2(Vector2(16,89+playtest_inset), Vector2(800,460-playtest_inset) + extra)
 	var zoom := minf(scene_area.size.x / 800.0, scene_area.size.y / 460.0)
 	image.size = (Vector2(800,460) * zoom).floor()
 	image.position = (scene_area.get_center() - image.size / 2.0).round()
@@ -240,7 +255,7 @@ func _layout() -> void:
 			offset = extra
 		elif id == "research":
 			offset = Vector2(roundf(extra.x * 0.55), extra.y)
-		elif id != "model":
+		elif id != "model" and not id.begins_with("playtest_"):
 			offset.x = extra.x
 		var button: Button = buttons[id]
 		button.position = area.position + offset
@@ -301,6 +316,8 @@ func _confirm_restart() -> void:
 func _restart() -> void:
 	var result := _submit({"type":"restart"})
 	if result.ok:
+		if not playtest_presets.is_empty():
+			playtest_preset = playtest_presets[0].id
 		_reset_view()
 		_refresh()
 		show_notice("已重开，从 ECHO 开始")
@@ -310,11 +327,20 @@ func _restart() -> void:
 func _jump(level:int) -> void:
 	if level<0 or level>=models.size(): return
 	if game_query.is_valid():
-		var result := _submit({"type":"playtest_jump","id":models[level].id})
-		if not result.ok:
-			show_notice("跳代失败 · 无法载入试玩进度")
-			return
-	elif level==int(live.level) or not session.visit(level): return
+		_load_playtest_level(level,playtest_preset)
+	elif level != int(live.level) and session.visit(level):
+		_reset_view()
+		_refresh()
+
+func _select_playtest_preset(preset: String) -> void:
+	_load_playtest_level(int(live.level),preset)
+
+func _load_playtest_level(level: int, preset: String) -> void:
+	var result := _submit({"type":"playtest_jump","id":models[level].id,"preset":preset})
+	if not result.ok:
+		show_notice("无法载入试玩预设")
+		return
+	playtest_preset = preset
 	_reset_view()
 	_refresh()
 
@@ -620,6 +646,8 @@ func _draw() -> void:
 	_p(0,0,size.x,size.y,BG)
 	_p(0,0,size.x,3,MINT.darkened(0.15))
 	_header()
+	if not playtest_stages.is_empty():
+		_draw_playtest_row()
 	draw_rect(scene_area.grow(3), Color("#09191e"))
 	draw_rect(scene_area.grow(1), EDGE)
 	draw_rect(scene_area, Color("#122027"))
@@ -656,6 +684,20 @@ func _header() -> void:
 		_counter(x+3,40,value,width-6,col[4])
 	_p(14,78,size.x-29,1,EDGE)
 	_p(15,78,88,2,MINT)
+
+func _draw_playtest_row() -> void:
+	for level in playtest_stages.size():
+		_playtest_plate("playtest_level_%d" % level,"L%02d" % (level+1),level == int(live.level))
+	_p(513,89,1,20,EDGE)
+	_text(526,104,"预设",13,SOFT,32)
+	for preset: Dictionary in playtest_presets:
+		_playtest_plate("playtest_preset_"+str(preset.id),preset.label,preset.id == playtest_preset)
+
+func _playtest_plate(id: String, label: String, selected: bool) -> void:
+	var area: Rect2 = button_areas[id]
+	_plate(id,area,label,13,DECK.lightened(0.12) if selected else DECK,MINT if selected else SOFT)
+	if selected:
+		_p(area.position.x,area.end.y-2,area.size.x,2,MINT)
 
 func _status() -> void:
 	var rank := int(live.level)
