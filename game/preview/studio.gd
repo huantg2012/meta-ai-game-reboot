@@ -47,6 +47,7 @@ var frame := SubViewport.new()
 var live: Dictionary = {}
 var models: Array = []
 var rows: Array = []
+var current_order_count := 0
 var research_tab := false
 var order_scroll := ScrollContainer.new()
 var order_content := Control.new()
@@ -451,13 +452,14 @@ func _evolve() -> void:
 	if not live.evolution.is_empty() and live.evolution.available: _act(live.evolution,"evolve")
 
 func _order(index:int) -> void:
-	if index>=0 and index<rows.size() and rows[index].available:
+	if index>=0 and index<current_order_count and rows[index].available:
 		_act(rows[index],"research" if research_tab else "purchase")
 
 func _first_order_shortcut() -> int:
 	return maxi(0,ceili((order_scroll.scroll_vertical-ROW_ACTION_TOP)/ROW_H))
 
 func _order_shortcut(index: int) -> int:
+	if index>=current_order_count: return 0
 	var slot := index-_first_order_shortcut()
 	var bottom := index*ROW_H+ROW_ACTION_BOTTOM-order_scroll.scroll_vertical
 	return slot+1 if slot>=0 and slot<ORDER_SHORTCUTS and bottom<=order_scroll.size.y else 0
@@ -586,6 +588,9 @@ func _refresh() -> void:
 			if str(row.id).ends_with("/"+key) and not rows.has(row): rows.append(row)
 	for row:Dictionary in source:
 		if not rows.has(row): rows.append(row)
+	current_order_count = rows.size()
+	var locked_orders: Dictionary = live.get("locked_orders",{})
+	rows.append_array(locked_orders.get("research" if research_tab else "purchase",[]))
 	_sync_order_buttons()
 	var quick:=_quick_item()
 	buttons.research.disabled=quick.is_empty() or not quick.available
@@ -618,14 +623,14 @@ func _refresh() -> void:
 	queue_redraw()
 
 func _sync_order_buttons() -> void:
-	for index in range(order_content.get_child_count(),rows.size()):
+	for index in range(order_content.get_child_count(),current_order_count):
 		var area := Rect2(0,index*ROW_H,277,ROW_H-6)
 		var button := _hit("row"+str(index),area,_order.bind(index),"",order_content)
 		button.focus_entered.connect(order_content.queue_redraw)
 		button.focus_exited.connect(order_content.queue_redraw)
 	for index in order_content.get_child_count():
 		var button := order_content.get_child(index) as Button
-		button.visible = index<rows.size()
+		button.visible = index<current_order_count
 		if button.visible:
 			var item: Dictionary = rows[index]
 			button.disabled = not item.available
@@ -830,6 +835,23 @@ func _draw_orders() -> void:
 
 func _draw_order(index:int, item:Dictionary) -> void:
 	order_content.draw_set_transform(Vector2(2,3+index*ROW_H),0.0)
+	if index>=current_order_count:
+		_draw_locked_order(item)
+	else:
+		_draw_current_order(index,item)
+	for px in range(2,274,8): order_content.draw_rect(Rect2(px,104,4,1),Color("#ae9f82"))
+
+func _draw_locked_order(item: Dictionary) -> void:
+	order_content.draw_rect(Rect2(3,8,40,39),Color("#b4aa93"))
+	Icons.stamp(order_content,Vector2(7,18),"lock",2,DIM_INK,Color("#87816e"),PAPER)
+	_text(49,26,item.name,19,DIM_INK,226,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(49,47,str(item.description).get_slice("。",0),13,DIM_INK,226,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	order_content.draw_rect(Rect2(49,58,226,32),Color("#bdaf94"))
+	_text(57,79,"未解锁",14,DIM_INK,65,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	var requirement := "需 L%02d %s" % [item.required_level,item.required_model]
+	_text(126,79,requirement,14,DIM_INK,139,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
+
+func _draw_current_order(index: int, item: Dictionary) -> void:
 	var active:bool=item.available
 	var id:="row"+str(index)
 	var over:bool=pointer==id or buttons[id].has_focus()
@@ -855,7 +877,6 @@ func _draw_order(index:int, item:Dictionary) -> void:
 	_text(178,79,("开工" if research_tab else "购入") if active else _reason(item),14,
 		PRINT if recommended else (MINT if active else DIM_INK),89,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
 	if active and over: order_content.draw_rect(Rect2(49,58,3,31),GOLD)
-	for px in range(2,274,8): order_content.draw_rect(Rect2(px,104,4,1),Color("#ae9f82"))
 
 func _item_info(item:Dictionary) -> String:
 	if research_tab: return "锁定 %s 算力 · %s" % [_n(item.capacity),_duration(item.duration)]

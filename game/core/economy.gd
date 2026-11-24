@@ -9,6 +9,8 @@ var _catalog: Catalog
 var _load_step: float
 var _state: Dictionary
 var _events: Array[Dictionary] = []
+var _locked_orders_level := -1
+var _locked_orders: Dictionary
 
 
 func _init(catalog: Catalog, load_override: float = 0.0) -> void:
@@ -60,6 +62,7 @@ func view() -> Dictionary:
 		result["pending_reason"] = "paused" if result["paused"] else "capacity"
 	result["purchases"] = _rows("purchase")
 	result["research"] = _rows("research")
+	result["locked_orders"] = _future_orders(int(result["level"]))
 	var evolution: Variant = stage.get("evolution")
 	result["evolution"] = {}
 	if evolution is Dictionary:
@@ -348,6 +351,32 @@ func _rows(kind: String) -> Array:
 	for id: String in _catalog.entries(int(_state["level"]), kind):
 		rows.append(_purchase_quote(id) if kind == "purchase" else _job_quote(kind, id))
 	return rows
+
+
+# Future items are catalog previews. Live quotes are still produced only for
+# the active generation, and the previews may be shared across snapshots.
+func _future_orders(current_level: int) -> Dictionary:
+	if _locked_orders_level == current_level:
+		return _locked_orders
+	var previews := {}
+	for kind in ["purchase", "research"]:
+		var rows: Array[Dictionary] = []
+		for level in range(current_level + 1, _catalog.stages.size()):
+			var model := _catalog.stage_at(level)
+			for item: Dictionary in _catalog.entries(level,kind).values():
+				var row := {
+					"id": item["id"], "name": item["name"], "description": item.get("description",""),
+					"required_level": level + 1, "required_model": model["name"],
+					"available": false, "reason": "model_locked",
+				}
+				row.make_read_only()
+				rows.append(row)
+		rows.make_read_only()
+		previews[kind] = rows
+	previews.make_read_only()
+	_locked_orders_level = current_level
+	_locked_orders = previews
+	return _locked_orders
 
 
 func _stage() -> Dictionary:

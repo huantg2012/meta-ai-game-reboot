@@ -229,8 +229,8 @@ func capture_layouts(studio: Control, path: String) -> bool:
 
 		# Buy the final entry and start the final project through the scrolled hit targets.
 		var saved: Dictionary = desk.session.economy.export_state()
-		if not await _scroll_to_last_order(): return false
-		var last: int = desk.rows.size()-1
+		var last: int = desk.current_order_count-1
+		if not await _scroll_to_order(last): return false
 		var item: Dictionary = desk.rows[last]
 		var button: Button = desk.buttons["row"+str(last)]
 		var hit_at := button.get_global_rect().get_center()
@@ -244,8 +244,8 @@ func capture_layouts(studio: Control, path: String) -> bool:
 		await desk.get_tree().process_frame
 		if not _fund(desk.rows[0].cash) or not await _click("row0"): return false
 		if not await _click("labtab") or not desk.research_tab: return false
-		if not await _scroll_to_last_order(): return false
-		last = desk.rows.size()-1
+		last = desk.current_order_count-1
+		if not await _scroll_to_order(last): return false
 		var project: Dictionary = desk.rows[last]
 		if not _fund(project.cash) or not await _click("row"+str(last)): return false
 		if desk.live.job.get("id") != project.id:
@@ -258,14 +258,13 @@ func capture_layouts(studio: Control, path: String) -> bool:
 		if not await _click("buytab") or desk.research_tab or desk.order_scroll.scroll_vertical != 0: return false
 	return true
 
-func _scroll_to_last_order() -> bool:
+func _scroll_to_order(index: int) -> bool:
 	var scroll: ScrollContainer = desk.order_scroll
-	var bar := scroll.get_v_scroll_bar()
-	if not bar.visible: return true
+	var row: Button = desk.buttons["row"+str(index)]
 	var window: Window = desk.get_window()
 	var point := window.get_final_transform() * scroll.get_global_rect().get_center()
 	for i in 24:
-		if scroll.scroll_vertical >= floori(bar.max_value-bar.page): return true
+		if scroll.get_global_rect().encloses(row.get_global_rect()): return true
 		for pressed in [true,false]:
 			var wheel := InputEventMouseButton.new()
 			wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN

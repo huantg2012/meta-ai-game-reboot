@@ -385,6 +385,7 @@ func _live_studio_flow(path: String) -> void:
 	_check(normal.query()["capacity"] == 156, "test profile changes leave the normal profile intact")
 	_crowd_salute_flow(studio)
 	_payout_flow(studio,test_session)
+	_locked_order_flow(studio,test_session)
 	studio.free()
 
 
@@ -416,6 +417,28 @@ func _payout_flow(studio, session: PlaytestSession) -> void:
 			"successive payouts choose different paying people")
 		studio._advance_argus(2.0)
 		_check(studio.payout_age == 0.0, "payout finishes after reaching the vault")
+
+
+func _locked_order_flow(studio, session: PlaytestSession) -> void:
+	var purchase: Dictionary = studio.rows[studio.current_order_count]
+	_check(purchase.reason == "model_locked" and purchase.required_level == 2 and purchase.required_model == "HERMES",
+		"future purchases show the unlocking generation")
+	_check(not purchase.available and studio._order_shortcut(studio.current_order_count) == 0,
+		"future purchase rows have no action shortcut")
+	studio._order(studio.current_order_count)
+	_check(not session.submit({"type":"purchase","id":purchase.id}).ok, "the economy rejects future purchases")
+	studio.buttons.labtab.pressed.emit()
+	var study: Dictionary = studio.rows[studio.current_order_count]
+	_check(not study.available and study.required_model == "HERMES", "future research is visible and locked too")
+	_check(not session.submit({"type":"research","id":study.id}).ok, "the economy rejects future research")
+	studio.buttons.playtest_level_1.pressed.emit()
+	_check(studio.live.purchases.any(func(row: Dictionary) -> bool: return row.id == purchase.id and row.has("cash")),
+		"entering HERMES promotes its catalog preview to a live purchase quote")
+	_check(studio.live.research.any(func(row: Dictionary) -> bool: return row.id == study.id and row.has("capacity")),
+		"entering HERMES promotes its catalog preview to a live research quote")
+	_check(studio.rows[studio.current_order_count].required_level == 3, "HERMES previews begin at ARGUS")
+	studio.buttons.playtest_level_9.pressed.emit()
+	_check(studio.rows.size() == studio.current_order_count, "the final generation has no future rows")
 
 
 func _button(node: Node, caption: String) -> BaseButton:
