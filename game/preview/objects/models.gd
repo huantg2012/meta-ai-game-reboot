@@ -2,6 +2,8 @@ extends RefCounted
 ## Shared facility hardware. +Z is the service face of each module.
 
 const Vox = preload("res://preview/argus/voxels.gd")
+const EarlyCompute = preload("res://preview/objects/compute_early.gd")
+const LateCompute = preload("res://preview/objects/compute_late.gd")
 const PrometheusCompute = preload("res://preview/objects/prometheus_compute.gd")
 const Units = preload("res://preview/argus/crowd_units.gd")
 const Crowd = preload("res://preview/argus/crowd.gd")
@@ -78,91 +80,28 @@ static func _part(parent: Node3D, label: String, mesh: Mesh, material: Material,
 
 
 static func compute(generation: int) -> ArrayMesh:
+	if generation <= 2:
+		return EarlyCompute.build(generation)
 	if generation == 4:
 		return PrometheusCompute.build()
+	if generation >= 5:
+		return LateCompute.build(generation)
 	var v := Vox.new()
-	var core: Color = COMPUTE_CORES[generation-1]
-	# The contact foot stays compatible with the common bay. Everything above
-	# it exposes a working mechanism with its own outline and negative space.
 	v.fill(-0.75,0,-0.625,1.5,0.125,1.25,STEEL)
-	match generation:
-		1:
-			# Salvaged bare board: transformer, processor and copper power loop.
-			v.fill(-0.75,0.125,-0.5,1.5,0.125,1.0,Color("#536e58"))
-			v.fill(-0.375,0.25,-0.25,0.625,0.25,0.5,INK)
-			v.fill(-0.25,0.5,-0.125,0.375,0.125,0.25,BRASS)
-			v.fill(0.375,0.25,-0.375,0.375,0.5,0.5,Color("#80664e"))
-			v.fill(0.375,0.75,-0.375,0.375,0.125,0.5,COPPER)
-			v.fill(-0.75,0.25,0.375,1.5,0.125,0.125,COPPER)
-			v.fill(-0.75,0.375,0.25,0.125,0.375,0.125,BRASS)
-			v.fill(-0.75,0.75,0.0,0.75,0.125,0.375,COPPER)
-		2:
-			# A slanted bank of exposed upright boards on a shared copper rail.
-			v.fill(-0.75,0.125,-0.375,1.5,0.25,0.75,EDGE)
-			for i in 3:
-				var x := -0.625+i*0.5
-				var y := 0.375+i*0.125
-				v.fill(x,y,-0.375,0.125,0.875,0.875,Color("#557964"))
-				v.fill(x+0.125,y+0.125,0.0,0.125,0.5,0.375,INK)
-				v.fill(x,y+0.75,-0.375,0.25,0.125,0.875,BRASS)
-				v.fill(x,y+0.25,0.5,0.125,0.375,0.125,COPPER)
-			v.fill(-0.875,0.375,0.5,1.75,0.25,0.125,COPPER)
-			v.fill(-0.875,0.625,0.5,0.25,0.25,0.125,IVORY)
-		3:
-			# Open cold plate in front of a tall fin stack; two coolant elbows
-			# stay visibly separated from the inference surface.
-			v.fill(-0.75,0.125,-0.375,1.5,0.25,0.75,CORE)
-			for z: float in [-0.375,-0.125,0.125]:
-				v.fill(-0.625,0.375,z,1.25,0.875,0.125,EDGE)
-			v.fill(-0.625,0.375,0.375,1.25,0.75,0.125,TEAL)
-			v.fill(-0.5,0.5,0.5,1.0,0.5,0.125,MINT)
-			v.fill(-0.375,0.625,0.625,0.75,0.25,0.125,ICE)
-			for x: float in [-0.875,0.75]:
-				v.fill(x,0.25,-0.375,0.125,1.0,0.125,BRASS)
-				v.fill(x,1.125,-0.375,0.125,0.125,0.875,BRASS)
-			v.fill(-0.5,1.25,-0.375,1.0,0.125,0.75,IVORY)
-		5:
-			# Photonic comb: three angled vertical wafers radiate from a
-			# bright forward spine instead of being packed into a housing.
-			v.fill(-0.375,0.125,-0.25,0.75,0.25,0.5,STEEL)
-			for i in 3:
-				var x := -0.75+i*0.5
-				var height := 0.75 if i != 1 else 1.125
-				v.fill(x,0.375,-0.375,0.25,height,0.75,core.darkened(0.25))
-				v.fill(x,0.5,0.375,0.25,height-0.25,0.125,core)
-				v.fill(x,0.375+height,-0.25,0.25,0.125,0.5,IVORY)
-			v.fill(-0.125,0.375,0.5,0.25,0.875,0.25,ICE)
-			v.fill(-0.375,1.375,0.25,0.75,0.125,0.375,core)
-		6:
-			# Twin processors separated by a substantial air gap, joined only
-			# by the top data bridge. The floating cores face opposite sides.
-			for x: float in [-0.75,0.375]:
-				v.fill(x,0.125,-0.375,0.375,0.25,0.75,STEEL)
-				v.fill(x,0.375,-0.25,0.375,0.875,0.5,core.darkened(0.40))
-				v.fill(x,0.5,0.25,0.375,0.625,0.125,core)
-				v.fill(x+0.125,0.625,0.375,0.125,0.375,0.125,ICE)
-				v.fill(x,1.25,-0.375,0.375,0.125,0.75,IVORY)
-			v.fill(-0.625,1.375,-0.125,1.25,0.125,0.25,core)
-			v.fill(-0.25,1.5,-0.25,0.5,0.125,0.5,ICE)
-		7:
-			# Three arms hold an exposed suspended optical nucleus. Chunky,
-			# stepped tips form a crown instead of a rectilinear machine case.
-			v.fill(-0.25,0.125,-0.25,0.5,0.25,0.5,STEEL)
-			v.fill(-0.375,0.5,-0.25,0.75,0.5,0.5,core.darkened(0.35))
-			v.fill(-0.25,0.625,0.25,0.5,0.25,0.125,ICE)
-			v.fill(-0.125,1.0,-0.125,0.25,0.125,0.25,core)
-			for side: float in [-1.0,1.0]:
-				var x := -0.875 if side < 0 else 0.625
-				v.fill(x,0.125,-0.25,0.25,0.25,0.5,EDGE)
-				v.fill(x,0.375,-0.125,0.25,0.5,0.25,core)
-				v.fill(x+0.125*int(side<0),0.875,-0.25,0.125,0.25,0.5,IVORY)
-				v.fill(x+0.125*int(side<0),1.125,-0.125,0.125,0.25,0.25,ICE)
-			v.fill(-0.25,0.375,-0.625,0.5,0.25,0.25,EDGE)
-			v.fill(-0.125,0.625,-0.625,0.25,0.5,0.25,core)
-			v.fill(-0.25,1.125,-0.625,0.5,0.25,0.25,IVORY)
-			v.fill(-0.125,1.375,-0.625,0.25,0.125,0.25,ICE)
-	return v.mesh()
+	# Open cold plate in front of a tall fin stack; two coolant elbows
+	# stay visibly separated from the inference surface.
+	v.fill(-0.75,0.125,-0.375,1.5,0.25,0.75,CORE)
+	for z: float in [-0.375,-0.125,0.125]:
+		v.fill(-0.625,0.375,z,1.25,0.875,0.125,EDGE)
+	v.fill(-0.625,0.375,0.375,1.25,0.75,0.125,TEAL)
+	v.fill(-0.5,0.5,0.5,1.0,0.5,0.125,MINT)
+	v.fill(-0.375,0.625,0.625,0.75,0.25,0.125,ICE)
+	for x: float in [-0.875,0.75]:
+		v.fill(x,0.25,-0.375,0.125,1.0,0.125,BRASS)
+		v.fill(x,1.125,-0.375,0.125,0.125,0.875,BRASS)
+	v.fill(-0.5,1.25,-0.375,1.0,0.125,0.75,IVORY)
 
+	return v.mesh()
 
 # A stepped ring cut from voxels provides a recognisable optical assembly at
 # both the game camera and orbital inspection distances. The empty centre

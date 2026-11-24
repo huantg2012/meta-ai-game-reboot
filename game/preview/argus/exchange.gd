@@ -253,7 +253,7 @@ func _equip_generation(level: int) -> void:
 	if level == hardware_level: return
 	if not hardware.has(level):
 		var gen := level+1
-		var rack_height := RACK_PITCH_Y if gen == 4 else 1.6
+		var rack_height := RACK_PITCH_Y if gen in [1,2,4] else 1.6
 		hardware[level] = {
 			"rack":Models.fit_socket(Models.compute(gen),Vector3(2.18,rack_height,1.87)),
 			"well":Models.fit_socket(Models.fixture(gen),Vector3(1.90,1.4,1.80)),
