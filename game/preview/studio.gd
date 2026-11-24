@@ -987,7 +987,6 @@ func _draw_payout() -> void:
 	var alpha := fade_in*(1.0-gather)
 	overlay.draw_line(center+Vector2(0,2),center+Vector2(0,7),Color(GOLD,alpha),2.0)
 	overlay.draw_rect(Rect2(corner,Vector2(width,height)),Color("#19262d",0.94*alpha))
-	overlay.draw_rect(Rect2(corner,Vector2(2,height)),Color(GOLD,alpha))
 	overlay.draw_string(heavy,corner+Vector2(7,font_size+1),label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color(GOLD,alpha))
 
 func _payout_position(from: Vector2, to: Vector2, elapsed: float) -> Vector2:
