@@ -268,13 +268,16 @@ static func _customers(p, v: Dictionary, time: float, rank: int) -> void:
 
 static func _person(p, at: Vector2, n: int, paid: bool, time: float) -> void:
 	var lean := 1 if int(time*2.5+n)%7==0 and paid else 0
+	p.draw_set_transform_matrix(p.salute.pose(at,COMPUTE,n,12.0))
 	p.rect(at.x-2,at.y-1,6,2,SHADOW)
 	p.rect(at.x-1,at.y-5,4,4,COATS[n%4])
 	p.rect(at.x-1+lean,at.y-9,3,4,BRASS.lightened(0.38))
 	p.rect(at.x-1+lean,at.y-10,4,2,INK)
 	if paid: p.rect(at.x+3,at.y-5,3,2,GOLD)
+	p.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func _robot(p, at: Vector2, gen: int, time: float) -> void:
+	p.draw_set_transform_matrix(p.salute.pose(at,COMPUTE,gen+20+roundi(at.x),15.0))
 	if gen == 0:
 		p.dot(at.x,at.y,2,INK)
 		p.dot(at.x+7,at.y,2,INK)
@@ -286,6 +289,7 @@ static func _robot(p, at: Vector2, gen: int, time: float) -> void:
 		_case(p,at+Vector2(-1,-5),8,5,3,TEAL)
 		p.rect(at.x+3,at.y-8,3,1,LILAC)
 	p.rect(at.x+8,at.y-5+int(time*3)%2,4,2,GOLD)
+	p.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func _cashier(p, v: Dictionary, time: float, rank: int) -> void:
 	var at := CASHIER

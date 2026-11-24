@@ -1,7 +1,9 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://preview/argus/crowd_salute.gdshaderinc"
 
 uniform float phase_time;
+uniform float travel_time;
 uniform vec2 inner_radius = vec2(9.0, 7.0);
 uniform vec2 ring_width = vec2(3.8, 2.9);
 uniform int falling_from = 2600;
@@ -34,12 +36,13 @@ void vertex() {
 	hair_mask = unit_kind == 0 ? 1.0 - step(0.75, COLOR.a) : 0.0;
 	hair_color = natural_hair(fract(INSTANCE_CUSTOM.x * 17.31 + seed * 7.7)) * COLOR.r;
 	float direction = mix(1.0, -1.0, step(0.54, lane));
-	float angle = TAU * INSTANCE_CUSTOM.x + phase_time * (0.12 + seed * 0.105) * direction;
+	float angle = TAU * INSTANCE_CUSTOM.x + travel_time * (0.12 + seed * 0.105) * direction;
 	vec2 wave = vec2(cos(angle), sin(angle));
 	float ripple = 0.44 * sin(5.0 * angle + lane * 10.0) + 0.18 * sin(11.0 * angle);
 	vec2 center = wave * (inner_radius + ring_width * radial + ripple);
-	float stride = max(0.0, sin(phase_time * 6.3 + seed * TAU));
+	float stride = max(0.0, sin(travel_time * 6.3 + seed * TAU));
 	float head = smoothstep(0.43, 0.6, VERTEX.y);
+	VERTEX = salute_pose(VERTEX, center, 0.0, INSTANCE_CUSTOM.xz);
 	VERTEX *= mix(0.33, 0.59, INSTANCE_CUSTOM.w);
 	float rain = 0.0;
 	if (INSTANCE_ID >= falling_from) {

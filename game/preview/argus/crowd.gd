@@ -29,6 +29,7 @@ var displayed_waiting := 0.0
 var admission_start := 0.0
 var joining_from := MAX_PAID
 var last_time := 0.0
+var travel_time := 0.0
 var waiting_start := 0.0
 var waiting_from := MAX_WAITING
 var distant: Array[MultiMeshInstance3D] = []
@@ -61,7 +62,7 @@ func build(material: Material) -> void:
 	human_material.shader = HumanShader
 	material_override = human_material
 	for i in multimesh.instance_count:
-		multimesh.set_instance_custom_data(i,Color(fposmod((i+1)*0.754877666,1.0),0,0,0))
+		multimesh.set_instance_custom_data(i,Color(fposmod((i+1)*0.754877666,1.0),fposmod(i*PHI,1.0),0,0))
 	offsets.resize(multimesh.instance_count)
 	centers.resize(multimesh.instance_count)
 	for kind in 3:
@@ -167,21 +168,27 @@ func update_count(level: int, actual_paid: int, a1: int, a2: int, actual_waiting
 		joining_from = MAX_PAID
 		waiting_from = MAX_WAITING
 		last_time = 0.0
+		travel_time = 0.0
 		radius = target_radius
 		outer_width = target_outer_width
 
 
-func animate(time: float, dt: float) -> void:
+func animate(time: float, dt: float, salute_age: float, variation: float, target: Vector2) -> void:
 	last_time = time
+	var slow := smoothstep(0.0,0.42,salute_age)*(1.0-smoothstep(1.08,1.68,salute_age))
+	travel_time += dt*(1.0-0.88*slow)
 	radius = radius.lerp(target_radius,1.0-exp(-dt*2.7))
 	outer_width = outer_width.lerp(target_outer_width,1.0-exp(-dt*2.7))
 	if live_sample.is_empty(): return
+	_update_salute(material_override, salute_age, variation, target)
 	for kind in distant.size():
 		distant[kind].multimesh.visible_instance_count = live_sample.far[kind]
 		distant_materials[kind].set_shader_parameter("phase_time",time)
+		distant_materials[kind].set_shader_parameter("travel_time",travel_time)
 		distant_materials[kind].set_shader_parameter("inner_radius",radius+Vector2(2.06,1.36))
 		distant_materials[kind].set_shader_parameter("ring_width",outer_width)
 		distant_materials[kind].set_shader_parameter("bands",outer_bands)
+		_update_salute(distant_materials[kind], salute_age, variation, target)
 	airborne = 0
 	displayed_paid = move_toward(displayed_paid,paid,dt*260)
 	displayed_waiting = move_toward(displayed_waiting,waiting,dt*175)
@@ -190,7 +197,7 @@ func animate(time: float, dt: float) -> void:
 	multimesh.visible_instance_count = onscreen+held
 	grid.clear()
 	for index in onscreen+held:
-		var motion := _subscriber(index,time) if index < onscreen else _queue(index-onscreen,time)
+		var motion := _subscriber(index,travel_time) if index < onscreen else _queue(index-onscreen,travel_time)
 		var spot: Vector2 = motion[0] + offsets[index]
 		var height := 0.0
 		var subscribed := index < onscreen
@@ -214,13 +221,19 @@ func animate(time: float, dt: float) -> void:
 		grid[key].append(index)
 		var scale := lerpf(NEAR_MIN_SCALE,NEAR_MAX_SCALE,fposmod(index*PHI,1))
 		var facing := Basis(Vector3.UP,motion[1]).scaled(Vector3.ONE*scale)
-		var bob := absf(sin(time*8+index*0.77))*0.050 if index < onscreen else 0.009
+		var bob := absf(sin(travel_time*8+index*0.77))*0.050 if index < onscreen else 0.009
 		var pose := Transform3D(facing,Vector3(spot.x,FLOOR+bob+height,spot.y))
 		multimesh.set_instance_transform(index,pose)
 		var tint: Color = PALETTE[(index*7+index/19)%PALETTE.size()]
 		if index >= onscreen: tint = STOPPED if stopped else WAITING
 		multimesh.set_instance_color(index,tint)
 	_resolve(onscreen+held,dt)
+
+func _update_salute(material: ShaderMaterial, age: float, variation: float, target: Vector2) -> void:
+	material.set_shader_parameter("salute_age",age)
+	if age >= 0.0:
+		material.set_shader_parameter("salute_variation",variation)
+		material.set_shader_parameter("salute_target",target)
 
 func _subscriber(i: int, time: float) -> Array:
 	var lane := i%9

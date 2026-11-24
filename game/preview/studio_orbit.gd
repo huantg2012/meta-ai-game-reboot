@@ -13,6 +13,9 @@ const HONEY := Color("#ffcf73")
 const MINT := Color("#7dd8c2")
 const VIOLET := Color("#b39bc8")
 const LILAC := Color("#ddc5de")
+const MIMIR_FOCUS := Vector2(190,57)
+const ATLAS_FOCUS := Vector2(258,67)
+const ALEPH_FOCUS := Vector2(268,68)
 
 static var geography: Image
 static var plates: Dictionary = {}
@@ -361,7 +364,10 @@ static func _people(p, at: Vector2,v: Dictionary,t: float) -> void:
 	for i in 8:
 		var pos := at+Vector2(i*6,-(i%3)*2)
 		p.rect(pos.x,pos.y+1,6,1,STEEL)
-		if i<ceili(activity*8): _person(p,pos,i,true,t)
+		if i<ceili(activity*8):
+			p.draw_set_transform_matrix(p.salute.pose(pos,MIMIR_FOCUS,i,13.0))
+			_person(p,pos,i,true,t)
+			p.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func _agent(p, pos: Vector2, generation: int, active: bool,t: float,flash: float=0.0) -> void:
 	var x := roundi(pos.x)
@@ -411,9 +417,14 @@ static func _cohort(p, at: Vector2, gen: int,v: Dictionary,t: float,pulse: float
 	_block(p,roundi(at.x)-9,roundi(at.y)+2,20,3,3,STEEL,BLUE,INK)
 	if many<=0: return
 	var flash := pulse if v.get("pulse_kind","")=="agent" and gen==int(v.get("level",9))-5 else 0.0
+	var focus := MIMIR_FOCUS if int(v.level) == 7 else ATLAS_FOCUS
+	p.draw_set_transform_matrix(p.salute.pose(at,focus,gen+11,18.0))
 	_agent(p,at,gen,true,t,flash)
 	if many>=1.0e8:
-		_agent(p,at+Vector2(11,3),gen,true,t+1.9,flash)
+		var other := at+Vector2(11,3)
+		p.draw_set_transform_matrix(p.salute.pose(other,focus,gen+24,16.0))
+		_agent(p,other,gen,true,t+1.9,flash)
+	p.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func _payoffice(p, at: Vector2, v: Dictionary, t: float, pulse: float) -> void:
 	var x := roundi(at.x)
@@ -505,7 +516,9 @@ static func _well(p, v: Dictionary, t: float, pulse: float) -> void:
 		var gy := 60+roundi(sin(i*0.34)*7)+(i%4)*2
 		var h := 2+_hash(i,11)%5
 		_block(p,gx,gy-h,3+(i%3),h,2,Color("#a6a897"),STEEL,BLUE)
-		if i<active_footprints: p.rect(gx+1,gy-2,2,1,HONEY)
+		if i<active_footprints:
+			p.rect(gx+1,gy-2,2,1,HONEY)
+			_salute_uplink(p,Vector2(gx+1,gy-2),MIMIR_FOCUS,i,9.0)
 	_oval(p,190,124,116,39,BLUE)
 	_oval(p,189,114,117,37,Color("#a8a58d"))
 	_oval(p,189,112,111,33,Color("#344b59"))
@@ -725,6 +738,7 @@ static func _surface_customers(p, center: Vector2, radius: int,v:Dictionary,t:fl
 			p.rect(a.x+dx,a.y+dy,2,1,HONEY if (int(t*1.6)+i)%9 else COPPER)
 		if i%3==0 and (int(t*1.5)+i)%4==0:
 			_arc(p,a,Vector2(5,2),2.9,6.1,-0.2,COPPER)
+		_salute_uplink(p,a,ATLAS_FOCUS,i,16.0)
 
 static func _ground_uplink(p,v:Dictionary,t:float) -> void:
 	# A golden downlink couples the terrestrial subscriber traces with the orbiting till.
@@ -744,10 +758,23 @@ static func _world_accounts(p,v:Dictionary,t:float) -> void:
 	var activity := _human_activity(v)
 	for i in ceili(activity*8):
 		var a := 0.15+i*0.34
-		p.rect(c.x+cos(a)*6,c.y+sin(a)*5,2,1,HONEY if (int(t*2)+i)%7 else COPPER)
+		var at := c+Vector2(cos(a)*6,sin(a)*5)
+		p.rect(at.x,at.y,2,1,HONEY if (int(t*2)+i)%7 else COPPER)
+		_salute_uplink(p,at,ALEPH_FOCUS,i,13.0)
 	if activity>0.0:
 		var pos := c.lerp(Vector2(135,99),fposmod(t*0.33,1))
 		p.rect(pos.x,pos.y,2,1,HONEY)
+
+static func _salute_uplink(p, at: Vector2, focus: Vector2, index: int, height: float) -> void:
+	var motion: Transform2D = p.salute.pose(at,focus,index,height)
+	var raised := motion*at
+	var rise := raised.distance_to(at)
+	if rise < 1.0: return
+	var forward := raised.direction_to(focus)
+	var tip := raised+forward*(2.0+rise*0.42)
+	var side := forward.orthogonal()*2.0
+	p.line(raised.x+side.x,raised.y+side.y,tip.x,tip.y,HONEY)
+	p.line(raised.x-side.x,raised.y-side.y,tip.x,tip.y,PALE)
 
 static func _cosmic_gaze(p,v:Dictionary,t:float,pulse:float) -> void:
 	# A caustic with a sightline and a black pupil, smaller echoes appear inside the pupil.
@@ -795,6 +822,7 @@ static func _stellar_customers(p,at:Vector2,g:int,v:Dictionary,t:float,pulse:flo
 		p.line(x-7,y-2,x-7,y-6,BLUE,2)
 		p.line(x+7,y-2,x+7,y-6,BLUE,2)
 		return
+	p.draw_set_transform_matrix(p.salute.pose(at,ALEPH_FOCUS,g+17,20.0))
 	match g:
 		0: # An ambulant A1 buys service after unloading its cargo basket.
 			_block(p,x-9,y-15,13,7,4,LILAC,VIOLET,BLUE)
@@ -839,3 +867,4 @@ static func _stellar_customers(p,at:Vector2,g:int,v:Dictionary,t:float,pulse:flo
 	p.rect(x+13,y-5-issue,2,1,CLAY)
 	if str(v.get("pulse_kind",""))=="agent" and g==4 and pulse>0.12:
 		_arc(p,Vector2(x+2,y-9),Vector2(20+(1-pulse)*6,9),3.3,5.8,0,Color(LILAC,pulse),2)
+	p.draw_set_transform_matrix(Transform2D.IDENTITY)

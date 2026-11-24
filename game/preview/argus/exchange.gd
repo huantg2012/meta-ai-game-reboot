@@ -411,7 +411,7 @@ func anchor(kind: String) -> Vector2:
 	var target := _operation_position(kind)+Vector3.UP*0.7
 	return camera.unproject_position(target)/Vector2(render_size)*CAMERA_REFERENCE
 
-func advance(dt: float) -> void:
+func advance(dt: float, salute_age := -1.0, salute_variation := 0.0) -> void:
 	if state.is_empty(): return
 	time += dt
 	_update_camera(1.0-exp(-dt*4.6))
@@ -420,7 +420,8 @@ func advance(dt: float) -> void:
 	cash_heat = move_toward(cash_heat,0.,dt*0.85)
 	archive_reveal = move_toward(archive_reveal,0.0,dt*1.15)
 	earn_heat = lerpf(earn_heat,clampf(log(1+float(state.revenue))/14.0,0.0,1.8),minf(1,dt*3))
-	crowd.animate(time,dt)
+	var model_center := rack_bounds.get_center()
+	crowd.animate(time,dt,salute_age,salute_variation,Vector2(model_center.x,model_center.z))
 	_equipment(dt)
 	_tickets()
 	_sparks()

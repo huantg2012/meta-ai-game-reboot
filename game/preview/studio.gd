@@ -1,4 +1,7 @@
 extends Control
+## Emitted at the start of each crowd performance for the future sound player.
+signal crowd_salute_started(purchase_id: String, model_level: int)
+
 const Session = preload("res://preview/studio_session.gd")
 const Argus = preload("res://preview/argus/exchange.gd")
 const ArgusCapture = preload("res://preview/argus/replay.gd")
@@ -137,6 +140,7 @@ func _ready() -> void:
 	frame.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	add_child(frame)
 	frame.add_child(world)
+	world.salute.started.connect(func(id: String) -> void: crowd_salute_started.emit(id,int(live.level)+1))
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -345,6 +349,7 @@ func _load_playtest_level(level: int, preset: String) -> void:
 	_refresh()
 
 func _reset_view() -> void:
+	world.salute.clear()
 	page=0
 	research_tab=false
 	effect=0.0
@@ -435,6 +440,8 @@ func _act(item:Dictionary,kind:String) -> void:
 	effect=1
 	receipt_life=4
 	_refresh()
+	if kind == "purchase" and World.CrowdSalute.applies_to(item):
+		world.salute.enqueue(str(item.id))
 	var change:=float(live.revenue)-float(before.revenue)
 	var new_agents:=int(live.subscribers-live.humans)-int(before.subscribers-before.humans)
 	var gained:=int(live.humans)-int(before.humans)
@@ -491,6 +498,7 @@ func _tick(elapsed:float) -> void:
 		pending_income=0
 		payout_age=0.88
 	if before.level != live.level:
+		world.salute.clear()
 		event_kind="evolve"
 		visual_event+=1
 		visual_item=""
@@ -593,9 +601,14 @@ func _refresh_argus() -> void:
 		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _advance_argus(delta: float) -> void:
+	var was_saluting := world.salute.age >= 0.0
+	world.salute.advance(delta)
 	if argus != null and argus.visible:
-		argus.advance(delta)
+		argus.advance(delta,world.salute.age,world.salute.variation)
 		overlay.queue_redraw()
+	elif was_saluting:
+		world.queue_redraw()
+		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _view_input(event: InputEvent) -> void:
 	if argus == null or not argus.visible: return
@@ -972,6 +985,7 @@ func _capture_shift(path:String) -> void:
 			_change_speed()
 		clock+=0.1
 		_tick(0.1)
+		_advance_argus(0.1)
 		if not await _save_frame(path.path_join("%03d.png" % n)): return
 	print("Captured ECHO admission, research and completion at 10 frames per second.")
 	get_tree().quit()

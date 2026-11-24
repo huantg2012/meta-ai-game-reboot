@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://preview/argus/crowd_salute.gdshaderinc"
 
 varying float hair_mask;
 varying float hair_light;
@@ -18,6 +19,11 @@ void vertex() {
 	hair_mask = 1.0 - step(0.75, COLOR.a);
 	hair_light = max(COLOR.r, max(COLOR.g, COLOR.b));
 	hair_color = natural_hair(INSTANCE_CUSTOM.x);
+	if (salute_age >= 0.0) {
+		vec2 forward = MODEL_MATRIX[2].xz;
+		float yaw = atan(forward.x, forward.y);
+		VERTEX = salute_pose(VERTEX, MODEL_MATRIX[3].xz, yaw, INSTANCE_CUSTOM.xy);
+	}
 }
 
 void fragment() {

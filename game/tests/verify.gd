@@ -383,7 +383,25 @@ func _live_studio_flow(path: String) -> void:
 	_check(studio.live.level == 0 and studio.argus.knowledge.generation == 1 and studio.argus.pulses.is_empty(),
 		"confirmed restart restores the ECHO workshop and clears feedback")
 	_check(normal.query()["capacity"] == 156, "test profile changes leave the normal profile intact")
+	_crowd_salute_flow(studio)
 	studio.free()
+
+
+func _crowd_salute_flow(studio) -> void:
+	var cues: Array[String] = []
+	studio.crowd_salute_started.connect(func(id: String, level: int) -> void: cues.append("%s:%d" % [id,level]))
+	studio.buttons.row1.pressed.emit() # Human recruitment
+	studio.buttons.row0.pressed.emit() # Compute
+	_check(cues.is_empty(), "pure recruitment and compute orders have no salute cue")
+	studio.buttons.row2.pressed.emit()
+	studio.buttons.row2.pressed.emit()
+	_check(cues == ["L1/BUY/fee:1"], "the sound hook fires when the first purchased salute starts")
+	studio._advance_argus(0.5)
+	_check(studio.argus.crowd.material_override.get_shader_parameter("salute_age") > 0.0, "the workshop renders the active salute")
+	studio._advance_argus(1.3)
+	_check(cues == ["L1/BUY/fee:1","L1/BUY/fee:1"], "a rapid second purchase earns its own performance")
+	studio.buttons.playtest_level_9.pressed.emit()
+	_check(studio.world.salute.age < 0.0, "jumping model clears the previous crowd performance")
 
 
 func _button(node: Node, caption: String) -> BaseButton:

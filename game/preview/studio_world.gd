@@ -2,6 +2,8 @@ extends Node2D
 ## Draw inside a physical 400 × 230 framebuffer. HUD and typography live outside this node.
 const Facility = preload("res://preview/studio_facility.gd")
 const Orbit = preload("res://preview/studio_orbit.gd")
+const CrowdSalute = preload("res://preview/crowd_salute.gd")
+var salute := CrowdSalute.new()
 var view: Dictionary = {}
 var t := 0.0
 var pulse := 0.0
