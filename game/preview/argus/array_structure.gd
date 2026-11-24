@@ -5,7 +5,7 @@ const DARK := Color("#344b5a")
 const METAL := Color("#9db8b2")
 const LIME := Color("#d3dc92")
 const CYAN := Color("#77ded7")
-const PURPLE := Color("#c4a5ed")
+const BLUE := Color("#8eddea")
 
 static func build(level: int, span: float) -> ArrayMesh:
 	var v := Vox.new()
@@ -30,11 +30,11 @@ static func build(level: int, span: float) -> ArrayMesh:
 		v.fill(left,0,-0.125,width,0.25,0.25,DARK)
 		for x: float in [-width*0.36,0.0,width*0.36]:
 			v.fill(x-0.125,0,-0.125,0.25,0.5,0.25,METAL)
-			_diamond(v,x,1.0 if x != 0.0 else 1.375,0.625,PURPLE)
+			_diamond(v,x,1.0 if x != 0.0 else 1.375,0.625,BLUE)
 		for side in [-1,1]:
 			for i in 4:
 				var x: float = side*(width*0.33+i*0.25)
-				v.fill(x,0.25+i*0.25,-0.125,0.25,0.25,0.25,METAL if i%2==0 else PURPLE)
+				v.fill(x,0.25+i*0.25,-0.125,0.25,0.25,0.25,METAL if i%2==0 else BLUE)
 	return v.mesh()
 
 

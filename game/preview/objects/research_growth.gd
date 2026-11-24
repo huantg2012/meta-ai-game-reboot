@@ -3,14 +3,14 @@ extends RefCounted
 ## remains clear above the tray for the live clamp and research pulse.
 const Vox = preload("res://preview/argus/voxels.gd")
 const DARK := Color("#263c48")
-const STEEL := Color("#526d76")
-const PALE := Color("#b7c8bc")
-const COPPER := Color("#ae7853")
-const GOLD := Color("#d4a875")
+const STEEL := Color("#626773")
+const PALE := Color("#c1bfc7")
+const COPPER := Color("#92766f")
+const WARM_METAL := Color("#a69891")
 const LILAC := Color("#d2b3df")
 const VIOLET := Color("#9275b3")
-const ICE := Color("#98daca")
-const PINK := Color("#db8cb3")
+const BRIGHT_LILAC := Color("#e5c8f3")
+const PINK := Color("#be91d2")
 
 
 static func fixture(generation: int) -> ArrayMesh:
@@ -45,10 +45,10 @@ static func _wheel(v: Vox, cx: float, cy: float, z: float, radius: int, color: C
 static func _press(v: Vox) -> void:
 	v.fill(-0.75,0.25,-0.25,0.25,0.875,0.375,COPPER)
 	v.fill(-0.75,1.0,-0.25,0.625,0.25,0.375,PALE)
-	v.fill(-0.375,0.875,-0.25,0.25,0.125,0.375,GOLD)
+	v.fill(-0.375,0.875,-0.25,0.25,0.125,0.375,WARM_METAL)
 	v.fill(-0.75,1.25,-0.125,0.75,0.125,0.125,COPPER)
-	v.fill(-0.875,1.125,-0.25,0.25,0.25,0.375,GOLD)
-	v.fill(0.375,0.25,-0.375,0.25,0.375,0.375,GOLD)
+	v.fill(-0.875,1.125,-0.25,0.25,0.25,0.375,WARM_METAL)
+	v.fill(0.375,0.25,-0.375,0.25,0.375,0.375,WARM_METAL)
 	v.fill(0.375,0.625,-0.375,0.25,0.125,0.375,PALE)
 
 
@@ -57,7 +57,7 @@ static func _flywheel(v: Vox) -> void:
 	v.fill(-0.75,0.25,-0.25,0.25,0.75,0.25,STEEL)
 	_wheel(v,-0.625,0.875,0.125,3,COPPER)
 	v.fill(-0.625,0.875,-0.125,0.875,0.125,0.25,PALE)
-	v.fill(0.0,0.75,-0.125,0.25,0.125,0.375,GOLD)
+	v.fill(0.0,0.75,-0.125,0.25,0.125,0.375,WARM_METAL)
 	v.fill(0.375,0.25,-0.375,0.25,0.375,0.375,STEEL)
 	v.fill(0.375,0.625,-0.375,0.25,0.125,0.375,VIOLET)
 
@@ -69,7 +69,7 @@ static func _scanner(v: Vox) -> void:
 	v.fill(-0.375,1.0,-0.25,0.875,0.125,0.375,PALE)
 	v.fill(0.125,0.875,-0.25,0.375,0.125,0.375,VIOLET)
 	v.fill(0.25,0.75,-0.125,0.125,0.125,0.125,LILAC)
-	v.fill(0.5,0.25,-0.375,0.125,0.375,0.375,ICE)
+	v.fill(0.5,0.25,-0.375,0.125,0.375,0.375,BRIGHT_LILAC)
 
 
 # A standing optical prism slides past the workpiece, its pointed tip and
@@ -81,7 +81,7 @@ static func _prism_reader(v: Vox) -> void:
 	v.fill(-0.125,0.875,-0.125,0.375,0.25,0.25,STEEL)
 	# Prism is set to the side of the moving clamp with a large lit face.
 	v.fill(0.375,0.375,-0.25,0.25,0.625,0.375,VIOLET)
-	v.fill(0.375,0.5,0.125,0.25,0.375,0.125,ICE)
+	v.fill(0.375,0.5,0.125,0.25,0.375,0.125,BRIGHT_LILAC)
 	v.fill(0.375,1.0,-0.125,0.25,0.125,0.125,LILAC)
 	v.fill(0.375,0.25,-0.25,0.25,0.125,0.375,PALE)
 
@@ -110,7 +110,7 @@ static func _dual_projection(v: Vox) -> void:
 	for x in [-0.375,0.125]:
 		v.fill(x,0.875,-0.125,0.25,0.125,0.25,VIOLET)
 		v.fill(x,1.0,-0.125,0.25,0.125,0.25,LILAC)
-		v.fill(x+0.125,1.125,-0.125,0.125,0.125,0.25,ICE)
+		v.fill(x+0.125,1.125,-0.125,0.125,0.125,0.25,BRIGHT_LILAC)
 	v.fill(-0.625,0.5,0.125,0.25,0.25,0.125,VIOLET)
 	v.fill(0.375,0.5,0.125,0.25,0.25,0.125,VIOLET)
 

@@ -42,6 +42,7 @@ var state: Dictionary = {}
 var towers: Array[MeshInstance3D] = []
 var hardware_level := -1
 var hardware: Dictionary = {}
+var archive_hardware: Dictionary = {}
 var array_structure: MeshInstance3D
 var well_body: MeshInstance3D
 var cashier_body: MeshInstance3D
@@ -254,23 +255,16 @@ func _equip_generation(level: int) -> void:
 	var gen := level+1
 	if not hardware.has(level):
 		var rack_height := RACK_PITCH_Y if gen in [1,2,4] else 1.6
-		var plates: Array[ArrayMesh] = []
-		for slot in PLATES_PER_COLUMN:
-			plates.append(Models.archive_plate(gen, slot))
 		hardware[level] = {
 			"rack":Models.fit_socket(Models.compute(gen),Vector3(2.18,rack_height,1.87)),
 			"well":Models.fit_socket(Models.fixture(gen),Vector3(1.90,1.4,1.80)),
 			"cashier":Models.fit_socket(Models.register(gen),Vector3(1.75,1.7,1.37)),
-			"archive":Models.archive(gen,false),
-			"plates":plates,
 			"vault":Models.fit_socket(Models.storage(gen,false),Vector3(1.75,1.13,1.25)),
 			"stock":Models.cash_unit(gen),
 		}
 	var parts: Dictionary = hardware[level]
 	for tower in towers: tower.mesh = parts.rack
-	for spindle in archives: spindle.mesh = parts.archive
-	for index in archive.size():
-		archive[index].mesh = parts.plates[index % PLATES_PER_COLUMN]
+	install_archive_generation(gen)
 	for vault in vaults: vault.mesh = parts.vault
 	for index in inventory.size():
 		var item := inventory[index]
@@ -281,6 +275,23 @@ func _equip_generation(level: int) -> void:
 	cashier_body.mesh = parts.cashier
 	cashier_body.position = CASH - Vector3(0,0.60,0)
 	hardware_level = level
+
+# The comparison board swaps this one assembly on the ordinary ARGUS set.
+func install_archive_generation(generation: int) -> void:
+	if not archive_hardware.has(generation):
+		var plates: Array[ArrayMesh] = []
+		for slot in PLATES_PER_COLUMN:
+			plates.append(Models.archive_plate(generation, slot))
+		archive_hardware[generation] = {"frame": Models.archive(generation, false), "plates": plates}
+	var parts: Dictionary = archive_hardware[generation]
+	for spindle in archives:
+		spindle.mesh = parts.frame
+		spindle.material_override = null
+	for index in archive.size():
+		var slot := index % PLATES_PER_COLUMN
+		archive[index].mesh = parts.plates[slot]
+		archive[index].material_override = null
+		archive[index].position = _archive_origin(index / PLATES_PER_COLUMN) + Models.archive_offset(generation, slot)
 
 func apply(next: Dictionary) -> void:
 	var first := state.is_empty()
@@ -383,7 +394,7 @@ func _perform(kind: String, item: String) -> void:
 		"rack":
 			_burst(_rack_position(_bay_count(state.capacity)-1)+Vector3(0,0.7,0.8),Art.ICE,32,1.0)
 		"research":
-			_burst(WELL+Vector3(0,-0.7,0.45),_study_color(item),32,0.90)
+			_burst(WELL+Vector3(0,-0.7,0.45),Art.LILAC,32,0.90)
 		"market":
 			_burst(GATE+Vector3(0,0.15,0.25),Art.GOLD,42,1.15)
 		"fee":
@@ -394,13 +405,6 @@ func _perform(kind: String, item: String) -> void:
 		_burst(CASH+Vector3(0,0.75,0.1),Art.GOLD,21,0.7)
 	elif item == "compress":
 		_burst(_rack_position(maxi(0,active_slots-1)),Art.JADE,36,1.1)
-
-func _study_color(key: String) -> Color:
-	match key:
-		"signal", "bridge": return Art.ICE
-		"value", "mandate": return Art.GOLD
-		"reason", "engine": return Art.VIOLET
-		_: return Art.LILAC
 
 func _burst(at: Vector3, color: Color, particles: int, duration: float) -> void:
 	while pulses.size() >= 7: pulses.pop_front()
@@ -525,9 +529,8 @@ func _equipment(dt: float) -> void:
 	for i in archive.size():
 		archive[i].visible = i < plate_count
 		if not archive[i].visible: continue
-		var origin := _archive_origin(i/PLATES_PER_COLUMN)
 		var settling := archive_reveal * archive_reveal if i >= previous_plate_count else 0.0
-		archive[i].position = origin + Models.archive_offset(hardware_level+1, i%PLATES_PER_COLUMN) + Vector3(0,settling*1.4,settling*0.58)
+		archive[i].scale = Vector3.ONE * (1.0 - 0.85 * settling)
 	clamp_head.position.y = lerpf(clamp_head.position.y,WELL.y-0.55-0.22*float(state.running),minf(1,dt*7))
 	clamp_head.scale.x = 1+0.30*progress
 	clamp_head.visible = state.running

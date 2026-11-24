@@ -1,6 +1,6 @@
 # 推理工场 · L01～L07 设备与用户
 
-**[设备近看 · L01～L07 单体模型](seven-generations.png)**　[实机同机位](hardware-in-context.png) · [转镜对照](hardware-angled.png)
+[玩家镜头 · 七代智力外形](intelligence-silhouettes.png)　**[设备近看 · L01～L07 单体模型](seven-generations.png)**　[七代智力晶管近看](intelligence-valves.png) · [实机同机位](hardware-in-context.png) · [转镜对照](hardware-angled.png)
 
 ![七代设备装到同一座工场后的游戏取景，同等存量，同等订户模型数](hardware-in-context.png)
 
@@ -8,9 +8,27 @@
 
 ![同源透视下的七代体素对象近看](seven-generations.png)
 
-算力设备依次采用旧机风冷、开放插卡、开放冷板、镂空冷却芯、翼式冷却、双核耦合和三极场核。L05～L07 还在阵列顶部安装共用的单、双、三组光场耦合器。知识存储从纸档、卡带转库、透明片架、记忆棱柱，演进到悬浮知识核、双核链与立体知识场。资金储备从现金托盘、票砖和金属压缩块演进到储备芯、磁约束金库、双核财富库与场约束库。 [设备少量状态](hardware-sparse.png) · [密集扩容状态](hardware-dense.png) · [模型近看](seven-generations.png)
+算力设备依次采用旧机风冷、开放插卡、开放冷板、镂空冷却芯、翼式冷却、双核耦合和三极场核。L05～L07 还在阵列顶部安装共用的单、双、三组光场耦合器。智力设备的知识存量由晶管内的紫色载体表示。资金储备从现金托盘、票砖和金属压缩块演进到储备芯、磁约束金库、双核财富库与场约束库。 [设备少量状态](hardware-sparse.png) · [密集扩容状态](hardware-dense.png) · [模型近看](seven-generations.png)
 
-此前的设备围绕固定宽高的长方体设计，游戏再把它们压进同一个安装尺寸并重复排列，结构细节和颜色变化被密集队列吞没。现在模型先定义裸露的工作部件、空腔和连接方式，再使用体素构造。后期算力的耦合器跨设备放置，并随实际阵列位置移动；研究档架按代更换，保留逐片装入的智力样片。共用安装面、工场布局和操作反馈继续沿用。
+此前的设备围绕固定宽高的长方体设计，游戏再把它们压进同一个安装尺寸并重复排列，结构细节和颜色变化被密集队列吞没。现在模型先定义裸露的工作部件、空腔和连接方式，再使用体素构造。后期算力的耦合器跨设备放置，并随实际阵列位置移动；晶管封装和内芯轮廓随代际更换。共用安装面、工场布局和操作反馈继续沿用。
+
+## 资源识别色
+
+算力使用青绿、智力使用紫色、资金使用金色。机械构件保留中性金属与早期材料色，三种资源的活跃区域使用各自的识别色。THEMIS 的算力发光从紫色调整为青蓝色，研究开工反馈使用紫色。
+
+## 七代智力设备的外形粗模
+
+![固定 ARGUS 工场和玩家镜头下的七代智力设备](intelligence-silhouettes.png)
+
+对照图固定 ARGUS 工场、摄像机、资金、算力和用户，每格只替换智力设备。七代均安装一组、填入三个载体。左上角白框标出取样位置，各代裁切按原图像素放大两倍。观察工场前沿紫色机身的外形，从一滴、横排、喇叭口、对钳、闭环、双臂长到架空的三足冠。另可查看每组装满七个载体时的单体轮廓。[满载近看](intelligence-valves.png)
+
+在四类近看板点击智力设备，可单独放大、旋转晶管。也可以直接打开指定代际，例如 L03。
+
+```sh
+/Applications/Godot.app/Contents/MacOS/Godot --path game --resolution 1440x900 res://preview/objects/study.tscn -- --inspect-intelligence 3
+```
+
+下方的 `--intelligence-silhouettes` 命令生成玩家视角对照，`--capture-object-study` 同时生成单体近看图和四类对象样板。
 
 ## 智力和资金的存量变化
 
@@ -67,6 +85,7 @@ L01 到 L07 的基础采样为 **1、4、40、1,000、12,000、140,000、1,500,0
 ```sh
 godot_app=/Applications/Godot.app/Contents/MacOS/Godot
 out="$PWD/design/presentation/godot/objects"
+"$godot_app" --path game --resolution 1456x632 res://preview/objects/crowd_range.tscn -- --intelligence-silhouettes --capture-crowd-range "$out/intelligence-silhouettes.png"
 "$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --capture-crowd-range "$out/hardware-in-context.png"
 "$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --angled --capture-crowd-range "$out/hardware-angled.png"
 "$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --sparse --capture-crowd-range "$out/hardware-sparse.png"

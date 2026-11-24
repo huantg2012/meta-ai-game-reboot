@@ -6,6 +6,9 @@ const SIZE := Vector2i(1680,1160)
 const FRAME := Vector2i(784,433)
 const HARDWARE_SIZE := Vector2i(1680,1968)
 const HARDWARE_FRAME := Vector2i(784,425)
+const SILHOUETTE_SIZE := Vector2i(1456, 632)
+const SILHOUETTE_VIEW := Vector2i(1008, 648)
+const CROP := Vector2i(168, 108)
 const STAGES := ["ECHO","HERMES","ARGUS","PROMETHEUS","TALOS","HYDRA","THEMIS"]
 const CASES := [
 	{"title":"L01 ECHO", "level":0, "humans":300, "a1":0, "a2":0, "waiting":35},
@@ -21,10 +24,15 @@ var heavy := SystemFont.new()
 var scenes: Array[Node3D] = []
 var cases: Array = CASES
 var hardware_only := false
+var silhouettes := false
+var context_texture: ImageTexture
+var crop_textures: Array[ImageTexture] = []
+var crop_region := Rect2i()
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	silhouettes = "--intelligence-silhouettes" in args
 	hardware_only = "--hardware-range" in args
 	if hardware_only:
 		cases = []
@@ -32,12 +40,21 @@ func _ready() -> void:
 			cases.append({"title":"L%02d %s" % [level+1,STAGES[level]],"level":level,
 				"humans":Crowd.SEATS_PER_UNIT[level]*650,"a1":0,"a2":0,"waiting":0})
 	get_window().title = "模型公司 · 工场尺度验证"
-	get_window().content_scale_size = HARDWARE_SIZE if hardware_only else SIZE
+	get_window().content_scale_size = _board_size()
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	body.font_names = PackedStringArray(["PingFang SC","Noto Sans CJK SC","Microsoft YaHei"])
 	heavy.font_names = body.font_names
 	heavy.font_weight = 640
+	if silhouettes:
+		if DisplayServer.get_name() == "headless":
+			get_tree().quit(1)
+			return
+		await _sample_silhouettes()
+		var output := args.find("--capture-crowd-range")
+		if output >= 0 and output + 1 < args.size():
+			await _capture(args[output + 1])
+		return
 	for i in cases.size():
 		var frame := SubViewport.new()
 		frame.size = HARDWARE_FRAME if hardware_only else FRAME
@@ -63,6 +80,41 @@ func _ready() -> void:
 	var capture := args.find("--capture-crowd-range")
 	if capture >= 0 and capture+1 < args.size():
 		_capture.call_deferred(args[capture+1])
+
+
+func _board_size() -> Vector2i:
+	if silhouettes:
+		return SILHOUETTE_SIZE
+	return HARDWARE_SIZE if hardware_only else SIZE
+
+
+func _sample_silhouettes() -> void:
+	var frame := SubViewport.new()
+	frame.size = SILHOUETTE_VIEW
+	frame.own_world_3d = true
+	frame.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(frame)
+	var art := Exchange.new()
+	frame.add_child(art)
+	art.resize_view(frame.size)
+	var state := presentation_state({"level":2, "humans":26_000, "a1":0, "a2":0, "waiting":0})
+	state.iq = state.base_iq
+	art.apply(state)
+	for step in 90:
+		art.advance(1.0/45.0)
+	var center := art.camera.unproject_position(Exchange.INTELLIGENCE + Vector3.DOWN * 0.86)
+	crop_region = Rect2i(Vector2i(center.round()) - CROP/2, CROP)
+	for stage in STAGES.size():
+		art.install_archive_generation(stage + 1)
+		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		var shot := frame.get_texture().get_image()
+		if stage == 2:
+			context_texture = ImageTexture.create_from_image(shot)
+		crop_textures.append(ImageTexture.create_from_image(shot.get_region(crop_region)))
+	frame.queue_free()
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	queue_redraw()
 
 
 static func presentation_state(row: Dictionary) -> Dictionary:
@@ -94,7 +146,10 @@ func _origin(index: int) -> Vector2:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO,Vector2(HARDWARE_SIZE if hardware_only else SIZE)),Color("#13232e"))
+	draw_rect(Rect2(Vector2.ZERO,Vector2(_board_size())),Color("#13232e"))
+	if silhouettes:
+		_draw_silhouettes()
+		return
 	draw_rect(Rect2(42,31,4,48),MINT)
 	var title := "七代设备 · 游戏镜头实渲" if hardware_only else "同一座工场如何容纳 300 到 300 亿人"
 	draw_string(heavy,Vector2(58,59),title,HORIZONTAL_ALIGNMENT_LEFT,-1,32,PAPER)
@@ -123,6 +178,24 @@ func _draw() -> void:
 		draw_string(body,at+Vector2(0,480),detail,HORIZONTAL_ALIGNMENT_LEFT,-1,15,SOFT)
 
 
+func _draw_silhouettes() -> void:
+	draw_string(heavy,Vector2(28,47),"智力设备 · 工场轮廓对照",HORIZONTAL_ALIGNMENT_LEFT,-1,30,PAPER)
+	draw_string(body,Vector2(28,77),"固定 ARGUS 工场与玩家机位　·　每台装入 3 段芯体　·　七格均为同位置的实机裁切，按原图像素放大 2 倍",HORIZONTAL_ALIGNMENT_LEFT,-1,17,SOFT)
+	if not context_texture:
+		return
+	for i in crop_textures.size() + 1:
+		var at := Vector2(28 + (i % 4) * 354, 124 + (i / 4) * 261)
+		var tile := Rect2(at, Vector2(CROP * 2))
+		if i == 0:
+			draw_string(heavy,at - Vector2(0,9),"ARGUS / 全景定位",HORIZONTAL_ALIGNMENT_LEFT,-1,19,MINT)
+			draw_texture_rect(context_texture,tile,false)
+			var ratio := tile.size / Vector2(SILHOUETTE_VIEW)
+			draw_rect(Rect2(at + Vector2(crop_region.position) * ratio,Vector2(CROP) * ratio),PAPER,false,1.5)
+		else:
+			draw_string(heavy,at - Vector2(0,9),"L%02d / %s" % [i,STAGES[i-1]],HORIZONTAL_ALIGNMENT_LEFT,-1,19,PAPER)
+			draw_texture_rect(crop_textures[i-1],tile,false)
+
+
 func _number(value: int) -> String:
 	var digits := str(value)
 	var result := ""
@@ -136,7 +209,7 @@ func _capture(filename: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit(1)
 		return
-	get_window().size = HARDWARE_SIZE if hardware_only else SIZE
+	get_window().size = _board_size()
 	for i in 4:
 		await RenderingServer.frame_post_draw
 	var error := get_viewport().get_texture().get_image().save_png(filename)

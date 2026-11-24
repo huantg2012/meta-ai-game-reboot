@@ -18,7 +18,7 @@ const FEE_LABELS := [["薄票"], ["袖口终端"], ["结算片"]]
 const SWATCHES := [Color("#96d9bd"), Color("#d9b7e6"), Color("#edb875"), Color("#bdcbbe")]
 const FORMS := [
 	["旧机风冷", "开放插卡", "开放冷板", "镂空冷却芯", "翼式冷却", "双核耦合", "三极场核"],
-	["机械压印", "卡带转库", "透明片架", "记忆棱柱", "悬浮知识核", "双核知识链", "立体知识场"],
+	["滴形晶管", "三管挂匣", "喇叭存储管", "对钳聚束器", "闭环存储器", "分岔双臂", "三足晶冠"],
 	["现金托盘", "打包票箱", "资金压缩柜", "高密度储备芯", "磁约束金库", "双核财富库", "场约束财富库"],
 	["近 / 远景人类", "近 / 远景人类", "近 / 远景人类", "近 / 远景人类", "人类 · A1", "人类 · A1 · A2", "人类 · A1 · A2"],
 ]
@@ -42,6 +42,7 @@ var models: Array[Node3D] = []
 var focus := Vector2i(-1,-1)
 var hover := Vector2i(-1,-1)
 var fee_board := false
+var crystal_sheet := false
 var fee_grade := 1
 var orbit := OrbitCamera.HOME
 var press_point := Vector2.INF
@@ -53,7 +54,7 @@ func _ready() -> void:
 	get_window().content_scale_size = BOARD
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
-	body.font_names = PackedStringArray(["PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei"])
+	body.font_names = PackedStringArray(["Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC"])
 	heading.font_names = body.font_names
 	heading.font_weight = 600
 	mono.font_names = PackedStringArray(["Menlo", "Consolas", "DejaVu Sans Mono"])
@@ -72,12 +73,13 @@ void fragment() {
 }
 """
 	var args := OS.get_cmdline_user_args()
-	var inspect := args.find("--inspect-compute")
+	var inspect_kind := Models.INTELLIGENCE if args.has("--inspect-intelligence") else Models.COMPUTE
+	var inspect := args.find("--inspect-intelligence" if inspect_kind == Models.INTELLIGENCE else "--inspect-compute")
 	var capture := args.find("--capture-object-study")
 	if capture < 0 and inspect >= 0 and inspect + 1 < args.size():
 		var generation := args[inspect + 1].to_int()
 		if generation >= 1 and generation <= STAGES.size():
-			focus = Vector2i(generation - 1, Models.COMPUTE)
+			focus = Vector2i(generation - 1, inspect_kind)
 	_build_board()
 	if capture >= 0 and capture + 1 < args.size():
 		_capture.call_deferred(args[capture + 1])
@@ -95,10 +97,13 @@ func _build_board() -> void:
 	distances.clear()
 	targets.clear()
 	models.clear()
-	if focus.x >= 0:
+	if crystal_sheet:
+		for stage in STAGES.size():
+			_add_model(Models.INTELLIGENCE,stage,fee_grade,_crystal_tile(stage),2.4,false)
+	elif focus.x >= 0:
 		var kind := Models.USERS if fee_board else focus.y
 		var grade := focus.y if fee_board else fee_grade
-		var magnification := 4.8 if kind == Models.COMPUTE else 2.9
+		var magnification := 4.8 if kind in [Models.COMPUTE, Models.INTELLIGENCE] else 2.9
 		_add_model(kind,focus.x,grade,Rect2(75,210,1530,730),magnification,not fee_board)
 	else:
 		for row in _row_count():
@@ -107,7 +112,10 @@ func _build_board() -> void:
 				var grade := row if fee_board else fee_grade
 				var tile := _tile(stage,row)
 				var shot := Rect2(tile.position+Vector2(2,2),tile.size-Vector2(4,32 if not fee_board else 4))
-				_add_model(kind,stage,grade,shot,1.25 if fee_board else 0.93,not fee_board)
+				var magnification := 1.25 if fee_board else 0.93
+				if kind == Models.INTELLIGENCE:
+					magnification = 0.82
+				_add_model(kind,stage,grade,shot,magnification,not fee_board)
 	_refresh_view()
 
 
@@ -122,7 +130,8 @@ func _add_model(kind: int, stage: int, grade: int, rect: Rect2, magnification: f
 	environment.environment.background_mode = Environment.BG_COLOR
 	environment.environment.background_color = Color("#14202b")
 	frame.add_child(environment)
-	var model := Models.build(kind,stage+1,grade,surface,include_agents)
+	var include_fixture := not crystal_sheet and focus.x < 0
+	var model := Models.build(kind,stage+1,grade,surface,include_agents,include_fixture)
 	var bounds := AABB()
 	for child: MeshInstance3D in model.get_children():
 		var box := child.transform * child.get_aabb()
@@ -178,8 +187,22 @@ func _tile(stage: int, row: int) -> Rect2:
 	return Rect2(LEFT+width*stage,TOP+height*row,width,height)
 
 
+func _crystal_tile(stage: int) -> Rect2:
+	var left := 34.0 if stage < 4 else 238.0
+	return Rect2(left + (stage % 4) * 406, 122 + (stage / 4) * 450, 392, 355)
+
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,Vector2(BOARD)),BG)
+	if crystal_sheet:
+		draw_rect(Rect2(28,30,4,53),SWATCHES[Models.INTELLIGENCE])
+		draw_string(heading,Vector2(47,55),"智力晶管 · 七代存储设备",HORIZONTAL_ALIGNMENT_LEFT,-1,33,TEXT)
+		draw_string(body,Vector2(48,82),"ARGUS 34° 透视 · 每组管内均存有七个知识载体",HORIZONTAL_ALIGNMENT_LEFT,-1,17,MUTED)
+		for stage in STAGES.size():
+			var tile := _crystal_tile(stage)
+			_center(mono,tile.get_center().x,tile.end.y+26,"L%02d / %s" % [stage+1,STAGES[stage]],18,MUTED)
+			_center(heading,tile.get_center().x,tile.end.y+57,FORMS[Models.INTELLIGENCE][stage],25,SWATCHES[Models.INTELLIGENCE])
+		return
 	draw_rect(Rect2(28,30,4,53),SWATCHES[0])
 	draw_string(heading,Vector2(47,55),"推理工场 · "+("订户付费装置" if fee_board else "体素对象样板"),HORIZONTAL_ALIGNMENT_LEFT,-1,33,TEXT)
 	draw_string(body,Vector2(48,82),"ARGUS 34° 透视 · 默认方位 32° / 俯角 30°",HORIZONTAL_ALIGNMENT_LEFT,-1,17,MUTED)
@@ -286,6 +309,11 @@ func _capture(path: String) -> void:
 	get_window().size = BOARD
 	DirAccess.make_dir_recursive_absolute(path)
 	var error := await _save(path.path_join("seven-generations.png"))
+	if error == OK:
+		crystal_sheet = true
+		_build_board()
+		error = await _save(path.path_join("intelligence-valves.png"))
+		crystal_sheet = false
 	if error == OK:
 		fee_board = true
 		_build_board()

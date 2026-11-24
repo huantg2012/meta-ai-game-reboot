@@ -11,8 +11,6 @@ const BRASS := Color("#c6935d")
 const DEEP := Color("#254a51")
 const CYAN := Color("#61cfcb")
 const LIGHT := Color("#c2f5e1")
-const VIOLET := Color("#9f81cb")
-const LILAC := Color("#d5c2ee")
 
 
 static func build(generation: int) -> ArrayMesh:
@@ -101,10 +99,10 @@ static func _themis(v: Sculpt) -> void:
 	var points := [Vector2i(-13,6), Vector2i(13,6), Vector2i(0,-11)]
 	for p: Vector2i in points:
 		_oval(v,p.x,p.y,3,7,5,5,GUNMETAL,1)
-		_oval(v,p.x,p.y,10,14,4,4,VIOLET,1)
-		_oval(v,p.x,p.y,13,8,3,3,LILAC,0)
+		_oval(v,p.x,p.y,10,14,4,4,CYAN,1)
+		_oval(v,p.x,p.y,13,8,3,3,LIGHT,0)
 		for z in [p.y-4,p.y+4]:
-			v.fill(p.x-2,13,z,4,8,1,LILAC)
+			v.fill(p.x-2,13,z,4,8,1,LIGHT)
 		_oval(v,p.x,p.y,24,4,5,5,METAL,1)
 	# Forks reach inward at the feet and leave the centre fully open.
 	for x in range(-13,14):
@@ -114,7 +112,7 @@ static func _themis(v: Sculpt) -> void:
 		v.fill(-1,5,z,3,3,1,METAL)
 	# One suspended point of activity, small enough for the central void to
 	# remain the dominant shape from the default and reverse views.
-	_oval(v,0,0,13,5,3,3,LILAC,1)
+	_oval(v,0,0,13,5,3,3,LIGHT,1)
 	# Each crown provides a contact point for the next tier.
 	for p: Vector2i in points:
 		v.fill(p.x-2,28,p.y-2,4,4,4,GUNMETAL)

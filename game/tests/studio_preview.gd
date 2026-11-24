@@ -4,6 +4,7 @@ const Scene := preload("res://preview/studio.tscn")
 const Crowd := preload("res://preview/argus/crowd.gd")
 const OrbitCamera := preload("res://preview/argus/orbit_camera.gd")
 const Models := preload("res://preview/objects/models.gd")
+const CrystalGlass := preload("res://preview/objects/crystal_glass.gdshader")
 
 var studio
 var failures: Array[String] = []
@@ -55,6 +56,12 @@ func _shared_voxel_view() -> void:
 			failures.append("The shared facility is missing at level "+str(level+1))
 			return
 		_check(studio.argus.hardware_level == level, "a stage installs its own hardware")
+		var tube: MeshInstance3D = studio.argus.archives[0]
+		var shell := tube.get_active_material(1) as ShaderMaterial
+		_check(shell != null and shell.shader == CrystalGlass, "the installed vessel retains its transparent glass surface")
+		for slot in studio.argus.PLATES_PER_COLUMN:
+			var core: MeshInstance3D = studio.argus.archive[slot]
+			_check(core.get_aabb().has_volume() and core.get_active_material(0) is StandardMaterial3D, "each storage slot adds solid visible charge")
 		_check(Models.cash_unit(level + 1).get_aabb().size.length() > 0, "each generation has visible funds")
 		_check(studio.argus.camera.projection == Camera3D.PROJECTION_PERSPECTIVE and studio.argus.camera.fov == OrbitCamera.FOV,
 			"all seven live stages use the ARGUS projection")

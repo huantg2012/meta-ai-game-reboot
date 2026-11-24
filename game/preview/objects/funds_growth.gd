@@ -12,9 +12,9 @@ const BRASS := Color("#d2a66d")
 const PAPER := Color("#e9d5ab")
 const GOLD := Color("#efad55")
 const LIGHT_GOLD := Color("#ffdb91")
-const TEAL := Color("#64c2b5")
-const VIOLET := Color("#ac91d7")
-const LILAC := Color("#d6c0ee")
+const FIELD_AMBER := Color("#d29a52")
+const FIELD_LIGHT := Color("#f5cd83")
+const FIELD_DARK := Color("#91683f")
 
 
 static func storage(generation: int, stocked := true) -> ArrayMesh:
@@ -110,7 +110,7 @@ static func _reserve_core(v: Sculpt) -> void:
 				if absi(z) > z_max or (y>6 and y<18 and absi(z)<5):
 					continue
 				v.fill(x,y,z,4,1,1,IRON if absi(z)>7 else BRASS)
-		v.fill(x,9,-3,4,6,6,TEAL)
+		v.fill(x,9,-3,4,6,6,FIELD_AMBER)
 	# Rear buttress stops below the cores, leaving a visible air gap.
 	v.fill(-13,3,-12,26,4,4,SLATE)
 	v.fill(-11,5,-10,22,2,2,COPPER)
@@ -144,7 +144,7 @@ static func _twin_vault(v: Sculpt) -> void:
 		# Outer sides turn into low, substantial field housings.
 		var x := -17 if cx<0 else 13
 		v.fill(x,5,-7,4,12,5,SLATE)
-		v.fill(x,7,-5,4,8,2,TEAL)
+		v.fill(x,7,-5,4,8,2,FIELD_AMBER)
 		v.fill(x,14,-9,4,4,9,IRON)
 		v.fill(x,3,-10,4,4,16,IRON)
 	# Cut the front and back of the caps to keep the top unit unobstructed.
@@ -163,15 +163,15 @@ static func _field_vault(v: Sculpt) -> void:
 				var r := absf(float(z))*0.75 + absf(float(y-12))
 				if r < 6.4 or r > 11.6:
 					continue
-				var pigment := VIOLET if r<8.8 else CERAMIC
+				var pigment := FIELD_AMBER if r<8.8 else CERAMIC
 				v.fill(x,y,z,4,1,1,pigment)
-		v.fill(x,9,-2,4,6,4,LILAC)
+		v.fill(x,9,-2,4,6,4,FIELD_LIGHT)
 	# A second diamond floats behind the reserve, readable even at low stock.
 	for y in range(3,22):
 		for x in range(-13,14):
 			var r := absf(float(x))*0.67 + absf(float(y-12))
 			if r >= 8.0 and r <= 10.5:
-				v.fill(x,y,-12,1,1,2,VIOLET if r<9.1 else CERAMIC)
+				v.fill(x,y,-12,1,1,2,FIELD_DARK if r<9.1 else CERAMIC)
 
 
 static func _disc(v: Sculpt, cx: int, cz: int, y: int, height: int, radius: int, color: Color) -> void:
@@ -226,6 +226,6 @@ static func _wealth_solid(v: Sculpt) -> void:
 	# One faceted piece of a condensed wealth core, rimmed by a field.
 	for z in range(-4,5):
 		var half := maxi(1,5-absi(z)/2)
-		v.fill(-half,0,z,half*2,1,1,VIOLET)
+		v.fill(-half,0,z,half*2,1,1,FIELD_DARK)
 		v.fill(-half,1,z,half*2,2,1,GOLD)
 		v.fill(-maxi(1,half-1),2,z,maxi(1,half-1)*2,1,1,LIGHT_GOLD)

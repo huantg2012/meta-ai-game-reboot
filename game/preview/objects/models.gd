@@ -37,20 +37,22 @@ const TILL_FRAMES := [
 	Color("#52646e"), Color("#9ba9ae"), Color("#67798d"),
 ]
 
-static func build(kind: int, generation: int, fee_grade: int, material: Material, agents := true) -> Node3D:
+static func build(kind: int, generation: int, fee_grade: int, material: Material, agents := true,
+		include_research_fixture := true) -> Node3D:
 	var model := Node3D.new()
 	match kind:
 		COMPUTE:
 			_part(model, "算力柜", compute(generation), material)
 		INTELLIGENCE:
-			var fixture_position := Vector3(-1.1, -1.38, 0.48)
-			var fixture_mesh := fit_socket(fixture(generation), Vector3(1.9, 1.4, 1.8))
-			_part(model, "研究夹具", fixture_mesh, material, fixture_position)
+			if include_research_fixture:
+				var fixture_position := Vector3(-1.1, -1.38, 0.48)
+				var fixture_mesh := fit_socket(fixture(generation), Vector3(1.9, 1.4, 1.8))
+				_part(model, "研究夹具", fixture_mesh, material, fixture_position)
 			var archive_position := Vector3(1.1, 0, 0)
-			_part(model, "智力档架", archive(generation, false), material, archive_position)
+			_part(model, "智力晶管", archive(generation, false), null, archive_position)
 			for index in 7:
 				var offset := archive_offset(generation, index)
-				_part(model, "智力载体", archive_plate(generation, index), material, archive_position + offset)
+				_part(model, "晶管芯体", archive_plate(generation, index), null, archive_position + offset)
 		FUNDS:
 			_part(model, "资金储存", storage(generation), material)
 		USERS:
