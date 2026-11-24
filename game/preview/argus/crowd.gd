@@ -13,6 +13,12 @@ const Salute = preload("res://preview/crowd_salute.gd")
 const MAX_WAITING := 132
 const NEAR_MIN_SCALE := 0.49
 const NEAR_MAX_SCALE := 0.65
+# Use the dense part of the near flow for framing. The camera's existing
+# padding covers the occasional walkers at the ends of the taper.
+const NEAR_ENVELOPE := Vector2(3.45,2.55)
+const FAR_START := Vector2(0.65,0.47)
+const FAR_WIDTH := Vector2(4.35,3.12)
+const FAR_ENVELOPE_MARGIN := Vector2(1.55,1.14)
 const CELL_SIZE := 0.55
 const FLOOR := -1.65
 const ADMISSION := Vector3(-3.85,FLOOR,1.35)
@@ -42,13 +48,13 @@ var human_meshes: Dictionary = {}
 var distant_count := 0
 var radius := Vector2(8.8,6.2)
 var target_radius := Vector2(8.8,6.2)
-var outer_width := Vector2(3.8,2.9)
-var target_outer_width := Vector2(3.8,2.9)
-var outer_bands := 1
+var outer_width := FAR_WIDTH
+var target_outer_width := FAR_WIDTH
 var airborne := 0
 var offsets := PackedVector2Array()
 var centers := PackedVector2Array()
 var grid: Dictionary = {}
+var near_paths := PackedVector3Array()
 
 func build(material: Material) -> void:
 	multimesh = MultiMesh.new()
@@ -64,6 +70,12 @@ func build(material: Material) -> void:
 	material_override = human_material
 	for i in multimesh.instance_count:
 		multimesh.set_instance_custom_data(i,Color(fposmod((i+1)*0.754877666,1.0),fposmod(i*PHI,1.0),0,0))
+	var random := RandomNumberGenerator.new()
+	random.seed = 51721
+	for i in MAX_PAID:
+		var angle := TAU*fposmod(i*PHI,1.0)+random.randf_range(-0.19,0.19)
+		var radial := lerpf(-0.64,3.16,(random.randf()+random.randf())*0.5)
+		near_paths.append(Vector3(angle,radial,random.randf()))
 	offsets.resize(multimesh.instance_count)
 	centers.resize(multimesh.instance_count)
 	for kind in 3:
@@ -80,8 +92,12 @@ func build(material: Material) -> void:
 			var seed := i + kind*3841
 			pool.set_instance_transform(i,Transform3D.IDENTITY)
 			pool.set_instance_color(i,Color.WHITE)
-			pool.set_instance_custom_data(i,Color(fposmod(seed*PHI,1.0),fposmod(seed*0.7548777,1.0),
-				fposmod(seed*0.4384472,1.0),fposmod(seed*0.311313,1.0)))
+			# Two independent samples taper the edges. Agent cohorts favour the
+			# outer flow, with the same available span as the human cohorts.
+			var radial := (random.randf()+random.randf())*0.5
+			radial += float(kind)*0.075*sin(PI*radial)
+			var angle := fposmod(seed*PHI+random.randf_range(-0.055,0.055),1.0)
+			pool.set_instance_custom_data(i,Color(angle,radial,random.randf(),fposmod(seed*0.311313,1.0)))
 		band.multimesh = pool
 		var shader := ShaderMaterial.new()
 		shader.shader = RingShader
@@ -122,8 +138,10 @@ static func spread(level: int, paid_seats: int) -> float:
 
 
 func footprint() -> Vector2:
-	var envelope := radius.max(target_radius) + Vector2(2.14,1.47)
-	if distant_count>0: envelope += outer_width.max(target_outer_width) + Vector2(0.25,0.25)
+	var envelope := radius.max(target_radius)+NEAR_ENVELOPE
+	if distant_count>0:
+		var distant_envelope := radius.max(target_radius)+FAR_START+outer_width.max(target_outer_width)+FAR_ENVELOPE_MARGIN
+		envelope = envelope.max(distant_envelope)
 	return envelope
 
 
@@ -131,8 +149,7 @@ func update_count(level: int, actual_paid: int, a1: int, a2: int, actual_waiting
 	var next := sample(level,actual_paid,a1,a2,actual_waiting)
 	var load := float(actual_paid+a1+a2)/float(next.base*(MAX_PAID+MAX_DISTANT))
 	var widening := minf(4.0,log(1.0+load)*1.5) if level >= 3 else 0.0
-	target_outer_width = Vector2(3.8,2.9) + Vector2(1.65,1.12)*widening
-	outer_bands = 1 if level <= 2 else (3 if load >= 2.0 else 2)
+	target_outer_width = FAR_WIDTH+Vector2(1.65,1.12)*widening
 	var grade := 2 if fee >= 24.0 else (1 if fee >= 8.0 else 0)
 	if level != current_level or grade != current_grade:
 		var key := Vector2i(level,grade)
@@ -186,9 +203,8 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 		distant[kind].multimesh.visible_instance_count = live_sample.far[kind]
 		distant_materials[kind].set_shader_parameter("phase_time",time)
 		distant_materials[kind].set_shader_parameter("travel_time",travel_time)
-		distant_materials[kind].set_shader_parameter("inner_radius",radius+Vector2(2.06,1.36))
+		distant_materials[kind].set_shader_parameter("inner_radius",radius+FAR_START)
 		distant_materials[kind].set_shader_parameter("ring_width",outer_width)
-		distant_materials[kind].set_shader_parameter("bands",outer_bands)
 		_update_salute(distant_materials[kind], salute_age, variation, target)
 	airborne = 0
 	displayed_paid = move_toward(displayed_paid,paid,dt*260)
@@ -266,16 +282,11 @@ func payer(ordinal: int) -> Dictionary:
 func _distant_head(kind: int, index: int) -> Vector3:
 	var data := distant[kind].multimesh.get_instance_custom_data(index)
 	var lane := data.g
-	if kind == 1: lane = lerpf(0.22,0.77,lane)
-	if kind == 2: lane = lerpf(0.52,0.98,lane)
-	var radial := lane
-	if outer_bands > 1:
-		var packed_lane := lane*outer_bands
-		radial = (floorf(packed_lane)+lerpf(0.10,0.68,fposmod(packed_lane,1.0)))/outer_bands
-	var direction := 1.0 if lane < 0.54 else -1.0
+	var direction := 1.0 if data.b < 0.54 else -1.0
 	var angle := TAU*data.r + travel_time*(0.12+data.b*0.105)*direction
-	var ripple := 0.44*sin(5.0*angle+lane*10.0)+0.18*sin(11.0*angle)
-	var center := Vector2.from_angle(angle)*(radius+Vector2(2.06,1.36)+outer_width*radial+Vector2.ONE*ripple)
+	var ripple := 0.54*sin(3.0*angle+0.25)+0.41*sin(7.0*angle+data.b*TAU)
+	ripple += 0.31*sin(5.0*angle-travel_time*0.17+lane*7.0)
+	var center := Vector2.from_angle(angle)*(radius+FAR_START+outer_width*lane+Vector2(1.0,0.73)*ripple)
 	var material := distant_materials[kind]
 	var rain := 0.0
 	if index >= int(material.get_shader_parameter("falling_from")):
@@ -287,11 +298,11 @@ func _distant_head(kind: int, index: int) -> Vector3:
 	return Vector3(center.x-rain*(data.b-0.3)*0.3,FLOOR+0.05*stride+rain+head*lerpf(0.33,0.59,data.a),center.y)
 
 func _subscriber(i: int, time: float) -> Array:
-	var lane := i%9
-	var lane_width := lane*0.225
-	var phase := (i / 9) * TAU * PHI + lane * 0.53 + time*(0.25+lane*0.012)
-	var ripple := 0.30*sin(phase*3.0-time*0.7+lane*0.81) + 0.13*cos(phase*5.0+i)
-	return [Vector2(cos(phase)*(radius.x+lane_width+ripple),sin(phase)*(radius.y+lane_width*0.69+ripple)), -phase]
+	var path := near_paths[i]
+	var phase := path.x+time*(0.22+path.z*0.16)
+	var ripple := 0.32*sin(3.0*phase+0.25)+0.18*sin(7.0*phase+path.z*TAU)
+	ripple += 0.33*sin(time*0.6+path.x)
+	return [Vector2.from_angle(phase)*(radius+Vector2(1.0,0.73)*(path.y+ripple)), -phase]
 
 func _queue(i: int, time: float) -> Array:
 	var col := i%5

@@ -457,8 +457,8 @@ func _update_camera(weight: float) -> void:
 	var up := direction.cross(right)
 	var vertical := tan(deg_to_rad(camera.fov*0.5))
 	var horizontal := vertical * float(render_size.x)/maxf(1,render_size.y)
-	var envelope := crowd.footprint().max(crowd.target_radius + Vector2(2.0,1.35))
-	# Fit the equipment on both axes and the actual elliptical lanes. Empty corners stay free.
+	var envelope := crowd.footprint()
+	# Fit the equipment on both axes and the crowd's elliptical envelope.
 	var width := horizontal * 0.88
 	var height := vertical * 0.84
 	var required := 17.5

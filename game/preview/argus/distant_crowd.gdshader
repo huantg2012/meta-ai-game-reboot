@@ -8,7 +8,6 @@ uniform vec2 inner_radius = vec2(9.0, 7.0);
 uniform vec2 ring_width = vec2(3.8, 2.9);
 uniform int falling_from = 2600;
 uniform int unit_kind = 0;
-uniform int bands = 1;
 uniform float falling_since;
 varying vec3 cloth;
 varying float hair_mask;
@@ -25,21 +24,15 @@ vec3 natural_hair(float seed) {
 
 void vertex() {
 	float lane = INSTANCE_CUSTOM.y;
-	if (unit_kind == 1) lane = mix(0.22, 0.77, lane);
-	if (unit_kind == 2) lane = mix(0.52, 0.98, lane);
-	float radial = lane;
-	if (bands > 1) {
-		float packed_lane = lane * float(bands);
-		radial = (floor(packed_lane) + mix(0.10,0.68,fract(packed_lane))) / float(bands);
-	}
 	float seed = INSTANCE_CUSTOM.z;
 	hair_mask = unit_kind == 0 ? 1.0 - step(0.75, COLOR.a) : 0.0;
 	hair_color = natural_hair(fract(INSTANCE_CUSTOM.x * 17.31 + seed * 7.7)) * COLOR.r;
-	float direction = mix(1.0, -1.0, step(0.54, lane));
+	float direction = mix(1.0, -1.0, step(0.54, seed));
 	float angle = TAU * INSTANCE_CUSTOM.x + travel_time * (0.12 + seed * 0.105) * direction;
 	vec2 wave = vec2(cos(angle), sin(angle));
-	float ripple = 0.44 * sin(5.0 * angle + lane * 10.0) + 0.18 * sin(11.0 * angle);
-	vec2 center = wave * (inner_radius + ring_width * radial + ripple);
+	float ripple = 0.54 * sin(3.0 * angle + 0.25) + 0.41 * sin(7.0 * angle + seed * TAU);
+	ripple += 0.31 * sin(5.0 * angle - travel_time * 0.17 + lane * 7.0);
+	vec2 center = wave * (inner_radius + ring_width * lane + vec2(1.0, 0.73) * ripple);
 	float stride = max(0.0, sin(travel_time * 6.3 + seed * TAU));
 	float head = smoothstep(0.43, 0.6, VERTEX.y);
 	VERTEX = salute_pose(VERTEX, center, 0.0, INSTANCE_CUSTOM.xz);
