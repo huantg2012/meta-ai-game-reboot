@@ -268,16 +268,21 @@ static func _customers(p, v: Dictionary, time: float, rank: int) -> void:
 
 static func _person(p, at: Vector2, n: int, paid: bool, time: float) -> void:
 	var lean := 1 if int(time*2.5+n)%7==0 and paid else 0
-	p.draw_set_transform_matrix(p.salute.pose(at,COMPUTE,n,12.0))
+	var motion: Transform2D = p.salute.pose(at,COMPUTE,n,12.0)
+	p.draw_set_transform_matrix(motion)
 	p.rect(at.x-2,at.y-1,6,2,SHADOW)
 	p.rect(at.x-1,at.y-5,4,4,COATS[n%4])
 	p.rect(at.x-1+lean,at.y-9,3,4,BRASS.lightened(0.38))
 	p.rect(at.x-1+lean,at.y-10,4,2,INK)
-	if paid: p.rect(at.x+3,at.y-5,3,2,GOLD)
+	if paid:
+		p.rect(at.x+3,at.y-5,3,2,GOLD)
+		p.record_payer(motion*(at+Vector2(lean,-10)))
 	p.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func _robot(p, at: Vector2, gen: int, time: float) -> void:
-	p.draw_set_transform_matrix(p.salute.pose(at,COMPUTE,gen+20+roundi(at.x),15.0))
+	var motion: Transform2D = p.salute.pose(at,COMPUTE,gen+20+roundi(at.x),15.0)
+	p.draw_set_transform_matrix(motion)
+	p.record_payer(motion*(at+Vector2(3,-7-gen)))
 	if gen == 0:
 		p.dot(at.x,at.y,2,INK)
 		p.dot(at.x+7,at.y,2,INK)
@@ -333,6 +338,7 @@ static func _cashier(p, v: Dictionary, time: float, rank: int) -> void:
 
 static func _reserve(p, v: Dictionary, pulse: float) -> void:
 	var at := RESERVE + Vector2(-3,14)
+	p.funds_at = at+Vector2(17,-8)
 	_fixture_shadow(p,at,29,16)
 	_case(p,at,29,5,16,SHADOW)
 	_case(p,at+Vector2(0,-2),29,2,16,BRASS.darkened(0.32))

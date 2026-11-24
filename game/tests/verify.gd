@@ -384,6 +384,7 @@ func _live_studio_flow(path: String) -> void:
 		"confirmed restart restores the ECHO workshop and clears feedback")
 	_check(normal.query()["capacity"] == 156, "test profile changes leave the normal profile intact")
 	_crowd_salute_flow(studio)
+	_payout_flow(studio,test_session)
 	studio.free()
 
 
@@ -402,6 +403,19 @@ func _crowd_salute_flow(studio) -> void:
 	_check(cues == ["L1/BUY/fee:1","L1/BUY/fee:1"], "a rapid second purchase earns its own performance")
 	studio.buttons.playtest_level_9.pressed.emit()
 	_check(studio.world.salute.age < 0.0, "jumping model clears the previous crowd performance")
+
+func _payout_flow(studio, session: PlaytestSession) -> void:
+	studio.buttons.playtest_level_0.pressed.emit()
+	studio._advance_argus(1.6)
+	for i in 2:
+		var previous: int = studio.last_payer
+		session._last_ticks -= 2_000_000
+		studio._tick(2.0)
+		_check(studio.payout > 0 and studio.payout_source is Vector3, "subscription payout starts in the 3D crowd")
+		_check(studio.last_payer != previous and studio.last_payer < studio.argus.crowd.paid,
+			"successive payouts choose different paying people")
+		studio._advance_argus(2.0)
+		_check(studio.payout_age == 0.0, "payout finishes after reaching the vault")
 
 
 func _button(node: Node, caption: String) -> BaseButton:

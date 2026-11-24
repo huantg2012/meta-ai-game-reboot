@@ -10,6 +10,7 @@ const Ground = preload("res://preview/argus/ground.gdshader")
 const Finish = preload("res://preview/argus/pixel_finish.gdshader")
 const CAMERA_HOME := OrbitCamera.HOME
 const CAMERA_REFERENCE := Vector2(400,230)
+const PAYER_VIEW := Rect2(27,24,346,180)
 const RACK_COLUMNS := 4
 const RACK_PITCH_Y := 1.64
 const RACK_ROWS := 4
@@ -67,7 +68,6 @@ var research_progress: MeshInstance3D
 var last_event := -1
 var active_slots := 0
 var tip_scale := 0.0
-var earn_heat := 0.0
 var cash_heat := 0.0
 var gate_extension := 0.12
 var spend_source := VAULT
@@ -119,7 +119,7 @@ func _build() -> void:
 	array_structure = _piece(ArrayStructure.build(4,3.0),Vector3.ZERO)
 	array_structure.visible = false
 	var slip := Art.slip()
-	for i in 22:
+	for i in 4:
 		slips.append(_piece(slip,Vector3.ZERO))
 	clamp_head = _block(Vector3(0.77,0.21,0.68),Color("#c5a0d0"),WELL+Vector3(0,-0.65,0.04))
 	contract = _block(Vector3(0.52,0.12,0.42),Color("#f3ce78"),CASH+Vector3(0.59,0.52,0.34))
@@ -387,7 +387,6 @@ func clear() -> void:
 	state = {}
 	pulses.clear()
 	cash_heat = 0.0
-	earn_heat = 0.0
 
 func drag(delta: Vector2) -> void:
 	target_orbit.x = fposmod(target_orbit.x-delta.x*0.38+180.0,360.0)-180.0
@@ -409,7 +408,31 @@ func _operation_position(kind: String) -> Vector3:
 
 func anchor(kind: String) -> Vector2:
 	var target := _operation_position(kind)+Vector3.UP*0.7
-	return camera.unproject_position(target)/Vector2(render_size)*CAMERA_REFERENCE
+	return project(target)
+
+func project(point: Vector3) -> Vector2:
+	return camera.unproject_position(point)/Vector2(render_size)*CAMERA_REFERENCE
+
+func funds_point() -> Vector3:
+	return _vault_origin(0)+Vector3(0,0.63,0.18)
+
+func pick_payer(previous: int) -> Dictionary:
+	var count := crowd.payer_count()
+	var model_center := rack_bounds.get_center()
+	var view_side := Vector2(camera.position.x-model_center.x,camera.position.z-model_center.z)
+	var fallback := {}
+	if count == 0: return fallback
+	var start := randi_range(0,count-1)
+	for offset in mini(count,48):
+		var candidate: Dictionary = crowd.payer((start+offset)%count)
+		var head: Vector3 = candidate.head
+		# The near half of the customer ring stays legible in front of the machinery.
+		if Vector2(head.x-model_center.x,head.z-model_center.z).dot(view_side) < 0.0:
+			continue
+		if camera.is_position_behind(head) or not PAYER_VIEW.has_point(project(head)): continue
+		if candidate.id != previous: return candidate
+		fallback = candidate
+	return fallback
 
 func advance(dt: float, salute_age := -1.0, salute_variation := 0.0) -> void:
 	if state.is_empty(): return
@@ -419,7 +442,6 @@ func advance(dt: float, salute_age := -1.0, salute_variation := 0.0) -> void:
 	gate_arm.scale.x = move_toward(gate_arm.scale.x,gate_extension,dt*3.0)
 	cash_heat = move_toward(cash_heat,0.,dt*0.85)
 	archive_reveal = move_toward(archive_reveal,0.0,dt*1.15)
-	earn_heat = lerpf(earn_heat,clampf(log(1+float(state.revenue))/14.0,0.0,1.8),minf(1,dt*3))
 	var model_center := rack_bounds.get_center()
 	crowd.animate(time,dt,salute_age,salute_variation,Vector2(model_center.x,model_center.z))
 	_equipment(dt)
@@ -503,20 +525,12 @@ func _equipment(dt: float) -> void:
 	for i in inventory.size(): inventory[i].visible = i<visible_stock
 
 func _tickets() -> void:
-	var visible_count := 3+roundi(earn_heat*10)
 	for i in slips.size():
 		var slip := slips[i]
-		slip.visible = cash_heat>0 if i>=18 else (i<visible_count and state.revenue>0)
+		slip.visible = cash_heat>0
 		if not slip.visible: continue
-		var f := fposmod(time*(0.43+earn_heat*0.12)+i*0.21,1.0)
-		if i >= 18:
-			f = clampf(1-cash_heat+(i-18)*0.05,0,1)
-			slip.position = spend_source.lerp(spend_target,f)+Vector3.UP*sin(f*PI)*1.1
-		elif i%3==0:
-			slip.position = CASH.lerp(_vault_origin(maxi(0,ceili(float(visible_stock)/BONDS_PER_BAY)-1)),f)+Vector3(0,0.55+sin(f*PI)*0.45,0)
-		else:
-			var source := Vector3(4.3*cos(i*2.189),-1.12,3.1*sin(i*2.189)+0.8)
-			slip.position = source.lerp(CASH,f)+Vector3(0,sin(f*PI)*0.67,0)
+		var f := clampf(1-cash_heat+i*0.05,0,1)
+		slip.position = spend_source.lerp(spend_target,f)+Vector3.UP*sin(f*PI)*1.1
 		slip.rotation = Vector3(0.1+f*0.35,f*4,0.3*sin(time*7+i))
 		slip.scale = Vector3.ONE*(0.30+0.36*(1-f))
 

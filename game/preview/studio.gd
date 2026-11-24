@@ -33,6 +33,10 @@ const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence"
 const ROW_TOP := 151
 const ROW_H := 113
 const PLAYTEST_ROW_HEIGHT := 31
+const PAYOUT_INTERVAL := 2.0
+const PAYOUT_LIFETIME := 1.46
+const PAYOUT_POP := 0.37
+const PAYOUT_ARRIVAL := 1.20
 
 var session := Session.new()
 var world := World.new()
@@ -71,6 +75,8 @@ const MAX_ROWS := 9
 var prior_world: Dictionary = {}
 var payout_age := 0.0
 var payout := 0.0
+var payout_source: Variant
+var last_payer := -1
 var pending_income := 0.0
 var next_payout := 0.0
 var popup := ""
@@ -360,6 +366,8 @@ func _reset_view() -> void:
 	popup=""
 	payout=0
 	payout_age=0
+	payout_source=null
+	last_payer=-1
 	next_payout=0
 	pending_income=0
 	if argus != null:
@@ -490,15 +498,11 @@ func _tick(elapsed:float) -> void:
 		session.advance(elapsed*SPEEDS[speed])
 	_refresh()
 	next_payout+=elapsed
-	payout_age=maxf(0,payout_age-elapsed)
 	pending_income+=maxf(0,live.cash-before.cash)
-	if next_payout>=2.0:
-		next_payout=0
-		payout=pending_income
-		pending_income=0
-		payout_age=0.88
 	if before.level != live.level:
 		world.salute.clear()
+		payout_age=0.0
+		last_payer=-1
 		event_kind="evolve"
 		visual_event+=1
 		visual_item=""
@@ -522,6 +526,24 @@ func _tick(elapsed:float) -> void:
 		effect=1
 		receipt_life=5
 		_refresh()
+
+	if next_payout>=PAYOUT_INTERVAL and shutter<=0.0:
+		next_payout=0.0
+		_launch_payout()
+
+func _launch_payout() -> void:
+	if pending_income<=0.0: return
+	var payer: Dictionary
+	if argus != null and argus.visible:
+		payer = argus.pick_payer(last_payer)
+	elif world.payment_level == int(live.level):
+		payer = world.pick_payer(last_payer)
+	if payer.is_empty(): return
+	last_payer = payer.id
+	payout_source = payer.head
+	payout = pending_income
+	pending_income = 0.0
+	payout_age = PAYOUT_LIFETIME
 
 func _refresh() -> void:
 	live=game_query.call() if game_query.is_valid() else session.query()
@@ -601,6 +623,9 @@ func _refresh_argus() -> void:
 		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _advance_argus(delta: float) -> void:
+	if payout_age>0.0:
+		payout_age=maxf(0,payout_age-delta)
+		overlay.queue_redraw()
 	var was_saluting := world.salute.age >= 0.0
 	world.salute.advance(delta)
 	if argus != null and argus.visible:
@@ -905,23 +930,74 @@ func _on_overlay_draw() -> void:
 		if cover>0.66:
 			overlay.draw_string(heavy,Vector2(0,225),"发布  "+str(live.model.name),HORIZONTAL_ALIGNMENT_CENTER,800,27,PALE)
 		return
-	var paying:=effect<=0 and payout_age>0 and payout>0
-	if not paying and (effect<=0 or popup.is_empty()): return
-	var label:="+ "+_n(payout) if paying else popup
-	var ink:=GOLD if paying or event_kind in ["fee","market"] else (LILAC if event_kind in ["agent","research"] else MINT)
+	if payout_age>0.0: _draw_payout()
+	if effect<=0 or popup.is_empty(): return
+	var ink:=GOLD if event_kind in ["fee","market"] else (LILAC if event_kind in ["agent","research"] else MINT)
 	var rank := int(live.level)
-	var place := _feedback_anchor(rank, "cash" if paying else event_kind) * 2
-	var drift:=1.0-(payout_age/0.88 if paying else effect)
-	var font_size:=14 if paying else 18
-	var width:=ceilf(heavy.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)+18
+	var place := _feedback_anchor(rank,event_kind)*2
+	var drift:=1.0-effect
+	const FONT_SIZE := 18
+	var width:=ceilf(heavy.get_string_size(popup,HORIZONTAL_ALIGNMENT_LEFT,-1,FONT_SIZE).x)+18
 	var height := place.y - 30 - drift * 15
-	if not paying and rank < 7:
+	if rank < 7:
 		# Keep the miniature's equipment visible while reporting the result of an action.
 		height = 28 - drift * 10
 	var corner:=Vector2(clampf(place.x-width/2,4,795-width),clampf(height,5,424)).round()
-	overlay.draw_rect(Rect2(corner,Vector2(width,font_size+12)),Color("#15242dee"))
-	overlay.draw_rect(Rect2(corner,Vector2(3,font_size+12)),ink)
-	overlay.draw_string(heavy,corner+Vector2(9,font_size+2),label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,ink)
+	overlay.draw_rect(Rect2(corner,Vector2(width,FONT_SIZE+12)),Color("#15242dee"))
+	overlay.draw_rect(Rect2(corner,Vector2(3,FONT_SIZE+12)),ink)
+	overlay.draw_string(heavy,corner+Vector2(9,FONT_SIZE+2),popup,HORIZONTAL_ALIGNMENT_LEFT,-1,FONT_SIZE,ink)
+
+func _draw_payout() -> void:
+	var from: Vector2
+	var to: Vector2
+	if payout_source is Vector3 and argus != null and argus.visible:
+		if argus.camera.is_position_behind(payout_source): return
+		from = argus.project(payout_source)*2
+		to = argus.project(argus.funds_point())*2
+	elif payout_source is Vector2:
+		from = payout_source*2
+		to = world.funds_at*2
+	else:
+		return
+	var elapsed := PAYOUT_LIFETIME-payout_age
+	if elapsed >= PAYOUT_ARRIVAL:
+		var fade := inverse_lerp(PAYOUT_ARRIVAL,PAYOUT_LIFETIME,elapsed)
+		for i in 7:
+			var ray := Vector2.from_angle(PI+i*PI/6.0)*Vector2(1.0,0.62)
+			var glint := (to+ray*(4.0+fade*19.0)).round()
+			overlay.draw_rect(Rect2(glint,Vector2(3,3)),Color(GOLD,1.0-fade))
+		return
+	var center := _payout_position(from,to,elapsed)
+	if elapsed <= PAYOUT_POP:
+		var lift_fade := 1.0-smoothstep(0.10,PAYOUT_POP,elapsed)
+		var glint := from.round()
+		overlay.draw_rect(Rect2(glint-Vector2.ONE,Vector2(3,3)),Color(PALE,lift_fade))
+		overlay.draw_line(glint,center,Color(GOLD,0.55*lift_fade))
+	else:
+		for i in range(1,5):
+			var crumb := _payout_position(from,to,elapsed-float(i)*0.045).round()
+			overlay.draw_rect(Rect2(crumb-Vector2.ONE,Vector2.ONE*(5-i)),Color(GOLD,0.85-float(i)*0.15))
+	var gather := smoothstep(PAYOUT_ARRIVAL-0.25,PAYOUT_ARRIVAL,elapsed)
+	var fade_in := lerpf(0.6,1.0,smoothstep(0.0,0.12,elapsed))
+	var label := "+¥"+_n(payout)
+	var font_size := roundi(lerpf(22.0,12.0,gather))
+	var width := ceilf(heavy.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)+14.0
+	var height := font_size+8.0
+	var corner := (center-Vector2(width*0.5,height)).round()
+	var alpha := fade_in*(1.0-gather)
+	overlay.draw_line(center+Vector2(0,2),center+Vector2(0,7),Color(GOLD,alpha),2.0)
+	overlay.draw_rect(Rect2(corner,Vector2(width,height)),Color("#19262d",0.94*alpha))
+	overlay.draw_rect(Rect2(corner,Vector2(2,height)),Color(GOLD,alpha))
+	overlay.draw_string(heavy,corner+Vector2(7,font_size+1),label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color(GOLD,alpha))
+
+func _payout_position(from: Vector2, to: Vector2, elapsed: float) -> Vector2:
+	var launch := from-Vector2(0,25)
+	if elapsed <= PAYOUT_POP:
+		var lift := 1.0-pow(1.0-clampf(elapsed/0.19,0.0,1.0),3.0)
+		return from.lerp(launch,lift)
+	var travel := smoothstep(PAYOUT_POP,PAYOUT_ARRIVAL,elapsed)
+	var arc := clampf(from.distance_to(to)*0.18,16.0,56.0)
+	return launch.lerp(to,travel)-Vector2(0,sin(PI*travel)*arc)
 
 func _on_argus_hud() -> void:
 	overlay.draw_rect(Rect2(12,426,212,23),Color("#15242dea"))

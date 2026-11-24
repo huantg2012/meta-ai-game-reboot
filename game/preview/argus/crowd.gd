@@ -9,6 +9,7 @@ const SEATS_PER_UNIT := [1, 4, 40, 1_000, 12_000, 140_000, 1_500_000, 4_000_000,
 const MAX_DISTANT := 2600
 const RingShader = preload("res://preview/argus/distant_crowd.gdshader")
 const HumanShader = preload("res://preview/argus/near_crowd.gdshader")
+const Salute = preload("res://preview/crowd_salute.gd")
 const MAX_WAITING := 132
 const NEAR_MIN_SCALE := 0.49
 const NEAR_MAX_SCALE := 0.65
@@ -234,6 +235,56 @@ func _update_salute(material: ShaderMaterial, age: float, variation: float, targ
 	if age >= 0.0:
 		material.set_shader_parameter("salute_variation",variation)
 		material.set_shader_parameter("salute_target",target)
+
+func payer_count() -> int:
+	var count := near_payer_count()
+	for band in distant:
+		count += band.multimesh.visible_instance_count
+	return count
+
+func near_payer_count() -> int:
+	return mini(paid,roundi(displayed_paid))
+
+func payer(ordinal: int) -> Dictionary:
+	var near := near_payer_count()
+	if ordinal < near:
+		var pose := multimesh.get_instance_transform(ordinal)
+		var seeds := multimesh.get_instance_custom_data(ordinal)
+		var material := material_override as ShaderMaterial
+		var head := Salute.head_offset(1.0,seeds.r,seeds.g,material)
+		return {"id":ordinal,"head":pose*Vector3(0,head,0)}
+	ordinal -= near
+	for kind in distant.size():
+		var count := distant[kind].multimesh.visible_instance_count
+		if ordinal < count:
+			return {"id":MAX_PAID+kind*MAX_DISTANT+ordinal,"head":_distant_head(kind,ordinal)}
+		ordinal -= count
+	return {}
+
+# Resolve a handful of sampled GPU instances at payout time. Match the
+# distant crowd shader's orbit, rain and head scale without a GPU readback.
+func _distant_head(kind: int, index: int) -> Vector3:
+	var data := distant[kind].multimesh.get_instance_custom_data(index)
+	var lane := data.g
+	if kind == 1: lane = lerpf(0.22,0.77,lane)
+	if kind == 2: lane = lerpf(0.52,0.98,lane)
+	var radial := lane
+	if outer_bands > 1:
+		var packed_lane := lane*outer_bands
+		radial = (floorf(packed_lane)+lerpf(0.10,0.68,fposmod(packed_lane,1.0)))/outer_bands
+	var direction := 1.0 if lane < 0.54 else -1.0
+	var angle := TAU*data.r + travel_time*(0.12+data.b*0.105)*direction
+	var ripple := 0.44*sin(5.0*angle+lane*10.0)+0.18*sin(11.0*angle)
+	var center := Vector2.from_angle(angle)*(radius+Vector2(2.06,1.36)+outer_width*radial+Vector2.ONE*ripple)
+	var material := distant_materials[kind]
+	var rain := 0.0
+	if index >= int(material.get_shader_parameter("falling_from")):
+		var since := float(material.get_shader_parameter("falling_since"))
+		var fall := clampf((last_time-since-lane*0.42)/(0.92+data.b*0.61),0.0,1.0)
+		rain = (1.7+data.b*2.85)*(1.0-fall*fall)
+	var head := Salute.head_offset(0.625 if kind == 1 else 0.875,data.r,data.b,material)
+	var stride := maxf(0.0,sin(travel_time*6.3+data.b*TAU))
+	return Vector3(center.x-rain*(data.b-0.3)*0.3,FLOOR+0.05*stride+rain+head*lerpf(0.33,0.59,data.a),center.y)
 
 func _subscriber(i: int, time: float) -> Array:
 	var lane := i%9

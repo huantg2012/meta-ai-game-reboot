@@ -7,15 +7,32 @@ var salute := CrowdSalute.new()
 var view: Dictionary = {}
 var t := 0.0
 var pulse := 0.0
+var payer_heads := PackedVector2Array()
+var funds_at := Vector2.ZERO
+var payment_level := -1
 
 func _draw() -> void:
 	if view.is_empty():
 		return
 	var level := int(view.level)
+	payer_heads.clear()
+	payment_level = level
 	if level < 7:
 		Facility.paint(self, view, t, pulse)
 	else:
 		Orbit.paint(self, level, view, t, pulse)
+
+func record_payer(head: Vector2) -> void:
+	if Rect2(24,23,352,193).has_point(head):
+		payer_heads.append(head)
+
+func pick_payer(previous: int) -> Dictionary:
+	var count := payer_heads.size()
+	if count == 0: return {}
+	var index := randi_range(0,count-1)
+	if count > 1 and index == previous:
+		index = (index+randi_range(1,count-1))%count
+	return {"id":index,"head":payer_heads[index]}
 
 func rect(x:float,y:float,w:float,h:float,c:Variant) -> void:
 	if w > 0 and h > 0:
