@@ -2,6 +2,18 @@
 
 [玩家镜头 · 七代智力外形](intelligence-silhouettes.png)　**[设备近看 · L01～L07 单体模型](seven-generations.png)**　[七代智力设备近看](intelligence-valves.png) · [实机同机位](hardware-in-context.png) · [转镜对照](hardware-angled.png)
 
+## 模型资产索引
+
+这里收录 ECHO、HERMES、ARGUS、PROMETHEUS、TALOS、HYDRA、THEMIS 使用的体素设备和订户模型。模型由 Godot 源码生成网格。设备近看器和可操作工场从同一套模型源码加载，可在近看器中放大和旋转单件，再到工场检查安装效果。[模型入口](../../../../game/preview/objects/models.gd) · [单体近看场景](../../../../game/preview/objects/study.tscn) · [工场模型安装](../../../../game/preview/argus/exchange.gd)
+
+- **算力设备**　L01～L02 使用早期机柜，L03 开放冷板直接在模型入口定义，L04 使用独立的冷却芯，L05～L07 使用后期机柜和阵列耦合装置。[L01～L02](../../../../game/preview/objects/compute_early.gd) · [L03](../../../../game/preview/objects/models.gd) · [L04](../../../../game/preview/objects/prometheus_compute.gd) · [L05～L07](../../../../game/preview/objects/compute_late.gd) · [阵列](../../../../game/preview/argus/array_structure.gd)
+- **智力设备**　七代各有一套设备外壳和可逐段增加的知识载体。工场负责安装设备并播放研究和读写反馈。[模型入口](../../../../game/preview/objects/intelligence_growth.gd) · [工场安装与动效](../../../../game/preview/argus/knowledge_bay.gd)
+- **研究设施**　同一套研究夹具位置随代升级，工场负责开工和完工反馈。[研究夹具](../../../../game/preview/objects/research_growth.gd)
+- **资金储存**　七代库体与各自的资金存储单元。[资金库和存储单元](../../../../game/preview/objects/funds_growth.gd)
+- **订户代表**　近景和远景人类、费率外观、Agent A1／A2，以及工场按实际用户数选取代表的逻辑。[模型](../../../../game/preview/argus/crowd_units.gd) · [群流](../../../../game/preview/argus/crowd.gd)
+
+## 工场实机和设备近看
+
 ![七代设备装到同一座工场后的游戏取景，同等存量，同等订户模型数](hardware-in-context.png)
 
 七代在同一座工场用同一机位实渲。摄像机共用 ARGUS 的 34° 透视、32° 默认方位和 30° 俯角，以及同一像素后处理。每格固定设备存量和 650 个付费代表。算力、研究夹具、知识存储和资金储备设备使用共用工场的安装位置。 [转镜对照](hardware-angled.png) · [共享摄像机](../../../../game/preview/argus/orbit_camera.gd)
