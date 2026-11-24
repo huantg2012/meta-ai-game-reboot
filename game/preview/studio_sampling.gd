@@ -28,7 +28,7 @@ func _open_chapter(level: int) -> bool:
 	if not desk.session.open(): return false
 	if level > 0 and not desk.session.visit(level): return false
 	desk.research_tab = false
-	desk.page = 0
+	desk.order_scroll.scroll_vertical = 0
 	desk.shutter = 0
 	desk.speed = 0
 	desk.clock = 1.0
@@ -211,47 +211,70 @@ func _shot(suffix: String, state: String) -> bool:
 func capture_layouts(studio: Control, path: String) -> bool:
 	desk = studio
 	if DirAccess.make_dir_recursive_absolute(path) != OK: return false
-	# Resize the same window; this also exercises page counts, input transforms and the lower bound.
+	# Resize the same window and exercise wheel input, clipped rows and mouse targets.
 	for target: Vector2i in [Vector2i(1152,648), Vector2i(1440,900), Vector2i(1920,1080), Vector2i(900,600)]:
 		desk.get_window().size = target
 		for i in 5: await desk.get_tree().process_frame
 		var window: Window = desk.get_window()
 		var canvas_size: Vector2 = desk.size
-		var expected_rows := clampi(3 + floori((canvas_size.y - 648.0) / desk.ROW_H), 3, desk.MAX_ROWS)
-		if window.size != target or desk.page_size != expected_rows: return false
+		var expected_height: float = desk.ORDER_AREA.size.y + canvas_size.y - 648.0
+		if window.size != target or not is_equal_approx(desk.order_scroll.size.y,expected_height): return false
 		if target.x >= 1152 and not canvas_size.is_equal_approx(Vector2(target)): return false
 		if not desk.get_rect().encloses(desk.scene_area): return false
-		if not await _click("labtab") or not desk.research_tab: return false
-		if not await _click("buytab") or desk.research_tab: return false
 		if not await _click("admission") or not desk.live.paused: return false
 		if not await _click("admission") or desk.live.paused: return false
-		if not desk.buttons.next.disabled:
-			if not await _click("next") or desk.page != 1: return false
-			if not await _click("prev") or desk.page != 0: return false
-		print("Desk %s, logical %s, camera %s, %d order rows" % [target, canvas_size, desk.image.size, desk.page_size])
+		print("Desk %s, logical %s, camera %s, scroll height %d" % [target, canvas_size, desk.image.size, desk.order_scroll.size.y])
+		desk._advance_argus(0.1)
 		if not await desk._save_frame(path.path_join("layout-%dx%d.png" % [target.x,target.y])): return false
 
-		# Operate a real row and the bottom research action at their resized coordinates.
+		# Buy the final entry and start the final project through the scrolled hit targets.
 		var saved: Dictionary = desk.session.economy.export_state()
-		if desk.page_size > 3:
-			var slot := mini(desk.page_size, desk.rows.size()) - 1
-			var item: Dictionary = desk.rows[slot]
-			if not _fund(item.cash) or not await _click("row"+str(slot)): return false
-			if desk.rows[slot].count != item.count + 1:
-				push_error("Last visible order missed its target at " + str(target))
-				return false
-			# Recruitment can fill the entire next rack. Replay the research click from the same opening.
-			if not desk.session.economy.restore(saved): return false
-			desk._refresh()
-		if not _fund(desk.rows[0].cash) or not await _click("row0"): return false
-		if not _fund(desk._quick_item().cash) or not await _click("research"): return false
-		if desk.live.job.get("kind") != "research":
-			push_error("Research button missed its target at " + str(target))
+		if not await _scroll_to_last_order(): return false
+		var last: int = desk.rows.size()-1
+		var item: Dictionary = desk.rows[last]
+		var button: Button = desk.buttons["row"+str(last)]
+		var hit_at := button.get_global_rect().get_center()
+		if not _fund(item.cash) or not await _click("row"+str(last)): return false
+		if desk.rows[last].count != item.count + 1:
+			push_error("Last purchase %s missed its target %s at %s (scroll %d)" % [item.id,hit_at,target,desk.order_scroll.scroll_vertical])
 			return false
 		if not desk.session.economy.restore(saved): return false
-		_clear_feedback()
+		desk.order_scroll.scroll_vertical = 0
 		desk._refresh()
+		await desk.get_tree().process_frame
+		if not _fund(desk.rows[0].cash) or not await _click("row0"): return false
+		if not await _click("labtab") or not desk.research_tab: return false
+		if not await _scroll_to_last_order(): return false
+		last = desk.rows.size()-1
+		var project: Dictionary = desk.rows[last]
+		if not _fund(project.cash) or not await _click("row"+str(last)): return false
+		if desk.live.job.get("id") != project.id:
+			push_error("Last study missed its target at " + str(target))
+			return false
+		desk._advance_argus(0.1)
+		if not await desk._save_frame(path.path_join("scrolled-%dx%d.png" % [target.x,target.y])): return false
+		if not desk.session.economy.restore(saved): return false
+		_clear_feedback()
+		if not await _click("buytab") or desk.research_tab or desk.order_scroll.scroll_vertical != 0: return false
 	return true
+
+func _scroll_to_last_order() -> bool:
+	var scroll: ScrollContainer = desk.order_scroll
+	var bar := scroll.get_v_scroll_bar()
+	if not bar.visible: return true
+	var window: Window = desk.get_window()
+	var point := window.get_final_transform() * scroll.get_global_rect().get_center()
+	for i in 24:
+		if scroll.scroll_vertical >= floori(bar.max_value-bar.page): return true
+		for pressed in [true,false]:
+			var wheel := InputEventMouseButton.new()
+			wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+			wheel.pressed = pressed
+			wheel.position = point
+			wheel.global_position = point
+			window.push_input(wheel)
+		await desk.get_tree().process_frame
+	return false
 
 func _click(id: String) -> bool:
 	var button: Button = desk.buttons[id]

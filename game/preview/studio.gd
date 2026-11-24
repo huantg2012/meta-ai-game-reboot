@@ -30,8 +30,11 @@ const FACILITY_NAME := "共享推理工场"
 const LATE_PLACES := ["大陆档案井","地球轨道","恒星透镜"]
 const FOCUS_BUYS := ["market","egg","strike","meter","agent1","agent2","charter","audit","census","agent5"]
 const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智力不足","learned":"已完成","slot_busy":"实验席占用","purchase_cap":"事件次数用尽","policy_active":"恢复中"}
-const ROW_TOP := 151
 const ROW_H := 113
+const ORDER_AREA := Rect2(844,148,285,380)
+const ROW_ACTION_TOP := 61.0
+const ROW_ACTION_BOTTOM := 94.0
+const ORDER_SHORTCUTS := 9
 const PLAYTEST_ROW_HEIGHT := 31
 const PAYOUT_INTERVAL := 2.0
 const PAYOUT_LIFETIME := 1.46
@@ -45,7 +48,8 @@ var live: Dictionary = {}
 var models: Array = []
 var rows: Array = []
 var research_tab := false
-var page := 0
+var order_scroll := ScrollContainer.new()
+var order_content := Control.new()
 var speed := 0
 var clock := 0.0
 var since_draw := 0.0
@@ -70,8 +74,6 @@ var image := TextureRect.new()
 var overlay := Control.new()
 var button_areas: Dictionary = {}
 var scene_area := Rect2()
-var page_size := 3
-const MAX_ROWS := 9
 var prior_world: Dictionary = {}
 var payout_age := 0.0
 var payout := 0.0
@@ -185,10 +187,7 @@ func _controls() -> void:
 	_hit("model",Rect2(12,5,176,66),_select_model,"代际、模型说明、Agent 明细和重开" if game_query.is_valid() else "选择观测代际（← →），返回时保留本次操作。")
 	_hit("buytab",Rect2(843,99,124,39),_tab.bind(false),"浏览本代购买项")
 	_hit("labtab",Rect2(971,99,125,39),_tab.bind(true),"浏览本代能力研究")
-	for i in MAX_ROWS:
-		_hit("row"+str(i),Rect2(844,ROW_TOP+i*ROW_H,285,ROW_H-6),_order.bind(i),"")
-	_hit("prev",Rect2(846,497,53,34),_page.bind(-1),"上一页")
-	_hit("next",Rect2(1076,497,53,34),_page.bind(1),"下一页")
+	_build_order_scroll()
 	if game_query.is_valid():
 		if not playtest_stages.is_empty():
 			_hit("speed",Rect2(835,548,145,33),_change_speed,"切换独立试玩存档的速度")
@@ -219,7 +218,34 @@ func _controls() -> void:
 		model_menu.add_item("重开游戏…",102)
 	model_menu.id_pressed.connect(_select_menu_item)
 
-func _hit(id:String, area:Rect2, fn:Callable, tip:String) -> void:
+func _build_order_scroll() -> void:
+	order_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	order_scroll.follow_focus = true
+	order_scroll.clip_contents = true
+	order_scroll.add_theme_constant_override("separation",0)
+	order_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	order_content.mouse_filter = Control.MOUSE_FILTER_PASS
+	order_content.draw.connect(_draw_orders)
+	add_child(order_scroll)
+	order_scroll.add_child(order_content)
+	var bar := order_scroll.get_v_scroll_bar()
+	bar.add_theme_stylebox_override("scroll",_scroll_style(Color("#b8a789")))
+	bar.add_theme_stylebox_override("scroll_focus",_scroll_style(Color("#b8a789")))
+	bar.add_theme_stylebox_override("grabber",_scroll_style(Color("#716d5d")))
+	bar.add_theme_stylebox_override("grabber_highlight",_scroll_style(PRINT))
+	bar.add_theme_stylebox_override("grabber_pressed",_scroll_style(PRINT))
+	bar.value_changed.connect(func(_value: float) -> void: order_content.queue_redraw())
+
+func _scroll_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_content_margin(SIDE_LEFT,4.0)
+	style.set_content_margin(SIDE_RIGHT,4.0)
+	style.set_content_margin(SIDE_TOP,9.0)
+	style.set_content_margin(SIDE_BOTTOM,9.0)
+	return style
+
+func _hit(id:String, area:Rect2, fn:Callable, tip:String, parent: Control=null) -> Button:
 	var b := Button.new()
 	b.flat = true
 	b.modulate = Color(1,1,1,0)
@@ -232,9 +258,13 @@ func _hit(id:String, area:Rect2, fn:Callable, tip:String) -> void:
 	b.mouse_exited.connect(_hover.bind(""))
 	b.focus_entered.connect(queue_redraw)
 	b.focus_exited.connect(queue_redraw)
-	add_child(b)
+	if parent == null:
+		add_child(b)
+		button_areas[id]=area
+	else:
+		parent.add_child(b)
 	buttons[id]=b
-	button_areas[id]=area
+	return b
 
 # In larger windows a HUD pixel stays a pixel. Small windows fit the entire desk.
 func _sync_window_scale() -> void:
@@ -255,13 +285,12 @@ func _layout() -> void:
 	image.position = (scene_area.get_center() - image.size / 2.0).round()
 	overlay.position = image.position
 	overlay.scale = image.size / overlay.size
-	var first_visible := page * page_size
-	page_size = clampi(3 + floori(extra.y / ROW_H), 3, MAX_ROWS)
-	page = floori(float(first_visible) / page_size)
-	for id: String in buttons:
+	order_scroll.position = ORDER_AREA.position+Vector2(extra.x,0)
+	order_scroll.size = ORDER_AREA.size+Vector2(0,extra.y)
+	for id: String in button_areas:
 		var area: Rect2 = button_areas[id]
 		var offset := Vector2.ZERO
-		if id == "admission" or id in ["prev","next","speed","mode","evolve"]:
+		if id in ["admission","speed","mode","evolve"]:
 			offset = extra
 		elif id == "research":
 			offset = Vector2(roundf(extra.x * 0.55), extra.y)
@@ -270,13 +299,12 @@ func _layout() -> void:
 		var button: Button = buttons[id]
 		button.position = area.position + offset
 		button.size = area.size
-		if id.begins_with("row"):
-			button.visible = int(id.trim_prefix("row")) < page_size
 	if not live.is_empty(): _refresh()
 
 func _hover(id:String) -> void:
 	pointer=id
 	queue_redraw()
+	order_content.queue_redraw()
 
 func _select_model() -> void:
 	var factor := get_screen_transform()
@@ -356,7 +384,7 @@ func _load_playtest_level(level: int, preset: String) -> void:
 
 func _reset_view() -> void:
 	world.salute.clear()
-	page=0
+	order_scroll.scroll_vertical=0
 	research_tab=false
 	effect=0.0
 	shutter=0.0
@@ -375,8 +403,9 @@ func _reset_view() -> void:
 		argus.home()
 
 func _tab(research:bool) -> void:
+	if research_tab == research: return
 	research_tab=research
-	page=0
+	order_scroll.scroll_vertical=0
 	_refresh()
 
 func _open_argus_shift() -> void:
@@ -385,13 +414,6 @@ func _open_argus_shift() -> void:
 	session._prepare("market")
 	session._wait_for("strike")
 	_refresh()
-
-func _page(direction:int) -> void:
-	page=clampi(page+direction,0,_pages()-1)
-	_refresh()
-
-func _pages() -> int:
-	return maxi(1,ceili(float(rows.size())/page_size))
 
 func _change_speed() -> void:
 	if game_query.is_valid() and playtest_stages.is_empty(): return
@@ -428,10 +450,17 @@ func _quick_research() -> void:
 func _evolve() -> void:
 	if not live.evolution.is_empty() and live.evolution.available: _act(live.evolution,"evolve")
 
-func _order(slot:int) -> void:
-	var idx:=page*page_size+slot
-	if slot<page_size and idx<rows.size() and rows[idx].available:
-		_act(rows[idx],"research" if research_tab else "purchase")
+func _order(index:int) -> void:
+	if index>=0 and index<rows.size() and rows[index].available:
+		_act(rows[index],"research" if research_tab else "purchase")
+
+func _first_order_shortcut() -> int:
+	return maxi(0,ceili((order_scroll.scroll_vertical-ROW_ACTION_TOP)/ROW_H))
+
+func _order_shortcut(index: int) -> int:
+	var slot := index-_first_order_shortcut()
+	var bottom := index*ROW_H+ROW_ACTION_BOTTOM-order_scroll.scroll_vertical
+	return slot+1 if slot>=0 and slot<ORDER_SHORTCUTS and bottom<=order_scroll.size.y else 0
 
 func _act(item:Dictionary,kind:String) -> void:
 	var before:=live
@@ -511,7 +540,7 @@ func _tick(elapsed:float) -> void:
 		shutter=1 if int(live.level)>=7 else 0
 		prior_world=old_world
 		popup="发布  "+str(live.model.name)
-		page=0
+		order_scroll.scroll_vertical=0
 		receipt="发布成功    "+live.model.name+" · "+live.model.meaning.gloss
 		receipt_life=5
 		effect=1
@@ -557,14 +586,7 @@ func _refresh() -> void:
 			if str(row.id).ends_with("/"+key) and not rows.has(row): rows.append(row)
 	for row:Dictionary in source:
 		if not rows.has(row): rows.append(row)
-	page=clampi(page,0,_pages()-1)
-	for i in MAX_ROWS:
-		var idx:=page*page_size+i
-		var b:Button=buttons["row"+str(i)]
-		b.disabled=i>=page_size or idx>=rows.size() or not rows[idx].available
-		b.tooltip_text=(str(rows[idx].description)+"  "+_reason(rows[idx])) if idx<rows.size() else ""
-	buttons.prev.disabled=page==0
-	buttons.next.disabled=page>=_pages()-1
+	_sync_order_buttons()
 	var quick:=_quick_item()
 	buttons.research.disabled=quick.is_empty() or not quick.available
 	buttons.evolve.disabled=live.evolution.is_empty() or not live.evolution.available
@@ -594,6 +616,22 @@ func _refresh() -> void:
 	_refresh_argus()
 	overlay.queue_redraw()
 	queue_redraw()
+
+func _sync_order_buttons() -> void:
+	for index in range(order_content.get_child_count(),rows.size()):
+		var area := Rect2(0,index*ROW_H,277,ROW_H-6)
+		var button := _hit("row"+str(index),area,_order.bind(index),"",order_content)
+		button.focus_entered.connect(order_content.queue_redraw)
+		button.focus_exited.connect(order_content.queue_redraw)
+	for index in order_content.get_child_count():
+		var button := order_content.get_child(index) as Button
+		button.visible = index<rows.size()
+		if button.visible:
+			var item: Dictionary = rows[index]
+			button.disabled = not item.available
+			button.tooltip_text = str(item.description)+"  "+_reason(item)
+	order_content.custom_minimum_size.y = rows.size()*ROW_H
+	order_content.queue_redraw()
 
 func _refresh_argus() -> void:
 	var displayed_level := int(world.view.level)
@@ -670,7 +708,9 @@ func _input(event:InputEvent) -> void:
 	match event.keycode:
 		KEY_LEFT: _jump(int(live.level)-1)
 		KEY_RIGHT: _jump(int(live.level)+1)
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: _order(event.keycode-KEY_1)
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+			var index := _first_order_shortcut()+int(event.keycode)-KEY_1
+			if _order_shortcut(index)>0: _order(index)
 		KEY_R: _quick_research()
 		KEY_T: _change_speed()
 		KEY_HOME:
@@ -772,13 +812,6 @@ func _shop() -> void:
 		_p(1115,rivet_y,7,3,Color("#796f5d"))
 		_p(1115,rivet_y,5,1,Color("#f1e0c0"))
 	_p(844,141,278,2,DIM_INK)
-	for slot in page_size:
-		var index:=page*page_size+slot
-		if index<rows.size(): _row(slot,rows[index])
-	for x in range(849,1129,9): _p(x,493+extra,5,1,DIM_INK)
-	_plate("prev",Rect2(846,499+extra,51,28),"‹",21,Color("#b3a386"),PRINT)
-	_plate("next",Rect2(1077,499+extra,51,28),"›",21,Color("#b3a386"),PRINT)
-	_text_center(905,519+extra,"第 %d / %d 页" % [page+1,_pages()],13,DIM_INK,165)
 	if game_query.is_valid():
 		if not playtest_stages.is_empty():
 			_plate("speed",Rect2(835,548+extra,145,33),"试玩速度 ×%d ▸" % SPEEDS[speed],14,DECK,SOFT)
@@ -788,32 +821,41 @@ func _shop() -> void:
 	else:
 		_plate("speed",Rect2(835,548+extra,299,33),"试演速度     ×%d     ▸" % SPEEDS[speed],14,DECK,SOFT)
 
-func _row(slot:int, item:Dictionary) -> void:
-	var x:=846
-	var y:=ROW_TOP+slot*ROW_H
+func _draw_orders() -> void:
+	var first := floori(float(order_scroll.scroll_vertical)/ROW_H)
+	var end := ceili((order_scroll.scroll_vertical+order_scroll.size.y)/ROW_H)
+	for index in range(first,mini(rows.size(),end)):
+		_draw_order(index,rows[index])
+	order_content.draw_set_transform(Vector2.ZERO,0.0)
+
+func _draw_order(index:int, item:Dictionary) -> void:
+	order_content.draw_set_transform(Vector2(2,3+index*ROW_H),0.0)
 	var active:bool=item.available
-	var id:="row"+str(slot)
+	var id:="row"+str(index)
 	var over:bool=pointer==id or buttons[id].has_focus()
-	if active and over: _p(x-2,y-3,285,107,Color("#e6d6b5"))
+	if active and over: order_content.draw_rect(Rect2(-2,-3,279,107),Color("#e6d6b5"))
 	var kind:="research" if research_tab else _item_kind(item)
 	var tint:=Color("#88afa3") if kind=="rack" else (Color("#bc9cae") if kind in ["research","agent"] else Color("#d9a568"))
-	_p(x+1,y+10,42,40,Color("#b1a283"))
-	_p(x+3,y+8,40,39,tint)
-	Icons.stamp(self,Vector2(x+7,y+14),kind,2,PRINT,Color("#667770"),Color("#efe0bd"))
-	_text(x+49,y+26,item.name,19,PRINT,229,heavy)
+	order_content.draw_rect(Rect2(1,10,42,40),Color("#b1a283"))
+	order_content.draw_rect(Rect2(3,8,40,39),tint)
+	Icons.stamp(order_content,Vector2(7,14),kind,2,PRINT,Color("#667770"),Color("#efe0bd"))
+	_text(49,26,item.name,19,PRINT,229,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	var info:=_item_info(item)
-	_text(x+49,y+47,info,13,DIM_INK,226)
-	_text(x+4,y+79,"[%d]" % (slot+1),13,DIM_INK,35,mono)
+	_text(49,47,info,13,DIM_INK,226,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	var shortcut := _order_shortcut(index)
+	if shortcut>0:
+		_text(4,79,"[%d]" % shortcut,13,DIM_INK,35,mono,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	var amount:="¥ "+_n(item.cash)
 	var fill:=PRINT if active else Color("#bdaf94")
 	var recommended:bool=active and not research_tab and ((kind=="rack" and live.pending>0 and not live.paused and live.pending_reason=="capacity") or (kind=="agent" and item.count==0))
 	if recommended: fill=Color("#f0bb72")
-	_p(x+49,y+58,226,32,fill)
-	_p(x+49,y+89,226,2,Color("#867c66"))
-	_text(x+57,y+80,amount,18,PRINT if recommended else (PALE if active else DIM_INK),126,heavy)
-	_text_right(x+178,y+79,("开工" if research_tab else "购入") if active else _reason(item),14,PRINT if recommended else (MINT if active else DIM_INK),89,heavy)
-	if active and over: _p(x+49,y+58,3,31,GOLD)
-	for px in range(x+2,x+277,8): _p(px,y+104,4,1,Color("#ae9f82"))
+	order_content.draw_rect(Rect2(49,58,226,32),fill)
+	order_content.draw_rect(Rect2(49,89,226,2),Color("#867c66"))
+	_text(57,80,amount,18,PRINT if recommended else (PALE if active else DIM_INK),126,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(178,79,("开工" if research_tab else "购入") if active else _reason(item),14,
+		PRINT if recommended else (MINT if active else DIM_INK),89,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
+	if active and over: order_content.draw_rect(Rect2(49,58,3,31),GOLD)
+	for px in range(2,274,8): order_content.draw_rect(Rect2(px,104,4,1),Color("#ae9f82"))
 
 func _item_info(item:Dictionary) -> String:
 	if research_tab: return "锁定 %s 算力 · %s" % [_n(item.capacity),_duration(item.duration)]
@@ -875,7 +917,7 @@ func _plate(id:String, area:Rect2, text:String, pt:int, fill:Color, ink:Color) -
 func _p(x:float,y:float,w:float,h:float,col:Color) -> void:
 	draw_rect(Rect2(x,y,w,h),col)
 
-func _text(x:float, baseline:float, value:String, pt:int, col:Color, w:float, font:Font=null, align:HorizontalAlignment=HORIZONTAL_ALIGNMENT_LEFT) -> void:
+func _text(x:float, baseline:float, value:String, pt:int, col:Color, w:float, font:Font=null, align:HorizontalAlignment=HORIZONTAL_ALIGNMENT_LEFT, canvas:CanvasItem=null) -> void:
 	var f:=font if font else main_font
 	while pt>12 and f.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>w:
 		pt-=1
@@ -884,7 +926,8 @@ func _text(x:float, baseline:float, value:String, pt:int, col:Color, w:float, fo
 		while rendered.length()>1 and f.get_string_size(rendered+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>w:
 			rendered=rendered.left(-1)
 		rendered+="…"
-	draw_string(f,Vector2(x,baseline),rendered,align,w,pt,col)
+	var target := canvas if canvas != null else self
+	target.draw_string(f,Vector2(x,baseline),rendered,align,w,pt,col)
 
 func _text_center(x:float,y:float,value:String,pt:int,col:Color,w:float) -> void:
 	_text(x,y,value,pt,col,w,null,HORIZONTAL_ALIGNMENT_CENTER)

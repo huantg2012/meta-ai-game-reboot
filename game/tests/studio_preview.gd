@@ -172,13 +172,11 @@ func _echo() -> void:
 	_check(not studio.live.paused and studio.live.pending == 0 and studio.live.humans == 65 and studio.live.revenue == 208, "reopening admits 25 humans")
 
 	_press("labtab")
-	_check(studio.research_tab and studio.page == 0 and studio.rows[0].name == "三句连续问答", "research catalog starts with the current product")
+	_check(studio.research_tab and studio.order_scroll.scroll_vertical == 0 and studio.rows[0].name == "三句连续问答", "research catalog starts with the current product")
 	var first: Dictionary = studio.rows[0].duplicate(true)
 	_check(first.cash == 178 and first.capacity == 61 and first.duration == 37, "research row carries the actual quote")
-	_press("next")
-	_check(studio.page == 1 and studio.rows.size() > 3, "page 2 of research")
-	_check(studio.buttons.row0.tooltip_text.begins_with(studio.rows[3].description), "visible row describes the next page's actual project")
-	_press("prev")
+	_check(studio.order_content.custom_minimum_size.y == studio.rows.size()*studio.ROW_H, "the scroll surface contains all research orders")
+	_check(studio.buttons.row3.tooltip_text.begins_with(studio.rows[3].description), "the lower row describes its actual project")
 	_press("row0")
 	_check(studio.live.job.get("id") == first.id and studio.live.locked == 61 and studio.world_view.running, "research button opens the one lab")
 	_check(studio.buttons.research.disabled and studio.buttons.evolve.disabled, "busy slot blocks a second action and publication")
@@ -201,8 +199,7 @@ func _combined_expansion() -> void:
 		if not _fund(item.cash): return
 		var capacity: float = studio.live.capacity
 		var installed: int = studio.world_view.racks
-		studio._page(floori(float(idx) / studio.page_size))
-		if not _press("row" + str(idx % studio.page_size)): return
+		if not _press("row" + str(idx)): return
 		_check(studio.live.capacity > capacity and studio.world_view.racks == installed + 1, "combined capacity order installs visible equipment")
 		studio._jump(0)
 		return
@@ -216,7 +213,7 @@ func _agents_and_return() -> void:
 		var generation: int = pair[1]
 		studio.model_menu.id_pressed.emit(level)
 		_check(studio.live.level == level and studio.world_view.level == level, "menu switches to the chosen scale")
-		_check(studio.rows[1].id.ends_with("/agent" + str(generation + 1)), "the current generation's agent affordance is on page one")
+		_check(studio.rows[1].id.ends_with("/agent" + str(generation + 1)), "the current generation's agent affordance is near the top")
 		var previous_count := int(studio.live.agents[generation].count)
 		var previous_humans := int(studio.live.humans)
 		var previous_revenue := float(studio.live.revenue)
