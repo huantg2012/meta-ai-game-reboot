@@ -2,9 +2,11 @@ extends Node3D
 ## Presentation-only scene. All economic data comes from the ordinary studio snapshot.
 const Art = preload("res://preview/argus/assets.gd")
 const Crowd = preload("res://preview/argus/crowd.gd")
+const OrbitCamera = preload("res://preview/argus/orbit_camera.gd")
+const Models = preload("res://preview/objects/models.gd")
 const Ground = preload("res://preview/argus/ground.gdshader")
 const Finish = preload("res://preview/argus/pixel_finish.gdshader")
-const CAMERA_HOME := Vector2(32,30)
+const CAMERA_HOME := OrbitCamera.HOME
 const CAMERA_REFERENCE := Vector2(400,230)
 const RACK_COLUMNS := 4
 const RACK_ROWS := 4
@@ -36,6 +38,10 @@ var floor_material: ShaderMaterial
 var time := 0.0
 var state: Dictionary = {}
 var towers: Array[MeshInstance3D] = []
+var hardware_level := 2
+var hardware: Dictionary = {}
+var well_body: MeshInstance3D
+var cashier_body: MeshInstance3D
 var rack_footings: Array[MeshInstance3D] = []
 var rack_cells: Array[Vector3i] = []
 var occupied_footings := PackedByteArray()
@@ -78,9 +84,7 @@ func _ready() -> void:
 	world.environment.background_color = Color("#14202b")
 	add_child(world)
 	add_child(camera)
-	camera.fov = 34.0
-	camera.near = 0.2
-	camera.far = 160.0
+	OrbitCamera.configure(camera)
 	camera.current = true
 	_build()
 	_update_camera(1.0)
@@ -107,8 +111,8 @@ func _build() -> void:
 	_piece(Art.frame(),Vector3.ZERO)
 	_piece(Art.rigging(),Vector3.ZERO)
 	_piece(Art.scanner(),SCAN)
-	_piece(Art.well(),WELL)
-	_piece(Art.cashier(),CASH)
+	well_body = _piece(Art.well(),WELL)
+	cashier_body = _piece(Art.cashier(),CASH)
 	_piece(Art.terminal(),GATE)
 	var terminals := Art.terminal()
 	for i in 3:
@@ -131,8 +135,10 @@ func _build() -> void:
 	for i in 10:
 		research_trace.append(_block(Vector3(0.13,0.095,0.10),Art.LILAC,Vector3.ZERO))
 	add_child(crowd)
-	crowd.build(Art.citizen(),matte,Art.distant_guest())
+	crowd.build(matte)
 	spark_pool = _build_sparks()
+	hardware[2] = {"rack":towers[0].mesh,"well":well_body.mesh,"cashier":cashier_body.mesh,
+		"plate":archive[0].mesh,"vault":vaults[0].mesh,"stock":inventory[0].mesh}
 
 func _build_storage() -> void:
 	for row in RACK_ROWS:
@@ -240,17 +246,47 @@ func _build_sparks() -> MultiMeshInstance3D:
 func _rack_position(index: int) -> Vector3:
 	return _slot_position(rack_cells[index])
 
+func _equip_generation(level: int) -> void:
+	if level == hardware_level: return
+	if not hardware.has(level):
+		var gen := level+1
+		hardware[level] = {
+			"rack":Models.fit_socket(Models.compute(gen),Vector3(2.18,1.6,1.87)),
+			"well":Models.fit_socket(Models.fixture(gen),Vector3(1.90,1.4,1.80)),
+			"cashier":Models.fit_socket(Models.register(gen),Vector3(1.75,1.7,1.37)),
+			"plate":Models.archive_plate(gen),
+			"vault":Models.fit_socket(Models.storage(gen,false),Vector3(1.75,1.13,1.25)),
+			"stock":Models.cash_unit(gen),
+		}
+	var parts: Dictionary = hardware[level]
+	for tower in towers: tower.mesh = parts.rack
+	for plate in archive: plate.mesh = parts.plate
+	for vault in vaults: vault.mesh = parts.vault
+	for item in inventory: item.mesh = parts.stock
+	well_body.mesh = parts.well
+	well_body.position = WELL if level == 2 else WELL + Vector3(0,-1.38,0.48)
+	cashier_body.mesh = parts.cashier
+	cashier_body.position = CASH if level == 2 else CASH - Vector3(0,0.60,0)
+	hardware_level = level
+
 func apply(next: Dictionary) -> void:
 	var first := state.is_empty()
 	var old := state
 	state = next
+	var level := int(next.get("level",2))
+	var changing_level := level != hardware_level
+	_equip_generation(clampi(level,0,6))
 	var desired := _bay_count(float(next.capacity))
 	var has_new_extent := desired!=active_slots or first
 	var old_stock := visible_stock
 	visible_stock = _stock_count(float(next.cash))
 	if has_new_extent:
 		_rebuild_footprint(desired)
-	var paid_spread := clampf(float(next.humans)/150000,0.0,1.0)
+	var agent_counts: Array = next.get("agent_counts",[])
+	var a1 := int(agent_counts[0]) if agent_counts.size() > 0 else 0
+	var a2 := int(agent_counts[1]) if agent_counts.size() > 1 else 0
+	var humans := int(next.humans)
+	var paid_spread := Crowd.spread(level,humans+a1+a2)
 	var vault_end := _vault_origin(maxi(0,ceili(float(visible_stock)/BONDS_PER_BAY)-1))
 	crowd.target_radius = Vector2(maxf(8.95,maxf(vault_end.x+2.05,-rack_bounds.position.x+2.5))+paid_spread*0.9,
 		maxf(6.05,-rack_bounds.position.z+1.15)+paid_spread*0.65)
@@ -281,7 +317,7 @@ func apply(next: Dictionary) -> void:
 		last_event = event
 	active_slots = desired
 	tip_scale = clampf(_bay_units(float(next.capacity))-active_slots+1,0.15,1.0)
-	crowd.update_count(int(next.humans),int(next.pending),bool(next.paused),first)
+	crowd.update_count(level,humans,a1,a2,int(next.pending),bool(next.paused),first or changing_level,float(next.get("fee",0)))
 
 func _rebuild_footprint(active: int) -> void:
 	occupied_footings.fill(0)
@@ -381,9 +417,7 @@ func advance(dt: float) -> void:
 func _update_camera(weight: float) -> void:
 	orbit.x = rad_to_deg(lerp_angle(deg_to_rad(orbit.x),deg_to_rad(target_orbit.x),weight))
 	orbit.y = lerpf(orbit.y,target_orbit.y,weight)
-	var yaw := deg_to_rad(orbit.x)
-	var tilt := deg_to_rad(orbit.y)
-	var direction := Vector3(sin(yaw)*cos(tilt),sin(tilt),cos(yaw)*cos(tilt))
+	var direction := OrbitCamera.direction(orbit)
 	var desired_focus := Vector3(0.20,(rack_bounds.end.y-2.7)*0.27-1.05,rack_bounds.position.z*0.15+0.35)
 	var right := Vector3.UP.cross(direction).normalized()
 	var up := direction.cross(right)
@@ -407,8 +441,7 @@ func _update_camera(weight: float) -> void:
 	fit_distance = required
 	camera_focus = camera_focus.lerp(desired_focus,weight)
 	distance = lerpf(distance,required*target_zoom,weight)
-	camera.position = camera_focus + direction*distance
-	camera.look_at(camera_focus)
+	OrbitCamera.place(camera,camera_focus,orbit,distance)
 
 func _distance_for(point: Vector3, orbit_direction: Vector3, right: Vector3, up: Vector3,
 		width: float, height: float, minimum: float) -> float:
@@ -465,6 +498,7 @@ func _equipment(dt: float) -> void:
 		archive[i].position = origin+Vector3(0.0,-0.22-(i%PLATES_PER_COLUMN)*0.24+settling*1.4,settling*0.58)
 	clamp_head.position.y = lerpf(clamp_head.position.y,WELL.y-0.78-0.22*float(state.running),minf(1,dt*7))
 	clamp_head.scale.x = 1+0.30*progress
+	clamp_head.visible = hardware_level == 2 or state.running
 	scanner_light.position.x = SCAN.x+1.27*sin(time*2.3)
 	scanner_light.visible = state.humans > 0 or state.running
 	contract.visible = _bought("strike") or _bought("permit")

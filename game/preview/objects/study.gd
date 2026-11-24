@@ -2,6 +2,8 @@ extends Control
 ## A common-lighting, same-angle board for reviewing the editable voxel assets.
 
 const Models = preload("res://preview/objects/models.gd")
+const OrbitCamera = preload("res://preview/argus/orbit_camera.gd")
+const Finish = preload("res://preview/argus/pixel_finish.gdshader")
 
 const BOARD := Vector2i(1680, 1040)
 const LEFT := 138.0
@@ -11,23 +13,25 @@ const BOTTOM := 984.0
 const PIXELS_PER_UNIT := 54.0
 const STAGES := ["ECHO", "HERMES", "ARGUS", "PROMETHEUS", "TALOS", "HYDRA", "THEMIS"]
 const FAMILIES := ["算力设备", "智力设备", "资金设备", "用户"]
-const FEES := ["薄票", "读卡器与厚票", "展开终端与结算片"]
-const FEE_LABELS := [["薄票"], ["读卡器", "厚票"], ["展开终端", "结算片"]]
+const FEES := ["薄票", "袖口终端", "亮起结算片"]
+const FEE_LABELS := [["薄票"], ["袖口终端"], ["结算片"]]
 const SWATCHES := [Color("#96d9bd"), Color("#d9b7e6"), Color("#edb875"), Color("#bdcbbe")]
 const FORMS := [
 	["回收板架", "快拆卡匣", "冷板机柜", "双循环液冷", "悬架光导", "双列对接", "三联光学背板"],
 	["手压样片", "双柱定位", "成组扫描", "双列透明叠片", "光学介质", "双路读头", "三列并行校准"],
 	["机械出票", "滚轮压束", "回单与结算匣", "敞开分拣轨", "磁托结算片", "悬浮入库", "多位同步结算"],
-	["纸票订户", "插卡订户", "便携扫描", "分体读卡", "人类 · A1", "人类 · A1 · A2", "人类 · A1 · A2"],
+	["近 / 远景人类", "近 / 远景人类", "近 / 远景人类", "近 / 远景人类", "人类 · A1", "人类 · A1 · A2", "人类 · A1 · A2"],
 ]
 const BG := Color("#13232e")
 const RULE := Color("#2b434b")
 const TEXT := Color("#eee0be")
 const MUTED := Color("#99b0ae")
 
-var viewport_3d := SubViewport.new()
-var plate := TextureRect.new()
-var world := Node3D.new()
+var views: Array[SubViewport] = []
+var plates: Array[TextureRect] = []
+var cameras: Array[Camera3D] = []
+var distances: Array[float] = []
+var targets: Array[Vector3] = []
 var surface := StandardMaterial3D.new()
 var contact := ShaderMaterial.new()
 var body := SystemFont.new()
@@ -39,8 +43,7 @@ var focus := Vector2i(-1,-1)
 var hover := Vector2i(-1,-1)
 var fee_board := false
 var fee_grade := 1
-var board_yaw := -34.0
-var board_pitch := 20.0
+var orbit := OrbitCamera.HOME
 var press_point := Vector2.INF
 var moved := false
 
@@ -68,26 +71,6 @@ void fragment() {
 	ALPHA = 0.72 * (1.0 - smoothstep(0.1, 0.97, d));
 }
 """
-	viewport_3d.size = BOARD / 2
-	viewport_3d.transparent_bg = true
-	viewport_3d.own_world_3d = true
-	viewport_3d.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(viewport_3d)
-	viewport_3d.add_child(world)
-	var camera := Camera3D.new()
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = BOARD.y / PIXELS_PER_UNIT
-	camera.far = 200
-	camera.position.z = 60
-	world.add_child(camera)
-	camera.make_current()
-
-	plate.texture = viewport_3d.get_texture()
-	plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	plate.size = Vector2(BOARD)
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(plate)
 	_build_board()
 	var args := OS.get_cmdline_user_args()
 	var capture := args.find("--capture-object-study")
@@ -96,26 +79,43 @@ void fragment() {
 
 
 func _build_board() -> void:
-	for model in models:
-		world.remove_child(model)
-		model.queue_free()
+	for i in views.size():
+		remove_child(plates[i])
+		plates[i].queue_free()
+		remove_child(views[i])
+		views[i].queue_free()
+	views.clear()
+	plates.clear()
+	cameras.clear()
+	distances.clear()
+	targets.clear()
 	models.clear()
 	if focus.x >= 0:
 		var kind := Models.USERS if fee_board else focus.y
 		var grade := focus.y if fee_board else fee_grade
-		_add_model(kind,focus.x,grade,Vector2(BOARD.x*0.5,560),2.9,not fee_board)
+		_add_model(kind,focus.x,grade,Rect2(75,210,1530,730),2.9,not fee_board)
 	else:
 		for row in _row_count():
 			for stage in STAGES.size():
 				var kind := Models.USERS if fee_board else row
 				var grade := row if fee_board else fee_grade
 				var tile := _tile(stage,row)
-				var center := tile.get_center() - Vector2(0,14)
-				_add_model(kind,stage,grade,center,1.95 if fee_board else (1.23 if kind == Models.USERS else 0.92),not fee_board)
+				var shot := Rect2(tile.position+Vector2(2,2),tile.size-Vector2(4,32 if not fee_board else 4))
+				_add_model(kind,stage,grade,shot,1.25 if fee_board else 0.93,not fee_board)
 	_refresh_view()
 
 
-func _add_model(kind: int, stage: int, grade: int, center: Vector2, magnification: float, include_agents: bool) -> void:
+func _add_model(kind: int, stage: int, grade: int, rect: Rect2, magnification: float, include_agents: bool) -> void:
+	var frame := SubViewport.new()
+	frame.size = Vector2i(rect.size.round())
+	frame.own_world_3d = true
+	frame.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(frame)
+	var environment := WorldEnvironment.new()
+	environment.environment = Environment.new()
+	environment.environment.background_mode = Environment.BG_COLOR
+	environment.environment.background_color = Color("#14202b")
+	frame.add_child(environment)
 	var model := Models.build(kind,stage+1,grade,surface,include_agents)
 	var bounds := AABB()
 	for child: MeshInstance3D in model.get_children():
@@ -123,24 +123,42 @@ func _add_model(kind: int, stage: int, grade: int, center: Vector2, magnificatio
 		bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
 	var ground := MeshInstance3D.new()
 	var shadow := PlaneMesh.new()
-	shadow.size = Vector2(bounds.size.x + 0.72,bounds.size.z + 0.61)
+	shadow.size = Vector2(bounds.size.x+0.5,bounds.size.z+0.42)
 	ground.mesh = shadow
 	ground.material_override = contact
 	ground.position = Vector3(bounds.get_center().x,bounds.position.y-0.035,bounds.get_center().z)
 	model.add_child(ground)
-	model.position = -bounds.get_center()
-	var pivot := Node3D.new()
-	pivot.position = Vector3((center.x-BOARD.x*0.5)/PIXELS_PER_UNIT,(BOARD.y*0.5-center.y)/PIXELS_PER_UNIT,0)
-	pivot.scale = Vector3.ONE*magnification
-	pivot.add_child(model)
-	world.add_child(pivot)
-	models.append(pivot)
+	frame.add_child(model)
+	var camera := Camera3D.new()
+	OrbitCamera.configure(camera)
+	frame.add_child(camera)
+	camera.make_current()
+	var finish := ColorRect.new()
+	var filter := ShaderMaterial.new()
+	filter.shader = Finish
+	finish.material = filter
+	finish.size = Vector2(frame.size)
+	frame.add_child(finish)
+	var plate := TextureRect.new()
+	plate.texture = frame.get_texture()
+	plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	plate.position = rect.position.round()
+	plate.size = Vector2(frame.size)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(plate)
+	views.append(frame)
+	plates.append(plate)
+	cameras.append(camera)
+	targets.append(bounds.get_center())
+	distances.append(frame.size.y/(2.0*tan(deg_to_rad(OrbitCamera.FOV*0.5))*PIXELS_PER_UNIT*magnification))
+	models.append(model)
 
 
 func _refresh_view() -> void:
-	for model in models:
-		model.rotation = Vector3(deg_to_rad(board_pitch),deg_to_rad(board_yaw),0)
-	viewport_3d.render_target_update_mode = SubViewport.UPDATE_ONCE
+	for i in cameras.size():
+		OrbitCamera.place(cameras[i],targets[i],orbit,distances[i])
+		views[i].render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
 
 
@@ -158,7 +176,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,Vector2(BOARD)),BG)
 	draw_rect(Rect2(28,30,4,53),SWATCHES[0])
 	draw_string(heading,Vector2(47,55),"推理工场 · "+("订户付费装置" if fee_board else "体素对象样板"),HORIZONTAL_ALIGNMENT_LEFT,-1,33,TEXT)
-	draw_string(body,Vector2(48,82),"相同机位 · 可拖动查看三维结构",HORIZONTAL_ALIGNMENT_LEFT,-1,17,MUTED)
+	draw_string(body,Vector2(48,82),"ARGUS 34° 透视 · 默认方位 32° / 俯角 30°",HORIZONTAL_ALIGNMENT_LEFT,-1,17,MUTED)
 	_right(body,Vector2(BOARD.x-29,55),"F  "+("返回四类对象" if fee_board else "看订户费率对照"),17,SWATCHES[0])
 	_right(body,Vector2(BOARD.x-29,81),"单击放大    拖动旋转    Home 复位",15,MUTED)
 	draw_line(Vector2(28,106),Vector2(BOARD.x-29,106),RULE)
@@ -223,8 +241,8 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		if event.button_mask & MOUSE_BUTTON_MASK_LEFT and (moved or event.position.distance_to(press_point)>4.0):
 			moved = true
-			board_yaw += event.relative.x*.42
-			board_pitch = clampf(board_pitch+event.relative.y*.35,5,55)
+			orbit.x -= event.relative.x*.38
+			orbit.y = clampf(orbit.y+event.relative.y*.34,12,70)
 			_refresh_view()
 		elif focus.x < 0:
 			var hit := _cell_at(event.position)
@@ -246,8 +264,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				focus = Vector2i(-1,-1)
 				_build_board()
 		KEY_HOME:
-			board_yaw = -34
-			board_pitch = 20
+			orbit = OrbitCamera.HOME
 			_refresh_view()
 		KEY_1, KEY_2, KEY_3:
 			if not fee_board:

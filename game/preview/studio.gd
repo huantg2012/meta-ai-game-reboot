@@ -70,6 +70,7 @@ var payout := 0.0
 var pending_income := 0.0
 var next_payout := 0.0
 var popup := ""
+var shared_voxel := false
 # Anchors for the three late-generation scenes, in their native 400 × 230 camera.
 const TILLS := [Vector2(144,188),Vector2(124,186),Vector2(123,184)]
 const LABS := [Vector2(322,145),Vector2(331,150),Vector2(343,144)]
@@ -82,6 +83,7 @@ func _ready() -> void:
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	get_window().min_size = Vector2i(800, 500)
 	var args := OS.get_cmdline_user_args()
+	shared_voxel = "--shared-voxel" in args
 	if get_window().size == Vector2i(980,760) or DisplayServer.get_name() == "headless" or "--capture-studio" in args or "--capture-shift" in args or "--capture-workplaces" in args or "--capture-argus" in args:
 		get_window().size = DESIGN
 	_sync_window_scale()
@@ -220,6 +222,7 @@ func _jump(level:int) -> void:
 	payout_age=0
 	next_payout=0
 	pending_income=0
+	if argus != null: argus.clear()
 	_refresh()
 
 func _tab(research:bool) -> void:
@@ -249,7 +252,7 @@ func _admission() -> void:
 	var previous := int(live.humans)
 	session.submit({"type":"set_admission_paused","paused":not live.paused})
 	_refresh()
-	if int(live.level) != 2: return
+	if argus == null or not argus.visible: return
 	var joined := int(live.humans)-previous
 	effect = 1.0
 	event_kind = "market"
@@ -418,7 +421,7 @@ func _refresh() -> void:
 	queue_redraw()
 
 func _refresh_argus() -> void:
-	var active := int(live.level) == 2
+	var active := int(live.level) == 2 or (shared_voxel and int(live.level) < 7)
 	var render_size := PIXEL_SCENE
 	if active:
 		var fit := minf(1.0,ARGUS_RENDER_WIDTH/maxf(image.size.x,1))
@@ -706,7 +709,7 @@ func _counter(x:int,y:int,value:String,w:int,color:Color) -> void:
 
 func _on_overlay_draw() -> void:
 	if live.is_empty(): return
-	if int(live.level)==2:
+	if argus != null and argus.visible:
 		_on_argus_hud()
 	if shutter>0:
 		var cover:=1.0-absf(2.0*shutter-1.0)
@@ -741,7 +744,7 @@ func _on_argus_hud() -> void:
 		HORIZONTAL_ALIGNMENT_LEFT,-1,12,SOFT)
 
 func _feedback_anchor(rank: int, kind: String) -> Vector2:
-	if rank==2 and argus != null and argus.visible:
+	if argus != null and argus.visible:
 		return argus.anchor(kind)
 	if rank < 7:
 		match kind:

@@ -1,6 +1,8 @@
 extends SceneTree
 ## Runs the presentation scene in memory, pressing the same controls used during a playtest.
 const Scene := preload("res://preview/studio.tscn")
+const Crowd := preload("res://preview/argus/crowd.gd")
+const OrbitCamera := preload("res://preview/argus/orbit_camera.gd")
 
 var studio
 var failures: Array[String] = []
@@ -32,6 +34,8 @@ func _run() -> void:
 		_agents_and_return()
 	if failures.is_empty():
 		_publish()
+	if failures.is_empty():
+		_shared_voxel_view()
 	studio.free()
 	if not failures.is_empty():
 		for problem in failures:
@@ -40,6 +44,27 @@ func _run() -> void:
 		return
 	print("Studio preview verified: admission, visible equipment expansion, research and single slot, A2/A5 payment, retained visits and natural publication.")
 	quit(0)
+
+
+func _shared_voxel_view() -> void:
+	studio.shared_voxel = true
+	for level in [0,1,2,3,4,5,6]:
+		studio._jump(level)
+		if studio.argus == null or not studio.argus.visible:
+			failures.append("The shared facility is missing at level "+str(level+1))
+			return
+		_check(studio.argus.hardware_level == level, "a stage installs its own hardware")
+		_check(studio.argus.camera.projection == Camera3D.PROJECTION_PERSPECTIVE and studio.argus.camera.fov == OrbitCamera.FOV,
+			"all seven live stages use the ARGUS projection")
+	var small := Crowd.sample(0,300,0,0,35)
+	_check(small.paid == 300 and small.near == 300 and small.waiting == 35, "early seats each have a representative")
+	for level in range(1,7):
+		var earlier := Crowd.sample(level-1,150_000,0,0,0)
+		var later := Crowd.sample(level,150_000,0,0,0)
+		_check(later.base > earlier.base and later.paid <= earlier.paid, "each evolution increases the sampling scale")
+	var large := Crowd.sample(6,30_000_000_000,3_200_000_000,2_000_000_000,680_000_000)
+	_check(large.near == 900 and large.paid == 3500 and large.waiting == 132, "full logical scale stays within the instance budget")
+	_check(large.far[0] > large.far[1] and large.far[1] > large.far[2] and large.far[2] > 0, "GPU budget represents each paying kind in proportion")
 
 
 func _check(ok: bool, message: String) -> void:

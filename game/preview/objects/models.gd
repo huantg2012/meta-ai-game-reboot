@@ -3,6 +3,8 @@ extends RefCounted
 
 const Vox = preload("res://preview/argus/voxels.gd")
 const Argus = preload("res://preview/argus/assets.gd")
+const Units = preload("res://preview/argus/crowd_units.gd")
+const Crowd = preload("res://preview/argus/crowd.gd")
 
 const INK := Color("#1b2b38")
 const STEEL := Color("#354d60")
@@ -21,34 +23,47 @@ const PALE_VIOLET := Color("#f5d8ff")
 const GOLD := Color("#edaa51")
 const AMBER := Color("#ffe29a")
 const PAPER := Color("#eee0b1")
-const CLOTH := Color("#b9c8be")
-const LEATHER := Color("#79594e")
 
 const COMPUTE := 0
 const INTELLIGENCE := 1
 const FUNDS := 2
 const USERS := 3
 
+# The active surfaces define each generation from the orbit camera. Structure
+# colors stay quieter so that a slot, reader or payment path keeps its role.
+const COMPUTE_CORES := [
+	Color("#b87949"), Color("#d68b51"), MINT, Color("#47baf2"),
+	Color("#c3da66"), Color("#5cd6d1"), Color("#b091f3"),
+]
+const ARCHIVE_CORES := [
+	Color("#bb8b6f"), Color("#839cda"), LILAC, Color("#79c7dc"),
+	Color("#dc79b0"), Color("#b39bef"), Color("#cf9ffa"),
+]
+const TILL_FRAMES := [
+	Color("#857e64"), Color("#a36f56"), EDGE, Color("#7b989b"),
+	Color("#52646e"), Color("#9ba9ae"), Color("#67798d"),
+]
+
 static func build(kind: int, generation: int, fee_grade: int, material: Material, agents := true) -> Node3D:
 	var model := Node3D.new()
 	match kind:
 		COMPUTE:
-			_part(model, "算力柜", _compute(generation), material)
+			_part(model, "算力柜", compute(generation), material)
 		INTELLIGENCE:
-			_part(model, "研究夹具", _fixture(generation), material, Vector3(-0.875,0,0.125))
-			_part(model, "智力档架", _archive(generation), material, Vector3(0.75,0,-0.125))
+			_part(model, "研究夹具", fixture(generation), material, Vector3(-0.875,0,0.125))
+			_part(model, "智力档架", archive(generation), material, Vector3(0.75,0,-0.125))
 		FUNDS:
-			_part(model, "收银结算", _register(generation), material, Vector3(-0.875,0.625 if generation == 3 else 0.0,0.25))
-			_part(model, "资金储存", _storage(generation), material, Vector3(0.75,0,-0.125))
+			_part(model, "收银结算", register(generation), material, Vector3(-0.875,0.625 if generation == 3 else 0.0,0.25))
+			_part(model, "资金储存", storage(generation), material, Vector3(0.75,0,-0.125))
 		USERS:
-			var human_x := -0.65 if agents and generation >= 5 else 0.0
-			_part(model, "付费人类", _human(), material, Vector3(human_x,0,0.125))
-			_part(model, "随身付费终端", _terminal(generation,fee_grade), material, Vector3(human_x,0,0.125))
-			if agents and generation >= 5:
-				var first := _part(model, "付费 A1", _agent(false), material, Vector3(0.4,0,0.0))
-				first.rotation.y = deg_to_rad(10 if generation == 5 else -15)
-			if agents and generation >= 6:
-				_part(model, "付费 A2", _agent(true), material, Vector3(1.5,0,-0.125))
+			var human := _part(model, "近景订户", Units.human(generation-1,fee_grade), material)
+			human.scale = Vector3.ONE*Crowd.NEAR_MAX_SCALE
+			if agents:
+				var low := _part(model, "远景订户", Units.distant_human(), material, Vector3(-0.65,0,-0.25))
+				low.scale = Vector3.ONE*0.48
+				for rank in range(1,clampi(generation-3,1,3)):
+					var agent := _part(model, "A%d"%rank, Units.agent(rank), material, Vector3(0.46*rank,0,-0.15))
+					agent.scale = Vector3.ONE*0.51
 	return model
 
 
@@ -68,7 +83,7 @@ static func _rail(v: Vox, x: float, z: float, height: float, tint: Color) -> voi
 	v.fill(x,0.375,z+0.25,0.125,height-0.5,0.125,INK if tint == EDGE else EDGE)
 
 
-static func _compute(generation: int) -> ArrayMesh:
+static func compute(generation: int) -> ArrayMesh:
 	if generation == 3:
 		return Argus.rack()
 	var v := Vox.new()
@@ -79,6 +94,8 @@ static func _compute(generation: int) -> ArrayMesh:
 			_liquid_rack(v)
 		5, 6, 7:
 			_optical_rack(v,generation)
+	var core: Color = COMPUTE_CORES[generation-1]
+	_recolor(v,{MINT:core, ICE:core.lightened(0.35), TEAL:core.darkened(0.50)})
 	return v.mesh()
 
 
@@ -121,6 +138,10 @@ static func _card_rack(v: Vox, generation: int) -> void:
 			v.fill(x+0.125,height+0.125,-0.125,0.25,0.125,0.125,MINT)
 		v.fill(-0.875,0.25,0.75,0.375,0.25,0.125,STEEL)
 		v.fill(0.5,0.25,0.75,0.375,0.25,0.125,STEEL)
+		# One prominent quick-release handle sits on the service face.
+		v.fill(0.625,0.5,0.75,0.125,0.875,0.125,COPPER)
+		v.fill(0.625,1.375,0.75,0.375,0.125,0.125,IVORY)
+		v.fill(0.875,0.625,0.75,0.125,0.75,0.125,BRASS)
 
 
 static func _liquid_rack(v: Vox) -> void:
@@ -196,10 +217,18 @@ static func _optical_rack(v: Vox, generation: int) -> void:
 			for z: float in [-0.625,0.375]:
 				v.fill(x+0.125,height+rise,z,0.5,0.25,0.25,EDGE)
 				v.fill(x+0.25,height+rise+0.25,z,0.25,0.125,0.25,ICE)
+	if generation == 5:
+		# A single exposed light guide takes the place of a stack of connectors.
+		v.fill(-0.625,0.625,0.75,0.25,1.0,0.25,INK)
+		v.fill(-0.5,0.75,0.875,0.125,0.75,0.125,ICE)
+		v.fill(-0.5,1.625,0.75,0.625,0.125,0.25,MINT)
 	if generation == 6:
 		for z: float in [-0.375,0.25]:
 			v.fill(-0.125,0.375,z,0.25,1.875,0.125,TEAL)
 			v.fill(-0.125,2.25,z,0.25,0.25,0.125,ICE)
+		for x: float in [-1.125,0.875]:
+			v.fill(x,1.8,-0.75,0.25,0.75,1.0,STEEL)
+			v.fill(x,2.55,-0.625,0.25,0.125,0.75,ICE)
 	if generation == 7:
 		for i in 3:
 			var y := 2.375+i*0.125
@@ -210,7 +239,7 @@ static func _optical_rack(v: Vox, generation: int) -> void:
 		v.fill(-0.125,2.875,-0.5,0.25,0.125,0.25,ICE)
 
 
-static func _fixture(generation: int) -> ArrayMesh:
+static func fixture(generation: int) -> ArrayMesh:
 	var v := Vox.new()
 	v.fill(-0.625,0,-0.5,1.25,0.125,1.125,STEEL)
 	v.fill(-0.5,0.125,-0.375,1.0,0.125,0.875,EDGE)
@@ -232,6 +261,7 @@ static func _fixture(generation: int) -> ArrayMesh:
 		else:
 			v.fill(-0.75,0.75,-0.375,0.25,0.125,0.75,BRASS)
 			v.fill(-0.75,0.75,0.25,0.125,0.25,0.125,COPPER)
+		_recolor_archive(v,generation)
 		return v.mesh()
 	for x: float in [-0.625,0.375]:
 		var top := 1.25 if generation < 5 else 1.625
@@ -264,10 +294,11 @@ static func _fixture(generation: int) -> ArrayMesh:
 		if generation == 7:
 			v.fill(-0.25,1.75,-0.5,0.5,0.125,0.375,VIOLET)
 			v.fill(-0.125,1.875,-0.375,0.25,0.125,0.125,PALE_VIOLET)
+	_recolor_archive(v,generation)
 	return v.mesh()
 
 
-static func _archive(generation: int) -> ArrayMesh:
+static func archive(generation: int) -> ArrayMesh:
 	var v := Vox.new()
 	var columns := 1 if generation <= 3 else (2 if generation <= 6 else 3)
 	var stride := 0.625
@@ -306,10 +337,11 @@ static func _archive(generation: int) -> ArrayMesh:
 		v.fill(left+0.375,height+0.5,-0.375,1.125,0.125,0.5,PLUM)
 		v.fill(left+0.625,height+0.625,-0.25,0.625,0.125,0.375,LILAC)
 		v.fill(left+0.875,height+0.75,-0.125,0.25,0.125,0.125,PALE_VIOLET)
+	_recolor_archive(v,generation)
 	return v.mesh()
 
 
-static func _register(generation: int) -> ArrayMesh:
+static func register(generation: int) -> ArrayMesh:
 	if generation == 3:
 		return Argus.cashier()
 	var v := Vox.new()
@@ -328,6 +360,7 @@ static func _register(generation: int) -> ArrayMesh:
 			v.fill(-0.25,1.0,-0.25,0.5,0.125,0.25,PAPER)
 			v.fill(-0.25,1.125,-0.125,0.5,0.125,0.125,AMBER)
 			v.fill(0.5,0.375,-0.125,0.125,0.375,0.25,COPPER)
+		_recolor_funds(v,generation)
 		return v.mesh()
 	for x: float in [-0.625,0.375]:
 		v.fill(x,0.125,-0.5,0.25,1.125,0.25,EDGE if generation <= 5 else IVORY)
@@ -352,10 +385,11 @@ static func _register(generation: int) -> ArrayMesh:
 	if generation == 7:
 		v.fill(-0.375,1.625,0.375,0.75,0.125,0.25,BRASS)
 		v.fill(-0.125,1.75,0.375,0.25,0.125,0.25,AMBER)
+	_recolor_funds(v,generation)
 	return v.mesh()
 
 
-static func _storage(generation: int) -> ArrayMesh:
+static func storage(generation: int, stocked := true) -> ArrayMesh:
 	var v := Vox.new()
 	var height := 0.875 if generation == 1 else 1.5
 	if generation >= 5:
@@ -371,7 +405,7 @@ static func _storage(generation: int) -> ArrayMesh:
 		var y := 0.25+i*(0.625 if generation >= 6 else 0.5)
 		v.fill(-0.875,y,-0.5,1.875,0.125,1.125,STEEL)
 		v.fill(-0.75,y,0.625,1.625,0.125,0.125,BRASS)
-		for j in 3:
+		for j in (3 if stocked else 0):
 			var x := -0.625+j*0.5
 			if generation <= 3:
 				v.fill(x,y+0.125,-0.25,0.375,0.25,0.625,GOLD)
@@ -402,96 +436,68 @@ static func _storage(generation: int) -> ArrayMesh:
 				v.fill(x,0.375,-0.375,0.125,1.625,0.375,CORE)
 				v.fill(x,0.625,0,0.125,1.25,0.125,GOLD)
 				v.fill(x,2.0,-0.375,0.125,0.125,0.625,IVORY)
+	_recolor_funds(v,generation)
 	return v.mesh()
 
 
-static func _human() -> ArrayMesh:
-	var v := Vox.new()
-	var skin := Color("#e9bf97")
-	v.fill(-0.25,0,0,0.25,0.125,0.375,INK)
-	v.fill(0.125,0,-0.125,0.25,0.125,0.375,INK)
-	v.fill(-0.25,0.125,0,0.25,0.375,0.25,STEEL)
-	v.fill(0.125,0.125,-0.125,0.25,0.375,0.25,STEEL)
-	v.fill(-0.25,0.5,-0.125,0.625,0.5,0.375,CLOTH)
-	v.fill(-0.25,0.5,0.25,0.625,0.125,0.125,LEATHER)
-	v.fill(-0.375,0.625,-0.125,0.125,0.375,0.25,EDGE)
-	v.fill(0.375,0.75,0,0.125,0.25,0.25,EDGE)
-	v.fill(-0.375,0.5,-0.125,0.125,0.125,0.25,skin)
-	v.fill(0.375,0.625,0.125,0.125,0.125,0.25,skin)
-	v.fill(-0.125,1.0,-0.125,0.375,0.375,0.375,skin)
-	v.fill(-0.125,1.25,-0.125,0.375,0.125,0.375,LEATHER)
-	v.fill(-0.125,1.375,-0.125,0.375,0.125,0.375,INK)
-	v.fill(-0.125,1.125,0.125,0.125,0.125,0.125,INK)
-	v.fill(0.125,1.125,0.125,0.125,0.125,0.125,INK)
-	return v.mesh()
+static func _recolor_archive(v: Vox, generation: int) -> void:
+	var core: Color = ARCHIVE_CORES[generation-1]
+	_recolor(v,{LILAC:core, VIOLET:core.darkened(0.28), PLUM:core.darkened(0.58), PALE_VIOLET:core.lightened(0.42)})
 
 
-static func _terminal(generation: int, fee_grade: int) -> ArrayMesh:
+static func _recolor_funds(v: Vox, generation: int) -> void:
+	var frame: Color = TILL_FRAMES[generation-1]
+	_recolor(v,{EDGE:frame, IVORY:frame.lightened(0.43), COPPER:frame.lerp(BRASS,0.65)})
+
+
+static func _recolor(v: Vox, colors: Dictionary) -> void:
+	for cell: Vector3i in v.cells:
+		var own: Color = v.cells[cell]
+		if colors.has(own):
+			v.cells[cell] = colors[own]
+
+
+static func archive_plate(generation: int) -> ArrayMesh:
 	var v := Vox.new()
-	var housing := COPPER if generation <= 2 else (EDGE if generation <= 4 else IVORY)
-	var indicator := GOLD if generation <= 2 else (MINT if generation <= 4 else ICE)
-	if generation >= 2:
-		v.fill(0.375,0.375,-0.25,0.25,0.25,0.25,housing)
-		v.fill(0.5,0.375,0,0.125,0.25,0.125,indicator)
-	if generation >= 3:
-		v.fill(-0.375,0.875,0.125,0.125,0.125,0.25,IVORY)
-		v.fill(-0.25,0.875,0.25,0.375,0.125,0.125,housing)
-		v.fill(-0.125,0.875,0.375,0.125,0.125,0.125,indicator)
-	if generation >= 4:
-		v.fill(0.25,0.875,-0.375,0.25,0.25,0.25,housing)
-		v.fill(0.5,0.875,-0.375,0.125,0.25,0.25,TEAL)
+	var core: Color = ARCHIVE_CORES[generation-1]
+	v.fill(-0.875,0,-0.375,1.75,0.125,0.75,core.darkened(0.53))
+	v.fill(-0.75,0.125,-0.25,1.5,0.125,0.5,core.darkened(0.15))
+	v.fill(-0.75,0.125,0.25,1.5,0.125,0.125,core)
 	if generation >= 5:
-		v.fill(0.375,1.125,-0.375,0.125,0.25,0.125,housing)
-		v.fill(0.375,1.25,-0.25,0.125,0.125,0.5,indicator)
-		v.fill(0.375,1.125,0.125,0.125,0.25,0.125,housing)
-	if generation >= 6:
-		v.fill(-0.5,0.875,-0.375,0.25,0.25,0.25,VIOLET if generation == 7 else TEAL)
-		v.fill(-0.5,1.125,-0.375,0.125,0.125,0.125,ICE)
-		v.fill(-0.5,0.875,-0.125,0.125,0.125,0.375,housing)
-	if generation == 7:
-		v.fill(0.375,1.375,-0.25,0.125,0.125,0.375,IVORY)
-		v.fill(0.375,1.5,-0.125,0.125,0.125,0.125,indicator)
-	match fee_grade:
-		0:
-			v.fill(0.375,0.625,0.375,0.25,0.125,0.25,PAPER)
-			v.fill(0.5,0.625,0.5,0.125,0.125,0.125,GOLD)
-		1:
-			v.fill(0.375,0.625,0.375,0.375,0.125,0.375,housing)
-			v.fill(0.625,0.75,0.375,0.125,0.25,0.375,housing)
-			v.fill(0.5,0.875,0.5,0.125,0.125,0.125,indicator)
-			v.fill(0.375,0.75,0.625,0.375,0.125,0.25,PAPER)
-			v.fill(0.625,0.75,0.75,0.125,0.125,0.125,GOLD)
-		2:
-			v.fill(0.375,0.625,0.375,0.5,0.125,0.5,housing)
-			v.fill(0.375,0.75,0.375,0.125,0.375,0.125,housing)
-			v.fill(0.75,0.75,0.375,0.125,0.375,0.125,housing)
-			v.fill(0.375,1.125,0.375,0.5,0.125,0.125,indicator)
-			v.fill(0.5,0.875,0.625,0.25,0.125,0.375,AMBER)
-			v.fill(0.625,0.875,0.875,0.125,0.125,0.125,GOLD)
+		v.fill(-0.50,0.125,0.125,1.0,0.125,0.125,core.lightened(0.43))
 	return v.mesh()
 
 
-static func _agent(suspended: bool) -> ArrayMesh:
+static func cash_unit(generation: int) -> ArrayMesh:
 	var v := Vox.new()
-	if suspended:
-		for x: float in [-0.25,0.125]:
-			v.fill(x,0.125,-0.25,0.125,0.125,0.5,TEAL)
-			v.fill(x,0.5,-0.125,0.125,0.75,0.25,EDGE)
-			v.fill(x,1.125,-0.125,0.125,0.125,0.75,IVORY)
-		v.fill(-0.25,1.25,0.25,0.5,0.125,0.375,VIOLET)
-		v.fill(-0.125,1.0,0.5,0.25,0.25,0.125,LILAC)
-		v.fill(-0.125,0.875,0.625,0.25,0.125,0.25,GOLD)
-		v.fill(-0.25,0.25,-0.375,0.5,0.25,0.5,STEEL)
-		v.fill(-0.125,0.375,0.125,0.25,0.125,0.125,MINT)
-	else:
-		for x: float in [-0.375,0.25]:
-			v.fill(x,0,-0.25,0.125,0.25,0.625,INK)
-			v.fill(x,0.125,-0.125,0.125,0.125,0.375,EDGE)
-		v.fill(-0.375,0.25,-0.375,0.75,0.25,0.75,STEEL)
-		v.fill(-0.25,0.5,-0.375,0.5,0.375,0.5,TEAL)
-		v.fill(-0.375,0.875,-0.375,0.75,0.125,0.625,IVORY)
-		v.fill(-0.25,0.625,0.125,0.5,0.25,0.125,INK)
-		v.fill(-0.125,0.75,0.25,0.25,0.125,0.125,LILAC)
-		v.fill(0.25,0.5,0.25,0.125,0.125,0.375,BRASS)
-		v.fill(0.125,0.5,0.5,0.25,0.125,0.125,AMBER)
+	match generation:
+		1, 2:
+			v.fill(-0.25,0,-0.25,0.50,0.125,0.50,COPPER if generation == 1 else BRASS)
+			v.fill(-0.25,0.125,-0.25,0.50,0.125,0.50,PAPER)
+			v.fill(-0.125,0.125,-0.25,0.125,0.125,0.50,GOLD)
+		4, 5:
+			v.fill(-0.25,0,-0.375,0.50,0.125,0.625,CORE)
+			v.fill(-0.125,0.125,-0.25,0.25,0.125,0.625,GOLD)
+			if generation == 5:
+				v.fill(-0.125,0.125,0.25,0.25,0.125,0.125,AMBER)
+		6, 7:
+			v.fill(-0.25,0,-0.25,0.50,0.125,0.50,EDGE)
+			v.fill(-0.125,0.125,-0.25,0.25,0.125,0.50,BRASS)
+			v.fill(-0.125,0.125,0.125,0.25,0.125,0.125,AMBER)
+			if generation == 7:
+				v.fill(-0.125,0.25,0.125,0.25,0.125,0.125,GOLD)
 	return v.mesh()
+
+
+static func fit_socket(source: ArrayMesh, limits: Vector3) -> ArrayMesh:
+	var bounds := source.get_aabb()
+	var scale := minf(1.0,minf(limits.x/bounds.size.x,minf(limits.y/bounds.size.y,limits.z/bounds.size.z)))
+	var anchor := Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
+	var arrays := source.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for index in vertices.size():
+		vertices[index] = (vertices[index]-anchor)*scale
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var fitted := ArrayMesh.new()
+	fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	return fitted

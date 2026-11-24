@@ -1,10 +1,16 @@
 extends MultiMeshInstance3D
-## Density sampling keeps the number of 3D figures independent of the economic count.
+## Weighted sampling groups logical seats into a bounded set of visible units.
 ## Nearby figures yield with a spatial grid, so the stream can swell without rigid bodies.
+const Units = preload("res://preview/argus/crowd_units.gd")
 const MAX_PAID := 900
+# L01–L07 use these first seven admission scales. The last three keep the same
+# mapping usable for full-range stress previews.
+const SEATS_PER_UNIT := [1, 4, 40, 1_000, 12_000, 140_000, 1_500_000, 4_000_000, 7_500_000, 12_000_000]
 const MAX_DISTANT := 2600
 const RingShader = preload("res://preview/argus/distant_crowd.gdshader")
 const MAX_WAITING := 132
+const NEAR_MIN_SCALE := 0.49
+const NEAR_MAX_SCALE := 0.65
 const CELL_SIZE := 0.55
 const FLOOR := -1.65
 const PHI := 0.61803398875
@@ -23,67 +29,127 @@ var joining_from := MAX_PAID
 var last_time := 0.0
 var waiting_start := 0.0
 var waiting_from := MAX_WAITING
-var distant := MultiMeshInstance3D.new()
-var distant_material := ShaderMaterial.new()
+var distant: Array[MultiMeshInstance3D] = []
+var distant_materials: Array[ShaderMaterial] = []
+var live_sample: Dictionary = {}
+var current_level := -1
+var current_grade := -1
+var human_meshes: Dictionary = {}
 var distant_count := 0
 var radius := Vector2(8.8,6.2)
 var target_radius := Vector2(8.8,6.2)
+var outer_width := Vector2(3.8,2.9)
+var target_outer_width := Vector2(3.8,2.9)
+var outer_bands := 1
 var airborne := 0
 var offsets := PackedVector2Array()
 var centers := PackedVector2Array()
 var grid: Dictionary = {}
 
-func build(shape: Mesh, material: Material, distant_shape: Mesh) -> void:
+func build(material: Material) -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
-	multimesh.mesh = shape
+	multimesh.mesh = Units.human(2)
 	multimesh.instance_count = MAX_PAID + MAX_WAITING
 	multimesh.visible_instance_count = 0
-	multimesh.custom_aabb = AABB(Vector3(-30,-4,-30),Vector3(60,16,60))
+	multimesh.custom_aabb = AABB(Vector3(-60,-4,-60),Vector3(120,16,120))
 	material_override = material
 	offsets.resize(multimesh.instance_count)
 	centers.resize(multimesh.instance_count)
-	var pool := MultiMesh.new()
-	pool.transform_format = MultiMesh.TRANSFORM_3D
-	pool.use_custom_data = true
-	pool.mesh = distant_shape
-	pool.instance_count = MAX_DISTANT
-	pool.visible_instance_count = 0
-	pool.custom_aabb = multimesh.custom_aabb
-	for i in MAX_DISTANT:
-		pool.set_instance_transform(i,Transform3D.IDENTITY)
-		pool.set_instance_custom_data(i,Color(fposmod(i*PHI,1.0), fposmod(i*0.7548777,1.0),
-			fposmod(i*0.4384472,1.0),fposmod(i*0.311313,1.0)))
-	distant.multimesh = pool
-	distant_material.shader = RingShader
-	distant.material_override = distant_material
-	add_child(distant)
+	for kind in 3:
+		var band := MultiMeshInstance3D.new()
+		var pool := MultiMesh.new()
+		pool.transform_format = MultiMesh.TRANSFORM_3D
+		pool.use_custom_data = true
+		pool.mesh = Units.distant_human() if kind == 0 else Units.agent(kind)
+		pool.instance_count = MAX_DISTANT
+		pool.visible_instance_count = 0
+		pool.custom_aabb = multimesh.custom_aabb
+		for i in MAX_DISTANT:
+			var seed := i + kind*3841
+			pool.set_instance_transform(i,Transform3D.IDENTITY)
+			pool.set_instance_custom_data(i,Color(fposmod(seed*PHI,1.0),fposmod(seed*0.7548777,1.0),
+				fposmod(seed*0.4384472,1.0),fposmod(seed*0.311313,1.0)))
+		band.multimesh = pool
+		var shader := ShaderMaterial.new()
+		shader.shader = RingShader
+		shader.set_shader_parameter("unit_kind",kind)
+		band.material_override = shader
+		add_child(band)
+		distant.append(band)
+		distant_materials.append(shader)
+
+
+static func sample(level: int, humans: int, a1: int, a2: int, pending: int) -> Dictionary:
+	var base: int = SEATS_PER_UNIT[clampi(level,0,SEATS_PER_UNIT.size()-1)]
+	var near := mini(MAX_PAID,ceili(float(humans)/base))
+	var demand := PackedInt64Array([
+		ceili(float(maxi(0,humans-near*base))/base),
+		ceili(float(a1)/base),
+		ceili(float(a2)/base),
+	])
+	var far := demand.duplicate()
+	var wanted := demand[0]+demand[1]+demand[2]
+	if wanted > MAX_DISTANT:
+		var groups := int(demand[0]>0)+int(demand[1]>0)+int(demand[2]>0)
+		var distributed := 0
+		var prefix := 0
+		for i in demand.size():
+			if demand[i] <= 0: continue
+			prefix += demand[i]-1
+			var assigned := floori(float(prefix)*(MAX_DISTANT-groups)/(wanted-groups))
+			far[i] = 1 + assigned-distributed
+			distributed = assigned
+	return {"base":base,"near":near,"far":far,"waiting":mini(MAX_WAITING,ceili(float(pending)/base)),
+		"paid":near+far[0]+far[1]+far[2]}
+
+
+static func spread(level: int, paid_seats: int) -> float:
+	var base: int = SEATS_PER_UNIT[clampi(level,0,SEATS_PER_UNIT.size()-1)]
+	return clampf(log(1.0+float(paid_seats)/(base*300.0))*0.57,0,4.0)
+
 
 func footprint() -> Vector2:
-	var envelope := radius + Vector2(2.0,1.35)
-	if distant_count>0: envelope += Vector2(3.6,2.9)
+	var envelope := radius.max(target_radius) + Vector2(2.14,1.47)
+	if distant_count>0: envelope += outer_width.max(target_outer_width) + Vector2(0.25,0.25)
 	return envelope
 
-func update_count(actual_paid: int, actual_waiting: int, paused: bool, immediate: bool) -> void:
-	var next_paid := density(actual_paid, MAX_PAID, 0.35)
-	if next_paid > paid and not immediate:
+
+func update_count(level: int, actual_paid: int, a1: int, a2: int, actual_waiting: int, paused: bool, immediate: bool, fee := 0.0) -> void:
+	var next := sample(level,actual_paid,a1,a2,actual_waiting)
+	var load := float(actual_paid+a1+a2)/float(next.base*(MAX_PAID+MAX_DISTANT))
+	var widening := minf(4.0,log(1.0+load)*1.5) if level >= 3 else 0.0
+	target_outer_width = Vector2(3.8,2.9) + Vector2(1.65,1.12)*widening
+	outer_bands = 1 if level <= 2 else (3 if load >= 2.0 else 2)
+	var grade := 2 if fee >= 24.0 else (1 if fee >= 8.0 else 0)
+	if level != current_level or grade != current_grade:
+		var key := Vector2i(level,grade)
+		if not human_meshes.has(key):
+			human_meshes[key] = Units.human(level,grade)
+		multimesh.mesh = human_meshes[key]
+		current_level = level
+		current_grade = grade
+	if next.near > paid and not immediate:
 		joining_from = paid
 		admission_start = last_time
-	paid = next_paid
-	var next_waiting := density(actual_waiting, MAX_WAITING, 0.42)
-	if next_waiting > waiting and not immediate:
+	paid = next.near
+	if next.waiting > waiting and not immediate:
 		waiting_from = waiting
 		waiting_start = last_time
-	waiting = next_waiting
-	# Farther bands open when there is sustained density, with a lighter GPU-only silhouette.
-	var next_distant := ceili(MAX_DISTANT*pow(clampf((actual_paid-22_000)/128_000.0,0,1),0.65))
-	if immediate:
-		distant_material.set_shader_parameter("falling_from",MAX_DISTANT)
-	elif next_distant > distant_count:
-		distant_material.set_shader_parameter("falling_from",distant_count)
-		distant_material.set_shader_parameter("falling_since",last_time)
-	distant_count = next_distant
+	waiting = next.waiting
+	distant_count = 0
+	for kind in distant.size():
+		var next_count: int = next.far[kind]
+		var last_count: int = live_sample.far[kind] if not live_sample.is_empty() else 0
+		var shader := distant_materials[kind]
+		if immediate:
+			shader.set_shader_parameter("falling_from",MAX_DISTANT)
+		elif next_count > last_count:
+			shader.set_shader_parameter("falling_from",last_count)
+			shader.set_shader_parameter("falling_since",last_time)
+		distant_count += next_count
+	live_sample = next
 	stopped = paused
 	if immediate:
 		displayed_paid = paid
@@ -93,17 +159,20 @@ func update_count(actual_paid: int, actual_waiting: int, paused: bool, immediate
 		waiting_from = MAX_WAITING
 		last_time = 0.0
 		radius = target_radius
+		outer_width = target_outer_width
 
-static func density(count: int, limit: int, exponent: float) -> int:
-	if count <= 0: return 0
-	return mini(limit, ceili(limit * pow(count / 150_000.0, exponent)))
 
 func animate(time: float, dt: float) -> void:
 	last_time = time
 	radius = radius.lerp(target_radius,1.0-exp(-dt*2.7))
-	distant.multimesh.visible_instance_count = distant_count
-	distant_material.set_shader_parameter("phase_time",time)
-	distant_material.set_shader_parameter("inner_radius",radius+Vector2(2.06,1.36))
+	outer_width = outer_width.lerp(target_outer_width,1.0-exp(-dt*2.7))
+	if live_sample.is_empty(): return
+	for kind in distant.size():
+		distant[kind].multimesh.visible_instance_count = live_sample.far[kind]
+		distant_materials[kind].set_shader_parameter("phase_time",time)
+		distant_materials[kind].set_shader_parameter("inner_radius",radius+Vector2(2.06,1.36))
+		distant_materials[kind].set_shader_parameter("ring_width",outer_width)
+		distant_materials[kind].set_shader_parameter("bands",outer_bands)
 	airborne = 0
 	displayed_paid = move_toward(displayed_paid,paid,dt*260)
 	displayed_waiting = move_toward(displayed_waiting,waiting,dt*175)
@@ -134,7 +203,7 @@ func animate(time: float, dt: float) -> void:
 		var key := _cell(spot)
 		if not grid.has(key): grid[key] = []
 		grid[key].append(index)
-		var scale := 0.49 + 0.16 * fposmod(index*PHI,1)
+		var scale := lerpf(NEAR_MIN_SCALE,NEAR_MAX_SCALE,fposmod(index*PHI,1))
 		var facing := Basis(Vector3.UP,motion[1]).scaled(Vector3.ONE*scale)
 		var bob := absf(sin(time*8+index*0.77))*0.050 if index < onscreen else 0.009
 		var pose := Transform3D(facing,Vector3(spot.x,FLOOR+bob+height,spot.y))
