@@ -48,6 +48,8 @@ func _ready() -> void:
 		frame.add_child(art)
 		art.resize_view(frame.size)
 		art.apply(presentation_state(cases[i]))
+		if "--angled" in args:
+			art.target_orbit = Vector2(-28, 23)
 		for step in 90:
 			art.advance(1.0/45.0)
 		scenes.append(art)

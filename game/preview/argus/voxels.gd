@@ -38,7 +38,7 @@ func mesh() -> ArrayMesh:
 				var dv := v * (corner.y * 2 - 1)
 				var occlusion := int(cells.has(near+du)) + int(cells.has(near+dv)) + int(cells.has(near+du+dv))
 				var value := float(face[3]) * (1.0 - occlusion * 0.12)
-				colors.append(Color(tint.r*value,tint.g*value,tint.b*value))
+				colors.append(Color(tint.r*value,tint.g*value,tint.b*value,tint.a))
 			for index in [0,1,2,0,2,3]:
 				var point: Vector2i = uv[index]
 				surface.set_color(colors[index])

@@ -3,6 +3,7 @@ extends SceneTree
 const Scene := preload("res://preview/studio.tscn")
 const Crowd := preload("res://preview/argus/crowd.gd")
 const OrbitCamera := preload("res://preview/argus/orbit_camera.gd")
+const Models := preload("res://preview/objects/models.gd")
 
 var studio
 var failures: Array[String] = []
@@ -54,6 +55,7 @@ func _shared_voxel_view() -> void:
 			failures.append("The shared facility is missing at level "+str(level+1))
 			return
 		_check(studio.argus.hardware_level == level, "a stage installs its own hardware")
+		_check(Models.cash_unit(level + 1).get_aabb().size.length() > 0, "each generation has visible funds")
 		_check(studio.argus.camera.projection == Camera3D.PROJECTION_PERSPECTIVE and studio.argus.camera.fov == OrbitCamera.FOV,
 			"all seven live stages use the ARGUS projection")
 	var small := Crowd.sample(0,300,0,0,35)

@@ -38,7 +38,7 @@ var floor_material: ShaderMaterial
 var time := 0.0
 var state: Dictionary = {}
 var towers: Array[MeshInstance3D] = []
-var hardware_level := 2
+var hardware_level := -1
 var hardware: Dictionary = {}
 var well_body: MeshInstance3D
 var cashier_body: MeshInstance3D
@@ -137,8 +137,6 @@ func _build() -> void:
 	add_child(crowd)
 	crowd.build(matte)
 	spark_pool = _build_sparks()
-	hardware[2] = {"rack":towers[0].mesh,"well":well_body.mesh,"cashier":cashier_body.mesh,
-		"plate":archive[0].mesh,"vault":vaults[0].mesh,"stock":inventory[0].mesh}
 
 func _build_storage() -> void:
 	for row in RACK_ROWS:
@@ -264,9 +262,9 @@ func _equip_generation(level: int) -> void:
 	for vault in vaults: vault.mesh = parts.vault
 	for item in inventory: item.mesh = parts.stock
 	well_body.mesh = parts.well
-	well_body.position = WELL if level == 2 else WELL + Vector3(0,-1.38,0.48)
+	well_body.position = WELL + Vector3(0,-1.38,0.48)
 	cashier_body.mesh = parts.cashier
-	cashier_body.position = CASH if level == 2 else CASH - Vector3(0,0.60,0)
+	cashier_body.position = CASH - Vector3(0,0.60,0)
 	hardware_level = level
 
 func apply(next: Dictionary) -> void:
@@ -498,7 +496,7 @@ func _equipment(dt: float) -> void:
 		archive[i].position = origin+Vector3(0.0,-0.22-(i%PLATES_PER_COLUMN)*0.24+settling*1.4,settling*0.58)
 	clamp_head.position.y = lerpf(clamp_head.position.y,WELL.y-0.78-0.22*float(state.running),minf(1,dt*7))
 	clamp_head.scale.x = 1+0.30*progress
-	clamp_head.visible = hardware_level == 2 or state.running
+	clamp_head.visible = state.running
 	scanner_light.position.x = SCAN.x+1.27*sin(time*2.3)
 	scanner_light.visible = state.humans > 0 or state.running
 	contract.visible = _bought("strike") or _bought("permit")

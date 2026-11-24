@@ -8,6 +8,7 @@ const MAX_PAID := 900
 const SEATS_PER_UNIT := [1, 4, 40, 1_000, 12_000, 140_000, 1_500_000, 4_000_000, 7_500_000, 12_000_000]
 const MAX_DISTANT := 2600
 const RingShader = preload("res://preview/argus/distant_crowd.gdshader")
+const HumanShader = preload("res://preview/argus/near_crowd.gdshader")
 const MAX_WAITING := 132
 const NEAR_MIN_SCALE := 0.49
 const NEAR_MAX_SCALE := 0.65
@@ -50,11 +51,16 @@ func build(material: Material) -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
+	multimesh.use_custom_data = true
 	multimesh.mesh = Units.human(2)
 	multimesh.instance_count = MAX_PAID + MAX_WAITING
 	multimesh.visible_instance_count = 0
 	multimesh.custom_aabb = AABB(Vector3(-60,-4,-60),Vector3(120,16,120))
-	material_override = material
+	var human_material := ShaderMaterial.new()
+	human_material.shader = HumanShader
+	material_override = human_material
+	for i in multimesh.instance_count:
+		multimesh.set_instance_custom_data(i,Color(fposmod((i+1)*0.754877666,1.0),0,0,0))
 	offsets.resize(multimesh.instance_count)
 	centers.resize(multimesh.instance_count)
 	for kind in 3:
@@ -62,6 +68,7 @@ func build(material: Material) -> void:
 		var pool := MultiMesh.new()
 		pool.transform_format = MultiMesh.TRANSFORM_3D
 		pool.use_custom_data = true
+		pool.use_colors = true
 		pool.mesh = Units.distant_human() if kind == 0 else Units.agent(kind)
 		pool.instance_count = MAX_DISTANT
 		pool.visible_instance_count = 0
@@ -69,6 +76,7 @@ func build(material: Material) -> void:
 		for i in MAX_DISTANT:
 			var seed := i + kind*3841
 			pool.set_instance_transform(i,Transform3D.IDENTITY)
+			pool.set_instance_color(i,Color.WHITE)
 			pool.set_instance_custom_data(i,Color(fposmod(seed*PHI,1.0),fposmod(seed*0.7548777,1.0),
 				fposmod(seed*0.4384472,1.0),fposmod(seed*0.311313,1.0)))
 		band.multimesh = pool

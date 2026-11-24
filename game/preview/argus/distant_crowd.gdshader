@@ -9,6 +9,17 @@ uniform int unit_kind = 0;
 uniform int bands = 1;
 uniform float falling_since;
 varying vec3 cloth;
+varying float hair_mask;
+varying vec3 hair_color;
+
+vec3 natural_hair(float seed) {
+	if (seed < 0.38) return vec3(0.075, 0.055, 0.05);
+	if (seed < 0.68) return vec3(0.18, 0.105, 0.07);
+	if (seed < 0.83) return vec3(0.32, 0.20, 0.12);
+	if (seed < 0.91) return vec3(0.70, 0.52, 0.28);
+	if (seed < 0.96) return vec3(0.47, 0.21, 0.10);
+	return vec3(0.62, 0.61, 0.56);
+}
 
 void vertex() {
 	float lane = INSTANCE_CUSTOM.y;
@@ -20,6 +31,8 @@ void vertex() {
 		radial = (floor(packed_lane) + mix(0.10,0.68,fract(packed_lane))) / float(bands);
 	}
 	float seed = INSTANCE_CUSTOM.z;
+	hair_mask = unit_kind == 0 ? 1.0 - step(0.75, COLOR.a) : 0.0;
+	hair_color = natural_hair(fract(INSTANCE_CUSTOM.x * 17.31 + seed * 7.7)) * COLOR.r;
 	float direction = mix(1.0, -1.0, step(0.54, lane));
 	float angle = TAU * INSTANCE_CUSTOM.x + phase_time * (0.12 + seed * 0.105) * direction;
 	vec2 wave = vec2(cos(angle), sin(angle));
@@ -42,5 +55,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = cloth;
+	ALBEDO = mix(cloth, hair_color, hair_mask);
 }
