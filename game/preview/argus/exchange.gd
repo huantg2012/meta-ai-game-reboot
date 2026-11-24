@@ -10,6 +10,7 @@ const Finish = preload("res://preview/argus/pixel_finish.gdshader")
 const CAMERA_HOME := OrbitCamera.HOME
 const CAMERA_REFERENCE := Vector2(400,230)
 const RACK_COLUMNS := 4
+const RACK_PITCH_Y := 1.64
 const RACK_ROWS := 4
 const RACK_FLOORS := 6
 const TOWER_SLOTS := RACK_COLUMNS * RACK_ROWS * RACK_FLOORS
@@ -186,7 +187,7 @@ func _rack_priority(cell: Vector3i) -> float:
 	return across[cell.x] + cell.z*2.25 + cell.y*3.02 + (cell.x+cell.z*4+cell.y*16)*0.0001
 
 func _slot_position(cell: Vector3i) -> Vector3:
-	return Vector3(-4.25+cell.x*2.36,0.37+cell.y*1.64,-1.91-cell.z*2.22)
+	return Vector3(-4.25+cell.x*2.36,0.37+cell.y*RACK_PITCH_Y,-1.91-cell.z*2.22)
 
 func _block(extent: Vector3, color: Color, at: Vector3) -> MeshInstance3D:
 	var box := BoxMesh.new()
@@ -252,8 +253,9 @@ func _equip_generation(level: int) -> void:
 	if level == hardware_level: return
 	if not hardware.has(level):
 		var gen := level+1
+		var rack_height := RACK_PITCH_Y if gen == 4 else 1.6
 		hardware[level] = {
-			"rack":Models.fit_socket(Models.compute(gen),Vector3(2.18,1.6,1.87)),
+			"rack":Models.fit_socket(Models.compute(gen),Vector3(2.18,rack_height,1.87)),
 			"well":Models.fit_socket(Models.fixture(gen),Vector3(1.90,1.4,1.80)),
 			"cashier":Models.fit_socket(Models.register(gen),Vector3(1.75,1.7,1.37)),
 			"archive":Models.archive(gen,false),

@@ -17,7 +17,7 @@ const FEES := ["薄票", "袖口终端", "亮起结算片"]
 const FEE_LABELS := [["薄票"], ["袖口终端"], ["结算片"]]
 const SWATCHES := [Color("#96d9bd"), Color("#d9b7e6"), Color("#edb875"), Color("#bdcbbe")]
 const FORMS := [
-	["裸板变压器", "竖插板簇", "开放冷板", "液冷环", "光子梳", "双核耦合", "三臂悬浮核"],
+	["裸板变压器", "竖插板簇", "开放冷板", "液冷晶圆", "光子梳", "双核耦合", "三臂悬浮核"],
 	["手压样片", "机械飞轮", "扫描臂", "对向读头", "光谱悬架", "双向投射", "同心悬浮环"],
 	["手动票据", "计数轮", "双轮收据", "开放分拣", "磁托结算", "光学核验", "多环清算"],
 	["近 / 远景人类", "近 / 远景人类", "近 / 远景人类", "近 / 远景人类", "人类 · A1", "人类 · A1 · A2", "人类 · A1 · A2"],
@@ -71,9 +71,14 @@ void fragment() {
 	ALPHA = 0.72 * (1.0 - smoothstep(0.1, 0.97, d));
 }
 """
-	_build_board()
 	var args := OS.get_cmdline_user_args()
+	var inspect := args.find("--inspect-compute")
 	var capture := args.find("--capture-object-study")
+	if capture < 0 and inspect >= 0 and inspect + 1 < args.size():
+		var generation := args[inspect + 1].to_int()
+		if generation >= 1 and generation <= STAGES.size():
+			focus = Vector2i(generation - 1, Models.COMPUTE)
+	_build_board()
 	if capture >= 0 and capture + 1 < args.size():
 		_capture.call_deferred(args[capture + 1])
 
@@ -93,7 +98,8 @@ func _build_board() -> void:
 	if focus.x >= 0:
 		var kind := Models.USERS if fee_board else focus.y
 		var grade := focus.y if fee_board else fee_grade
-		_add_model(kind,focus.x,grade,Rect2(75,210,1530,730),2.9,not fee_board)
+		var magnification := 4.8 if kind == Models.COMPUTE else 2.9
+		_add_model(kind,focus.x,grade,Rect2(75,210,1530,730),magnification,not fee_board)
 	else:
 		for row in _row_count():
 			for stage in STAGES.size():

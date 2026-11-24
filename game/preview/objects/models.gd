@@ -1,7 +1,8 @@
 extends RefCounted
-## Open 1/8-unit voxel assemblies for the shared facility. +Z is the service face.
+## Shared facility hardware. +Z is the service face of each module.
 
 const Vox = preload("res://preview/argus/voxels.gd")
+const PrometheusCompute = preload("res://preview/objects/prometheus_compute.gd")
 const Units = preload("res://preview/argus/crowd_units.gd")
 const Crowd = preload("res://preview/argus/crowd.gd")
 
@@ -77,6 +78,8 @@ static func _part(parent: Node3D, label: String, mesh: Mesh, material: Material,
 
 
 static func compute(generation: int) -> ArrayMesh:
+	if generation == 4:
+		return PrometheusCompute.build()
 	var v := Vox.new()
 	var core: Color = COMPUTE_CORES[generation-1]
 	# The contact foot stays compatible with the common bay. Everything above
@@ -118,19 +121,6 @@ static func compute(generation: int) -> ArrayMesh:
 				v.fill(x,0.25,-0.375,0.125,1.0,0.125,BRASS)
 				v.fill(x,1.125,-0.375,0.125,0.125,0.875,BRASS)
 			v.fill(-0.5,1.25,-0.375,1.0,0.125,0.75,IVORY)
-		4:
-			# Liquid bath: a glowing core between two broad, circular coolant
-			# loops. Corners and the hollow center survive the game camera.
-			v.fill(-0.5,0.125,-0.375,1.0,0.25,0.75,STEEL)
-			v.fill(-0.375,0.375,-0.25,0.75,0.75,0.5,CORE)
-			v.fill(-0.25,0.5,0.25,0.5,0.5,0.125,core)
-			for x: float in [-0.875,0.625]:
-				v.fill(x,0.375,-0.375,0.25,0.75,0.25,core)
-				v.fill(x,0.375,0.25,0.25,0.75,0.25,core)
-				v.fill(x,0.25,-0.25,0.25,0.25,0.5,IVORY)
-				v.fill(x,1.125,-0.25,0.25,0.25,0.5,IVORY)
-				v.fill(x,0.5,0.5,0.25,0.5,0.125,ICE)
-			v.fill(-0.5,1.25,-0.25,1.0,0.125,0.5,core)
 		5:
 			# Photonic comb: three angled vertical wafers radiate from a
 			# bright forward spine instead of being packed into a housing.
