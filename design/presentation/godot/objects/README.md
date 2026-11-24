@@ -1,5 +1,7 @@
 # 推理工场 · L01～L07 设备与用户
 
+**[设备近看 · L01～L07 单体模型](seven-generations.png)**　[实机同机位](hardware-in-context.png) · [转镜对照](hardware-angled.png)
+
 ![七代设备装到同一座工场后的游戏取景，同等存量，同等订户模型数](hardware-in-context.png)
 
 七代在同一座工场用同一机位实渲。摄像机共用 ARGUS 的 34° 透视、32° 默认方位和 30° 俯角，以及同一像素后处理。每格固定设备存量和 650 个付费代表。算力柜、研究夹具、收银与资金库在各代采用重新制作的模型，继续使用共用工场的安装位置。 [转镜对照](hardware-angled.png) · [共享摄像机](../../../../game/preview/argus/orbit_camera.gd)
