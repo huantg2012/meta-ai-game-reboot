@@ -42,11 +42,20 @@ static func build(generation: int, poses: Array[Transform3D]) -> ArrayMesh:
 	if poses.is_empty():
 		return v.mesh()
 	var primary := port(poses[0])
+	# The archive has its own grounded inlet, even when only one tube is hung.
+	var riser := LAB_FEED if generation == 5 else HEADER
+	var floor_socket := Vector3(riser.x,-1.65,riser.z)
+	v.block(floor_socket,Vector3(0.58,0.12,0.53),IRON)
+	_beam(v,floor_socket,riser,0.30,0.27,STEEL)
+	if generation != 5:
+		_guide(v,LAB_FEED,riser,0.10,IRON)
+	var taps := PackedFloat32Array([HEADER.x])
 	match generation:
 		1:
 			for pose in poses:
 				var end := port(pose)
 				var pin := Vector3(end.x,0.03,-1.40)
+				taps.append(pin.x)
 				_guide(v,pin,end,0.047,STEEL)
 				v.block(end,Vector3(0.22,0.14,0.22),PORCELAIN)
 		2:
@@ -65,6 +74,7 @@ static func build(generation: int, poses: Array[Transform3D]) -> ArrayMesh:
 				for x in [-0.68, 0.63]:
 					var foot := pose * Vector3(x,-1.58,-0.33)
 					var bracket := Vector3(foot.x, foot.y, -0.58)
+					taps.append(bracket.x)
 					_beam(v,bracket,foot,0.16,0.13,STEEL)
 					_beam(v,bracket,Vector3(foot.x,0.02,-1.38),0.15,0.12,IRON)
 		4:
@@ -76,6 +86,7 @@ static func build(generation: int, poses: Array[Transform3D]) -> ArrayMesh:
 				_beam(v,heel,shoulder,0.48,0.29,STEEL)
 				_beam(v,shoulder,port(pose),0.44,0.20,ALLOY)
 				var bus := Vector3(shoulder.x,0.06,-1.4)
+				taps.append(bus.x)
 				_guide(v,bus,shoulder,0.14,IRON)
 				_guide(v,bus.lerp(shoulder,0.35),bus.lerp(shoulder,0.70),0.18,PORCELAIN)
 		5:
@@ -100,6 +111,9 @@ static func build(generation: int, poses: Array[Transform3D]) -> ArrayMesh:
 				var rail := Vector3(mount.x,mount.y,-0.78)
 				_beam(v,HEADER,rail,0.26,0.16,STEEL)
 				_beam(v,rail,mount,0.35,0.18,ALLOY)
+	if taps.size() > 1:
+		taps.sort()
+		_beam(v,Vector3(taps[0]-0.10,0.06,HEADER.z),Vector3(taps[-1]+0.10,0.06,HEADER.z),0.18,0.20,STEEL)
 	return v.mesh()
 
 

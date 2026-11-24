@@ -14,6 +14,7 @@ const NEAR_MIN_SCALE := 0.49
 const NEAR_MAX_SCALE := 0.65
 const CELL_SIZE := 0.55
 const FLOOR := -1.65
+const ADMISSION := Vector3(-3.85,FLOOR,1.35)
 const PHI := 0.61803398875
 const PALETTE := [Color("#62a99b"),Color("#c59669"),Color("#a286b8"),Color("#8aa2bb"),
 	Color("#e6d6ad"),Color("#769a7a"),Color("#aa7f73"),Color("#65b6ba")]
@@ -231,9 +232,9 @@ func _subscriber(i: int, time: float) -> Array:
 func _queue(i: int, time: float) -> Array:
 	var col := i%5
 	var row := i/5
-	var x := -5.0+col*0.29 - sin(float(row)*0.18)*0.90
-	var z := 0.1+row*0.156+0.025*sin(time*1.9+i)
-	return [Vector2(x,z),1.8]
+	var x := ADMISSION.x+(col-2)*0.29-sin(float(row)*0.095)*0.65
+	var z := ADMISSION.z+0.57+row*0.156+0.025*sin(time*1.9+i)
+	return [Vector2(x,z),PI]
 
 func _cell(pos: Vector2) -> Vector2i:
 	return Vector2i((pos / CELL_SIZE).floor())

@@ -19,10 +19,9 @@ const VAULT_BAYS := 8
 const BONDS_PER_BAY := 10
 const INTELLIGENCE := Vector3(2.35,-0.02,3.26)
 const WELL := Vector3(0.3,0.0,2.15)
-const CASH := Vector3(4.65,-0.6,2.45)
-const VAULT := Vector3(5.70,-1.30,0.90)
-const GATE := Vector3(-4.85,-1.50,1.45)
-const SCAN := Vector3(2.60,0.31,0.02)
+const CASH := Vector3(4.65,-1.02,2.45)
+const VAULT := Vector3(5.70,-1.65,0.90)
+const GATE := Crowd.ADMISSION
 
 var use_live_resource_scale := false
 var camera := Camera3D.new()
@@ -56,23 +55,23 @@ var status_lights: Array[MeshInstance3D] = []
 var tower_heights := PackedFloat32Array()
 var inventory: Array[MeshInstance3D] = []
 var slips: Array[MeshInstance3D] = []
-var cargo: Array[MeshInstance3D] = []
 var spark_pool: MultiMeshInstance3D
 var pulses: Array[Dictionary] = []
-var gate: MeshInstance3D
+var gate_arm: MeshInstance3D
+var gate_lamp: MeshInstance3D
 var clamp_head: MeshInstance3D
-var scanner_light: MeshInstance3D
 var contract: MeshInstance3D
 var finish: CanvasLayer
 var research_trace: Array[MeshInstance3D] = []
 var research_progress: MeshInstance3D
-var crane: MeshInstance3D
 var last_event := -1
 var active_slots := 0
 var tip_scale := 0.0
 var earn_heat := 0.0
 var cash_heat := 0.0
-var door_height := 0.0
+var gate_extension := 0.12
+var spend_source := VAULT
+var spend_target := CASH
 var archive_reveal := 0.0
 var previous_plate_count := 0
 
@@ -110,33 +109,23 @@ func _build() -> void:
 	ground.material_override = floor_material
 	ground.position.y = -1.70
 	add_child(ground)
-	_piece(Art.frame(),Vector3.ZERO)
-	_piece(Art.rigging(),Vector3.ZERO)
-	_piece(Art.scanner(),SCAN)
+	_piece(Art.service_floor(),Vector3.UP*ground.position.y)
 	well_body = _piece(Art.well(),WELL)
 	cashier_body = _piece(Art.cashier(),CASH)
-	_piece(Art.terminal(),GATE)
-	var terminals := Art.terminal()
-	for i in 3:
-		var t := _piece(terminals, Vector3(-4.4+i*1.2,-0.56,3.2))
-		t.rotation.y = -0.12
+	_piece(Art.admission_lane(),GATE)
+	gate_arm = _piece(Art.admission_arm(),GATE+Vector3(-0.94,0.50,0))
+	gate_lamp = _block(Vector3(0.39,0.20,0.51),Art.JADE,GATE+Vector3(-0.94,0.96,0))
 	_build_storage()
 	array_structure = _piece(ArrayStructure.build(4,3.0),Vector3.ZERO)
 	array_structure.visible = false
 	var slip := Art.slip()
 	for i in 22:
 		slips.append(_piece(slip,Vector3.ZERO))
-	for i in 8:
-		cargo.append(_piece(slip,Vector3.ZERO))
-	gate = _block(Vector3(0.95,0.14,0.15),Color("#e6a36f"),GATE+Vector3(0.65,0.20,0))
 	clamp_head = _block(Vector3(0.77,0.21,0.68),Color("#c5a0d0"),WELL+Vector3(0,-0.65,0.04))
-	scanner_light = _block(Vector3(0.07,0.08,1.29),Color("#d1ffd8"),SCAN+Vector3(0,0.77,0))
 	contract = _block(Vector3(0.52,0.12,0.42),Color("#f3ce78"),CASH+Vector3(0.59,0.52,0.34))
 	contract.visible = false
-	_build_marks()
-	research_progress = _block(Vector3(2.15,0.065,0.065),Art.LILAC,WELL+Vector3(-1.20,-1.185,0.84))
-	crane = _block(Vector3(0.18,1.24,0.18),Art.JADE,Vector3(-3.08,4.15,-1.05))
-	for i in 10:
+	research_progress = _block(Vector3(1.25,0.065,0.065),Art.LILAC,WELL+Vector3(0,-1.40,1.11))
+	for i in 3:
 		research_trace.append(_block(Vector3(0.13,0.095,0.10),Art.LILAC,Vector3.ZERO))
 	add_child(crowd)
 	crowd.build(matte)
@@ -152,7 +141,7 @@ func _build_storage() -> void:
 	occupied_footings.resize(RACK_COLUMNS*RACK_ROWS)
 	for row in RACK_ROWS:
 		for col in RACK_COLUMNS:
-			rack_footings.append(_piece(footing,_slot_position(Vector3i(col,0,row))-Vector3(0,0.24,0)))
+			rack_footings.append(_piece(footing,_slot_position(Vector3i(col,0,row))))
 	var rack := Art.rack()
 	tower_heights.resize(TOWER_SLOTS)
 	for i in TOWER_SLOTS:
@@ -178,7 +167,7 @@ func _rack_priority(cell: Vector3i) -> float:
 	return across[cell.x] + cell.z*2.25 + cell.y*3.02 + (cell.x+cell.z*4+cell.y*16)*0.0001
 
 func _slot_position(cell: Vector3i) -> Vector3:
-	return Vector3(-4.25+cell.x*2.36,0.37+cell.y*RACK_PITCH_Y,-1.91-cell.z*2.22)
+	return Vector3(-4.25+cell.x*2.36,-0.825+cell.y*RACK_PITCH_Y,-0.90-cell.z*2.22)
 
 func _block(extent: Vector3, color: Color, at: Vector3) -> MeshInstance3D:
 	var box := BoxMesh.new()
@@ -189,17 +178,6 @@ func _block(extent: Vector3, color: Color, at: Vector3) -> MeshInstance3D:
 	material.albedo_color = color
 	out.material_override = material
 	return out
-
-func _build_marks() -> void:
-	var vox := Art.Vox.new()
-	for i in 72:
-		var angle := i*TAU/72
-		var x := 5.17*cos(angle)
-		var z := 3.27*sin(angle)+0.44
-		vox.fill(x,-1.68,z,0.25,0.125,0.125,Color("#56636c"))
-	for i in 5:
-		vox.fill(-5.75+i*0.27,-1.65,1.325,0.125,0.125,0.675,Color("#b07b58"))
-	_piece(vox.mesh(),Vector3.ZERO)
 
 func _build_finish() -> void:
 	finish = CanvasLayer.new()
@@ -313,7 +291,6 @@ func apply(next: Dictionary) -> void:
 		pulses.clear()
 		last_event = int(next.get("visual_event",-1))
 		tower_heights.fill(0.0)
-		door_height = float(next.paused)
 		archive_reveal = 0
 	elif desired > active_slots:
 		for i in range(active_slots,desired):
@@ -334,15 +311,28 @@ func apply(next: Dictionary) -> void:
 		_burst(vault_end+Vector3(0,0.78,0),Art.GOLD,18,0.74)
 	var event := int(next.get("visual_event",-1))
 	if not first and event != last_event:
+		if next.spending and old_stock > 0:
+			spend_source = inventory[old_stock-1].position
 		_perform(str(next.get("pulse_kind","")),str(next.get("visual_item","")))
 		last_event = event
 	active_slots = desired
 	tip_scale = clampf(_bay_units(float(next.capacity))-active_slots+1,0.15,1.0)
+	# Capacity pressure is reported by the same snapshot as the admission HUD.
+	var waiting_for_capacity: bool = next.get("pending_reason", "") == "capacity"
+	gate_extension = 1.0 if next.paused or waiting_for_capacity else 0.12
+	var lamp_color := Art.JADE
+	if next.paused:
+		lamp_color = Color("#ed876d")
+	elif waiting_for_capacity:
+		lamp_color = Art.GOLD
+	gate_lamp.material_override.albedo_color = lamp_color
+	if first or changing_level:
+		gate_arm.scale.x = gate_extension
 	crowd.update_count(level,humans,a1,a2,int(next.pending),bool(next.paused),first or changing_level,float(next.get("fee",0)))
 
 func _rebuild_footprint(active: int) -> void:
 	occupied_footings.fill(0)
-	rack_bounds = AABB(Vector3(-4.25,0,-2.75),Vector3(4.0,1.0,2.0))
+	rack_bounds = AABB(_rack_position(0)-Vector3(1.125,0.875,1.0),Vector3(2.25,0.875,2.0))
 	for i in active:
 		var cell := rack_cells[i]
 		occupied_footings[cell.z*RACK_COLUMNS+cell.x] = 1
@@ -372,6 +362,7 @@ func _stock_count(cash: float) -> int:
 func _perform(kind: String, item: String) -> void:
 	if state.spending:
 		cash_heat = 1.0
+		spend_target = _operation_position("rack" if item == "compress" else kind)
 	match kind:
 		"rack":
 			_burst(_rack_position(maxi(0,_bay_count(state.capacity)-1))+Vector3(0,0.7,0.8),Art.ICE,32,1.0)
@@ -409,12 +400,15 @@ func home() -> void:
 	target_orbit = CAMERA_HOME
 	target_zoom = 1.0
 
-func anchor(kind: String) -> Vector2:
-	var target := CASH+Vector3(0,1.25,0)
+func _operation_position(kind: String) -> Vector3:
 	match kind:
-		"rack": target = _rack_position(maxi(0,active_slots-1))+Vector3(0,1.2,0)
-		"research": target = WELL+Vector3(0,-0.2,0)
-		"market": target = GATE+Vector3(0,0.7,0)
+		"rack": return _rack_position(maxi(0,_bay_count(state.capacity)-1))+Vector3(0,0.7,0)
+		"research": return WELL+Vector3(0,-0.65,0.45)
+		"market","agent": return GATE+Vector3(0,0.7,0)
+	return CASH+Vector3(0,0.35,0)
+
+func anchor(kind: String) -> Vector2:
+	var target := _operation_position(kind)+Vector3.UP*0.7
 	return camera.unproject_position(target)/Vector2(render_size)*CAMERA_REFERENCE
 
 func advance(dt: float) -> void:
@@ -422,8 +416,7 @@ func advance(dt: float) -> void:
 	time += dt
 	_update_camera(1.0-exp(-dt*4.6))
 	floor_material.set_shader_parameter("footprint",crowd.footprint()+Vector2(0.6,0.25))
-	door_height = move_toward(door_height,float(state.paused),dt*2.0)
-	gate.position.y = GATE.y+0.20+door_height*0.59
+	gate_arm.scale.x = move_toward(gate_arm.scale.x,gate_extension,dt*3.0)
 	cash_heat = move_toward(cash_heat,0.,dt*0.85)
 	archive_reveal = move_toward(archive_reveal,0.0,dt*1.15)
 	earn_heat = lerpf(earn_heat,clampf(log(1+float(state.revenue))/14.0,0.0,1.8),minf(1,dt*3))
@@ -450,7 +443,7 @@ func _update_camera(weight: float) -> void:
 		var phase := TAU*sample/24.0
 		var outer := Vector3(cos(phase)*envelope.x,-1.2,sin(phase)*envelope.y)
 		required = _distance_for(outer-desired_focus,direction,right,up,width,height,required)
-	var fitting_boxes := [rack_bounds, knowledge.transform * knowledge.bounds, AABB(Vector3(-5.9,-2.15,-2.4),Vector3(12.8,5.0,7.4))]
+	var fitting_boxes := [rack_bounds, knowledge.transform * knowledge.bounds, AABB(Vector3(-5.1,-1.70,-0.25),Vector3(11.25,1.80,3.70))]
 	var vault_end := _vault_origin(maxi(0,ceili(float(visible_stock)/BONDS_PER_BAY)-1))
 	fitting_boxes.append(AABB(VAULT-Vector3.ONE,Vector3(vault_end.x-VAULT.x+2.1,2.25,3.35)))
 	for box: AABB in fitting_boxes:
@@ -487,50 +480,39 @@ func _equipment(dt: float) -> void:
 		lamp.position = machine.position + Vector3(0.20,0.25,0.83)
 		var portion := (i+0.5) / float(active_slots)
 		lamp.material_override.albedo_color = Art.ICE if portion<=service else (Art.LILAC if portion<=service+locked else Art.EDGE.darkened(0.30))
-	var tip := maxi(0,active_slots-1)
-	var lifting := active_slots>0 and tower_heights[tip] > 0.025
-	crane.visible = lifting
-	if lifting:
-		crane.position = towers[tip].position+Vector3(0,1.57+crane.mesh.size.y*0.5,0)
 	var progress := 0.0
 	if state.running:
 		progress = clampf((state.time-state.job.started)/(state.job.ends-state.job.started),0,1)
 	research_progress.visible = state.running
 	research_progress.scale.x = maxf(0.015,progress)
-	research_progress.position.x = WELL.x-1.20+progress*1.075
+	research_progress.position.x = WELL.x-0.625+progress*0.625
 	for index in research_trace.size():
 		var bead := research_trace[index]
 		bead.visible = state.running
 		if bead.visible:
-			var progress_along := fposmod(time*0.74+index*0.10,1.0)
-			var origin := SCAN+Vector3(-0.6,0.6,0.65)
-			var end := WELL+Vector3(0.15,-0.79,0.11)
+			var progress_along := fposmod(time*0.74+float(index)/research_trace.size(),1.0)
+			var origin := WELL+Vector3(0,-0.79,0.45)
+			var end := knowledge.position + KnowledgeBay.Installation.LAB_FEED
 			bead.position = origin.lerp(end,progress_along)
 	knowledge.animate(time, state.revenue > 0, state.running, archive_reveal, previous_plate_count)
 	clamp_head.position.y = lerpf(clamp_head.position.y,WELL.y-0.55-0.22*float(state.running),minf(1,dt*7))
 	clamp_head.scale.x = 1+0.30*progress
 	clamp_head.visible = state.running
-	scanner_light.position.x = SCAN.x+1.27*sin(time*2.3)
-	scanner_light.visible = state.humans > 0 or state.running
 	contract.visible = _bought("strike") or _bought("permit")
 	for i in vaults.size():
 		vaults[i].visible = i==0 or i*BONDS_PER_BAY<visible_stock
 	for i in inventory.size(): inventory[i].visible = i<visible_stock
-	for i in cargo.size():
-		var offset := fposmod(time*(0.62 if state.product_learned else 0.41)+i/4.0,1)
-		cargo[i].position = SCAN+Vector3(-1.6+offset*3.2,0.73,0.45 if i%2 else -0.28)
-		cargo[i].visible = state.humans > 0 or state.running
 
 func _tickets() -> void:
 	var visible_count := 3+roundi(earn_heat*10)
 	for i in slips.size():
 		var slip := slips[i]
-		slip.visible = (i<visible_count and state.revenue>0) or (i>=18 and cash_heat>0)
+		slip.visible = cash_heat>0 if i>=18 else (i<visible_count and state.revenue>0)
 		if not slip.visible: continue
 		var f := fposmod(time*(0.43+earn_heat*0.12)+i*0.21,1.0)
 		if i >= 18:
 			f = clampf(1-cash_heat+(i-18)*0.05,0,1)
-			slip.position = VAULT.lerp(SCAN,f)+Vector3(0,0.8+sin(f*PI)*1.1,0)
+			slip.position = spend_source.lerp(spend_target,f)+Vector3.UP*sin(f*PI)*1.1
 		elif i%3==0:
 			slip.position = CASH.lerp(_vault_origin(maxi(0,ceili(float(visible_stock)/BONDS_PER_BAY)-1)),f)+Vector3(0,0.55+sin(f*PI)*0.45,0)
 		else:
