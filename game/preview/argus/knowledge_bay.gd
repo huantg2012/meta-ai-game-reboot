@@ -14,6 +14,7 @@ var carriers: Array[MeshInstance3D] = []
 var poses: Array[Transform3D] = []
 var bounds := AABB()
 var generation := 0
+var feed: Curve3D
 var _hardware := {}
 var _support := MeshInstance3D.new()
 var _station_cache := {}
@@ -69,6 +70,7 @@ func install(next_generation: int, count: int) -> void:
 		show_count(count)
 		return
 	generation = next_generation
+	feed = Installation.feed_cable(generation)
 	if not _hardware.has(generation):
 		var sections: Array[ArrayMesh] = []
 		for slot in SLOTS:
@@ -112,7 +114,7 @@ func show_count(count: int) -> void:
 	var key := Vector2i(generation, bank_count)
 	var active_poses: Array[Transform3D] = poses.slice(0, bank_count)
 	if not _station_cache.has(key):
-		_station_cache[key] = Installation.build(generation, active_poses)
+		_station_cache[key] = Installation.build(generation, active_poses, feed)
 	_support.mesh = _station_cache[key]
 	bounds = _support.get_aabb()
 	for i in bank_count:

@@ -126,7 +126,7 @@ func _build() -> void:
 	contract.visible = false
 	research_progress = _block(Vector3(1.25,0.065,0.065),Art.LILAC,WELL+Vector3(0,-1.40,1.11))
 	for i in 3:
-		research_trace.append(_block(Vector3(0.13,0.095,0.10),Art.LILAC,Vector3.ZERO))
+		research_trace.append(_block(Vector3.ONE*0.095,Art.LILAC,Vector3.ZERO))
 	add_child(crowd)
 	crowd.build(matte)
 	spark_pool = _build_sparks()
@@ -491,9 +491,7 @@ func _equipment(dt: float) -> void:
 		bead.visible = state.running
 		if bead.visible:
 			var progress_along := fposmod(time*0.74+float(index)/research_trace.size(),1.0)
-			var origin := WELL+Vector3(0,-0.79,0.45)
-			var end := knowledge.position + KnowledgeBay.Installation.LAB_FEED
-			bead.position = origin.lerp(end,progress_along)
+			bead.position = knowledge.position + knowledge.feed.sample_baked(knowledge.feed.get_baked_length()*progress_along)
 	knowledge.animate(time, state.revenue > 0, state.running, archive_reveal, previous_plate_count)
 	clamp_head.position.y = lerpf(clamp_head.position.y,WELL.y-0.55-0.22*float(state.running),minf(1,dt*7))
 	clamp_head.scale.x = 1+0.30*progress

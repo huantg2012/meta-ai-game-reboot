@@ -13,6 +13,9 @@ const GUIDE := Color("#9276b3")
 const LIGHT := Color("#ccb2e6")
 const HEADER := Vector3(0, 0.13, -1.40)
 const LAB_FEED := Vector3(-1.34, -0.79, -0.56)
+const BENCH_OUTLET := Vector3(LAB_FEED.x, -1.24, -0.94)
+const CABLE_RADIUS := 0.035
+const CABLE_JACKET := Color("#857889")
 
 
 static func port(pose: Transform3D) -> Vector3:
@@ -37,7 +40,42 @@ static func _guide(v: Vessel, a: Vector3, b: Vector3, width: float, tint: Color)
 		v.bar(a,b,width,tint,6)
 
 
-static func build(generation: int, poses: Array[Transform3D]) -> ArrayMesh:
+# Follow the two lips of the research seat, the service floor and the side of
+# the post. TALOS has its receiver directly on the bench beside the outlet.
+static func feed_cable(generation: int) -> Curve3D:
+	var corners := PackedVector3Array([BENCH_OUTLET])
+	if generation == 5:
+		var side_z := LAB_FEED.z-0.16
+		corners.append_array(PackedVector3Array([
+			Vector3(LAB_FEED.x,BENCH_OUTLET.y,side_z), Vector3(LAB_FEED.x,LAB_FEED.y,side_z), LAB_FEED]))
+	else:
+		var lip_x := -1.185
+		var lip_y := -1.395
+		var trench_z := -1.93
+		var floor_y := -1.52
+		var post_x := HEADER.x-0.17
+		corners.append_array(PackedVector3Array([
+			Vector3(lip_x,BENCH_OUTLET.y,BENCH_OUTLET.z), Vector3(lip_x,lip_y,BENCH_OUTLET.z),
+			Vector3(lip_x,lip_y,trench_z), Vector3(lip_x,floor_y,trench_z),
+			Vector3(post_x,floor_y,trench_z), Vector3(post_x,floor_y,HEADER.z),
+			Vector3(post_x,HEADER.y,HEADER.z), HEADER]))
+	# A short bend radius lets the jacket wrap each edge without a sharp kink.
+	var curve := Curve3D.new()
+	curve.up_vector_enabled = false
+	curve.bake_interval = 0.025
+	curve.add_point(corners[0])
+	for i in range(1,corners.size()-1):
+		var incoming := corners[i-1].direction_to(corners[i])
+		var outgoing := corners[i].direction_to(corners[i+1])
+		const BEND := 0.055
+		const HANDLE := BEND*0.552285
+		curve.add_point(corners[i]-incoming*BEND,Vector3.ZERO,incoming*HANDLE)
+		curve.add_point(corners[i]+outgoing*BEND,-outgoing*HANDLE,Vector3.ZERO)
+	curve.add_point(corners[-1])
+	return curve
+
+
+static func build(generation: int, poses: Array[Transform3D], feed: Curve3D) -> ArrayMesh:
 	var v := Vessel.new()
 	if poses.is_empty():
 		return v.mesh()
@@ -47,8 +85,10 @@ static func build(generation: int, poses: Array[Transform3D]) -> ArrayMesh:
 	var floor_socket := Vector3(riser.x,-1.65,riser.z)
 	v.block(floor_socket,Vector3(0.58,0.12,0.53),IRON)
 	_beam(v,floor_socket,riser,0.30,0.27,STEEL)
-	if generation != 5:
-		_guide(v,LAB_FEED,riser,0.10,IRON)
+	var jacket := feed.tessellate(3,12.0)
+	for i in range(1,jacket.size()):
+		_guide(v,jacket[i-1],jacket[i],CABLE_RADIUS,CABLE_JACKET)
+	v.block(BENCH_OUTLET,Vector3(0.15,0.12,0.16),IRON)
 	var taps := PackedFloat32Array([HEADER.x])
 	match generation:
 		1:
