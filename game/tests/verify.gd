@@ -32,6 +32,7 @@ func _verify() -> void:
 		if not _errors.is_empty():
 			break
 	_invariants(catalog, args[1])
+	_uncapped_recruitment(catalog)
 	_ui_flow(args[1])
 	_playtest_flow(args[1])
 	if not _errors.is_empty():
@@ -75,7 +76,7 @@ func _replay(catalog: Catalog, row: Dictionary) -> int:
 			break
 		seen += 1
 	var final := economy.snapshot()
-	_check(final["level"] == 9 and final["humans"] == 8_000_000_000 and final["subscribers"] >= 96_000_000_000 or not _errors.is_empty(), "%s endgame not reached" % row["name"])
+	_check(final["level"] == 9 or not _errors.is_empty(), "%s endgame not reached" % row["name"])
 	return seen
 
 
@@ -93,7 +94,9 @@ func _invariants(catalog: Catalog, path: String) -> void:
 
 	var store := SaveStore.new(path.path_join("integration"))
 	var model_clock := Time.get_unix_time_from_system() - 120.0
-	_check(store.save(economy.export_state(), model_clock) == OK, "first persisted slot")
+	var legacy := economy.export_state()
+	legacy["ruleset"] = "round-02-v1"
+	_check(store.save(legacy, model_clock) == OK, "persist an old ruleset save with active research")
 	var resumed := Session.new()
 	var loaded := resumed.open("res://data/round-02.json", path.path_join("integration"))
 	_check(loaded["ok"] and loaded["offline_income"] > 0, "offline accrual after loading")
@@ -109,6 +112,31 @@ func _invariants(catalog: Catalog, path: String) -> void:
 	var restored := recovery.open("res://data/round-02.json", path.path_join("integration"))
 	_check(restored["ok"] and restored["recovered"], "fallback to verified save")
 	_check(recovery.flush() == OK, "fallback can repair slot")
+
+
+func _uncapped_recruitment(catalog: Catalog) -> void:
+	var economy := Economy.new(catalog)
+	var state := economy.export_state()
+	state["state"].merge({"cash": 1e17, "capacity": 1e14}, true)
+	_check(economy.restore(state), "load ECHO with extra cash and capacity")
+	for i in range(8):
+		_check(economy.command({"type": "purchase", "id": "L1/BUY/market"})["ok"], "repeat ECHO recruitment")
+	_check(economy.snapshot()["humans"] == 352, "ECHO can exceed its previous limit of 320")
+
+	state = economy.export_state()
+	state["state"].merge({"level": 8, "seats": 8_000_000_000, "pending": 123, "paused": true, "bought": {}}, true)
+	_check(economy.restore(state), "load ATLAS with existing candidates at 8 billion")
+	_check(economy.command({"type": "purchase", "id": "L9/BUY/census"})["ok"], "buy fixed ATLAS recruitment batch")
+	_check(economy.snapshot()["pending"] == 3_800_000_123, "fixed batch appends while admission is paused")
+	economy.command({"type": "set_admission_paused", "paused": false})
+	_check(economy.snapshot()["humans"] == 11_800_000_123, "ATLAS can admit more than 8 billion humans")
+
+	state = economy.export_state()
+	state["state"].merge({"level": 9, "bought": {}}, true)
+	_check(economy.restore(state), "restore ALEPH above the old limit")
+	for i in range(6):
+		_check(economy.command({"type": "purchase", "id": "L10/BUY/market"})["ok"], "repeat ALEPH recruitment")
+	_check(economy.snapshot()["humans"] > 11_800_000_123, "ALEPH continues to admit humans above the old limit")
 
 
 func _ui_flow(path: String) -> void:

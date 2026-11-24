@@ -158,7 +158,6 @@ func _dossier() -> void:
 		_text(x,y,entries[i][1],15,QUIET)
 		var n := _value(key)
 		_text(x+108,y,"%.0f" % n if key in ["humans","agents","pending"] else "%.2f" % n,17,LIGHT)
-	_text(278,561,"本代可达人口   "+compact(float(model["market"])),15,QUIET)
 	_text(278,591,"[TAB] 返回　　[← / →] 切换代际",15,tone)
 
 

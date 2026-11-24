@@ -9,10 +9,9 @@ import { run } from '../design/round-02/simulate.mjs';
 
 const data = {
   schema:1,
-  ruleset:'round-02-v1',
+  ruleset:'round-02-v2',
   initial,
   tuning:{
-    population:parameters.population,
     load_step:parameters.loadStep,
     research_load:parameters.loadFromResearch,
     acquisition_power:parameters.acquisitionPower,
@@ -20,8 +19,8 @@ const data = {
     release_demand:parameters.releaseDemand,
     agent_operating_share:parameters.agentOperatingShare,
   },
-  stages:stages.map(({id,name,meaning,capability,power,cap,gap,iq,fee,acquisition,pack,evolution},level)=>({
-    id,name,meaning,capability,power,cap,gap,iq,fee,acquisition,pack,
+  stages:stages.map(({id,name,meaning,capability,power,recruitmentBase,iq,fee,acquisition,pack,evolution},level)=>({
+    id,name,meaning,capability,power,recruitment_base:recruitmentBase,iq,fee,acquisition,pack,
     evolution:evolution && {
       id:id+'/EVO/'+stages[level+1].id, next:stages[level+1].id,
       cash:evolution.cash, iq_bonus:evolution.iqBonus, capacity:evolution.capacity, seconds:evolution.seconds,

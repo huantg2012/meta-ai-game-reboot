@@ -130,7 +130,7 @@ func _agents_and_return() -> void:
 		_check(studio.live.humans == previous_humans and studio.live.revenue > previous_revenue, "agent payment increases income while human count holds")
 		_check(studio.world_view.agent_counts[generation] == studio.live.agents[generation].count and studio.event_kind == "agent", "published world receives actual paying population")
 		if generation == 4:
-			_check(studio.live.humans == 8_000_000_000 and studio.buttons.evolve.disabled, "terminal model retains global coverage")
+			_check(studio.live.humans > 8_000_000_000 and studio.buttons.evolve.disabled, "terminal model supports human growth past the former global limit")
 	studio.model_menu.id_pressed.emit(5)
 	_check(studio.live.agents[1].count > 0, "purchased A2 contract survives revisiting HYDRA")
 	studio.model_menu.id_pressed.emit(0)

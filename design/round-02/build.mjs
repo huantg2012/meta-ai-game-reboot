@@ -30,7 +30,7 @@ const directory=purchases.map(row=>{
 for(const row of research) {
   const stage=stages[row.level];
   directory.push({id:row.id,name:row.name,level:row.level,kind:'能力研究',group:row.group,
-    effect:row.effect+' 智力 +'+n(row.points*100)+'% 基准。候补需求基数 '+n(stage.gap*row.demand)+' 人。',
+    effect:row.effect+' 智力 +'+n(row.points*100)+'% 基准。该研究的招募基数为 '+n(stage.recruitmentBase*row.demand)+' 人，结算时乘获客倍率与完工后的智力增益。',
     values:n(row.cash)+' 钱 · '+n(row.capacity)+' 算力 · '+n(row.duration)+' 秒 · 本代一次',targets:[...new Set([row.target,'RES','IQ','WAIT','LOCK'])]});
 }
 for(const [level,stage] of stages.entries()) {
@@ -38,7 +38,7 @@ for(const [level,stage] of stages.entries()) {
   if(!evo)continue;
   const next=stages[level+1];
   directory.push({id:stage.id+'/EVO/'+next.id,name:stage.name+' → '+next.name,level,kind:'进化',group:'主线进化',
-    effect:'解锁 '+next.id+' '+next.name+'（'+next.meaning.gloss+'）。'+next.meaning.connection+' 可达人口 '+n(next.cap)+'，智力基准 '+n(next.iq)+'，单客基础订阅费 '+n(next.fee)+' 钱/分。到账 '+n(Math.ceil(next.pack*parameters.launchGrant))+' 算力，进入下一代招募区间。',
+    effect:'解锁 '+next.id+' '+next.name+'（'+next.meaning.gloss+'）。'+next.meaning.connection+' 获客基数 '+n(next.recruitmentBase)+'，智力基准 '+n(next.iq)+'，单客基础订阅费 '+n(next.fee)+' 钱/分。到账 '+n(Math.ceil(next.pack*parameters.launchGrant))+' 算力和 '+n(Math.floor(next.recruitmentBase*parameters.releaseDemand*next.acquisition+1e-7))+' 名候补，再按算力接入。',
     values:n(evo.cash)+' 钱 · '+n(evo.capacity)+' 研究算力 · '+n(stage.iq*(1+evo.iqBonus))+' 智力 · '+n(evo.seconds)+' 秒。存量服务迁移量随当时负载计算。',
     targets:['EVO','LV','IQ','MKT','CAP','FEE','LOAD','WAIT','LOCK'],
   });

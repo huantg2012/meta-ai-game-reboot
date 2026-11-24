@@ -70,7 +70,7 @@ func _chapter(level: int) -> bool:
 	if not _buy(compute) or desk.live.capacity <= capacity: return false
 	if not await _shot("-after", "扩容"): return false
 
-	# ATLAS can register remaining humanity even while new admission is suspended.
+	# ATLAS can add its recruitment batch even while new admission is suspended.
 	if level == 8: desk._admission()
 	if not _fund(_quote(focus).cash): return false
 	_clear_feedback()

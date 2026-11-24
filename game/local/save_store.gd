@@ -27,7 +27,7 @@ func load_into(economy) -> Dictionary:
 		_observed_revision = int(candidates[0]["revision"])
 	for candidate in candidates:
 		var payload: Dictionary = candidate["payload"]
-		if candidate["format"] != FORMAT or payload.get("schema") != economy.STATE_VERSION or payload.get("ruleset") != economy.export_state()["ruleset"]:
+		if candidate["format"] != FORMAT or not economy.supports_save(payload):
 			return {"ok": false, "reason": "unsupported_save"}
 		if economy.restore(payload):
 			_selected_slot = int(candidate["slot"])

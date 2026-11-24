@@ -207,8 +207,8 @@ func _refresh() -> void:
 			pending += "（接入已暂停，关闭下方开关）"
 		"capacity":
 			pending += "（算力不足，到「购买」扩容）"
-	_market.text = "付费人类 %s / %s  |  候补 %s  |  付费 Agent %s  |  总订阅 %s" % [
-		_number(data["humans"]), _number(stage["human_limit"]), pending,
+	_market.text = "付费人类 %s  |  候补 %s  |  付费 Agent %s  |  总订阅 %s" % [
+		_number(data["humans"]), pending,
 		_number(data["subscribers"] - data["humans"]), _number(data["subscribers"]),
 	]
 	_compute.text = "算力  总量 %s  |  服务 %s  |  研究 %s  |  空闲 %s  |  人类单席 %s" % [

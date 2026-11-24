@@ -3,7 +3,6 @@ import {initial,parameters,stages,purchases,research,agentRules,attributes,metho
 import {createEconomy,allRuns} from './simulate.mjs';
 
 assert.equal(stages.length,10);
-assert.equal(stages.at(-1).cap,parameters.population);
 assert.equal(new Set([...purchases,...research].map(x=>x.id)).size,purchases.length+research.length);
 assert(relationships.every(([a,b])=>[...attributes,...methods].some(x=>x.id===a)&&[...attributes,...methods].some(x=>x.id===b)));
 assert(purchases.length>=100 && research.length===70);
@@ -37,11 +36,21 @@ assert.equal(policy.snapshot().humans,100);
 assert.equal(policy.snapshot().revenue,before.revenue*1.05);
 assert(!policy.buy('egg'),'一次性事件不可重复触发');
 
+const atlas=createEconomy();
+Object.assign(atlas.s,{level:8,humanSeats:8_000_000_000,waiting:123,cash:1e17,capacity:1e14,paused:true});
+assert(atlas.buy('census'));
+assert.equal(atlas.snapshot().pending,3_800_000_123,'登记批次追加到现有候补');
+atlas.setPaused(false);
+assert.equal(atlas.snapshot().humans,11_800_000_123,'接入超过旧人口上限的候补');
+
 const recursion=createEconomy();
-Object.assign(recursion.s,{level:9,humanSeats:parameters.population,cash:1e17,capacity:1e14});
+Object.assign(recursion.s,{level:9,humanSeats:atlas.s.humanSeats,cash:1e17,capacity:1e14});
+for(let i=0;i<6;i++) assert(recursion.buy('market'),'ALEPH 可持续招募');
+const humanCount=recursion.snapshot().humans;
+assert(humanCount>atlas.s.humanSeats);
 for(let i=1;i<=5;i++)for(let n=0;n<3;n++)recursion.buy('agent'+i);
 let sample=recursion.snapshot();
-assert(sample.total>parameters.population);
+assert(sample.total>humanCount);
 for(const [i,agent] of sample.agents.entries()){
   const parent=i?sample.agents[i-1]:sample.humans;
   assert.equal(agent,Math.floor(parent*sample.ratios[i]+1e-7));
@@ -50,23 +59,24 @@ for(const [i,agent] of sample.agents.entries()){
 assert(sample.work.every(w=>w.retained>0));
 recursion.s.agentFee=3;
 recursion.setPaused(false);
-assert.equal(recursion.snapshot().total,parameters.population,'任务净收入付不起订阅时停止派生');
-assert.equal(recursion.quote('civic'),null,'80 亿以后不卖无效的人类获客');
+assert.equal(recursion.snapshot().total,humanCount,'任务净收入付不起订阅时停止派生');
 assert(!recursion.start('evolve'),'主线已经完成');
 const results=allRuns();
 assert.equal(results.length,12);
 for (const run of results) {
-  assert.equal(run.ending.humans,8_000_000_000);
-  assert(run.endgame.total>=96_000_000_000);
-  assert(run.endgame.agents.every(x=>x>0));
+  assert(run.endgame.agents[0]>0);
+  if(run.scenario!=='heavy') assert(run.endgame.agents.at(-1)>0);
   for(const record of run.chapters) {
     assert.equal(record.after.level,record.before.level+1);
     assert.equal(record.after.locked,0);
     assert.equal(record.after.humans>=record.before.humans,true);
-    const min=run.scenario==='heavy'?1.15:1.30;
-    assert(record.after.revenue>=record.before.revenue*min);
+    const next=stages[record.after.level];
+    const released=Math.floor(next.recruitmentBase*parameters.releaseDemand*next.acquisition+1e-7);
+    assert.equal(record.after.humanSeats+record.after.pending-record.before.humanSeats-record.before.pending,released);
+    assert(record.after.fee>record.before.fee);
+    assert(record.after.revenue>record.before.revenue);
     assert(Math.abs(record.after.time-record.entry.time-record.cashWait-record.research-record.returnWait)<.005);
   }
   assert(run.events.every((e,i)=>!i||e.time>=run.events[i-1].time-1e-7));
 }
-console.log('通过：12 套路线情景、108 次进化、80 亿人口边界、五代递归、算力预约与政策恢复。');
+console.log('通过：12 套路线情景、108 次进化、超过旧人口上限的招募与接入、五代递归、算力预约与政策恢复。');

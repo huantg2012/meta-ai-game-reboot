@@ -352,12 +352,16 @@ static func _person(p, pos: Vector2, i: int, active: bool,t: float) -> void:
 		p.rect(x+3,y-6,2,3,HONEY if (int(t*2)+i)%11 else PALE)
 		p.rect(x+1,y-4,3,1,COPPER)
 
+static func _human_activity(v: Dictionary) -> float:
+	var scaled := float(v.get("humans",0))/1.0e10
+	return scaled/(1.0+scaled)
+
 static func _people(p, at: Vector2,v: Dictionary,t: float) -> void:
-	var coverage := clampf(float(v.get("humans",0))/8.0e9,0,1)
+	var activity := _human_activity(v)
 	for i in 8:
 		var pos := at+Vector2(i*6,-(i%3)*2)
 		p.rect(pos.x,pos.y+1,6,1,STEEL)
-		if i<ceili(coverage*8): _person(p,pos,i,true,t)
+		if i<ceili(activity*8): _person(p,pos,i,true,t)
 
 static func _agent(p, pos: Vector2, generation: int, active: bool,t: float,flash: float=0.0) -> void:
 	var x := roundi(pos.x)
@@ -495,12 +499,13 @@ static func _deck(p, contour: Array) -> void:
 static func _well(p, v: Dictionary, t: float, pulse: float) -> void:
 	# A continental coastline is physically cut by a circular archive; trains and piers
 	# turn through its terraces. Settlements on the far coast give the cut its true size.
+	var active_footprints := ceili(_human_activity(v)*44)
 	for i in 44:
 		var gx := 8+i*9
 		var gy := 60+roundi(sin(i*0.34)*7)+(i%4)*2
 		var h := 2+_hash(i,11)%5
 		_block(p,gx,gy-h,3+(i%3),h,2,Color("#a6a897"),STEEL,BLUE)
-		if i<float(v.get("humans",0))/8.0e9*44: p.rect(gx+1,gy-2,2,1,HONEY)
+		if i<active_footprints: p.rect(gx+1,gy-2,2,1,HONEY)
 	_oval(p,190,124,116,39,BLUE)
 	_oval(p,189,114,117,37,Color("#a8a58d"))
 	_oval(p,189,112,111,33,Color("#344b59"))
@@ -704,9 +709,9 @@ static func _lens(p,v:Dictionary,t:float,pulse:float) -> void:
 
 static func _surface_customers(p, center: Vector2, radius: int,v:Dictionary,t:float) -> void:
 	# Project paid footprints into the same geographic coordinates and camera as the base earth.
-	var coverage := clampf(float(v.get("humans",0))/8.0e9,0,1)
+	var activity := _human_activity(v)
 	var cities := [Vector2(72,25),Vector2(9,48),Vector2(110,31),Vector2(30,30),Vector2(15,0),Vector2(77,19),Vector2(101,14),Vector2(27,-27),Vector2(-4,43),Vector2(73,35),Vector2(47,-19),Vector2(125,37),Vector2(24,59),Vector2(3,10),Vector2(80,12),Vector2(36,38)]
-	for i in ceili(coverage*cities.size()):
+	for i in ceili(activity*cities.size()):
 		var ll: Vector2=cities[i]
 		var lat := deg_to_rad(ll.y)
 		var lon := deg_to_rad(ll.x)-0.84
@@ -734,13 +739,13 @@ static func _ground_uplink(p,v:Dictionary,t:float) -> void:
 		p.rect(q.x,q.y,3,2,HONEY)
 
 static func _world_accounts(p,v:Dictionary,t:float) -> void:
-	# At this distance the whole terrestrial market has become a single tiny lit planet.
+	# At this distance human activity appears on a single tiny lit planet.
 	var c := Vector2(149,79)
-	var coverage := clampf(float(v.get("humans",0))/8.0e9,0,1)
-	for i in ceili(coverage*8):
+	var activity := _human_activity(v)
+	for i in ceili(activity*8):
 		var a := 0.15+i*0.34
 		p.rect(c.x+cos(a)*6,c.y+sin(a)*5,2,1,HONEY if (int(t*2)+i)%7 else COPPER)
-	if coverage>0.0:
+	if activity>0.0:
 		var pos := c.lerp(Vector2(135,99),fposmod(t*0.33,1))
 		p.rect(pos.x,pos.y,2,1,HONEY)
 

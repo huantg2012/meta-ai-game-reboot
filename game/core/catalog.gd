@@ -2,7 +2,7 @@ extends RefCounted
 ## Read-only by convention inside the rules layer. The UI receives projected copies.
 
 const MULTIPLIERS := ["fee", "human_fee", "agent_fee", "audit_load", "audit_fee", "efficiency", "permit"]
-const EFFECTS := ["capacity_packs", "demand_fraction", "multiply", "agent_ratio", "recovery", "census"]
+const EFFECTS := ["capacity_packs", "demand_fraction", "demand_batch", "multiply", "agent_ratio", "recovery"]
 
 var ruleset: String
 var initial: Dictionary
@@ -53,31 +53,27 @@ func _load_document(document: Variant) -> bool:
 	tuning = document["tuning"]
 	stages = document["stages"]
 	agents = document["agents"]
-	for key in ["population", "load_step", "research_load", "acquisition_power", "release_capacity", "release_demand", "agent_operating_share"]:
+	for key in ["load_step", "research_load", "acquisition_power", "release_capacity", "release_demand", "agent_operating_share"]:
 		if not _number(tuning.get(key), 0.0):
 			return false
-	if tuning["population"] < 1 or tuning["load_step"] < 1:
+	if tuning["load_step"] < 1:
 		return false
 	for key in ["cash", "humans", "capacity"]:
 		if not _number(initial.get(key), 0.0):
 			return false
-	var previous_cap := 0
 	for level in range(stages.size()):
 		var stage: Variant = stages[level]
 		if not stage is Dictionary or not _named(stage) or _levels.has(stage["id"]):
 			return false
-		for key in ["cap", "gap", "iq", "fee", "acquisition", "pack"]:
+		for key in ["recruitment_base", "iq", "fee", "acquisition", "pack"]:
 			if not _number(stage.get(key), 0.0):
 				return false
 		if stage["iq"] <= 0 or stage["fee"] <= 0 or stage["pack"] <= 0:
 			return false
-		if stage["cap"] < previous_cap or stage["cap"] > tuning["population"]:
-			return false
-		previous_cap = int(stage["cap"])
 		_levels[stage["id"]] = level
 		_purchases[stage["id"]] = {}
 		_research[stage["id"]] = {}
-	if initial["humans"] < 1 or initial["humans"] > minf(stages[0]["cap"], initial["capacity"]):
+	if initial["humans"] < 1 or initial["humans"] > initial["capacity"]:
 		return false
 	for level in range(stages.size()):
 		var evolution: Variant = stages[level].get("evolution")
@@ -130,6 +126,9 @@ func _index(rows: Array, index: Dictionary, purchase: bool) -> bool:
 			match effect["op"]:
 				"capacity_packs", "demand_fraction":
 					if not _number(effect.get("value"), 0):
+						return false
+				"demand_batch":
+					if not _number(effect.get("value"), 0) or effect["value"] != floorf(effect["value"]):
 						return false
 				"multiply":
 					if not MULTIPLIERS.has(effect.get("field")) or not _number(effect.get("value"), 0.000001):

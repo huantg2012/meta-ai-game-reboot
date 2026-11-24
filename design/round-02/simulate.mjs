@@ -35,18 +35,18 @@ export function createEconomy(loadStep = config.loadStep) {
     return s.ratios.map((ratio,i) => (parent=viable(i)?Math.floor(parent*ratio+1e-7):0));
   }
   function rebalance() {
-    if(s.paused) return;
     const current = load();
     const limit = Math.min((s.capacity-(s.job?.capacity??0))/current,
       s.job ? s.capacity/s.job.futureLoad() : Infinity);
     assert(limit+epsilon(limit)>=s.humanSeats, '不能抢占人类恢复与服务席位');
-    const add = Math.max(0,Math.min(s.waiting,Math.floor(limit+1e-7)-s.humanSeats));
+    const add = s.paused ? 0 : Math.max(0,Math.min(s.waiting,Math.floor(limit+1e-7)-s.humanSeats));
     s.humanSeats += add;
     s.waiting -= add;
     let left = Math.max(0,limit-s.humanSeats), parent = human();
     s.agents = s.ratios.map((ratio,i)=>{
       const perAgent = agentLoad(i);
-      const active = viable(i)?Math.min(Math.floor(parent*ratio+1e-7),Math.floor(left/perAgent+1e-7)):0;
+      const eligible = viable(i)?Math.min(Math.floor(parent*ratio+1e-7),Math.floor(left/perAgent+1e-7)):0;
+      const active = s.paused ? Math.min(eligible,s.agents[i]) : eligible;
       left = Math.max(0,left-active*perAgent);
       parent = active;
       return active;
@@ -57,9 +57,7 @@ export function createEconomy(loadStep = config.loadStep) {
     rebalance();
   }
   function recruit(base) {
-    const newPeople=Math.floor(base*stage().acquisition*(1+s.points)**config.acquisitionPower);
-    s.waiting+=Math.max(0,Math.min(newPeople,stage().cap-s.humanSeats-s.waiting));
-    rebalance();
+    s.waiting+=Math.floor(base*stage().acquisition*(1+s.points)**config.acquisitionPower+1e-7);
   }
   function quote(key) {
     const item=buyByLevel[s.level].get(key), count=s.bought[key]??0;
@@ -81,7 +79,8 @@ export function createEconomy(loadStep = config.loadStep) {
     for (const effect of effects) {
       switch (effect.op) {
         case 'capacity_packs': s.capacity+=Math.ceil(stage().pack*effect.value); break;
-        case 'demand_fraction': recruit(stage().gap*effect.value); break;
+        case 'demand_fraction': recruit(stage().recruitmentBase*effect.value); break;
+        case 'demand_batch': s.waiting+=effect.value; break;
         case 'multiply': s[effectFields[effect.field]??effect.field]*=effect.value; break;
         case 'agent_ratio': {
           const index=effect.generation-1;
@@ -93,7 +92,6 @@ export function createEconomy(loadStep = config.loadStep) {
           s.policy={started:s.time,count:out,out,step:0,seconds:effect.seconds,steps:effect.steps,fee:effect.fee};
           break;
         }
-        case 'census': s.waiting=stage().cap-s.humanSeats; break;
         default: throw new Error('未知结算效果 '+effect.op);
       }
     }
@@ -112,7 +110,7 @@ export function createEconomy(loadStep = config.loadStep) {
           s.level++;
           s.points=0;s.permit=1;s.bought={};s.learned.clear();
           s.capacity+=Math.ceil(stage().pack*config.launchGrant);
-          recruit(stage().gap*config.releaseDemand);
+          recruit(stage().recruitmentBase*config.releaseDemand);
         }
       };
     }
@@ -126,7 +124,7 @@ export function createEconomy(loadStep = config.loadStep) {
         s.points+=item.points;
         applyEffects(effects);
         s.learned.add(key);
-        recruit(tier.gap*item.demand);
+        recruit(tier.recruitmentBase*item.demand);
       }
     };
   }
@@ -166,6 +164,7 @@ export function createEconomy(loadStep = config.loadStep) {
         const before=snapshot(), done=s.job;
         s.job=null;
         done.finish();
+        rebalance();
         onEvent({kind:'finish',key:done.key,name:done.key==='evolve'?'发布 '+stage().name:done.name+'完成',before});
       }
     }
@@ -182,7 +181,7 @@ export function run(route,scenario,onLevelEntered) {
   function log(name,kind) {
     const shot=snapshot();
     assert(shot.occupied+shot.locked<=shot.capacity+epsilon(shot.capacity), '算力超用');
-    assert(shot.cash>=0 && shot.humans<=config.population && shot.humanSeats+shot.pending<=stages[shot.level].cap);
+    assert(shot.cash>=0 && shot.humans>=0 && shot.pending>=0);
     events.push({name,kind,...shot});
   }
   function onEvent(item) {
@@ -209,7 +208,9 @@ export function run(route,scenario,onLevelEntered) {
       assert(n<30,'余额等待不收敛');
       const rate=snapshot().revenue;
       assert(rate>0,'没有任何现金来源');
-      const ideal=s.time+(cash-s.cash)/rate*60;
+      const duration=(cash-s.cash)/rate*60;
+      let ideal=s.time+duration;
+      if(ideal-s.time<duration) ideal+=Number.EPSILON*Math.max(1,ideal);
       const step=Math.min(ideal,nextEvent());
       chapter.cashWait+=step-s.time;
       advance(step,onEvent);
@@ -230,7 +231,7 @@ export function run(route,scenario,onLevelEntered) {
   }
   function racksUntil(goal,reason) {
     for(let count=0;!goal();count++) {
-      assert(count<35,'本代购买算力上限测试失败');
+      assert(count<35,'扩容目标未达成 '+route.id+'/'+scenario.id+' '+stages[s.level].id+' · '+reason);
       if(count===0 && reason==='研究') {
         setPaused(true);
         log('暂停候补与 Agent 新接入 · 为研究扩容','allocate');
@@ -254,13 +255,6 @@ export function run(route,scenario,onLevelEntered) {
     chapter.research+=s.job.end-s.time;
     advance(s.job.end,onEvent);
   }
-  function fillHumans() {
-    const stage=stages[s.level];
-    for(let tries=0;s.humanSeats+s.waiting<stage.cap;tries++) {
-      assert(tries<15 && ['census','civic','market'].some(key=>purchase(key)), '可达人口缺招募渠道 '+stage.id);
-    }
-    racksUntil(()=>s.humanSeats===stage.cap,'兑现人类候补');
-  }
   function agentContracts(count) {
     for(const rule of agentRules) for(let i=0;i<count;i++) purchase('agent'+rule.generation);
   }
@@ -276,7 +270,7 @@ export function run(route,scenario,onLevelEntered) {
     for(const key of route.research) doJob(key);
     if(s.level>=7) doJob(route.late);
     for(const key of route.end) purchase(key);
-    fillHumans();
+    racksUntil(()=>s.waiting===0,'兑现人类候补');
     agentContracts(route.id==='satire'?3:2);
     doJob('evolve');
     chapter.last=events.length;
@@ -285,9 +279,10 @@ export function run(route,scenario,onLevelEntered) {
   const ending=snapshot();
   chapter={level:s.level,entry:ending,first:events.length,cashWait:0,returnWait:0,research:0};
   purchase('sun');
-  agentContracts(3);
-  const endOfficeFloor=ending.humans*12;
-  racksUntil(()=>snapshot().total>=endOfficeFloor && s.agents.at(-1)>0,'承接递归订阅');
+  purchase('agent5');
+  while(s.agents.at(-1)===0 && purchase('stellar','（承接递归订阅）')) {
+    // Use the existing allotment of terminal bulk expansions for this sample.
+  }
   const endgame=snapshot();
   chapter.last=events.length;
   for(const row of chapters) {

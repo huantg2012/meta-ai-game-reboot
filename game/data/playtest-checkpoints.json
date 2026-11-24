@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "ruleset": "round-02-v1",
+  "ruleset": "round-02-v2",
   "checkpoints": {
     "L1": {
       "schema": 1,
-      "ruleset": "round-02-v1",
+      "ruleset": "round-02-v2",
       "state": {
         "time": 0,
         "level": 0,
@@ -43,13 +43,13 @@
     },
     "L2": {
       "schema": 1,
-      "ruleset": "round-02-v1",
+      "ruleset": "round-02-v2",
       "state": {
         "time": 0,
         "level": 1,
-        "cash": 1815.8933333333334,
-        "seats": 977,
-        "capacity": 2089,
+        "cash": 3138.0906666666683,
+        "seats": 1210,
+        "capacity": 2437,
         "pending": 0,
         "agents": [
           0,
@@ -82,13 +82,13 @@
     },
     "L3": {
       "schema": 1,
-      "ruleset": "round-02-v1",
+      "ruleset": "round-02-v2",
       "state": {
         "time": 0,
         "level": 2,
-        "cash": 436680.9302186669,
-        "seats": 20950,
-        "capacity": 73387,
+        "cash": 745334.0045226668,
+        "seats": 28944,
+        "capacity": 93319,
         "pending": 0,
         "agents": [
           0,
@@ -121,13 +121,13 @@
     },
     "L4": {
       "schema": 1,
-      "ruleset": "round-02-v1",
+      "ruleset": "round-02-v2",
       "state": {
         "time": 0,
         "level": 3,
-        "cash": 44971627.059635215,
-        "seats": 425880,
-        "capacity": 2445499,
+        "cash": 77965060.91839236,
+        "seats": 596121,
+        "capacity": 3245731,
         "pending": 0,
         "agents": [
           0,
@@ -160,13 +160,13 @@
     },
     "L5": {
       "schema": 1,
-      "ruleset": "round-02-v1",
+      "ruleset": "round-02-v2",
       "state": {
         "time": 0,
         "level": 4,
-        "cash": 3595113926.6993933,
-        "seats": 6788800,
-        "capacity": 77083795,
+        "cash": 6334540303.147343,
+        "seats": 10590458,
+        "capacity": 109720267,
         "pending": 0,
         "agents": [
           0,
@@ -199,16 +199,16 @@
     },
     "L6": {
       "schema": 1,
-      "ruleset": "round-02-v1",
+      "ruleset": "round-02-v2",
       "state": {
         "time": 0,
         "level": 5,
-        "cash": 199997542424.19952,
-        "seats": 74560000,
-        "capacity": 1614939264,
+        "cash": 410689642286.2689,
+        "seats": 130374274,
+        "capacity": 2289017016,
         "pending": 0,
         "agents": [
-          43244800,
+          75617078,
           0,
           0,
           0,
@@ -238,17 +238,17 @@
     },
     "L7": {
       "schema": 1,
-      "ruleset": "round-02-v1",
+      "ruleset": "round-02-v2",
       "state": {
         "time": 0,
         "level": 6,
-        "cash": 7463220475883.303,
-        "seats": 506544000,
-        "capacity": 19617590139,
+        "cash": 11360437840207.576,
+        "seats": 1054297698,
+        "capacity": 30105719475,
         "pending": 0,
         "agents": [
-          587591040,
-          340802803,
+          771831834,
+          0,
           0,
           0,
           0
@@ -277,17 +277,17 @@
     },
     "L8": {
       "schema": 1,
-      "ruleset": "round-02-v1",
+      "ruleset": "round-02-v2",
       "state": {
         "time": 0,
         "level": 7,
-        "cash": 130257172667136.11,
-        "seats": 1953960000,
-        "capacity": 140019646323,
+        "cash": 192847159674455.12,
+        "seats": 4654562402,
+        "capacity": 226975594251,
         "pending": 0,
         "agents": [
-          2833242000,
-          2500080537,
+          3507434290,
+          0,
           0,
           0,
           0
@@ -316,18 +316,18 @@
     },
     "L9": {
       "schema": 1,
-      "ruleset": "round-02-v1",
+      "ruleset": "round-02-v2",
       "state": {
         "time": 0,
         "level": 8,
-        "cash": 1077837969358438.5,
-        "seats": 4674240000,
-        "capacity": 737407100027,
+        "cash": 1626479156124026.5,
+        "seats": 13087751195,
+        "capacity": 1155260153863,
         "pending": 0,
         "agents": [
-          6777648000,
-          11183119200,
-          2230023946,
+          13893279866,
+          0,
+          0,
           0,
           0
         ],
@@ -355,19 +355,19 @@
     },
     "L10": {
       "schema": 1,
-      "ruleset": "round-02-v1",
+      "ruleset": "round-02-v2",
       "state": {
         "time": 0,
         "level": 9,
-        "cash": 5882696551864761,
-        "seats": 8000000000,
-        "capacity": 3083940291067,
+        "cash": 7600090411414344,
+        "seats": 29800865206,
+        "capacity": 4037531516373,
         "pending": 0,
         "agents": [
-          11600000000,
-          19140000000,
-          22202400000,
-          2105944464,
+          16983530144,
+          0,
+          0,
+          0,
           0
         ],
         "ratios": [

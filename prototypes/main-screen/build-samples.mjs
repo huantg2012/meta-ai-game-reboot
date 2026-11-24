@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { stages, routes, scenarios } from '../../design/round-02/economy.mjs';
+import { agentRules, stages, routes, scenarios } from '../../design/round-02/economy.mjs';
 import { createEconomy, run } from '../../design/round-02/simulate.mjs';
 
 const entries = [];
@@ -68,15 +68,21 @@ const samples = stages.map((stage, level) => {
   const recruitment = at(level);
   const pack = level === 9 ? 'stellar' : 'rack';
   const subscriber = agentKey[level] ?? 'market';
-  if (level >= 4) {
-    for (let i=0; i<(level === 9 ? 3 : 2); i++) buy(recruitment, pack);
+  if (level === 9) {
+    for (let i=0, cap=recruitment.quote(pack).cap; i<cap; i++) {
+      const state=recruitment.snapshot();
+      if (state.agents[3]>0 && state.free>=state.unit*agentRules[4].load) break;
+      buy(recruitment, pack);
+    }
+  } else if (level >= 4) {
+    for (let i=0; i<2; i++) buy(recruitment, pack);
     if (level === 5) buy(recruitment, 'agent1');
   }
   buy(expansion, subscriber);
   const last = reference.events.findLast(event => event.level === level && event.kind === 'buy');
   const previous = reference.chapters[level - 1];
   return {name:stage.name, meaning:stage.meaning, capability:stage.capability, power:stage.power,
-    market:stage.cap, ...scales[level],
+    ...scales[level],
     base:view(level === 0 ? at(level).snapshot() : level === 9 ? reference.endgame : last),
     actions:[purchase(expansion, pack), purchase(recruitment, subscriber), purchase(at(level), 'fee'), study(level)],
     release:previous ? compare(stages[level-1].name+' → '+stage.name, previous.before, previous.after) : null};

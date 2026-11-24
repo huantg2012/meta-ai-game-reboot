@@ -49,9 +49,8 @@ func view() -> Dictionary:
 	var result := snapshot()
 	result["model"] = {
 		"id": stage["id"], "name": stage["name"], "meaning": stage.get("meaning", {}).duplicate(true),
-		"capability": stage.get("capability", ""), "power": stage.get("power", ""), "human_limit": int(stage["cap"]),
+		"capability": stage.get("capability", ""), "power": stage.get("power", ""),
 	}
-	result["population"] = int(_catalog.tuning["population"])
 	# Admission runs whenever demand or capacity changes. A remaining queue
 	# either waits for the player's pause to end or a capacity check to pass.
 	result["pending_reason"] = ""
@@ -100,8 +99,16 @@ func export_state() -> Dictionary:
 	return {"schema": STATE_VERSION, "ruleset": _catalog.ruleset, "state": _state.duplicate(true)}
 
 
+func supports_save(document: Variant) -> bool:
+	if not document is Dictionary or document.get("schema") != STATE_VERSION:
+		return false
+	var ruleset: Variant = document.get("ruleset")
+	# v2 removes the population rules without changing the saved state or catalog IDs.
+	return ruleset == _catalog.ruleset or (_catalog.ruleset == "round-02-v2" and ruleset == "round-02-v1")
+
+
 func restore(document: Variant) -> bool:
-	if not document is Dictionary or document.get("schema") != STATE_VERSION or document.get("ruleset") != _catalog.ruleset:
+	if not supports_save(document):
 		return false
 	var candidate: Variant = document.get("state")
 	if not candidate is Dictionary or not _valid_state(candidate):
@@ -272,14 +279,14 @@ func _effects(operations: Array) -> void:
 			"capacity_packs":
 				_state["capacity"] += ceilf(float(_stage()["pack"]) * float(effect["value"]))
 			"demand_fraction":
-				_recruit(float(_stage()["gap"]) * float(effect["value"]))
+				_recruit(float(_stage()["recruitment_base"]) * float(effect["value"]))
+			"demand_batch":
+				_state["pending"] += int(effect["value"])
 			"multiply":
 				_state[effect["field"]] *= float(effect["value"])
 			"agent_ratio":
 				var i := int(effect["generation"]) - 1
 				_state["ratios"][i] = minf(float(_catalog.agents[i]["max"]), float(_state["ratios"][i]) + float(effect["value"]))
-			"census":
-				_state["pending"] = int(_stage()["cap"]) - int(_state["seats"])
 			"recovery":
 				var count := floori(float(_humans()) * float(effect["fraction"]) + 1e-8)
 				_state["policy"] = {
@@ -308,8 +315,7 @@ func _policy_event() -> float:
 
 func _recruit(base: float) -> void:
 	var demand := floori(base * float(_stage()["acquisition"]) * pow(1.0 + float(_state["points"]), float(_catalog.tuning["acquisition_power"])) + 1e-7)
-	var left := int(_stage()["cap"]) - int(_state["seats"]) - int(_state["pending"])
-	_state["pending"] += mini(demand, left)
+	_state["pending"] += demand
 
 
 func _rebalance() -> void:
@@ -441,7 +447,7 @@ func _valid_state(state: Dictionary) -> bool:
 		if not _integer(state.get(key)):
 			return false
 	var level := int(state["level"])
-	if level >= _catalog.stages.size() or state["seats"] + state["pending"] > _catalog.stage_at(level)["cap"]:
+	if level >= _catalog.stages.size():
 		return false
 	if not state.get("paused") is bool:
 		return false
