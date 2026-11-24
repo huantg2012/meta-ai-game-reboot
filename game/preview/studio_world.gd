@@ -3,8 +3,14 @@ extends Node2D
 const Facility = preload("res://preview/studio_facility.gd")
 const Orbit = preload("res://preview/studio_orbit.gd")
 const CrowdSalute = preload("res://preview/crowd_salute.gd")
+const ComputeLoad = preload("res://preview/compute_load.gd")
 var salute := CrowdSalute.new()
-var view: Dictionary = {}
+var compute_load := ComputeLoad.new()
+var view: Dictionary = {}:
+	set(next):
+		var refit: bool = view.is_empty() or view.get("level") != next.get("level")
+		view = next
+		compute_load.retarget(ComputeLoad.fractions(next),refit)
 var t := 0.0
 var pulse := 0.0
 var payer_heads := PackedVector2Array()

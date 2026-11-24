@@ -108,9 +108,8 @@ static func _compute(p, v: Dictionary, time: float, pulse: float, rank: int) -> 
 			if share <= 0:
 				_socket(p,at)
 				continue
-			var load_color := _load_color(index, occupied, capacity, service, locked)
 			var flash := pulse if v.get("pulse_kind") == "rack" and index == ceili(occupied)-1 else 0.0
-			_rack(p,at,spec,share,load_color,time+col*0.2,flash)
+			_rack(p,at,spec,share,index,occupied,time+col*0.2,flash)
 	# Draw a continuous mix beside the module rail. The areas show the actual reservation split.
 	var total := maxf(1,capacity)
 	_case(p,Vector2(78,153),99,6,4,SHADOW)
@@ -124,18 +123,12 @@ static func compressed_capacity(capacity: float) -> float:
 	if capacity <= 0: return 0.0
 	return clampf(log(maxf(1,capacity)) / log(10.0) + 0.34, 0, 2 * SOCKETS_PER_RAIL)
 
-static func _load_color(index: int, occupied: float, cap: float, used: float, locked: float) -> Color:
-	var slot_fraction := (index + 0.5) / maxf(1,occupied)
-	if slot_fraction <= used / maxf(1,cap): return MINT
-	if slot_fraction <= (used+locked) / maxf(1,cap): return LILAC
-	return STEEL
-
 static func _socket(p, at: Vector2) -> void:
 	_case(p,at,15,2,5,STEEL)
 	p.rect(at.x+2,at.y-2,11,2,INK)
 	p.rect(at.x+10,at.y-1,3,1,BRASS)
 
-static func _rack(p, at: Vector2, spec: Array, share: float, load_color: Color, time: float, flash: float) -> void:
+static func _rack(p, at: Vector2, spec: Array, share: float, index: int, volume: float, time: float, flash: float) -> void:
 	var w: int = spec[0]
 	var h: int = spec[1]
 	var depth: int = spec[2]
@@ -152,8 +145,10 @@ static func _rack(p, at: Vector2, spec: Array, share: float, load_color: Color, 
 	var pitch := 3 if fan > 0 else 4
 	for fin in fins:
 		var y := top+4+fin*pitch
-		p.rect(at.x+3,y,w-6,1,accent if float(fin)/fins < share else STEEL.darkened(0.5))
-		p.rect(at.x+w-5,y,1,1,load_color if fposmod(time+fin,2.5)>0.25 else STEEL)
+		var route := 1.0-float(fin)/fins
+		var light: Color = p.compute_load.pixel_light(index,volume,route)
+		p.rect(at.x+3,y,w-6,1,light if float(fin)/fins < share else STEEL.darkened(0.5))
+		p.rect(at.x+w-5,y,1,1,light)
 	for fan_index in (2 if coolant >= 2 and h >= 32 else int(fan > 0)):
 		var center := at+Vector2(w*0.5,-fan*(0.54+fan_index)-3)
 		p.dot(center.x,center.y,fan*0.52,STEEL)
@@ -165,7 +160,7 @@ static func _rack(p, at: Vector2, spec: Array, share: float, load_color: Color, 
 		var x := w + depth - 2 - loop * 2
 		_wire(p,[at+Vector2(x,-h+1-loop*2),at+Vector2(x,-10-loop),at+Vector2(w+1,-6-loop*2)],accent,2)
 	p.rect(at.x+2,at.y-3,w-4,2,STEEL.darkened(0.25))
-	p.rect(at.x+2,at.y-3,maxi(1,roundi((w-4)*share)),2,load_color)
+	p.rect(at.x+2,at.y-3,maxi(1,roundi((w-4)*share)),2,p.compute_load.pixel_light(index,volume,0.0))
 	if flash > 0:
 		p.line(at.x-1,top-1,at.x+w+depth-1,top-1,Color(MINT,flash),2)
 

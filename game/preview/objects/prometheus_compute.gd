@@ -6,10 +6,10 @@ const FRAME := Color("#627f86")
 const EDGE := Color("#a5b9b0")
 const DARK := Color("#253b47")
 const CORE := Color("#347c80")
-const CORE_LIGHT := Color("#63bab1")
+const CORE_LIGHT := Color("#63bab186")
 const CORE_DARK := Color("#2c5863")
 const COPPER := Color("#c18b5c")
-const COOLANT := Color("#84dfc8")
+const COOLANT := Color("#84dfc8ab")
 
 
 static func build() -> ArrayMesh:
@@ -47,7 +47,7 @@ static func _cold_foot(v: Part) -> void:
 		var z := -16 if side < 0 else 12
 		v.fill(x,3,-3,4,3,6,EDGE)
 		v.fill(-3,3,z,6,3,4,EDGE)
-	v.fill(-6,2,17,19,2,1,DARK)
+	v.fill(-6,2,17,19,2,1,Color(COOLANT,0.48))
 	# Power rails run inward from the base to the underside of the core.
 	for x in [-10,8]:
 		v.fill(x,4,-8,2,3,16,COPPER)

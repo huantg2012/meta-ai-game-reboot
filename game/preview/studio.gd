@@ -385,6 +385,7 @@ func _load_playtest_level(level: int, preset: String) -> void:
 
 func _reset_view() -> void:
 	world.salute.clear()
+	world.view = {}
 	order_scroll.scroll_vertical=0
 	research_tab=false
 	effect=0.0
@@ -671,10 +672,11 @@ func _advance_argus(delta: float) -> void:
 		overlay.queue_redraw()
 	var was_saluting := world.salute.age >= 0.0
 	world.salute.advance(delta)
+	var power_changed := world.compute_load.advance(delta)
 	if argus != null and argus.visible:
 		argus.advance(delta,world.salute.age,world.salute.variation)
 		overlay.queue_redraw()
-	elif was_saluting:
+	elif was_saluting or power_changed:
 		world.queue_redraw()
 		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 

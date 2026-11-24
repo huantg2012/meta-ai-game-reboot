@@ -268,8 +268,6 @@ static func _module_count(v: Dictionary, base: int, limit: int) -> int:
 
 static func _server(p, at: Vector2, size: float, index: int, slots: int, v: Dictionary, t: float, pulse: float) -> void:
 	# Unshrouded, upright backplane. Each blade casts its own shadow against the rail.
-	var load := 1.0-clampf(float(v.get("free",0))/maxf(1,float(v.get("capacity",1))),0,1)
-	var full_cols := ceili(load*float(slots)*3)
 	var x := roundi(at.x)
 	var y := roundi(at.y)
 	var w := maxi(5,roundi(13*size))
@@ -284,13 +282,18 @@ static func _server(p, at: Vector2, size: float, index: int, slots: int, v: Dict
 	for blade in 3:
 		var sx := x+blade*maxi(2,roundi(w/3.0))
 		var sy := y-blade-lift
-		var active := index*3+blade<full_cols
-		var face := Color("#62b4a7") if active else Color("#52747b")
+		var channel := index*3+blade
+		var foot: Color = p.compute_load.pixel_light(channel,slots*3,0.0)
+		var core: Color = p.compute_load.pixel_light(channel,slots*3,0.48)
+		var crown: Color = p.compute_load.pixel_light(channel,slots*3,0.92)
+		var face := DEEP.lerp(core,0.36)
 		_form(p,[sx,sy,sx,sy-h,sx+d,sy-h-d,sx+d,sy-d],face)
-		p.line(sx,sy-h,sx+d,sy-h-d,MINT if active or new_rack else PALE)
-		p.line(sx+1,sy-1,sx+1,sy-h+1,Color("#314956"))
-		p.rect(sx+d-1,sy-h+2,1,maxi(2,h/3),MINT if active else STEEL)
-		p.rect(sx+1,sy,2,1,HONEY if (int(t*3.0)+blade+index)%8==0 else STEEL)
+		p.line(sx,sy-h,sx+d,sy-h-d,crown)
+		p.line(sx+1,sy-1,sx+1,sy-h+1,DEEP.lerp(core,0.52))
+		p.rect(sx+d-1,sy-h+2,1,maxi(2,h/3),core)
+		p.rect(sx+1,sy,2,1,foot)
+		if (int(t*6.0)+blade+index)%13==0 and core.v>0.60:
+			p.rect(sx+d-1,sy-h+1,1,2,core.lightened(0.30))
 	if new_rack and pulse>0.12:
 		p.line(x-4,y-4,x-6,y-7,MINT,2)
 		p.line(x+w+4,y-h,x+w+7,y-h-3,MINT,2)
@@ -580,30 +583,38 @@ static func _ring(p,center:Vector2,axes:Vector2,tilt:float,start:float,end:float
 	_arc(p,center,axes,start,end,tilt,STEEL,width)
 	_arc(p,center-Vector2(0,2),axes,start,end,tilt,Color("#b4b6a4") if front else BLUE)
 	var slots := _module_count(v,15,29)
+	var installed := mini(n,slots)
 	for k in n:
 		var a := start+(end-start)*(k+0.45)/n
 		var at := _orbit_pos(center,axes,a,tilt)
 		var forward := (_orbit_pos(center,axes,a+0.012,tilt)-at).normalized()
 		var outside := Vector2(forward.y,-forward.x)
 		if outside.y>0: outside=-outside
-		var lit := (k*7+5)%n<slots if front else (k*3+1)%n<slots
+		var slot := (k*7+5)%n if front else (k*3+1)%n
 		var reach := (15.0+5*sin(a)) if front else 6.0
 		var w := 4.6 if front else 2.6
-		if not lit:
+		if slot>=installed:
 			p.line(at.x,at.y,at.x+outside.x*3,at.y+outside.y*3,BLUE,2)
 			continue
 		# Pair of exposed cooling wings and central register. Rails visibly recede behind the globe.
+		var foot: Color = p.compute_load.pixel_light(slot,installed,0.06)
+		var body: Color = p.compute_load.pixel_light(slot,installed,0.48)
+		var edge: Color = p.compute_load.pixel_light(slot,installed,0.96)
+		if not front:
+			body = body.darkened(0.32)
+			edge = edge.darkened(0.28)
 		for side: int in [-1,1]:
 			var top := at+outside*reach
 			var a1 := at+forward*side*w
 			var end_wing := top+forward*side*(w+1.5)
-			p.poly(PackedVector2Array([a1,at+outside*2,top,end_wing]),Color("#609d9f") if front else BLUE)
-			p.line(top.x,top.y,end_wing.x,end_wing.y,MINT if front else STEEL)
+			p.poly(PackedVector2Array([a1,at+outside*2,top,end_wing]),DEEP.lerp(body,0.37))
+			p.line(top.x,top.y,end_wing.x,end_wing.y,edge)
 			if front:
 				var rib := at+outside*reach*0.50
-				p.line(rib.x,rib.y,rib.x+forward.x*side*w,rib.y+forward.y*side*w,BLUE)
-		if front and (int(t*2)+k)%10==1: p.rect(at.x,at.y,2,1,HONEY)
-		if front and v.get("pulse_kind","")=="rack" and pulse>0.10 and (k*7+5)%n==slots-1:
+				p.line(rib.x,rib.y,rib.x+forward.x*side*w,rib.y+forward.y*side*w,body)
+		if front:
+			p.rect(at.x,at.y,2,1,foot.lightened(0.22) if foot.v>0.60 and (int(t*5)+k)%10==1 else foot)
+		if front and v.get("pulse_kind","")=="rack" and pulse>0.10 and slot==slots-1:
 			_arc(p,at+outside*reach,Vector2(9,5),PI,TAU,0,Color(MINT,pulse),2)
 
 static func _atlas(p,v:Dictionary,t:float,pulse:float) -> void:
@@ -688,12 +699,17 @@ static func _stellar_blades(p,v:Dictionary,t:float,pulse:float) -> void:
 				continue
 			var w := 3.5+track
 			var h := 7+track*3
+			var channel := track*cells+socket
+			var foot: Color = p.compute_load.pixel_light(channel,cells*2,0.05)
+			var body: Color = p.compute_load.pixel_light(channel,cells*2,0.52)
+			var edge: Color = p.compute_load.pixel_light(channel,cells*2,0.98)
 			for side: int in [-1,1]:
 				var tip := loc+normal*h*side
 				var panel := PackedVector2Array([loc-f*w,loc+f*w,tip+f*(w+1),tip-f*(w+1)])
-				p.poly(panel,Color("#54777e") if track else Color("#465b6b"))
-				p.line(tip.x-f.x*w,tip.y-f.y*w,tip.x+f.x*w,tip.y+f.y*w,MINT if track else STEEL)
-				p.line(loc.x,loc.y,tip.x,tip.y,DEEP)
+				p.poly(panel,DEEP.lerp(body,0.27+track*0.12))
+				p.line(tip.x-f.x*w,tip.y-f.y*w,tip.x+f.x*w,tip.y+f.y*w,edge)
+				p.line(loc.x,loc.y,tip.x,tip.y,body)
+			p.rect(loc.x,loc.y,2,1,foot.lightened(0.24) if foot.v>0.60 and (int(t*6)+j)%11==0 else foot)
 			if pulse>0.15 and v.get("pulse_kind","")=="rack" and socket==cells-1:
 				p.rect(loc.x-2,loc.y-3,5,5,Color(MINT,pulse))
 

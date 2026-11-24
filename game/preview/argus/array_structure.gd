@@ -3,9 +3,9 @@ extends RefCounted
 const Vox = preload("res://preview/argus/voxels.gd")
 const DARK := Color("#344b5a")
 const METAL := Color("#9db8b2")
-const LIME := Color("#d3dc92")
-const CYAN := Color("#77ded7")
-const BLUE := Color("#8eddea")
+const LIME := Color("#d3dc92a0")
+const CYAN := Color("#77ded7a0")
+const BLUE := Color("#8eddeaa0")
 
 static func build(level: int, span: float) -> ArrayMesh:
 	var v := Vox.new()

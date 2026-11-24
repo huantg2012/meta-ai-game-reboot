@@ -9,8 +9,8 @@ const METAL := Color("#91b0ae")
 const PORCELAIN := Color("#c3d2c5")
 const BRASS := Color("#c6935d")
 const DEEP := Color("#254a51")
-const CYAN := Color("#61cfcb")
-const LIGHT := Color("#c2f5e1")
+const CYAN := Color("#61cfcb90")
+const LIGHT := Color("#c2f5e1bb")
 
 
 static func build(generation: int) -> ArrayMesh:
@@ -42,6 +42,7 @@ static func _feet(v: Sculpt) -> void:
 	for z in [-12, 9]:
 		v.fill(-17,0,z,34,3,4,FOOT)
 		v.fill(-16,3,z,32,2,4,GUNMETAL)
+		v.fill(-7,2,z if z < 0 else z+3,14,1,1,CYAN)
 
 
 static func _talos(v: Sculpt) -> void:

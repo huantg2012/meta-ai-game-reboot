@@ -8,6 +8,8 @@ const KnowledgeBay = preload("res://preview/argus/knowledge_bay.gd")
 const ArrayStructure = preload("res://preview/argus/array_structure.gd")
 const Ground = preload("res://preview/argus/ground.gdshader")
 const Finish = preload("res://preview/argus/pixel_finish.gdshader")
+const ComputeLoad = preload("res://preview/compute_load.gd")
+const ComputePower = preload("res://preview/argus/compute_power.gdshader")
 const CAMERA_HOME := OrbitCamera.HOME
 const CAMERA_REFERENCE := Vector2(400,230)
 const PAYER_VIEW := Rect2(27,24,346,180)
@@ -44,6 +46,7 @@ var hardware_level := -1
 var hardware: Dictionary = {}
 var knowledge := KnowledgeBay.new()
 var array_structure: MeshInstance3D
+var array_load := ComputeLoad.new()
 var well_body: MeshInstance3D
 var cashier_body: MeshInstance3D
 var rack_footings: Array[MeshInstance3D] = []
@@ -52,7 +55,7 @@ var occupied_footings := PackedByteArray()
 var rack_bounds := AABB()
 var vaults: Array[MeshInstance3D] = []
 var visible_stock := 0
-var status_lights: Array[MeshInstance3D] = []
+var tower_loads: Array[ComputeLoad] = []
 var tower_heights := PackedFloat32Array()
 var inventory: Array[MeshInstance3D] = []
 var slips: Array[MeshInstance3D] = []
@@ -117,6 +120,7 @@ func _build() -> void:
 	gate_lamp = _block(Vector3(0.39,0.20,0.51),Art.JADE,GATE+Vector3(-0.94,0.96,0))
 	_build_storage()
 	array_structure = _piece(ArrayStructure.build(4,3.0),Vector3.ZERO)
+	_install_power_material(array_structure,0.27)
 	array_structure.visible = false
 	var slip := Art.slip()
 	for i in 4:
@@ -145,9 +149,11 @@ func _build_storage() -> void:
 	var rack := Art.rack()
 	tower_heights.resize(TOWER_SLOTS)
 	for i in TOWER_SLOTS:
-		towers.append(_piece(rack,_rack_position(i)))
-		towers[i].visible = false
-		status_lights.append(_block(Vector3(0.93,0.10,0.08),Art.JADE,Vector3.ZERO))
+		var tower := _piece(rack,_rack_position(i))
+		tower.visible = false
+		_install_power_material(tower,fposmod(i*0.618,1.0))
+		towers.append(tower)
+		tower_loads.append(ComputeLoad.new())
 	knowledge.position = INTELLIGENCE
 	add_child(knowledge)
 	var housing := Art.vault()
@@ -315,8 +321,10 @@ func apply(next: Dictionary) -> void:
 			spend_source = inventory[old_stock-1].position
 		_perform(str(next.get("pulse_kind","")),str(next.get("visual_item","")))
 		last_event = event
+	var visible_volume := minf(TOWER_SLOTS,_bay_units(float(next.capacity))) if desired>0 else 0.0
+	_update_compute_load(ComputeLoad.fractions(next),visible_volume,desired,first,changing_level)
 	active_slots = desired
-	tip_scale = clampf(_bay_units(float(next.capacity))-active_slots+1,0.15,1.0)
+	tip_scale = clampf(visible_volume-active_slots+1,0.15,1.0)
 	# Capacity pressure is reported by the same snapshot as the admission HUD.
 	var waiting_for_capacity: bool = next.get("pending_reason", "") == "capacity"
 	gate_extension = 1.0 if next.paused or waiting_for_capacity else 0.12
@@ -482,27 +490,49 @@ func _distance_for(point: Vector3, orbit_direction: Vector3, right: Vector3, up:
 	var clearance := maxf(absf(point.dot(right))/width,absf(point.dot(up))/height)
 	return maxf(minimum,point.dot(orbit_direction)+clearance)
 
+func _install_power_material(machine: MeshInstance3D, phase_offset: float) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = ComputePower
+	material.set_shader_parameter("phase_offset",phase_offset)
+	machine.material_override = material
+
+func _update_compute_load(load: Vector2, volume: float, slots: int, first: bool, refit: bool) -> void:
+	for i in slots:
+		var motion := tower_loads[i]
+		var next := ComputeLoad.slice(load,i,volume)
+		if not first and (refit or i>=active_slots):
+			_retarget_power(towers[i],motion,Vector2.ZERO,true,0.0)
+		var cell := rack_cells[i]
+		var delay := cell.y*0.024+cell.x*0.020
+		if next.y < motion.target.y: delay = 0.18-delay
+		_retarget_power(towers[i],motion,next,first,delay)
+	if array_structure.visible:
+		if refit and not first: _retarget_power(array_structure,array_load,Vector2.ZERO,true,0.0)
+		_retarget_power(array_structure,array_load,load,first,0.10)
+
+func _retarget_power(machine: MeshInstance3D, motion: ComputeLoad, next: Vector2, immediate: bool, delay: float) -> void:
+	if not motion.retarget(next,immediate,delay): return
+	var material := machine.material_override as ShaderMaterial
+	material.set_shader_parameter("load_profile",Vector4(motion.from.x,motion.from.y,next.x,next.y))
+	material.set_shader_parameter("transfer",motion.progress())
+
 func _equipment(dt: float) -> void:
 	for i in rack_footings.size():
 		rack_footings[i].visible = occupied_footings[i]!=0
-	var capacity := maxf(1,float(state.capacity))
-	var service := float(state.used) / capacity
-	var locked := float(state.locked) / capacity
+	if array_structure.visible and array_load.advance(dt):
+		array_structure.material_override.set_shader_parameter("transfer",array_load.progress())
 	for i in towers.size():
 		var machine := towers[i]
 		machine.visible = i < active_slots
-		var lamp := status_lights[i]
-		lamp.visible = machine.visible
 		if not machine.visible: continue
+		if tower_loads[i].advance(dt):
+			machine.material_override.set_shader_parameter("transfer",tower_loads[i].progress())
 		var was_lifting := tower_heights[i] > 0
 		tower_heights[i] = move_toward(tower_heights[i],0,dt*(4.2+tower_heights[i]*1.2))
 		machine.position = _rack_position(i) + Vector3(0,tower_heights[i],0)
 		machine.scale.y = lerpf(0.86,1.0,tip_scale) if i == active_slots-1 else 1.0
 		if was_lifting and tower_heights[i] == 0:
 			_burst(machine.position+Vector3(0,0.24,0.65),Art.ICE,38,0.55)
-		lamp.position = machine.position + Vector3(0.20,0.25,0.83)
-		var portion := (i+0.5) / float(active_slots)
-		lamp.material_override.albedo_color = Art.ICE if portion<=service else (Art.LILAC if portion<=service+locked else Art.EDGE.darkened(0.30))
 	var progress := 0.0
 	if state.running:
 		progress = clampf((state.time-state.job.started)/(state.job.ends-state.job.started),0,1)

@@ -340,12 +340,20 @@ func _live_studio_flow(path: String) -> void:
 	studio.buttons.row0.pressed.emit()
 	_check(normal.query()["capacity"] == 156 and studio.argus.active_slots > 1,
 		"the live compute order expands both capacity and equipment")
+	_check(studio.argus.tower_loads[1].target == Vector2.ZERO,
+		"fresh capacity with no assigned users stays dark")
 	studio.buttons.research.pressed.emit()
 	_check(studio.argus.state.running and studio.argus.state.locked > 0, "research locks equipment in the live workshop")
+	var first_rack = studio.argus.tower_loads[0]
+	studio._advance_argus(0.25)
+	_check(first_rack.target.y > first_rack.target.x and first_rack.progress() > 0.0 and first_rack.progress() < 1.0,
+		"reserved compute lights up through a timed power transition")
 	normal._last_ticks -= 60_000_000
 	studio._tick(1.0)
 	_check(not studio.argus.state.running and studio.argus.archive_reveal > 0,
 		"completed research grows live knowledge storage")
+	_check(first_rack.target.y == first_rack.target.x,
+		"research completion clears the reserved color and preserves any service load")
 	studio.free()
 
 	var test_session := PlaytestSession.new()
