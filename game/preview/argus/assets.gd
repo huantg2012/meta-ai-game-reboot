@@ -222,3 +222,34 @@ static func slip() -> ArrayMesh:
 	b.fill(-0.1875,-0.0625,-0.125,0.375,0.125,0.25,LIGHT)
 	b.fill(-0.0625,-0.0625,-0.125,0.125,0.125,0.25,GOLD)
 	return b.mesh()
+
+static func distant_guest() -> ArrayMesh:
+	var b := Vox.new()
+	b.fill(-0.125,0,-0.125,0.25,0.25,0.25,Color("#9daea9"))
+	b.fill(-0.25,0.25,-0.125,0.5,0.25,0.25,Color("#c5c8af"))
+	b.fill(-0.125,0.5,-0.125,0.25,0.25,0.25,Color("#ffdfad"))
+	return b.mesh()
+
+static func rack_base() -> ArrayMesh:
+	var b := Vox.new()
+	for x in [-0.95,0.68]:
+		for z in [-0.78,0.67]:
+			b.fill(x,-1.54,z,0.28,1.70,0.25,STEEL)
+			b.fill(x-0.125,-1.55,z-0.125,0.5,0.125,0.5,EDGE)
+	b.fill(-1.0,0,-0.9,2.0,0.25,1.85,EDGE)
+	b.fill(-0.78,0.05,0.88,1.55,0.125,0.125,BRASS)
+	for x in [-0.7,-0.2,0.3]:
+		b.fill(x,-0.25,0.69,0.125,0.24,0.125,TURQUOISE)
+	return b.mesh()
+
+static func archive_spindle() -> ArrayMesh:
+	var b := Vox.new()
+	b.fill(-0.93,-0.16,-0.42,1.85,0.28,0.85,STEEL)
+	b.fill(-0.78,0.12,-0.25,1.56,0.125,0.50,IVORY)
+	for x in [-0.83,0.70]:
+		b.fill(x,-1.85,-0.34,0.13,1.75,0.125,DARK_LILAC)
+		b.fill(x,-1.82,0.34,0.15,1.75,0.125,VIOLET)
+	b.fill(-0.93,-1.94,-0.42,1.85,0.17,0.85,DARK_LILAC)
+	for x in [-0.77,-0.50,-0.22,0.06,0.34,0.62]:
+		b.fill(x,0.12,0.19,0.125,0.125,0.25,LILAC)
+	return b.mesh()

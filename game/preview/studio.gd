@@ -8,6 +8,8 @@ const Sampler = preload("res://preview/studio_sampling.gd")
 const Type = preload("res://preview/studio_type.gd")
 
 const DESIGN := Vector2i(1152,648)
+const PIXEL_SCENE := Vector2i(400,230)
+const ARGUS_RENDER_WIDTH := 2560.0
 const BG := Color("#16242b")
 const DECK := Color("#24363b")
 const EDGE := Color("#46616a")
@@ -93,7 +95,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	models=session.model_list()
-	frame.size = Vector2i(400,230)
+	frame.size = PIXEL_SCENE
 	frame.own_world_3d = true
 	frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 	frame.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
@@ -417,6 +419,12 @@ func _refresh() -> void:
 
 func _refresh_argus() -> void:
 	var active := int(live.level) == 2
+	var render_size := PIXEL_SCENE
+	if active:
+		var fit := minf(1.0,ARGUS_RENDER_WIDTH/maxf(image.size.x,1))
+		render_size = Vector2i((image.size*fit).round())
+	if frame.size != render_size:
+		frame.size = render_size
 	world.visible = not active
 	image.mouse_filter = Control.MOUSE_FILTER_STOP if active else Control.MOUSE_FILTER_IGNORE
 	image.mouse_default_cursor_shape = Control.CURSOR_DRAG if active else Control.CURSOR_ARROW
@@ -426,6 +434,7 @@ func _refresh_argus() -> void:
 			argus = Argus.new()
 			frame.add_child(argus)
 		argus.show_view(true)
+		argus.resize_view(render_size)
 		argus.apply(world_view)
 	elif argus != null and argus.visible:
 		argus.show_view(false)

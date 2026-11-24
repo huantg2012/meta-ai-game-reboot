@@ -1,4 +1,4 @@
-"""Package the ARGUS Godot replay as a pixel-exact gallery and lossless WebP."""
+"""Package the ARGUS Godot replay as a pixel-exact gallery and WebP."""
 import argparse
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 TITLES = (
     "营业 · 订户绕行", "暂停 · 候补区排队", "扩容 · 吊装到顶层",
-    "恢复接入 · 人流汇入", "涨费 · 收银出单", "开工 · 压头扣住试件",
+    "恢复接入 · 新订户从空中落进外圈", "涨费 · 收银出单", "开工 · 压头扣住试件",
     "运行 · 算力锁定与紫流", "交付 · 智力片落入档架", "旋转 · 观察另一侧结构",
     "缩放 · 读设备与人群", "进化 · 发布研究占用夹具", "发布 · PROMETHEUS 上线",
 )
@@ -34,7 +34,10 @@ def package(source, output):
     assert len(states) == len(TITLES), "Key states differ from gallery labels"
     output.mkdir(parents=True, exist_ok=True)
     copyfile(source / "states.json", output / "states.json")
-    panel_width, panel_height = 800, 460
+    for state in document.get("large_window", []):
+        filename = state["file"]
+        copyfile(source / filename, output / filename)
+    panel_width = 800
     gutter, row = 20, 520
     gallery = Image.new("RGB", (panel_width*2+gutter*3,row*6+gutter), "#19242e")
     draw = ImageDraw.Draw(gallery)
@@ -59,7 +62,7 @@ def package(source, output):
     with TemporaryDirectory(dir=output) as temporary:
         movie = Path(temporary) / "argus-shift.webp"
         frames[0].save(movie, save_all=True, append_images=frames[1:],
-                       duration=1000//document["fps"], loop=0, lossless=True, method=3)
+                       duration=1000//document["fps"], loop=0, quality=86, method=4)
         movie.replace(output / movie.name)
 
 

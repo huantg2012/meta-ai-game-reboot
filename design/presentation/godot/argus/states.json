@@ -1,12 +1,125 @@
 {
 	"fps": 20,
 	"frames": 628,
+	"large_window": [
+		{
+			"airborne": 0,
+			"archive_plates": 3,
+			"capacity": 73387.0,
+			"cash": 646559.454549334,
+			"crowd": 539,
+			"distance": 35.2212683084622,
+			"distant": 246,
+			"fee": 5.39392,
+			"file": "large-opening.png",
+			"humans": 25393,
+			"iq": 1300.0,
+			"job": {},
+			"locked": 0.0,
+			"model": "ARGUS",
+			"paused": false,
+			"pending": 18220,
+			"racks": 5,
+			"revenue": 136967.81056,
+			"stock_units": 16,
+			"used": 73385.77,
+			"viewport": [
+				1551,
+				892
+			],
+			"yaw": 31.9999961853027
+		},
+		{
+			"airborne": 0,
+			"archive_plates": 3,
+			"capacity": 229447.0,
+			"cash": 104759.454549334,
+			"crowd": 585,
+			"distance": 40.2657721494446,
+			"distant": 819,
+			"fee": 5.39392,
+			"file": "large-spent.png",
+			"humans": 43613,
+			"iq": 1300.0,
+			"job": {},
+			"locked": 0.0,
+			"model": "ARGUS",
+			"paused": false,
+			"pending": 0,
+			"racks": 11,
+			"revenue": 235245.03296,
+			"stock_units": 5,
+			"used": 126041.57,
+			"viewport": [
+				1551,
+				892
+			],
+			"yaw": 31.9999961853027
+		},
+		{
+			"airborne": 0,
+			"archive_plates": 16,
+			"capacity": 3818827.0,
+			"cash": 48028815.9608073,
+			"crowd": 900,
+			"distance": 51.5339926854391,
+			"distant": 2600,
+			"fee": 6.002354176,
+			"file": "large-expanded.png",
+			"humans": 150000,
+			"iq": 2301.0,
+			"job": {},
+			"locked": 0.0,
+			"model": "ARGUS",
+			"paused": false,
+			"pending": 0,
+			"racks": 40,
+			"revenue": 900353.1264,
+			"stock_units": 53,
+			"used": 633777.0,
+			"viewport": [
+				1551,
+				892
+			],
+			"yaw": 31.9999961853027
+		},
+		{
+			"airborne": 0,
+			"archive_plates": 16,
+			"capacity": 3818827.0,
+			"cash": 48028815.9608073,
+			"crowd": 900,
+			"distance": 63.2114669542834,
+			"distant": 2600,
+			"fee": 6.002354176,
+			"file": "large-rotated.png",
+			"humans": 150000,
+			"iq": 2301.0,
+			"job": {},
+			"locked": 0.0,
+			"model": "ARGUS",
+			"paused": false,
+			"pending": 0,
+			"racks": 40,
+			"revenue": 900353.1264,
+			"stock_units": 53,
+			"used": 633777.0,
+			"viewport": [
+				1551,
+				892
+			],
+			"yaw": -54.2324180603027
+		}
+	],
 	"states": [
 		{
+			"airborne": 33,
+			"archive_plates": 3,
 			"capacity": 73387.0,
 			"cash": 649412.950602668,
 			"crowd": 539,
-			"distance": 20.9,
+			"distance": 35.1814601330911,
+			"distant": 246,
 			"fee": 5.39392,
 			"file": "01-operating.png",
 			"humans": 25393,
@@ -16,15 +129,24 @@
 			"model": "ARGUS",
 			"paused": false,
 			"pending": 18220,
+			"racks": 5,
 			"revenue": 136967.81056,
+			"stock_units": 16,
 			"used": 73385.77,
+			"viewport": [
+				800,
+				460
+			],
 			"yaw": 32.0
 		},
 		{
+			"airborne": 44,
+			"archive_plates": 3,
 			"capacity": 73387.0,
 			"cash": 11161.3376373791,
 			"crowd": 583,
-			"distance": 20.9,
+			"distance": 35.2203910916646,
+			"distant": 246,
 			"fee": 5.6096768,
 			"file": "02-paused.png",
 			"humans": 25393,
@@ -34,15 +156,24 @@
 			"model": "ARGUS",
 			"paused": true,
 			"pending": 74878,
+			"racks": 5,
 			"revenue": 142446.5229824,
+			"stock_units": 1,
 			"used": 73385.77,
+			"viewport": [
+				800,
+				460
+			],
 			"yaw": 32.0
 		},
 		{
+			"airborne": 0,
+			"archive_plates": 3,
 			"capacity": 229447.0,
 			"cash": 3535.79882138037,
 			"crowd": 583,
-			"distance": 20.9,
+			"distance": 37.0177442767863,
+			"distant": 246,
 			"fee": 5.6096768,
 			"file": "03-installing.png",
 			"humans": 25393,
@@ -52,15 +183,24 @@
 			"model": "ARGUS",
 			"paused": true,
 			"pending": 74878,
+			"racks": 11,
 			"revenue": 142446.5229824,
+			"stock_units": 1,
 			"used": 73385.77,
+			"viewport": [
+				800,
+				460
+			],
 			"yaw": 32.0
 		},
 		{
+			"airborne": 169,
+			"archive_plates": 3,
 			"capacity": 229447.0,
-			"cash": 21600.0146065152,
-			"crowd": 779,
-			"distance": 20.9,
+			"cash": 14177.1967701401,
+			"crowd": 711,
+			"distance": 40.5337003339531,
+			"distant": 1544,
 			"fee": 5.6096768,
 			"file": "04-admitted.png",
 			"humans": 79393,
@@ -70,15 +210,24 @@
 			"model": "ARGUS",
 			"paused": false,
 			"pending": 20878,
+			"racks": 11,
 			"revenue": 445369.0701824,
+			"stock_units": 1,
 			"used": 229445.77,
+			"viewport": [
+				800,
+				460
+			],
 			"yaw": 32.0
 		},
 		{
+			"airborne": 0,
+			"archive_plates": 3,
 			"capacity": 229447.0,
 			"cash": 13020.132885728,
 			"crowd": 779,
-			"distance": 20.9,
+			"distance": 40.8017079929137,
+			"distant": 1544,
 			"fee": 6.282838016,
 			"file": "05-fee.png",
 			"humans": 79393,
@@ -88,15 +237,24 @@
 			"model": "ARGUS",
 			"paused": false,
 			"pending": 20878,
+			"racks": 11,
 			"revenue": 498813.358604288,
+			"stock_units": 1,
 			"used": 229445.77,
+			"viewport": [
+				800,
+				460
+			],
 			"yaw": 32.0
 		},
 		{
+			"airborne": 61,
+			"archive_plates": 3,
 			"capacity": 385507.0,
 			"cash": 15512.2307962642,
 			"crowd": 782,
-			"distance": 20.9,
+			"distance": 42.0340855858854,
+			"distant": 1889,
 			"fee": 6.282838016,
 			"file": "06-locked.png",
 			"humans": 100271,
@@ -115,15 +273,24 @@
 			"model": "ARGUS",
 			"paused": false,
 			"pending": 0,
+			"racks": 15,
 			"revenue": 629986.450702336,
+			"stock_units": 1,
 			"used": 289783.19,
+			"viewport": [
+				800,
+				460
+			],
 			"yaw": 32.0
 		},
 		{
+			"airborne": 0,
+			"archive_plates": 3,
 			"capacity": 385507.0,
 			"cash": 1955345.51025052,
 			"crowd": 782,
-			"distance": 20.9,
+			"distance": 42.8046803437564,
+			"distant": 1889,
 			"fee": 6.282838016,
 			"file": "07-running.png",
 			"humans": 100271,
@@ -142,15 +309,24 @@
 			"model": "ARGUS",
 			"paused": false,
 			"pending": 0,
+			"racks": 15,
 			"revenue": 629986.450702336,
+			"stock_units": 25,
 			"used": 289783.19,
+			"viewport": [
+				800,
+				460
+			],
 			"yaw": 32.0
 		},
 		{
+			"airborne": 103,
+			"archive_plates": 8,
 			"capacity": 385507.0,
 			"cash": 7293049.53322396,
 			"crowd": 885,
-			"distance": 20.9,
+			"distance": 42.9293736743647,
+			"distant": 2084,
 			"fee": 6.282838016,
 			"file": "08-delivered.png",
 			"humans": 113045,
@@ -160,15 +336,24 @@
 			"model": "ARGUS",
 			"paused": false,
 			"pending": 30945,
+			"racks": 15,
 			"revenue": 710243.42351872,
+			"stock_units": 36,
 			"used": 385506.059,
+			"viewport": [
+				800,
+				460
+			],
 			"yaw": 32.0
 		},
 		{
+			"airborne": 0,
+			"archive_plates": 8,
 			"capacity": 385507.0,
 			"cash": 7334480.39959588,
 			"crowd": 885,
-			"distance": 20.9,
+			"distance": 52.6697740164289,
+			"distant": 2084,
 			"fee": 6.282838016,
 			"file": "09-orbit.png",
 			"humans": 113045,
@@ -178,15 +363,24 @@
 			"model": "ARGUS",
 			"paused": false,
 			"pending": 30945,
+			"racks": 15,
 			"revenue": 710243.42351872,
+			"stock_units": 36,
 			"used": 385506.059,
-			"yaw": -66.8000030517578
+			"viewport": [
+				800,
+				460
+			],
+			"yaw": -66.7684783935547
 		},
 		{
+			"airborne": 0,
+			"archive_plates": 8,
 			"capacity": 385507.0,
 			"cash": 7358155.18037983,
 			"crowd": 885,
-			"distance": 19.3000000001486,
+			"distance": 45.3352323958989,
+			"distant": 2084,
 			"fee": 6.282838016,
 			"file": "10-zoom.png",
 			"humans": 113045,
@@ -196,15 +390,24 @@
 			"model": "ARGUS",
 			"paused": false,
 			"pending": 30945,
+			"racks": 15,
 			"revenue": 710243.42351872,
+			"stock_units": 36,
 			"used": 385506.059,
-			"yaw": -66.8000030517578
+			"viewport": [
+				800,
+				460
+			],
+			"yaw": -66.7999877929688
 		},
 		{
+			"airborne": 12,
+			"archive_plates": 14,
 			"capacity": 853687.0,
 			"cash": 36241481.5921737,
 			"crowd": 900,
-			"distance": 20.8999999999634,
+			"distance": 48.3769006447199,
+			"distant": 2600,
 			"fee": 6.282838016,
 			"file": "11-publishing.png",
 			"humans": 150000,
@@ -223,9 +426,15 @@
 			"model": "ARGUS",
 			"paused": false,
 			"pending": 0,
+			"racks": 23,
 			"revenue": 942425.7024,
+			"stock_units": 50,
 			"used": 599964.0,
-			"yaw": 32.0
+			"viewport": [
+				800,
+				460
+			],
+			"yaw": 31.9684734344482
 		},
 		{
 			"capacity": 2445499.0,
@@ -240,7 +449,11 @@
 			"paused": false,
 			"pending": 0,
 			"revenue": 3111319.830528,
-			"used": 2092348.44
+			"used": 2092348.44,
+			"viewport": [
+				400,
+				230
+			]
 		}
 	]
 }
