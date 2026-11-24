@@ -2,6 +2,9 @@ extends RefCounted
 ## Physical handoff between the research fixture and the installed memory banks.
 ## Socket coordinates are local to the front of the workshop.
 const Vessel = preload("res://preview/objects/crystal_vessel.gd")
+const Early = preload("res://preview/objects/intelligence_valves_early.gd")
+const Hydra = preload("res://preview/objects/intelligence_hydra.gd")
+const Themis = preload("res://preview/objects/intelligence_themis.gd")
 const IRON := Color("#414653")
 const STEEL := Color("#758493")
 const ALLOY := Color("#a1acb5")
@@ -57,23 +60,13 @@ static func build(generation: int, poses: Array[Transform3D]) -> ArrayMesh:
 			_beam(v,Vector3(lo,0.12,-0.35),Vector3(hi,0.12,-0.35),0.18,0.16,STEEL)
 			_beam(v,HEADER,Vector3(0,0.12,-0.35),0.17,0.12,IRON)
 		3:
-			# A continuous open bed receives the tape below the reels.
-			var low_x := LAB_FEED.x
-			var high_x := LAB_FEED.x
 			for pose in poses:
-				var belt := _belt_route(pose)
-				low_x = minf(low_x,belt[1].x)
-				high_x = maxf(high_x,belt[1].x)
-				_beam(v,belt[1],belt[2],0.20,0.085,ALLOY)
-				_beam(v,belt[2],belt[3],0.20,0.085,ALLOY)
-				var left := pose * Vector3(-0.78,-1.37,-0.40)
-				var right := pose * Vector3(0.69,-1.37,-0.40)
-				_beam(v,left,right,0.46,0.14,STEEL)
-				_beam(v,pose*Vector3(-0.67,-0.04,-0.62),left,0.16,0.14,IRON)
-				_beam(v,pose*Vector3(0.59,-0.05,-0.62),right,0.16,0.14,IRON)
-				_beam(v,pose*Vector3(-0.67,-0.04,-0.62),port(pose),0.15,0.09,ALLOY)
-			_beam(v,Vector3(low_x,LAB_FEED.y,LAB_FEED.z),
-				Vector3(high_x,LAB_FEED.y,LAB_FEED.z),0.26,0.095,STEEL)
+				# Bolt the open fiche magazine to the lip of the existing workbench.
+				for x in [-0.68, 0.63]:
+					var foot := pose * Vector3(x,-1.58,-0.33)
+					var bracket := Vector3(foot.x, foot.y, -0.58)
+					_beam(v,bracket,foot,0.16,0.13,STEEL)
+					_beam(v,bracket,Vector3(foot.x,0.02,-1.38),0.15,0.12,IRON)
 		4:
 			for pose in poses:
 				var shoe := pose*Vector3(-0.50,-1.43,-0.30)
@@ -88,26 +81,25 @@ static func build(generation: int, poses: Array[Transform3D]) -> ArrayMesh:
 		5:
 			_optical_circuits(poses,v)
 		6:
-			# One synchronisation bus feeds every active spindle in parallel.
-			var junction := Vector3(0,0.33,-0.36)
-			_beam(v,HEADER,junction,0.27,0.21,IRON)
-			v.block(junction,Vector3(0.43,0.25,0.36),PORCELAIN)
 			for pose in poses:
-				var input := port(pose)
-				var corner := Vector3(input.x,junction.y,input.z-0.24)
-				_beam(v,junction,corner,0.23,0.17,STEEL)
-				_guide(v,junction+Vector3.UP*0.09,corner+Vector3.UP*0.09,0.055,GUIDE)
-				_beam(v,corner,input,0.22,0.20,ALLOY)
+				# Both output collars terminate in separate return fibres back to the lab.
+				var inlet := pose * Hydra.inlet()
+				var foot := Vector3(inlet.x,inlet.y,-0.40)
+				_beam(v,HEADER,foot,0.19,0.15,STEEL)
+				_beam(v,foot,inlet,0.24,0.15,ALLOY)
+				for side: int in [-1,1]:
+					var out := pose * Hydra.outlet(side)
+					var ferrule := out + pose.basis * Vector3(0,0.08,-0.28)
+					_guide(v,out,ferrule,0.11,PORCELAIN)
+					var elbow := Vector3(ferrule.x,ferrule.y,-0.48)
+					_guide(v,ferrule,elbow,0.054,GUIDE)
+					_guide(v,elbow,HEADER + Vector3(side*0.22,0,0),0.054,GUIDE)
 		7:
-			# Opposed lens shoes define a field between independently hung
-			# crystal poles. Most of each span is air, visible from either side.
-			_beam(v,HEADER,primary,0.21,0.15,STEEL)
-			if poses.size() > 1:
-				var edges := poses.size() if poses.size() > 2 else 1
-				for i in edges:
-					var a := port(poses[i])
-					var b := port(poses[(i+1)%poses.size()])
-					_field_link(v,a,b)
+			for pose in poses:
+				var mount := pose * Themis.MOUNT
+				var rail := Vector3(mount.x,mount.y,-0.78)
+				_beam(v,HEADER,rail,0.26,0.16,STEEL)
+				_beam(v,rail,mount,0.35,0.18,ALLOY)
 	return v.mesh()
 
 
@@ -164,29 +156,6 @@ static func _optical_circuits(poses: Array[Transform3D], v: Vessel = null) -> Ar
 	return circuits
 
 
-static func _field_link(v: Vessel, a: Vector3, b: Vector3) -> void:
-	var line := b-a
-	var length := line.length()
-	if length < 0.05:
-		return
-	var axis := line/length
-	var reach := minf(0.48,length*0.24)
-	for endpoint in [a,b]:
-		var forward: Vector3 = axis if endpoint == a else -axis
-		var pose := Transform3D(Basis(Quaternion(Vector3.UP,forward)),endpoint)
-		v.metal(PackedVector2Array([Vector2(0,0),Vector2(0.17,0),Vector2(0.205,reach*0.38),
-			Vector2(0.15,reach*0.78),Vector2(0.11,reach),Vector2(0,reach)]),PORCELAIN,pose,6)
-		_guide(v,endpoint+forward*(reach*0.87),endpoint+forward*(reach*1.03),0.12,LIGHT)
-	_guide(v,a+axis*reach,b-axis*reach,0.026,GUIDE)
-
-
-# Shared trunk behind the decks, then a short branch down to the read head.
-static func _belt_route(pose: Transform3D) -> PackedVector3Array:
-	var branch := pose * Vector3(-0.56,-1.38,-0.43)
-	var head := pose * Vector3(0.034,-1.517,0.395)
-	return PackedVector3Array([LAB_FEED,Vector3(branch.x,LAB_FEED.y,LAB_FEED.z),branch,head])
-
-
 static func routes(generation: int, poses: Array[Transform3D]) -> Array[PackedVector3Array]:
 	var paths: Array[PackedVector3Array] = []
 	if poses.is_empty():
@@ -194,7 +163,9 @@ static func routes(generation: int, poses: Array[Transform3D]) -> Array[PackedVe
 	match generation:
 		3:
 			for pose in poses:
-				paths.append(_belt_route(pose))
+				var middle := (Early.comparator_window(0) + Early.comparator_window(1)) * 0.5
+				var sweep := Early.comparator_scan_axis() * 0.32
+				paths.append(PackedVector3Array([pose * (middle-sweep), pose * (middle+sweep)]))
 		4:
 			for pose in poses:
 				var shoulder := pose*Vector3(-0.47,0.10,-0.80)
@@ -203,12 +174,11 @@ static func routes(generation: int, poses: Array[Transform3D]) -> Array[PackedVe
 		5:
 			return _optical_circuits(poses)
 		6:
-			var split := Vector3(0,0.42,-0.36)
 			for pose in poses:
-				var input := port(pose)
-				var corner := Vector3(input.x,split.y,input.z-0.24)
-				paths.append(PackedVector3Array([split,corner,input]))
+				for side: int in [-1,1]:
+					paths.append(pose * Hydra.path(side))
 		7:
-			for i in range(1,poses.size()):
-				paths.append(PackedVector3Array([port(poses[i]),port(poses[0])]))
+			for pose in poses:
+				for aperture: Vector3 in [Themis.REFERENCE_APERTURE, Themis.DATA_APERTURE]:
+					paths.append(PackedVector3Array([pose * aperture, pose * Themis.FOCUS]))
 	return paths

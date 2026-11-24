@@ -9,7 +9,7 @@ const HARDWARE_FRAME := Vector2i(784,425)
 const SILHOUETTE_SIZE := Vector2i(2128, 832)
 const SILHOUETTE_VIEW := Vector2i(1008, 648)
 const CROP := Vector2i(252, 162)
-const WORK_MODES := ["单管独立", "三管共座", "晶带连续读写", "聚束写入", "闭环回读", "双路并行", "三核联动"]
+const WORK_MODES := ["单管独立", "三管共座", "图文底片比对", "聚束写入", "闭环回读", "单束分光", "体全息读写"]
 const HIGH_IQ := 2_700.0
 const STAGES := ["ECHO","HERMES","ARGUS","PROMETHEUS","TALOS","HYDRA","THEMIS"]
 const CASES := [
@@ -121,7 +121,7 @@ func _sample_silhouettes(high_stock: bool, sequence_dir: String) -> Error:
 		art.install_archive_generation(stage + 1)
 		art.advance(0.0)
 		if not sequence_dir.is_empty():
-			if stage >= 4:
+			if stage + 1 in [3, 6, 7]:
 				var error := await _save_operating_cycle(frame, art, stage + 1, sequence_dir)
 				if error != OK:
 					frame.queue_free()
@@ -142,7 +142,7 @@ func _sample_silhouettes(high_stock: bool, sequence_dir: String) -> Error:
 func _save_operating_cycle(frame: SubViewport, art: Exchange, stage: int, directory: String) -> Error:
 	for step in 48:
 		# Sample two periods at 24 frames per period; the camera, cash and crowd stay frozen.
-		art.knowledge.animate(step / (24.0 * Exchange.KnowledgeBay.SIGNAL_HZ), true, false, 0.0, 0)
+		art.knowledge.animate(step / (24.0 * Exchange.KnowledgeBay.SIGNAL_HZ), true, stage == 3, 0.0, 0)
 		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
 		var crop := frame.get_texture().get_image().get_region(crop_region)

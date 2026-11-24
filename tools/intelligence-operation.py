@@ -1,4 +1,4 @@
-"""Record one fixed-camera comparison of the three late intelligence installations."""
+"""Record one fixed-camera comparison of the three revised intelligence installations."""
 import argparse
 import os
 from pathlib import Path
@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 GODOT_MAC = "/Applications/Godot.app/Contents/MacOS/Godot"
 DEFAULT_OUTPUT = ROOT / "design/presentation/godot/objects/intelligence-operation.webp"
-LABELS = ("L05  TALOS  ·  闭环回读", "L06  HYDRA  ·  双路交错发送", "L07  THEMIS  ·  双翼同步汇合")
+LABELS = ("L03  ARGUS  ·  底片比对", "L06  HYDRA  ·  一束分两路", "L07  THEMIS  ·  双束寻址")
 
 
 def record(output):
@@ -28,7 +28,7 @@ def record(output):
         frames = []
         for step in range(48):
             shots = []
-            for stage in (5, 6, 7):
+            for stage in (3, 6, 7):
                 with Image.open(Path(directory) / f"L{stage:02}-{step:02}.png") as shot:
                     shots.append(shot.convert("RGB").resize((2*shot.width, 2*shot.height), Image.Resampling.NEAREST))
             width, height = shots[0].size

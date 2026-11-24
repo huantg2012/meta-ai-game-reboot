@@ -94,10 +94,6 @@ func _check_knowledge_installation(generation: int) -> void:
 		seen_slots[socket] = true
 
 	var distributions := [[3,0,0], [7,0,0], [7,1,0], [7,7,0], [7,7,1], [7,7,7]]
-	if generation == 6:
-		distributions = [[2,1,0], [4,3,0], [4,4,0], [7,7,0], [7,7,1], [7,7,7]]
-	elif generation == 7:
-		distributions = [[1,1,1], [3,2,2], [3,3,2], [5,5,4], [5,5,5], [7,7,7]]
 	distributions.append(distributions[0]) # After saturation, return to opening stock.
 	var live_count: int = studio.argus._plate_count(studio.world_view)
 	for expected: Array in distributions:
@@ -111,7 +107,34 @@ func _check_knowledge_installation(generation: int) -> void:
 			if visible:
 				observed[plant.frames.find(core.get_parent())] += 1
 		_check(observed == expected, "%s at %d carriers: expected %s, saw %s" % [label, count, expected, observed])
+	if generation in [3, 6, 7]:
+		_check_optical_motion(plant, generation)
 	plant.show_count(live_count)
+
+
+func _check_optical_motion(plant, generation: int) -> void:
+	plant.show_count(3)
+	plant.animate(0, false, false, 0, 0)
+	for ray in plant._signals:
+		_check(not ray.visible, "optics are idle without service or research")
+	var test_phase := 0.89 / float(plant.SIGNAL_HZ)
+	plant.animate(test_phase, true, generation == 3, 0, 0)
+	var first: MeshInstance3D = plant._signals[0]
+	_check(first.visible, "the installed instrument responds to its work state")
+	if generation == 3:
+		var end := first.position
+		plant.animate(0.0, true, true, 0, 0)
+		_check(first.position.distance_to(end) > 0.4, "the reader sweeps the fiche surface")
+	elif generation == 6:
+		var second: MeshInstance3D = plant._signals[1]
+		_check(second.visible and second.position.distance_to(first.position) > 1.0,
+			"both branches carry the split pulse to separate outputs")
+	else:
+		var addressed: Vector3 = plant.poses[0] * plant.carriers[2].position
+		for i in 2:
+			var beam: MeshInstance3D = plant._signals[i]
+			var end := beam.transform * (Vector3.UP * 0.5)
+			_check(beam.visible and end.is_equal_approx(addressed), "both beams meet in the addressed layer")
 
 
 func _check(ok: bool, message: String) -> void:
