@@ -6,7 +6,9 @@
 
 ![同源透视下的七代体素对象近看](seven-generations.png)
 
-机柜从 ECHO 的裸露铜排和电路板、HERMES 的宽幅快拆卡匣，进到 ARGUS 的薄荷色计算核心。PROMETHEUS 的蓝色冷板两侧连接冷却装置。TALOS 使用单根黄绿光导，HYDRA 使用双列核心，THEMIS 使用紫色三联模块。各代用连续的主体与较少的亮边，保持多柜堆叠时的形体。智力设备使用大块样片与不同读头，资金库以敞开前口展示金色储备。
+算力设备以裸板变压器、竖插板簇、冷板、液冷环、光子梳、双核桥和三臂光核逐级更换结构。L05～L07 还在阵列顶部安装共用的单、双、三组光场耦合器。研究设备从手压和飞轮转向对向读头与悬浮环，资金设施从计数轮转向开放磁托和光学结算。 [设备少量状态](hardware-sparse.png) · [密集扩容状态](hardware-dense.png) · [模型近看](seven-generations.png)
+
+此前的设备围绕固定宽高的长方体设计，游戏再把它们压进同一个安装尺寸并重复排列，结构细节和颜色变化被密集队列吞没。现在模型先定义裸露的工作部件、空腔和连接方式，再使用体素构造。后期算力的耦合器跨设备放置，并随实际阵列位置移动；研究档架按代更换，保留逐片装入的智力样片。共用安装面、工场布局和操作反馈继续沿用。
 
 ## 按实际画面尺度表现用户
 
@@ -41,6 +43,8 @@ godot_app=/Applications/Godot.app/Contents/MacOS/Godot
 out="$PWD/design/presentation/godot/objects"
 "$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --capture-crowd-range "$out/hardware-in-context.png"
 "$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --angled --capture-crowd-range "$out/hardware-angled.png"
+"$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --sparse --capture-crowd-range "$out/hardware-sparse.png"
+"$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --dense --capture-crowd-range "$out/hardware-dense.png"
 "$godot_app" --path game --resolution 1680x1160 res://preview/objects/crowd_range.tscn -- --capture-crowd-range "$out/crowd-range.png"
 "$godot_app" --path game --resolution 1680x1040 res://preview/objects/study.tscn -- --capture-object-study "$out"
 ```

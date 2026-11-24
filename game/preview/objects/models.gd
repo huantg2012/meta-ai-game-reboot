@@ -79,161 +79,355 @@ static func _part(parent: Node3D, label: String, mesh: Mesh, material: Material,
 static func compute(generation: int) -> ArrayMesh:
 	var v := Vox.new()
 	var core: Color = COMPUTE_CORES[generation-1]
-	# A continuous chassis makes each repeating unit legible from the game camera.
-	v.fill(-1.0,0,-0.75,2.0,0.25,1.5,STEEL)
-	v.fill(-0.875,0.25,-0.625,1.75,0.125,1.25,EDGE)
+	# The contact foot stays compatible with the common bay. Everything above
+	# it exposes a working mechanism with its own outline and negative space.
+	v.fill(-0.75,0,-0.625,1.5,0.125,1.25,STEEL)
 	match generation:
 		1:
-			# Two large bare circuit cards and a single heavy power transformer.
-			v.fill(-0.75,0.375,-0.375,1.5,0.25,0.75,Color("#80664e"))
-			v.fill(-0.625,0.625,-0.25,1.25,0.375,0.5,INK)
-			v.fill(-0.5,1.0,-0.125,1.0,0.25,0.25,COPPER)
-			v.fill(-0.75,0.375,0.375,1.5,0.25,0.125,BRASS)
-			v.fill(-0.625,0.875,0.375,1.25,0.25,0.125,core)
-			v.fill(0.5,0.375,-0.625,0.375,0.75,0.375,BRASS)
+			# Salvaged bare board: transformer, processor and copper power loop.
+			v.fill(-0.75,0.125,-0.5,1.5,0.125,1.0,Color("#536e58"))
+			v.fill(-0.375,0.25,-0.25,0.625,0.25,0.5,INK)
+			v.fill(-0.25,0.5,-0.125,0.375,0.125,0.25,BRASS)
+			v.fill(0.375,0.25,-0.375,0.375,0.5,0.5,Color("#80664e"))
+			v.fill(0.375,0.75,-0.375,0.375,0.125,0.5,COPPER)
+			v.fill(-0.75,0.25,0.375,1.5,0.125,0.125,COPPER)
+			v.fill(-0.75,0.375,0.25,0.125,0.375,0.125,BRASS)
+			v.fill(-0.75,0.75,0.0,0.75,0.125,0.375,COPPER)
 		2:
-			# A broad stepped cartridge block with a prominent eject handle.
-			v.fill(-0.875,0.375,-0.5,1.75,1.125,1.0,CORE)
-			for y: float in [0.5,0.875,1.25]:
-				v.fill(-0.75,y,0.5,1.5,0.25,0.125,core)
-				v.fill(-0.625,y+0.125,0.625,1.25,0.125,0.125,BRASS)
-			v.fill(-0.625,1.5,-0.5,1.25,0.25,1.0,IVORY)
-			v.fill(0.75,0.625,0.375,0.25,0.875,0.25,COPPER)
-			v.fill(0.75,1.5,0.375,0.375,0.25,0.25,IVORY)
+			# A slanted bank of exposed upright boards on a shared copper rail.
+			v.fill(-0.75,0.125,-0.375,1.5,0.25,0.75,EDGE)
+			for i in 3:
+				var x := -0.625+i*0.5
+				var y := 0.375+i*0.125
+				v.fill(x,y,-0.375,0.125,0.875,0.875,Color("#557964"))
+				v.fill(x+0.125,y+0.125,0.0,0.125,0.5,0.375,INK)
+				v.fill(x,y+0.75,-0.375,0.25,0.125,0.875,BRASS)
+				v.fill(x,y+0.25,0.5,0.125,0.375,0.125,COPPER)
+			v.fill(-0.875,0.375,0.5,1.75,0.25,0.125,COPPER)
+			v.fill(-0.875,0.625,0.5,0.25,0.25,0.125,IVORY)
 		3:
-			# Broad unified heat sink with the mint inference plate exposed.
-			v.fill(-0.875,0.375,-0.5,1.75,1.0,1.0,CORE)
-			v.fill(-0.75,0.5,0.5,1.5,0.75,0.125,TEAL)
-			v.fill(-0.625,0.625,0.625,1.25,0.5,0.125,MINT)
-			v.fill(-0.5,0.75,0.75,1.0,0.25,0.125,ICE)
-			v.fill(-0.875,1.375,-0.5,1.75,0.25,1.0,IVORY)
-			v.fill(0.75,0.5,-0.375,0.125,0.875,0.75,BRASS)
+			# Open cold plate in front of a tall fin stack; two coolant elbows
+			# stay visibly separated from the inference surface.
+			v.fill(-0.75,0.125,-0.375,1.5,0.25,0.75,CORE)
+			for z: float in [-0.375,-0.125,0.125]:
+				v.fill(-0.625,0.375,z,1.25,0.875,0.125,EDGE)
+			v.fill(-0.625,0.375,0.375,1.25,0.75,0.125,TEAL)
+			v.fill(-0.5,0.5,0.5,1.0,0.5,0.125,MINT)
+			v.fill(-0.375,0.625,0.625,0.75,0.25,0.125,ICE)
+			for x: float in [-0.875,0.75]:
+				v.fill(x,0.25,-0.375,0.125,1.0,0.125,BRASS)
+				v.fill(x,1.125,-0.375,0.125,0.125,0.875,BRASS)
+			v.fill(-0.5,1.25,-0.375,1.0,0.125,0.75,IVORY)
 		4:
-			# One wide cold plate with paired blue coolant cylinders on its sides.
-			v.fill(-0.75,0.375,-0.5,1.5,1.0,1.0,CORE)
-			v.fill(-0.625,0.5,0.5,1.25,0.75,0.125,core.darkened(0.35))
-			v.fill(-0.5,0.625,0.625,1.0,0.125,0.125,core.lightened(0.25))
-			v.fill(-0.5,1.0,0.625,1.0,0.125,0.125,core.lightened(0.25))
-			for x: float in [-1.0,0.75]:
-				v.fill(x,0.375,-0.25,0.25,1.25,0.625,core)
-				v.fill(x,0.5,0.375,0.25,1.0,0.125,ICE)
-			v.fill(-0.625,1.375,-0.5,1.25,0.25,1.0,IVORY)
-			v.fill(-0.375,1.625,-0.375,0.75,0.25,0.75,core)
-		5:
-			# One tall illuminated optical core held by a heavy U-shaped yoke.
-			v.fill(-0.625,0.375,-0.375,1.25,1.125,0.75,CORE)
-			v.fill(-0.375,0.5,0.375,0.75,0.875,0.25,core)
-			v.fill(-0.125,0.625,0.625,0.25,0.625,0.125,ICE)
+			# Liquid bath: a glowing core between two broad, circular coolant
+			# loops. Corners and the hollow center survive the game camera.
+			v.fill(-0.5,0.125,-0.375,1.0,0.25,0.75,STEEL)
+			v.fill(-0.375,0.375,-0.25,0.75,0.75,0.5,CORE)
+			v.fill(-0.25,0.5,0.25,0.5,0.5,0.125,core)
 			for x: float in [-0.875,0.625]:
-				v.fill(x,0.375,-0.5,0.25,1.5,1.0,EDGE)
-			v.fill(-0.875,1.75,-0.5,1.75,0.25,1.0,IVORY)
-			v.fill(-0.375,2.0,-0.375,0.75,0.25,0.75,core)
+				v.fill(x,0.375,-0.375,0.25,0.75,0.25,core)
+				v.fill(x,0.375,0.25,0.25,0.75,0.25,core)
+				v.fill(x,0.25,-0.25,0.25,0.25,0.5,IVORY)
+				v.fill(x,1.125,-0.25,0.25,0.25,0.5,IVORY)
+				v.fill(x,0.5,0.5,0.25,0.5,0.125,ICE)
+			v.fill(-0.5,1.25,-0.25,1.0,0.125,0.5,core)
+		5:
+			# Photonic comb: three angled vertical wafers radiate from a
+			# bright forward spine instead of being packed into a housing.
+			v.fill(-0.375,0.125,-0.25,0.75,0.25,0.5,STEEL)
+			for i in 3:
+				var x := -0.75+i*0.5
+				var height := 0.75 if i != 1 else 1.125
+				v.fill(x,0.375,-0.375,0.25,height,0.75,core.darkened(0.25))
+				v.fill(x,0.5,0.375,0.25,height-0.25,0.125,core)
+				v.fill(x,0.375+height,-0.25,0.25,0.125,0.5,IVORY)
+			v.fill(-0.125,0.375,0.5,0.25,0.875,0.25,ICE)
+			v.fill(-0.375,1.375,0.25,0.75,0.125,0.375,core)
 		6:
-			# Twin continuous computing cassettes hang from a shared crown.
-			v.fill(-0.875,1.5,-0.5,1.75,0.375,1.0,IVORY)
-			v.fill(-0.625,1.875,-0.375,1.25,0.25,0.75,core)
-			for x: float in [-0.75,0.125]:
-				v.fill(x,0.375,-0.375,0.625,1.125,0.75,CORE)
-				v.fill(x+0.125,0.5,0.375,0.375,0.875,0.25,core)
-				v.fill(x+0.125,0.75,0.625,0.375,0.375,0.125,ICE)
+			# Twin processors separated by a substantial air gap, joined only
+			# by the top data bridge. The floating cores face opposite sides.
+			for x: float in [-0.75,0.375]:
+				v.fill(x,0.125,-0.375,0.375,0.25,0.75,STEEL)
+				v.fill(x,0.375,-0.25,0.375,0.875,0.5,core.darkened(0.40))
+				v.fill(x,0.5,0.25,0.375,0.625,0.125,core)
+				v.fill(x+0.125,0.625,0.375,0.125,0.375,0.125,ICE)
+				v.fill(x,1.25,-0.375,0.375,0.125,0.75,IVORY)
+			v.fill(-0.625,1.375,-0.125,1.25,0.125,0.25,core)
+			v.fill(-0.25,1.5,-0.25,0.5,0.125,0.5,ICE)
 		7:
-			# Three joined optical modules terminate in one raised central crown.
-			v.fill(-0.875,0.375,-0.5,1.75,1.125,1.0,CORE)
-			v.fill(-0.75,0.5,0.5,1.5,0.875,0.125,core.darkened(0.45))
-			for x: float in [-0.625,-0.125,0.375]:
-				v.fill(x,0.625,0.625,0.25,0.625,0.125,core)
-				v.fill(x,0.875,0.75,0.25,0.25,0.125,ICE)
-			v.fill(-0.875,1.5,-0.5,1.75,0.25,1.0,IVORY)
-			v.fill(-0.625,1.75,-0.375,1.25,0.25,0.75,core)
-			v.fill(-0.375,2.0,-0.25,0.75,0.25,0.5,ICE)
+			# Three arms hold an exposed suspended optical nucleus. Chunky,
+			# stepped tips form a crown instead of a rectilinear machine case.
+			v.fill(-0.25,0.125,-0.25,0.5,0.25,0.5,STEEL)
+			v.fill(-0.375,0.5,-0.25,0.75,0.5,0.5,core.darkened(0.35))
+			v.fill(-0.25,0.625,0.25,0.5,0.25,0.125,ICE)
+			v.fill(-0.125,1.0,-0.125,0.25,0.125,0.25,core)
+			for side: float in [-1.0,1.0]:
+				var x := -0.875 if side < 0 else 0.625
+				v.fill(x,0.125,-0.25,0.25,0.25,0.5,EDGE)
+				v.fill(x,0.375,-0.125,0.25,0.5,0.25,core)
+				v.fill(x+0.125*int(side<0),0.875,-0.25,0.125,0.25,0.5,IVORY)
+				v.fill(x+0.125*int(side<0),1.125,-0.125,0.125,0.25,0.25,ICE)
+			v.fill(-0.25,0.375,-0.625,0.5,0.25,0.25,EDGE)
+			v.fill(-0.125,0.625,-0.625,0.25,0.5,0.25,core)
+			v.fill(-0.25,1.125,-0.625,0.5,0.25,0.25,IVORY)
+			v.fill(-0.125,1.375,-0.625,0.25,0.125,0.25,ICE)
 	return v.mesh()
+
+
+# A stepped ring cut from voxels provides a recognisable optical assembly at
+# both the game camera and orbital inspection distances. The empty centre
+# leaves the active sample or currency visible.
+static func _optical_loop(v: Vox, cx: float, cy: float, z: float, radius: float, width: float, color: Color) -> void:
+	var cells := ceili(radius / Vox.CELL)
+	for iy in range(-cells,cells+1):
+		for ix in range(-cells,cells+1):
+			var d := Vector2(ix,iy).length() * Vox.CELL
+			if d <= radius and d >= radius-width:
+				v.fill(cx+ix*Vox.CELL,cy+iy*Vox.CELL,z,Vox.CELL,Vox.CELL,0.125,color)
 
 
 static func fixture(generation: int) -> ArrayMesh:
 	var v := Vox.new()
 	var accent: Color = ARCHIVE_CORES[generation-1]
-	# A single substantial workpiece and solid pedestal establish the lab silhouette.
-	v.fill(-0.625,0,-0.5,1.25,0.25,1.125,STEEL)
-	v.fill(-0.5,0.25,-0.375,1.0,0.25,0.875,EDGE)
-	v.fill(-0.375,0.5,-0.25,0.75,0.125,0.625,INK)
-	v.fill(-0.25,0.625,-0.125,0.5,0.125,0.375,accent)
-	if generation <= 2:
-		v.fill(-0.625,0.5,-0.5,0.25,0.875,0.375,EDGE)
-		v.fill(-0.625,1.25,-0.5,0.875,0.25,0.5,IVORY)
-		v.fill(-0.25,0.875,-0.125,0.375,0.375,0.375,COPPER)
-		if generation == 2:
-			v.fill(0.375,0.5,-0.5,0.25,0.875,0.375,EDGE)
-			v.fill(-0.625,1.5,-0.5,1.25,0.125,0.375,BRASS)
-	else:
-		v.fill(-0.625,0.5,-0.5,0.25,1.0,0.375,EDGE)
-		v.fill(0.375,0.5,-0.5,0.25,1.0,0.375,EDGE)
-		v.fill(-0.625,1.375,-0.5,1.25,0.25,0.375,IVORY)
-		v.fill(-0.375,1.125,-0.125,0.75,0.25,0.5,accent.darkened(0.25))
-		v.fill(-0.25,1.0,0.25,0.5,0.125,0.125,accent.lightened(0.4))
-		if generation >= 5:
-			v.fill(-0.375,1.625,-0.375,0.75,0.25,0.375,accent)
-		if generation >= 6:
-			v.fill(-0.5,0.75,0.375,1.0,0.125,0.125,accent.lightened(0.3))
-		if generation == 7:
-			v.fill(-0.25,1.875,-0.25,0.5,0.125,0.25,accent.lightened(0.4))
+	# A common receiving cradle keeps the experiment's workpiece at the same
+	# socket. The machine around it is a different physical mechanism each era.
+	v.fill(-0.625,0,-0.375,1.25,0.125,0.875,STEEL)
+	v.fill(-0.375,0.125,-0.25,0.75,0.125,0.625,INK)
+	v.fill(-0.25,0.25,-0.125,0.5,0.125,0.375,accent)
+	match generation:
+		1:
+			# Hand press with exposed piston, lever and counterweight.
+			v.fill(-0.625,0.125,-0.375,0.25,0.875,0.375,COPPER)
+			v.fill(-0.625,0.875,-0.375,0.75,0.25,0.375,IVORY)
+			v.fill(-0.125,0.5,-0.125,0.25,0.375,0.25,BRASS)
+			v.fill(-0.875,1.125,-0.25,0.75,0.125,0.125,COPPER)
+			v.fill(-1.0,1.0,-0.25,0.25,0.25,0.25,BRASS)
+		2:
+			# Mechanical flywheel drives a horizontal scanning arm.
+			v.fill(-0.625,0.125,-0.375,0.25,1.0,0.25,EDGE)
+			v.fill(-0.625,1.0,-0.375,1.0,0.25,0.25,IVORY)
+			v.fill(0.125,0.625,-0.25,0.25,0.375,0.25,BRASS)
+			_optical_loop(v,-0.375,0.625,0.375,0.375,0.125,COPPER)
+			v.fill(-0.5,0.5,0.5,0.25,0.25,0.125,INK)
+		3:
+			# Hinged optical scanner swings across the transparent sample.
+			v.fill(-0.625,0.125,-0.375,0.25,0.875,0.25,EDGE)
+			v.fill(-0.625,0.875,-0.375,0.375,0.25,0.375,IVORY)
+			v.fill(-0.375,1.0,-0.25,0.625,0.125,0.25,IVORY)
+			v.fill(0.0,0.875,0.0,0.375,0.125,0.25,accent)
+			_optical_loop(v,0.125,0.625,0.25,0.25,0.125,accent.lightened(0.4))
+		4:
+			# Opposed lenses inspect the sample from both directions.
+			for x: float in [-0.625,0.375]:
+				v.fill(x,0.125,-0.25,0.25,0.75,0.25,EDGE)
+				v.fill(x,0.75,-0.25,0.25,0.25,0.625,IVORY)
+				v.fill(x,0.625,0.25,0.25,0.25,0.125,accent)
+			v.fill(-0.25,0.5,-0.125,0.5,0.125,0.375,accent.lightened(0.4))
+			v.fill(-0.625,1.0,-0.25,1.25,0.125,0.25,TEAL)
+		5:
+			# An open U-shaped spectral cradle surrounds a floating centre.
+			v.fill(-0.625,0.125,-0.25,0.25,0.875,0.375,EDGE)
+			v.fill(0.375,0.125,-0.25,0.25,0.875,0.375,EDGE)
+			v.fill(-0.625,0.875,-0.25,1.25,0.125,0.375,accent)
+			_optical_loop(v,0.0,0.625,0.25,0.375,0.125,IVORY)
+			v.fill(-0.125,0.5,0.375,0.25,0.25,0.125,accent.lightened(0.45))
+		6:
+			# Dual projector arms suspend the workpiece, no enclosing wall.
+			for x: float in [-0.625,0.375]:
+				v.fill(x,0.125,-0.375,0.25,0.875,0.25,EDGE)
+				v.fill(x,0.875,-0.375,0.25,0.25,0.625,IVORY)
+				v.fill(x,0.625,0.25,0.25,0.25,0.25,accent)
+			_optical_loop(v,0.0,0.625,0.375,0.375,0.125,accent)
+			v.fill(-0.125,0.5,0.5,0.25,0.25,0.125,PALE_VIOLET)
+		7:
+			# Concentric suspension rings hold a freestanding luminous sample.
+			_optical_loop(v,0.0,0.625,0.0,0.625,0.125,EDGE)
+			_optical_loop(v,0.0,0.625,0.25,0.375,0.125,accent)
+			v.fill(-0.125,0.5,0.375,0.25,0.25,0.25,PALE_VIOLET)
+			v.fill(-0.5,0.125,-0.25,0.25,0.25,0.25,IVORY)
+			v.fill(0.375,0.125,-0.25,0.25,0.25,0.25,IVORY)
 	return v.mesh()
 
 
-static func archive(generation: int) -> ArrayMesh:
+static func archive(generation: int, stocked := true) -> ArrayMesh:
 	var v := Vox.new()
 	var core: Color = ARCHIVE_CORES[generation-1]
-	v.fill(-0.625,0,-0.5,1.25,0.25,1.0,STEEL)
-	# Broad visible memory media with shallow, separated highlights.
-	v.fill(-0.5,0.25,-0.375,1.0,1.0,0.75,core.darkened(0.4))
-	for y: float in [0.375,0.75,1.125]:
-		v.fill(-0.375,y,0.375,0.75,0.25,0.125,core)
-	if generation >= 4:
-		v.fill(-0.75,0.25,-0.375,0.25,1.25,0.75,IVORY)
-		v.fill(0.5,0.25,-0.375,0.25,1.25,0.75,IVORY)
-	if generation >= 5:
-		v.fill(-0.5,1.375,-0.375,1.0,0.25,0.75,core)
-	if generation >= 6:
-		v.fill(-0.375,1.625,-0.25,0.75,0.25,0.5,core.lightened(0.3))
-	if generation == 7:
-		v.fill(-0.625,0.5,0.5,1.25,0.25,0.125,core.lightened(0.4))
-		v.fill(-0.25,1.875,-0.125,0.5,0.125,0.25,IVORY)
+	if not stocked:
+		# Game plates descend from y=0 to y=-1.8. Keep the middle open for
+		# those separately animated plates and switch the supporting mechanism.
+		v.fill(-0.875,0.0,-0.375,1.75,0.125,0.75,STEEL)
+		if generation <= 2:
+			for x: float in [-0.875,0.75]:
+				v.fill(x,-1.875,-0.375,0.125,1.875,0.125,COPPER if generation == 1 else EDGE)
+			v.fill(-0.875,-1.875,-0.375,1.75,0.125,0.75,BRASS)
+			if generation == 2:
+				_optical_loop(v,-0.75,-0.75,0.375,0.375,0.125,core)
+		elif generation <= 4:
+			for x: float in [-0.875,0.75]:
+				v.fill(x,-1.875,-0.375,0.125,1.875,0.125,EDGE if generation == 3 else IVORY)
+				v.fill(x,-1.875,-0.375,0.125,0.125,0.75,core)
+			if generation == 4:
+				v.fill(-0.875,-0.125,-0.5,1.75,0.125,0.125,core)
+		elif generation == 5:
+			# Two emitters reach inward without enclosing the moving wafers.
+			for x: float in [-0.875,0.75]:
+				v.fill(x,-1.875,-0.375,0.125,1.875,0.125,EDGE)
+				v.fill(x,-0.5,0.125,0.125,0.25,0.25,core)
+				v.fill(x,-1.5,0.125,0.125,0.25,0.25,core)
+		else:
+			# Large optical arches wrap the plate stack while leaving its front
+			# and the delivery path clear.
+			for y: float in [-0.5,-1.5]:
+				_optical_loop(v,0.0,y,-0.375,0.875 if generation == 7 else 0.75,0.125,core)
+			if generation == 7:
+				v.fill(-0.25,0.125,-0.25,0.5,0.125,0.5,PALE_VIOLET)
+		return v.mesh()
+	v.fill(-0.625,0,-0.375,1.25,0.125,0.875,STEEL)
+	match generation:
+		1:
+			# Open slotted ledger and physical memory wafers.
+			v.fill(-0.5,0.125,-0.25,0.125,0.75,0.625,COPPER)
+			for y: float in [0.25,0.5,0.75]:
+				v.fill(-0.375,y,-0.25,0.75,0.125,0.625,core)
+				v.fill(0.25,y,0.375,0.125,0.125,0.125,BRASS)
+		2:
+			# A vertical rolling drum replaces the flat trays.
+			_optical_loop(v,0.0,0.625,0.125,0.5,0.25,core)
+			v.fill(-0.125,0.5,0.25,0.25,0.25,0.125,BRASS)
+			v.fill(-0.625,0.125,-0.25,0.125,0.75,0.25,EDGE)
+		3:
+			# Transparent memory pages stood upright in a receiving jaw.
+			for x: float in [-0.375,-0.125,0.125]:
+				v.fill(x,0.25,-0.25,0.125,0.75,0.625,core)
+				v.fill(x,0.875,0.25,0.125,0.125,0.125,PALE_VIOLET)
+			v.fill(-0.625,0.125,-0.25,0.125,0.875,0.125,EDGE)
+		4:
+			# A prism stack held between two vertical sensing teeth.
+			for y: float in [0.25,0.5,0.75]:
+				v.fill(-0.375,y,-0.25,0.75,0.125,0.625,core)
+			for x: float in [-0.625,0.5]:
+				v.fill(x,0.125,-0.25,0.125,0.875,0.125,IVORY)
+				v.fill(x,0.875,-0.25,0.125,0.125,0.625,core)
+		5:
+			# A suspended luminous memory crystal and forked field emitter.
+			v.fill(-0.375,0.375,-0.25,0.75,0.5,0.625,core)
+			v.fill(-0.25,0.875,-0.125,0.5,0.125,0.375,core.lightened(0.4))
+			for x: float in [-0.625,0.5]:
+				v.fill(x,0.125,-0.25,0.125,0.875,0.125,EDGE)
+				v.fill(x,0.875,-0.25,0.125,0.125,0.625,IVORY)
+		6:
+			# Paired memory loops surround two independently held plates.
+			for x: float in [-0.375,0.25]:
+				_optical_loop(v,x,0.625,0.125,0.375,0.125,core)
+				v.fill(x,0.5,0.25,0.125,0.25,0.125,PALE_VIOLET)
+		7:
+			# Intersecting open loops and a bright floating knowledge seed.
+			_optical_loop(v,0.0,0.625,0.0,0.625,0.125,core)
+			_optical_loop(v,0.0,0.625,0.25,0.375,0.125,IVORY)
+			v.fill(-0.125,0.5,0.375,0.25,0.25,0.125,PALE_VIOLET)
 	return v.mesh()
 
 
 static func register(generation: int) -> ArrayMesh:
 	var v := Vox.new()
-	var frame: Color = TILL_FRAMES[generation-1]
-	v.fill(-0.625,0,-0.5,1.25,0.25,1.0,STEEL)
-	v.fill(-0.5,0.25,-0.375,1.0,0.5,0.75,frame)
-	v.fill(-0.375,0.75,-0.25,0.75,0.375,0.5,IVORY)
-	v.fill(-0.25,0.875,0.25,0.5,0.125,0.125,INK)
-	v.fill(-0.25,0.375,0.375,0.5,0.125,0.25,GOLD)
-	if generation >= 4:
-		v.fill(-0.375,1.125,-0.25,0.75,0.25,0.5,frame.darkened(0.3))
-		v.fill(-0.25,1.375,-0.125,0.5,0.125,0.25,AMBER)
-	if generation >= 6:
-		v.fill(-0.5,0.625,0.375,1.0,0.125,0.125,AMBER)
-	if generation == 7:
-		v.fill(-0.25,1.5,-0.125,0.5,0.25,0.25,BRASS)
+	var accent: Color = TILL_FRAMES[generation-1]
+	v.fill(-0.625,0,-0.375,1.25,0.125,0.875,STEEL)
+	match generation:
+		1:
+			# Hand ledger and exposed stamp.
+			v.fill(-0.5,0.125,-0.25,0.75,0.125,0.5,PAPER)
+			v.fill(-0.375,0.25,0.25,0.5,0.125,0.125,GOLD)
+			v.fill(0.25,0.125,-0.25,0.25,0.625,0.25,COPPER)
+			v.fill(0.0,0.625,-0.25,0.5,0.125,0.25,IVORY)
+		2:
+			# Twin counting wheels above a receipt feed.
+			for x: float in [-0.375,0.25]:
+				_optical_loop(v,x,0.625,0.125,0.375,0.125,BRASS)
+				v.fill(x,0.5,0.25,0.125,0.25,0.125,INK)
+			v.fill(-0.375,0.125,0.375,0.75,0.125,0.375,PAPER)
+		3:
+			# Belt scanner with an exposed recording drum.
+			v.fill(-0.5,0.125,-0.25,1.0,0.25,0.5,accent)
+			v.fill(-0.375,0.375,-0.125,0.75,0.125,0.375,IVORY)
+			_optical_loop(v,0.25,0.75,0.25,0.375,0.125,BRASS)
+			v.fill(-0.5,0.25,0.375,0.75,0.125,0.25,PAPER)
+		4:
+			# Open conveyor passes under a two-sided verification arch.
+			v.fill(-0.5,0.125,-0.125,1.0,0.125,0.625,STEEL)
+			for x: float in [-0.5,0.375]:
+				v.fill(x,0.25,-0.125,0.125,0.75,0.125,IVORY)
+			v.fill(-0.5,0.875,-0.125,1.0,0.125,0.125,accent)
+			v.fill(-0.25,0.375,0.125,0.5,0.125,0.375,GOLD)
+		5:
+			# Suspended payment token inside a C-shaped magnetic gate.
+			_optical_loop(v,0.0,0.625,0.0,0.625,0.125,accent)
+			v.fill(-0.125,0.5,0.25,0.25,0.25,0.25,AMBER)
+			v.fill(-0.375,0.125,0.375,0.75,0.125,0.25,GOLD)
+		6:
+			# Two optical emitters balance a free-floating golden receipt.
+			for x: float in [-0.625,0.375]:
+				v.fill(x,0.125,-0.25,0.25,0.625,0.375,accent)
+				v.fill(x,0.625,-0.25,0.25,0.25,0.625,IVORY)
+			v.fill(-0.25,0.5,0.25,0.5,0.125,0.375,GOLD)
+			v.fill(-0.125,0.625,0.375,0.25,0.125,0.125,AMBER)
+		7:
+			# An open optical settlement halo instead of a mechanical till.
+			_optical_loop(v,0.0,0.625,0.0,0.625,0.125,accent)
+			_optical_loop(v,0.0,0.625,0.25,0.375,0.125,BRASS)
+			v.fill(-0.125,0.5,0.375,0.25,0.25,0.125,AMBER)
 	return v.mesh()
 
 
 static func storage(generation: int, stocked := true) -> ArrayMesh:
 	var v := Vox.new()
 	var frame: Color = TILL_FRAMES[generation-1]
-	v.fill(-0.875,0,-0.5,1.75,0.25,1.0,STEEL)
-	# A single bank instead of separated slats; the open front exposes deposits.
-	v.fill(-0.75,0.25,-0.5,1.5,0.875,0.25,frame.darkened(0.4))
-	for x: float in [-0.875,0.625]:
-		v.fill(x,0.25,-0.5,0.25,1.0,1.0,frame)
-	v.fill(-0.75,1.125,-0.5,1.5,0.25,1.0,frame.lightened(0.3))
-	if generation >= 5:
-		v.fill(-0.625,1.375,-0.375,1.25,0.25,0.75,frame)
-		v.fill(-0.375,1.625,-0.25,0.75,0.125,0.5,BRASS)
+	# Preserve the live cash bundle positions. Only supports and open arches
+	# surround the deposits so that decreasing stock remains visible.
+	v.fill(-0.875,0,-0.5,1.75,0.125,1.0,STEEL)
+	match generation:
+		1:
+			# Uncovered shallow tray with retaining clips.
+			v.fill(-0.875,0.125,-0.5,1.75,0.125,0.125,COPPER)
+			for x: float in [-0.875,0.75]:
+				v.fill(x,0.125,-0.5,0.125,0.375,1.0,BRASS)
+		2:
+			# A curved rear rack with wheel caps and an open front.
+			for x: float in [-0.875,0.75]:
+				v.fill(x,0.125,-0.5,0.125,0.75,0.25,COPPER)
+				v.fill(x,0.75,-0.5,0.125,0.125,0.875,BRASS)
+			v.fill(-0.75,0.75,-0.5,1.5,0.125,0.125,frame)
+		3:
+			# Paired retaining spindles carry open rolls of receipts.
+			for x: float in [-0.75,0.625]:
+				v.fill(x,0.125,-0.5,0.125,0.875,0.125,EDGE)
+				_optical_loop(v,x,0.75,-0.375,0.25,0.125,BRASS)
+			v.fill(-0.625,0.875,-0.5,1.25,0.125,0.125,IVORY)
+		4:
+			# Side-mounted open reader jaws, no front panel.
+			for x: float in [-0.875,0.75]:
+				v.fill(x,0.125,-0.5,0.125,0.875,0.25,frame)
+				v.fill(x,0.875,-0.5,0.125,0.125,0.75,IVORY)
+			v.fill(-0.5,0.125,-0.5,1.0,0.125,0.125,BRASS)
+		5:
+			# A magnetic U holds each row of floating bonds.
+			for x: float in [-0.875,0.75]:
+				v.fill(x,0.125,-0.5,0.125,0.75,0.25,frame)
+				v.fill(x,0.75,-0.5,0.125,0.125,0.75,GOLD)
+			v.fill(-0.625,0.875,-0.5,1.25,0.125,0.125,IVORY)
+		6:
+			# Two large side field coils cradle the open payment stream.
+			for x: float in [-0.75,0.625]:
+				_optical_loop(v,x,0.625,-0.375,0.375,0.125,frame)
+			v.fill(-0.625,0.125,-0.5,1.25,0.125,0.125,BRASS)
+		7:
+			# A levitation arch reaches around a visible stack of tokens.
+			_optical_loop(v,0.0,0.5,-0.375,0.625,0.125,frame)
+			v.fill(-0.375,1.0,-0.375,0.75,0.125,0.25,IVORY)
+			v.fill(-0.125,1.125,-0.375,0.25,0.125,0.125,GOLD)
 	if stocked:
 		for x: float in [-0.5,0.0]:
-			v.fill(x,0.375,-0.125,0.375,0.5,0.5,GOLD)
-			v.fill(x,0.875,-0.125,0.375,0.125,0.5,AMBER)
+			v.fill(x,0.25,-0.125,0.375,0.25,0.375,GOLD)
+			v.fill(x,0.5,-0.125,0.375,0.125,0.375,AMBER)
 	return v.mesh()
 
 

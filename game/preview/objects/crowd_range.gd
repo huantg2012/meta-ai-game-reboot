@@ -66,10 +66,14 @@ func _ready() -> void:
 
 
 static func presentation_state(row: Dictionary) -> Dictionary:
+	var args := OS.get_cmdline_user_args()
+	var demo_capacity := 430_000.0
+	if "--sparse" in args: demo_capacity = 8_000.0
+	if "--dense" in args: demo_capacity = 8_000_000.0
 	return {
 		"level":row.level, "humans":row.humans, "pending":row.waiting,
 		"agent_counts":[row.a1,row.a2], "paused":false, "fee":12.0,
-		"capacity":430_000.0, "cash":8_250_000.0, "used":290_000.0, "locked":0.0,
+		"capacity":demo_capacity, "cash":8_250_000.0, "used":demo_capacity*0.67, "locked":0.0,
 		"iq":1_690.0, "base_iq":1_300.0, "revenue":75_000.0,
 		"running":false, "job":{}, "purchases":[], "product_learned":false, "spending":false,
 	}
@@ -87,6 +91,9 @@ func _draw() -> void:
 	var title := "七代设备 · 游戏镜头实渲" if hardware_only else "同一座工场如何容纳 300 到 300 亿人"
 	draw_string(heavy,Vector2(58,59),title,HORIZONTAL_ALIGNMENT_LEFT,-1,32,PAPER)
 	var subtitle := "同等存量 · 同等用户模型数量 · 固定 ARGUS 机位" if hardware_only else "设备存量固定 · ARGUS 34° 透视 · 各格使用游戏的自动取景"
+	var args := OS.get_cmdline_user_args()
+	if hardware_only and "--sparse" in args: subtitle = "少量算力设备 · 8,000 算力 · 同等用户模型数量"
+	if hardware_only and "--dense" in args: subtitle = "密集扩容 · 8,000,000 算力 · 同等用户模型数量"
 	draw_string(body,Vector2(58,84),subtitle,HORIZONTAL_ALIGNMENT_LEFT,-1,17,SOFT)
 	for i in cases.size():
 		var row: Dictionary = cases[i]

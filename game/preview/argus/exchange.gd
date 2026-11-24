@@ -4,6 +4,7 @@ const Art = preload("res://preview/argus/assets.gd")
 const Crowd = preload("res://preview/argus/crowd.gd")
 const OrbitCamera = preload("res://preview/argus/orbit_camera.gd")
 const Models = preload("res://preview/objects/models.gd")
+const ArrayStructure = preload("res://preview/argus/array_structure.gd")
 const Ground = preload("res://preview/argus/ground.gdshader")
 const Finish = preload("res://preview/argus/pixel_finish.gdshader")
 const CAMERA_HOME := OrbitCamera.HOME
@@ -40,6 +41,7 @@ var state: Dictionary = {}
 var towers: Array[MeshInstance3D] = []
 var hardware_level := -1
 var hardware: Dictionary = {}
+var array_structure: MeshInstance3D
 var well_body: MeshInstance3D
 var cashier_body: MeshInstance3D
 var rack_footings: Array[MeshInstance3D] = []
@@ -119,6 +121,8 @@ func _build() -> void:
 		var t := _piece(terminals, Vector3(-4.4+i*1.2,-0.56,3.2))
 		t.rotation.y = -0.12
 	_build_storage()
+	array_structure = _piece(ArrayStructure.build(4,3.0),Vector3.ZERO)
+	array_structure.visible = false
 	var slip := Art.slip()
 	for i in 22:
 		slips.append(_piece(slip,Vector3.ZERO))
@@ -252,12 +256,14 @@ func _equip_generation(level: int) -> void:
 			"rack":Models.fit_socket(Models.compute(gen),Vector3(2.18,1.6,1.87)),
 			"well":Models.fit_socket(Models.fixture(gen),Vector3(1.90,1.4,1.80)),
 			"cashier":Models.fit_socket(Models.register(gen),Vector3(1.75,1.7,1.37)),
+			"archive":Models.archive(gen,false),
 			"plate":Models.archive_plate(gen),
 			"vault":Models.fit_socket(Models.storage(gen,false),Vector3(1.75,1.13,1.25)),
 			"stock":Models.cash_unit(gen),
 		}
 	var parts: Dictionary = hardware[level]
 	for tower in towers: tower.mesh = parts.rack
+	for spindle in archives: spindle.mesh = parts.archive
 	for plate in archive: plate.mesh = parts.plate
 	for vault in vaults: vault.mesh = parts.vault
 	for item in inventory: item.mesh = parts.stock
@@ -278,8 +284,24 @@ func apply(next: Dictionary) -> void:
 	var has_new_extent := desired!=active_slots or first
 	var old_stock := visible_stock
 	visible_stock = _stock_count(float(next.cash))
-	if has_new_extent:
+	if has_new_extent or changing_level:
 		_rebuild_footprint(desired)
+		if desired > 0 and hardware_level >= 4:
+			var array_width := minf(6.0,rack_bounds.size.x)
+			var array_half_width := array_width*0.5+0.75
+			array_structure.mesh = ArrayStructure.build(hardware_level,array_width)
+			var highest := _rack_position(0)
+			for i in desired:
+				var at := _rack_position(i)
+				if at.y > highest.y: highest = at
+			var top: float = highest.y+towers[0].mesh.get_aabb().end.y
+			array_structure.position = Vector3(highest.x,top-0.125,highest.z)
+			array_structure.visible = true
+			var array_height: float = [0.125,0.125,0.875,1.375,1.875,1.625,2.1][hardware_level]
+			rack_bounds = rack_bounds.expand(array_structure.position+Vector3(array_half_width,array_height,0))
+			rack_bounds = rack_bounds.expand(array_structure.position+Vector3(-array_half_width,0,-0.5))
+		else:
+			array_structure.visible = false
 	var agent_counts: Array = next.get("agent_counts",[])
 	var a1 := int(agent_counts[0]) if agent_counts.size() > 0 else 0
 	var a2 := int(agent_counts[1]) if agent_counts.size() > 1 else 0
