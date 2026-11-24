@@ -33,6 +33,8 @@ func _verify() -> void:
 			break
 	_invariants(catalog, args[1])
 	_uncapped_recruitment(catalog)
+	_verify_purchase_limits(catalog)
+	_verify_multi_use_event()
 	_ui_flow(args[1])
 	_playtest_flow(args[1])
 	if not _errors.is_empty():
@@ -137,6 +139,69 @@ func _uncapped_recruitment(catalog: Catalog) -> void:
 	for i in range(6):
 		_check(economy.command({"type": "purchase", "id": "L10/BUY/market"})["ok"], "repeat ALEPH recruitment")
 	_check(economy.snapshot()["humans"] > 11_800_000_123, "ALEPH continues to admit humans above the old limit")
+
+
+func _verify_purchase_limits(catalog: Catalog) -> void:
+	var economy := Economy.new(catalog)
+	for level in catalog.stages.size():
+		var document := Economy.new(catalog).export_state()
+		document.state.merge({"level": level, "cash": 1e26, "capacity": 1e14}, true)
+		_check(economy.restore(document), "load a funded stage for purchase verification")
+		for item: Dictionary in catalog.entries(level, "purchase").values():
+			var purchase := {"type": "purchase", "id": item.id}
+			var cap: Variant = item.cap
+			var count := 10 if cap == null else int(cap)
+			for i in count:
+				_check(economy.command(purchase)["ok"], "%s purchase %d succeeds" % [item.id, i + 1])
+			if cap != null:
+				_check(item.event and economy.command(purchase).get("reason") == "purchase_cap", "%s exhausts as an event" % item.id)
+			else:
+				_check(economy.command(purchase)["ok"], "%s remains available beyond ten purchases" % item.id)
+		_check(economy.restore(economy.export_state()), "purchases beyond the old limits survive reload")
+
+	var legacy := Economy.new(catalog).export_state()
+	legacy.ruleset = "round-02-v2"
+	legacy.state.merge({
+		"level": 9, "cash": 1e26, "capacity": 1e14,
+		"ratios": [0.0, 0.0, 0.0, 0.0, 1.55], "bought": {"L10/BUY/agent5": 3},
+	}, true)
+	_check(economy.restore(legacy), "load previously capped A5 protocol from a v2 save")
+	_check(economy.command({"type": "purchase", "id": "L10/BUY/agent5"})["ok"], "fourth A5 contract after loading v2")
+	_check(is_equal_approx(economy.snapshot()["agents"][4]["ratio"], 2.07), "A5 adds the full 0.52 beyond the old cap")
+
+	var discounted := Economy.new(catalog).export_state()
+	discounted.state.cash = 1e90
+	_check(economy.restore(discounted), "load a funded ECHO for stacking discounts")
+	for i in 120:
+		_check(economy.command({"type": "purchase", "id": "L1/BUY/permit"})["ok"], "stack an evolution discount")
+	discounted = economy.export_state()
+	_check(discounted.state.permit < 0.000001 and economy.restore(discounted), "repeated discounts remain valid after saving")
+
+
+func _verify_multi_use_event() -> void:
+	var document: Dictionary = _json("res://data/round-02.json")
+	for item: Dictionary in document.purchases:
+		if item.id == "L1/BUY/fee":
+			item.cap = 3
+			_check(Catalog.from_document(document) == null, "reject purchase cap on a normal upgrade")
+			item.cap = null
+		elif item.id == "L2/BUY/egg":
+			item.cap = 2
+	var catalog: Catalog = Catalog.from_document(document)
+	_check(catalog != null, "allow configuring two uses for an event")
+	if catalog == null:
+		return
+	var economy := Economy.new(catalog)
+	var state := economy.export_state()
+	state.state.merge({"level": 1, "cash": 1e6, "capacity": 1e4}, true)
+	_check(economy.restore(state), "load a funded HERMES for a two-use event")
+	var purchase := {"type": "purchase", "id": "L2/BUY/egg"}
+	_check(economy.command(purchase)["ok"], "first event activation")
+	_check(economy.command(purchase).get("reason") == "policy_active", "event cannot overlap its recovery")
+	economy.advance(180)
+	_check(economy.command(purchase)["ok"], "second event activation")
+	economy.advance(180)
+	_check(economy.command(purchase).get("reason") == "purchase_cap", "event exhausts after two activations")
 
 
 func _ui_flow(path: String) -> void:

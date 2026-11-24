@@ -37,8 +37,7 @@ func visit(level: int) -> bool:
 				_prepare(key)
 			_wait_for("agent2")
 		elif level == 9:
-			var allotment := int(catalog.entries(level, "purchase")["L10/BUY/stellar"]["cap"])
-			for i in allotment:
+			for i in 32:
 				var state := economy.snapshot()
 				if state.agents[3].count > 0 and state.free >= state.agents[4].load:
 					break

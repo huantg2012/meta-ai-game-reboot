@@ -103,8 +103,8 @@ func supports_save(document: Variant) -> bool:
 	if not document is Dictionary or document.get("schema") != STATE_VERSION:
 		return false
 	var ruleset: Variant = document.get("ruleset")
-	# v2 removes the population rules without changing the saved state or catalog IDs.
-	return ruleset == _catalog.ruleset or (_catalog.ruleset == "round-02-v2" and ruleset == "round-02-v1")
+	# Removing the limits leaves the saved state and catalog IDs compatible.
+	return ruleset == _catalog.ruleset or (_catalog.ruleset == "round-02-v3" and ruleset in ["round-02-v1", "round-02-v2"])
 
 
 func restore(document: Variant) -> bool:
@@ -170,12 +170,9 @@ func _purchase_quote(id: String) -> Dictionary:
 	var count := int(_state["bought"].get(id, 0))
 	var cost := ceilf(float(item["price"]) * pow(float(item["growth"]), count))
 	var cap: Variant = item.get("cap")
-	var generation := int(item.get("generation", 0))
 	var reason := ""
 	if cap != null and count >= int(cap):
 		reason = "purchase_cap"
-	elif generation > 0 and float(_state["ratios"][generation - 1]) >= float(_catalog.agents[generation - 1]["max"]) - 1e-9:
-		reason = "ratio_cap"
 	elif _has_effect(item["effects"], "recovery") and not _state["policy"].is_empty():
 		reason = "policy_active"
 	elif not _afford(cost):
@@ -286,7 +283,7 @@ func _effects(operations: Array) -> void:
 				_state[effect["field"]] *= float(effect["value"])
 			"agent_ratio":
 				var i := int(effect["generation"]) - 1
-				_state["ratios"][i] = minf(float(_catalog.agents[i]["max"]), float(_state["ratios"][i]) + float(effect["value"]))
+				_state["ratios"][i] += float(effect["value"])
 			"recovery":
 				var count := floori(float(_humans()) * float(effect["fraction"]) + 1e-8)
 				_state["policy"] = {
@@ -441,7 +438,7 @@ func _valid_state(state: Dictionary) -> bool:
 		if not Catalog._number(state.get(key), 0):
 			return false
 	for key in Catalog.MULTIPLIERS:
-		if not Catalog._number(state.get(key), 0.000001):
+		if not Catalog._number(state.get(key), 0) or state[key] <= 0:
 			return false
 	for key in ["level", "seats", "pending"]:
 		if not _integer(state.get(key)):
@@ -458,11 +455,12 @@ func _valid_state(state: Dictionary) -> bool:
 		if not state.get(key) is Array or state[key].size() != _catalog.agents.size():
 			return false
 	for i in range(_catalog.agents.size()):
-		if not _integer(state["agents"][i]) or not Catalog._number(state["ratios"][i], 0) or state["ratios"][i] > _catalog.agents[i]["max"]:
+		if not _integer(state["agents"][i]) or not Catalog._number(state["ratios"][i], 0):
 			return false
 	for id: Variant in state["bought"]:
 		var row: Dictionary = _catalog.entries(level, "purchase").get(id, {})
-		if row.is_empty() or not _integer(state["bought"][id]) or (row["cap"] != null and state["bought"][id] > row["cap"]):
+		var cap: Variant = row.get("cap")
+		if row.is_empty() or not _integer(state["bought"][id]) or (cap != null and state["bought"][id] > cap):
 			return false
 	for id: Variant in state["learned"]:
 		if not _catalog.entries(level, "research").has(id) or state["learned"][id] != true:

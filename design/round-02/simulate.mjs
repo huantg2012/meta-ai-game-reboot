@@ -62,10 +62,10 @@ export function createEconomy(loadStep = config.loadStep) {
   function quote(key) {
     const item=buyByLevel[s.level].get(key), count=s.bought[key]??0;
     if (!item || (item.cap!==null && count>=item.cap)) return null;
-    if (item.generation && s.ratios[item.generation-1]>=agentRules[item.generation-1].max-epsilon(1)) return null;
+    if (s.policy && purchaseEffects[key]?.some(effect=>effect.op==='recovery')) return null;
     return {...item, cash:Math.ceil(item.price*item.growth**count)};
   }
-  function afford(cash) {return s.cash+epsilon(cash)>=cash;}
+  function afford(cash) {return Number.isFinite(cash)&&s.cash+epsilon(cash)>=cash;}
   function buy(key) {
     const item=quote(key);
     if(!item || !afford(item.cash)) return false;
@@ -84,7 +84,7 @@ export function createEconomy(loadStep = config.loadStep) {
         case 'multiply': s[effectFields[effect.field]??effect.field]*=effect.value; break;
         case 'agent_ratio': {
           const index=effect.generation-1;
-          s.ratios[index]=Math.min(agentRules[index].max,s.ratios[index]+effect.value);
+          s.ratios[index]+=effect.value;
           break;
         }
         case 'recovery': {
@@ -237,7 +237,9 @@ export function run(route,scenario,onLevelEntered) {
         log('暂停候补与 Agent 新接入 · 为研究扩容','allocate');
       }
       const qualifier='（'+reason+'）';
-      if(!purchase('stellar',qualifier) && !purchase('reserve',qualifier)) assert(purchase('rack',qualifier));
+      // The reference route uses its first two reserve purchases before switching to standard racks.
+      const boughtReserve=(s.bought.reserve??0)<2 && purchase('reserve',qualifier);
+      if(!boughtReserve) assert(purchase('rack',qualifier));
     }
   }
   function doJob(key) {
@@ -262,7 +264,7 @@ export function run(route,scenario,onLevelEntered) {
   onLevelEntered?.(structuredClone(s));
   while(s.level<stages.length-1) {
     chapter={level:s.level,entry:snapshot(),first:events.length,cashWait:0,returnWait:0,research:0};
-    const specials=purchases.filter(x=>x.level===s.level&&x.group==='事件购买');
+    const specials=purchases.filter(x=>x.level===s.level&&x.event);
     for(const key of route.plan) {
       if(key==='special') {for(const special of specials) purchase(special.key);}
       else purchase(key);
@@ -280,8 +282,8 @@ export function run(route,scenario,onLevelEntered) {
   chapter={level:s.level,entry:ending,first:events.length,cashWait:0,returnWait:0,research:0};
   purchase('sun');
   purchase('agent5');
-  while(s.agents.at(-1)===0 && purchase('stellar','（承接递归订阅）')) {
-    // Use the existing allotment of terminal bulk expansions for this sample.
+  for(let orders=0;orders<32 && s.agents.at(-1)===0;orders++) {
+    assert(purchase('stellar','（承接递归订阅）'));
   }
   const endgame=snapshot();
   chapter.last=events.length;

@@ -8,7 +8,7 @@ type Phase = {level:number;entry:Shot;launch:Shot;before:Shot;after:Shot;followu
   gate:{cash:number;capacity:number;iq:number;duration:number}};
 type EventRow = [name:string,kind:string,time:number,humans:number,agents:number,revenue:number,cash:number,free:number,unit:number];
 type Run = {route:string;scenario:string;chapters:Phase[];ending:Shot;endgame:Shot;events:EventRow[];tail:{first:number}};
-type Agent = {generation:number;unlock:number;max:number;load:number;fee:number;jobYield:number;work:string};
+type Agent = {generation:number;unlock:number;load:number;fee:number;jobYield:number;work:string};
 type DesignStep = {
   level:string;status:string;action:string;unlock:string;
   research:[id:string,role:string][];purchases:[id:string,role:string][];
@@ -54,12 +54,13 @@ const agents = new Set(['HUM','AGT','LIC','RATIO','WORK','SUB','REV','FREE','CAP
 const formulaText = [
   ['LV / IQ · 等级与智力','智力 = 本代基准 ×（1 + 本代已研项目增幅之和）。L1–L7 进化要求超出基准 52%，L8–L9 为 72%。进化准备逐次降低增幅门槛、资金和临时算力，比例见目录。'],
   ['MKT / WAIT · 招募与接入','单批招募量 = ⌊本代获客基数 × 项目比例 × 本代获客倍率 × (智力 ÷ 智力基准)^0.45⌋。各批完整追加到候补。商业获客可重复购买，ATLAS 的「全体当事人已默认同意」按目录列出的固定人数一次性追加候补。接入开启时，算力优先承接人类，再承接 Agent；人类接入后才付费。'],
-  ['AGT / LIC · 自费派生','第一代父节点为活跃付费人类；后代父节点为上一代活跃付费 Agent。数量 = min(⌊父节点数 × 累积派生比⌋, ⌊余量 ÷ 本代 Agent 单席算力⌋)。由近至远分配算力，容量不足的派生资格随容量增加兑现。Agent 任务收入 = 本代统一费率 × 该代费率折扣 × 任务收入系数。任务成本取该基准的 12%；若扣成本后不够自付订阅费，该代和它的后代不会接入。'],
+  ['AGT / LIC · 自费派生','第一代父节点为活跃付费人类，后代父节点为上一代活跃付费 Agent。每次购买协议都累加派生比。数量 = min(⌊父节点数 × 累积派生比⌋, ⌊余量 ÷ 本代 Agent 单席算力⌋)。由近至远分配算力，容量不足的派生资格随容量增加兑现。Agent 任务收入 = 本代统一费率 × 该代费率折扣 × 任务收入系数。任务成本取该基准的 12%，扣成本后仍须足够自付会费。'],
   ['FEE / REV / CASH · 订阅经济','每分钟收入 = 活跃人类 × 人类费率 + Σ(第 i 代 Agent × 本代费率 × Agent 折扣与政策倍率)。从 900 钱、24 人、40 算力开局。现金逐秒结算，跨研究完工或政策恢复点分段。购买第 n 次价 = ⌈首购价 × 涨价系数^(n−1)⌉。代际切换重置购买次数，保留累计倍率。'],
+  ['BUY / POL · 购买次数','常规增益和派生协议均可持续购买。只有设定次数的事件达到该次数后会用尽，具体次数见目录。'],
   ['CAP / LOAD / FREE · 算力','单客算力 = 代际负载系数^(代际−1) × (1 + 0.60 × 本代研究增幅之和) × 累计降耗。已服务算力把人类席位（含政策期间恢复预留）和 Agent 席位按各自负载相加。空闲 = 总量 − 服务 − 研究锁定。'],
   ['RES / EVO · 启动与换代','一次仅能运行一项。启动时需能承载当前人类和 Agent 服务 + 研究锁定，同时要能承载完工后的现有服务负载。扩容时可以暂停新接入，启动即恢复。研究期间新接入同时遵守这两套容量。发布时释放锁定，切换代际数值，赠送新代扩容包的 30%，并按新代获客基数的 8% 结算一批候补。'],
   ['POL · 一粒蛋 CEO','买下时暂停 ⌊当时活跃付费人类 ÷ 3⌋ 个订阅的付费，算力席位仍预留。每 15 秒按线性进度恢复一批，180 秒完全恢复，之后全平台订阅产出永久 ×1.05。只在 L2 出现且仅一次。新增客户不在此次清退名单内。'],
-  ['推演口径','连续操作的阶段目标用于校准数值；回访情景首两代即时操作，L3、L4、L5、L6 分别以 20 分钟、1 小时、2 小时、4 小时回访，之后切到所选间隔。开始的研究和政策在离线期间按时间结算。各路线扩容接入当时的候补。终代先签 A5 协议，再购买「熄星算力托管」直至 A5 开始付费或该项买完。'],
+  ['推演口径','连续操作的阶段目标用于校准数值；回访情景首两代即时操作，L3、L4、L5、L6 分别以 20 分钟、1 小时、2 小时、4 小时回访，之后切到所选间隔。开始的研究和政策在离线期间按时间结算。各路线扩容接入当时的候补。终代样本先签 A5 协议，在首次出现 A5 付费或完成 32 笔「熄星算力托管」采购时结束。'],
 ] as const;
 
 function table(headers:string[],rows:string[][]) {
@@ -236,8 +237,8 @@ function rules(data:Report) {
     table(['事件','累计时间','活跃付费人类','钱 / 分'],samples.map(e=>[e[0],timeText(e[2]),num(e[3]),num(e[5],2)]))+'</section>'+
     '<section><h3>每代基础值</h3>'+table(['代际','智力基准','获客基数（人）','人类基础费 / 分','默认代际负载基准','标准扩容包','获客倍率'],
       data.stages.map(s=>[s.id+' '+s.name,num(s.iq),num(s.recruitmentBase),num(s.fee,2),num(s.unit,3),num(s.pack),num(s.acquisition,2)]))+'</section>'+
-    '<section><h3>Agent 合约系数</h3>'+table(['代际','开放代际','派生比上限','人类负载折扣','统一费率折扣','任务收入系数','工作'],
-      data.agentRules.map(r=>['A'+r.generation,data.stages[r.unlock].id,num(r.max,2),num(r.load,2),num(r.fee,2),num(r.jobYield,2),r.work]))+'</section>';
+    '<section><h3>Agent 合约系数</h3>'+table(['代际','开放代际','人类负载折扣','统一费率折扣','任务收入系数','工作'],
+      data.agentRules.map(r=>['A'+r.generation,data.stages[r.unlock].id,num(r.load,2),num(r.fee,2),num(r.jobYield,2),r.work]))+'</section>';
 }
 function graphShell(data:Report) {
   const marker=(id:string,fill:string)=>'<marker id="arrow-'+id+'" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--'+fill+')"/></marker>';

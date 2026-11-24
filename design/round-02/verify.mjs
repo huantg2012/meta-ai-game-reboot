@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import {initial,parameters,stages,purchases,research,agentRules,attributes,methods,relationships} from './economy.mjs';
+import {initial,parameters,stages,purchases,research,attributes,methods,relationships} from './economy.mjs';
 import {createEconomy,allRuns} from './simulate.mjs';
 
 assert.equal(stages.length,10);
 assert.equal(new Set([...purchases,...research].map(x=>x.id)).size,purchases.length+research.length);
 assert(relationships.every(([a,b])=>[...attributes,...methods].some(x=>x.id===a)&&[...attributes,...methods].some(x=>x.id===b)));
 assert(purchases.length>=100 && research.length===70);
+assert(purchases.every(item=>item.cap===null || item.event));
 const startup=createEconomy();
 assert.equal(startup.snapshot().humans,initial.humans);
 assert(!startup.buy('agent1')&&!startup.buy('egg'),'阶段提前购买');
@@ -44,17 +45,17 @@ atlas.setPaused(false);
 assert.equal(atlas.snapshot().humans,11_800_000_123,'接入超过旧人口上限的候补');
 
 const recursion=createEconomy();
-Object.assign(recursion.s,{level:9,humanSeats:atlas.s.humanSeats,cash:1e17,capacity:1e14});
+Object.assign(recursion.s,{level:9,humanSeats:atlas.s.humanSeats,cash:1e17,capacity:1e15});
 for(let i=0;i<6;i++) assert(recursion.buy('market'),'ALEPH 可持续招募');
 const humanCount=recursion.snapshot().humans;
 assert(humanCount>atlas.s.humanSeats);
-for(let i=1;i<=5;i++)for(let n=0;n<3;n++)recursion.buy('agent'+i);
+for(let i=1;i<=5;i++)for(let n=0;n<6;n++) assert(recursion.buy('agent'+i));
 let sample=recursion.snapshot();
 assert(sample.total>humanCount);
 for(const [i,agent] of sample.agents.entries()){
   const parent=i?sample.agents[i-1]:sample.humans;
   assert.equal(agent,Math.floor(parent*sample.ratios[i]+1e-7));
-  assert(sample.ratios[i]<=agentRules[i].max);
+  assert(Math.abs(sample.ratios[i]-6*(i===4?.52:.38))<1e-9);
 }
 assert(sample.work.every(w=>w.retained>0));
 recursion.s.agentFee=3;
@@ -79,4 +80,4 @@ for (const run of results) {
   }
   assert(run.events.every((e,i)=>!i||e.time>=run.events[i-1].time-1e-7));
 }
-console.log('通过：12 套路线情景、108 次进化、超过旧人口上限的招募与接入、五代递归、算力预约与政策恢复。');
+console.log('通过：12 套路线情景、108 次进化、常规增益与派生协议可重复购买、招募接入、算力预约与政策恢复。');

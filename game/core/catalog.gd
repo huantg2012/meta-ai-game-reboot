@@ -94,7 +94,7 @@ func _load_document(document: Variant) -> bool:
 		var rule: Variant = agents[i]
 		if not rule is Dictionary or rule.get("generation") != i + 1 or not _levels.has(rule.get("stage")):
 			return false
-		for key in ["max", "load", "fee", "job_yield"]:
+		for key in ["load", "fee", "job_yield"]:
 			if not _number(rule.get(key), 0.0):
 				return false
 		if rule["load"] <= 0:
@@ -112,7 +112,11 @@ func _index(rows: Array, index: Dictionary, purchase: bool) -> bool:
 		if purchase:
 			if not _number(row.get("price"), 0) or not _number(row.get("growth"), 1):
 				return false
-			if row.get("cap") != null and not _number(row["cap"], 1):
+			var event: Variant = row.get("event", false)
+			var cap: Variant = row.get("cap")
+			if not event is bool:
+				return false
+			if cap != null and (not event or not _number(cap, 1) or cap != floorf(cap)):
 				return false
 		else:
 			for key in ["cash", "points", "capacity", "seconds"]:
@@ -140,7 +144,7 @@ func _index(rows: Array, index: Dictionary, purchase: bool) -> bool:
 					if not _number(effect.get("value"), 0) or not _number(effect.get("generation"), 1) or effect["generation"] > agents.size():
 						return false
 				"recovery":
-					if not purchase or row.get("cap") != 1:
+					if not purchase or not row.get("event", false):
 						return false
 					for key in ["fraction", "seconds", "steps", "fee"]:
 						if not _number(effect.get(key), 0.000001):

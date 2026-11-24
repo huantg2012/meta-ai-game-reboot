@@ -26,7 +26,7 @@ const SPEEDS := [1,10,60,600,3600]
 const FACILITY_NAME := "共享推理工场"
 const LATE_PLACES := ["大陆档案井","地球轨道","恒星透镜"]
 const FOCUS_BUYS := ["market","egg","strike","meter","agent1","agent2","charter","audit","census","agent5"]
-const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智力不足","learned":"已完成","slot_busy":"实验席占用","ratio_cap":"比例已满","purchase_cap":"已购满","policy_active":"恢复中"}
+const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智力不足","learned":"已完成","slot_busy":"实验席占用","purchase_cap":"事件次数用尽","policy_active":"恢复中"}
 const ROW_TOP := 151
 const ROW_H := 113
 

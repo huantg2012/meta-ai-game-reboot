@@ -69,7 +69,7 @@ const samples = stages.map((stage, level) => {
   const pack = level === 9 ? 'stellar' : 'rack';
   const subscriber = agentKey[level] ?? 'market';
   if (level === 9) {
-    for (let i=0, cap=recruitment.quote(pack).cap; i<cap; i++) {
+    for (let i=0; i<32; i++) {
       const state=recruitment.snapshot();
       if (state.agents[3]>0 && state.free>=state.unit*agentRules[4].load) break;
       buy(recruitment, pack);

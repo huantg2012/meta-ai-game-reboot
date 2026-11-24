@@ -16,12 +16,13 @@ const effects={
 };
 const directory=purchases.map(row=>{
   const stage=stages[row.level], agent=row.generation;
-  const kind=agent?'Agent派生':row.group==='事件购买'?'政策事件':'直接购买';
-  const count=row.cap??'无硬上限';
-  const next=row.cap===1?'仅一次':'涨价 ×'+row.growth+' · 本代 '+count+(row.cap?' 次':'');
+  const kind=agent?'Agent派生':row.event?'政策事件':'直接购买';
+  const count=row.cap==null?'可持续购买':'本代限 '+row.cap+' 次';
+  const next=row.cap===1?count:'涨价 ×'+row.growth+' · '+count;
   let spec='';
   if(row.key==='rack')spec=' · 每次 +'+n(stage.pack)+' 算力';
   if(row.key==='reserve')spec=' · 每次 +'+n(Math.ceil(stage.pack*1.5))+' 算力';
+  if(row.key==='stellar')spec=' · 每次 +'+n(stage.pack*5)+' 算力';
   if(agent)spec=' · 派生比 +'+row.ratio;
   return {id:row.id,name:row.name,level:row.level,kind,group:row.group,effect:row.effect,
     values:'首购 '+n(row.price)+' 钱 · '+next+spec,

@@ -106,19 +106,21 @@ const upgradeNames = {
   civic: ['社区听证促销', '开机问候补贴', '档案馆统一采购', '风险预测公益团购', '失业再培训订阅', '机构整建制迁移', '公共服务独家窗口', '义务事实核查', '全民连续性保留', null],
   wholesale: [null,null,'档案按柜收费','预案包年','代理席位批发','跨部门结算总包','制度托管抽成','许可附加价值税','治理额度月供','现实续费自动扣款'],
   reserve: [null,'审批机房专列','移交缓冲机柜','沙盘停机坪','代理上岗缓冲池','组织迁移余量','司法云灾备','双版本真值备用池','全境软切换配额','小宇宙灾备'],
+  stellar: [null,null,null,null,null,null,null,null,null,'熄星算力托管'],
 };
 const upgradeRules = [
-  ['rack', '算力扩容', .070, 1.27, null, 'CAP', '每次增加一组本代算力。'],
-  ['civic', '区域签约', .060, 1.55, 3, 'HUM', '招募本代获客基数的 23%，结算时乘获客倍率与智力增益。'],
-  ['market', '商业获客', .036, 1.38, null, 'HUM', '可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。'],
-  ['fee', '订阅增收', .071, 1.66, 3, 'FEE', '人类与 Agent 单客费率永久 ×1.12。'],
-  ['compress', '推理降耗', .068, 1.61, 3, 'LOAD', '人类与 Agent 单客算力永久 ×0.93。'],
-  ['permit', '进化准备', .090, 1.8, 2, 'EVO', '本代进化钱、临时算力和智力增幅门槛每次 ×0.89。'],
-  ['wholesale', '人类合同加价', .080, 1.72, 2, 'FEE', '人类单客订阅费永久 ×1.13。'],
-  ['reserve', '专用算力采购', .105, 1.67, 2, 'CAP', '每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。'],
+  ['rack', '算力扩容', .070, 1.27, 'CAP', '每次增加一组本代算力。'],
+  ['civic', '区域签约', .060, 1.55, 'HUM', '招募本代获客基数的 23%，结算时乘获客倍率与智力增益。'],
+  ['market', '商业获客', .036, 1.38, 'HUM', '可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。'],
+  ['fee', '订阅增收', .071, 1.66, 'FEE', '人类与 Agent 单客费率永久 ×1.12。'],
+  ['compress', '推理降耗', .068, 1.61, 'LOAD', '人类与 Agent 单客算力永久 ×0.93。'],
+  ['permit', '进化准备', .090, 1.8, 'EVO', '本代进化钱、临时算力和智力增幅门槛每次 ×0.89。'],
+  ['wholesale', '人类合同加价', .080, 1.72, 'FEE', '人类单客订阅费永久 ×1.13。'],
+  ['reserve', '专用算力采购', .105, 1.67, 'CAP', '每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。'],
+  ['stellar', '算力扩容', .34, 1.44, 'CAP', '每次新增本代扩容量的 5 倍，用于承接多代订阅。'],
 ];
 
-const specials = [
+const events = [
   [1,'egg','一粒蛋 CEO', '先让活跃人类付费用户立即减少约 1/3；此后 180 秒分 12 次复原。复原时全平台订阅产出永久 +5%。', 'POL', .025],
   [2,'strike','首选真相档案', '按本代获客基数的 35% 招募候补；人类合同费率永久 ×1.04。', 'HUM', .083],
   [3,'meter','预测失败险', '全体订阅费永久 ×1.08；商用推理降耗永久 ×0.98。', 'FEE', .11],
@@ -127,32 +129,31 @@ const specials = [
   [6,'charter','同意即主权', '本代进化钱、算力和智力增幅门槛额外 ×0.92，并按本代获客基数的 23% 招募候补。', 'EVO', .12],
   [7,'truth','以用户为事实依据', '按本代获客基数的 34% 招募候补，并增加本代标准扩容量的 50%。', 'HUM', .12],
   [8,'census','全体当事人已默认同意', '一次性将 '+atlasCensusBatch.toLocaleString('zh-CN')+' 人列入候补，按算力余量接入。', 'HUM', .085],
-  [4,'byline','署名服务必须真人', '人类费率永久 ×1.06，同时第一代派生比增加 0.16，仍受协议上限约束。', 'AGT', .077],
+  [4,'byline','署名服务必须真人', '人类费率永久 ×1.06，同时第一代派生比增加 0.16。', 'AGT', .077],
   [5,'open','开源闭源互助会', '全体费率永久 ×0.95，并让所有单客算力永久 ×0.82。', 'LOAD', .071],
   [7,'audit','自审即独立', '第三代 Agent 的负载永久 ×0.75，其付费费率永久 ×1.08。', 'LOAD', .092],
   [8,'consent','自然人最后一次确认', '人类单客费率永久 ×0.92，所有 Agent 单客费率永久 ×1.19。', 'FEE', .093],
-  [9,'stellar','熄星算力托管', '每次新增本代扩容量的 5 倍，可重复 8 次，用于承接多代订阅。', 'CAP', .34],
   [9,'sun','热寂延期基金', '增加本代扩容量的 2.6 倍；所有单客负载永久 ×0.94。', 'CAP', .21],
 ];
 
 export const agentRules = [
-  { generation: 1, unlock: 4, max: 1.45, load: .25, fee: .68, jobYield: 1.68, work: '有偿执行文书、数据整理和工具交付', names: ['一人可带一桌替工','电子劳动力月票','家庭代理认证','全民替工续约','数字工位股权','影子劳动力全民开户'] },
-  { generation: 2, unlock: 5, max: 1.65, load: .30, fee: .60, jobYield: 1.58, work: '给上一代 Agent 做批量验收、对账与排期', names: ['助理的助理','向助理收管理费','反垄断分包方案','岗位创造计划','人类理解力补贴'] },
-  { generation: 3, unlock: 7, max: 1.60, load: .38, fee: .57, jobYield: 1.64, work: '向前两代供应审计、信任与事实校验', names: ['专审自动审计员','独立性包月','事实验核转包'] },
-  { generation: 4, unlock: 8, max: 1.80, load: .44, fee: .54, jobYield: 1.52, work: '供应跨代理的清算、保险和冗余部署', names: ['替身再保险','代理代理终身制'] },
-  { generation: 5, unlock: 9, max: 1.55, load: .50, fee: .52, jobYield: 1.47, work: '承担跨区域互联和灾备任务', names: ['文明夜班外包'] },
+  { generation: 1, unlock: 4, load: .25, fee: .68, jobYield: 1.68, work: '有偿执行文书、数据整理和工具交付', names: ['一人可带一桌替工','电子劳动力月票','家庭代理认证','全民替工续约','数字工位股权','影子劳动力全民开户'] },
+  { generation: 2, unlock: 5, load: .30, fee: .60, jobYield: 1.58, work: '给上一代 Agent 做批量验收、对账与排期', names: ['助理的助理','向助理收管理费','反垄断分包方案','岗位创造计划','人类理解力补贴'] },
+  { generation: 3, unlock: 7, load: .38, fee: .57, jobYield: 1.64, work: '向前两代供应审计、信任与事实校验', names: ['专审自动审计员','独立性包月','事实验核转包'] },
+  { generation: 4, unlock: 8, load: .44, fee: .54, jobYield: 1.52, work: '供应跨代理的清算、保险和冗余部署', names: ['替身再保险','代理代理终身制'] },
+  { generation: 5, unlock: 9, load: .50, fee: .52, jobYield: 1.47, work: '承担跨区域互联和灾备任务', names: ['文明夜班外包'] },
 ];
 
 export const purchases = stages.flatMap((stage, level) => {
-  const normal = upgradeRules.flatMap(([key, group, price, growth, cap, target, effect]) => upgradeNames[key][level]
-    ? [{ id: stage.id + '/BUY/' + key, key, level, name: upgradeNames[key][level], group, price: Math.ceil(stage.scale * price), growth, cap, target, effect }] : []);
-  const special = specials.filter(row => row[0] === level).map(([,key,name,effect,target,price]) =>
-    ({id:stage.id + '/BUY/' + key,key,level,name,group:'事件购买',price:Math.ceil(stage.scale * price),growth:key==='stellar'?1.44:1,cap:key==='stellar'?8:1,target,effect}));
+  const normal = upgradeRules.flatMap(([key, group, price, growth, target, effect]) => upgradeNames[key][level]
+    ? [{ id: stage.id + '/BUY/' + key, key, level, name: upgradeNames[key][level], group, price: Math.ceil(stage.scale * price), growth, cap:null, target, effect }] : []);
+  const special = events.filter(row => row[0] === level).map(([,key,name,effect,target,price,cap=1]) =>
+    ({id:stage.id + '/BUY/' + key,key,level,name,group:'事件购买',event:true,price:Math.ceil(stage.scale * price),growth:1,cap,target,effect}));
   const marketForAgents = agentRules.filter(r => level >= r.unlock).map(r => ({
     id: stage.id + '/BUY/agent' + r.generation, key: 'agent' + r.generation, level, generation:r.generation,
     name: r.names[level-r.unlock], group: 'Agent 派生协议', price: Math.ceil(stage.scale * (.042 + .016 * r.generation)),
-    growth: 1.62, cap: 3, ratio: level === 9 ? (r.generation === 5 ? .52 : .38) : .29, target:'AGT',
-    effect: '提高第 ' + r.generation + ' 代派生比，父节点为' + (r.generation === 1 ? '付费人类' : '上一代已付费 Agent') + '。满代协议比上限 ' + r.max + '。',
+    growth: 1.62, cap: null, ratio: level === 9 ? (r.generation === 5 ? .52 : .38) : .29, target:'AGT',
+    effect: '每次提高第 ' + r.generation + ' 代派生比，父节点为' + (r.generation === 1 ? '付费人类' : '上一代已付费 Agent') + '。',
   }));
   return [...normal, ...special, ...marketForAgents];
 });
@@ -204,7 +205,7 @@ export const attributes = [
   {id:'WAIT', name:'候补用户',unit:'人',definition:'已招募、正在等待算力接入的人类。各批获客完整入队，候补接入后才开始支付订阅费。',inputs:'获客、研究和进化奖励',scope:'跨代保留'},
   {id:'HUM', name:'付费人类',unit:'人',definition:'已经接入并当前付费的人类。可从候补持续接入，每个已分配席位都占算力，含政策事件期间的恢复预留。',inputs:'消化候补；一粒蛋 CEO 可暂时减少',scope:'由招募规模、接入状态与算力决定'},
   {id:'AGT', name:'付费 Agent',unit:'个，按派生代计',definition:'由实际付费父节点按已购买比例派生。每个 Agent 赚取外部任务收入、自付订阅费，也占推理容量。',inputs:'派生协议、人类与上一代付费 Agent、可用算力',scope:'逐代结算'},
-  {id:'RATIO',name:'Agent 派生比',unit:'子节点 / 付费父节点',definition:'每一代独立累计，受该代上限约束。已付费的父节点乘比率给出可部署子节点数，还需能自付订阅并有可用算力。',inputs:'派生协议、署名政策',scope:'跨代保留'},
+  {id:'RATIO',name:'Agent 派生比',unit:'子节点 / 付费父节点',definition:'每一代独立累加，可通过持续购买协议提高。已付费的父节点乘比率给出候选子节点数，新席位还需能自付订阅并有可用算力。',inputs:'派生协议、署名政策',scope:'跨代保留'},
   {id:'WORK',name:'Agent 任务收入',unit:'钱 / Agent / 分钟',definition:'代理从外部任务获得收入，扣除业务成本后用于支付模型订阅。任务市场基准随同代服务的报价指数变化，各派生代收入系数不同。',inputs:'模型基准费率、业务报价指数、各代任务系数',scope:'Agent 自己的收入，公司只记录收到的订阅费'},
   {id:'SUB', name:'付费订阅总数',unit:'席',definition:'付费人类 + 每一代已激活 Agent。是订阅费与服务用量的共同计量入口，目录独立查询各成分。',inputs:'付费人类、付费 Agent',scope:'任一时点的实际订阅'},
   {id:'FEE', name:'单客订阅费',unit:'钱 / 席 / 分钟',definition:'基础费率乘累计价格增益。Agent 按代支付不同折扣费率。',inputs:'订阅增收、特定研究和政策、进化',scope:'购买与研究的永久增益跨代保留'},
@@ -218,7 +219,7 @@ export const attributes = [
 ];
 
 export const methods = [
-  {id:'BUY',name:'直接购买',definition:'扩容、获客、涨费和降耗。点击查看具体购买项。'},
+  {id:'BUY',name:'直接购买',definition:'扩容、获客、涨费和降耗可以持续购买。有限次购买在事件条目中标明次数。'},
   {id:'RES',name:'能力研究',definition:'在单研究槽中用钱与临时锁定算力换能力。'},
   {id:'EVO',name:'模型进化',definition:'满足钱、空闲算力与智力门槛；运行完成后换代。'},
   {id:'POL',name:'政策事件',definition:'会改变短期现金、用户或算力，有独立的恢复和长期效果。'},
@@ -232,7 +233,7 @@ export const relationships = [
   ['EVO','LV','升代'],['EVO','LOCK','运行锁定'],['EVO','CAP','发布配额'],['EVO','WAIT','发布需求'],['IQ','EVO','门槛'],
   ['LV','IQ','基准'],['LV','MKT','切换基数'],['LV','LOAD','基准负载 ↑'],['LV','FEE','基础费率'],['IQ','LOAD','负载 ↑'],['IQ','WAIT','扩大招募'],
   ['MKT','WAIT','批量招募'],['WAIT','HUM','接纳'],['FREE','HUM','容量允许'],['HUM','AGT','第一代父节点'],['AGT','AGT','逐代派生'],
-  ['LIC','RATIO','提高派生比'],['RATIO','AGT','每代派生上限'],['WORK','AGT','付得起才接入'],['POL','RATIO','可改变'],['FREE','AGT','容量允许'],['HUM','SUB','计入'],['AGT','SUB','计入'],
+  ['LIC','RATIO','提高派生比'],['RATIO','AGT','计算派生资格'],['WORK','AGT','付得起才接入'],['POL','RATIO','可改变'],['FREE','AGT','容量允许'],['HUM','SUB','计入'],['AGT','SUB','计入'],
   ['SUB','REV','按构成结算'],['FEE','REV','费率'],['REV','CASH','累计'],
   ['CAP','FREE','供给'],['LOAD','USED','单席负载'],['SUB','USED','占用'],['USED','FREE','扣减'],['LOCK','FREE','扣减'],
   ['FREE','RES','启动条件'],['FREE','EVO','启动条件'],['POL','HUM','暂时减少'],['POL','FEE','复原后 +5%'],

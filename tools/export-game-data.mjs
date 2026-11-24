@@ -9,7 +9,7 @@ import { run } from '../design/round-02/simulate.mjs';
 
 const data = {
   schema:1,
-  ruleset:'round-02-v2',
+  ruleset:'round-02-v3',
   initial,
   tuning:{
     load_step:parameters.loadStep,
@@ -26,17 +26,17 @@ const data = {
       cash:evolution.cash, iq_bonus:evolution.iqBonus, capacity:evolution.capacity, seconds:evolution.seconds,
     },
   })),
-  purchases:purchases.map(({id,level,key,name,group,price,growth,cap,effect,generation,ratio:increment})=>{
+  purchases:purchases.map(({id,level,key,name,group,event=false,price,growth,cap,effect,generation,ratio:increment})=>{
     const operations = generation ? [ratioEffect(generation,increment)] : purchaseEffects[key];
     assert(operations, 'Missing purchase effects for '+id);
-    return {id,stage:stages[level].id,name,group,price,growth,cap,description:effect,generation:generation??0,effects:operations};
+    return {id,stage:stages[level].id,name,group,event,price,growth,cap,description:effect,generation:generation??0,effects:operations};
   }),
   research:research.map(({id,level,key,name,group,points,cash,duration,capacity,demand:interest,effect})=>({
     id,stage:stages[level].id,name,group,points,cash,seconds:duration,capacity,description:effect,
     effects:[...(researchEffects[key]??[]), {op:'demand_fraction',value:interest}],
   })),
-  agents:agentRules.map(({generation,unlock,max,load,fee,jobYield,work})=>({
-    generation,stage:stages[unlock].id,max,load,fee,job_yield:jobYield,work,
+  agents:agentRules.map(({generation,unlock,load,fee,jobYield,work})=>({
+    generation,stage:stages[unlock].id,load,fee,job_yield:jobYield,work,
   })),
 };
 const checkpoints = {};
