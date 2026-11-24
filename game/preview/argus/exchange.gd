@@ -251,24 +251,31 @@ func _rack_position(index: int) -> Vector3:
 
 func _equip_generation(level: int) -> void:
 	if level == hardware_level: return
+	var gen := level+1
 	if not hardware.has(level):
-		var gen := level+1
 		var rack_height := RACK_PITCH_Y if gen in [1,2,4] else 1.6
+		var plates: Array[ArrayMesh] = []
+		for slot in PLATES_PER_COLUMN:
+			plates.append(Models.archive_plate(gen, slot))
 		hardware[level] = {
 			"rack":Models.fit_socket(Models.compute(gen),Vector3(2.18,rack_height,1.87)),
 			"well":Models.fit_socket(Models.fixture(gen),Vector3(1.90,1.4,1.80)),
 			"cashier":Models.fit_socket(Models.register(gen),Vector3(1.75,1.7,1.37)),
 			"archive":Models.archive(gen,false),
-			"plate":Models.archive_plate(gen),
+			"plates":plates,
 			"vault":Models.fit_socket(Models.storage(gen,false),Vector3(1.75,1.13,1.25)),
 			"stock":Models.cash_unit(gen),
 		}
 	var parts: Dictionary = hardware[level]
 	for tower in towers: tower.mesh = parts.rack
 	for spindle in archives: spindle.mesh = parts.archive
-	for plate in archive: plate.mesh = parts.plate
+	for index in archive.size():
+		archive[index].mesh = parts.plates[index % PLATES_PER_COLUMN]
 	for vault in vaults: vault.mesh = parts.vault
-	for item in inventory: item.mesh = parts.stock
+	for index in inventory.size():
+		var item := inventory[index]
+		item.mesh = parts.stock
+		item.position = _vault_origin(index / BONDS_PER_BAY) + Models.cash_offset(gen, index % BONDS_PER_BAY)
 	well_body.mesh = parts.well
 	well_body.position = WELL + Vector3(0,-1.38,0.48)
 	cashier_body.mesh = parts.cashier
@@ -323,6 +330,9 @@ func apply(next: Dictionary) -> void:
 		for i in range(active_slots,desired):
 			tower_heights[i] = 1.30+0.14*float(mini(i-active_slots,9))
 		_burst(_rack_position(desired-1)+Vector3(0,1.0,0.7),Art.ICE,46,1.35)
+	if not first and changing_level:
+		_burst(_archive_origin(0)-Vector3(0,0.85,0),Art.LILAC,64,1.1)
+		_burst(vault_end+Vector3(0,0.55,0),Art.GOLD,64,1.1)
 	if not first and int(next.humans) > int(old.humans):
 		_burst(GATE+Vector3(0.15,0.3,0),Art.GOLD,39,0.80)
 	if not first and float(next.iq) > float(old.iq):
@@ -517,8 +527,8 @@ func _equipment(dt: float) -> void:
 		if not archive[i].visible: continue
 		var origin := _archive_origin(i/PLATES_PER_COLUMN)
 		var settling := archive_reveal * archive_reveal if i >= previous_plate_count else 0.0
-		archive[i].position = origin+Vector3(0.0,-0.22-(i%PLATES_PER_COLUMN)*0.24+settling*1.4,settling*0.58)
-	clamp_head.position.y = lerpf(clamp_head.position.y,WELL.y-0.78-0.22*float(state.running),minf(1,dt*7))
+		archive[i].position = origin + Models.archive_offset(hardware_level+1, i%PLATES_PER_COLUMN) + Vector3(0,settling*1.4,settling*0.58)
+	clamp_head.position.y = lerpf(clamp_head.position.y,WELL.y-0.55-0.22*float(state.running),minf(1,dt*7))
 	clamp_head.scale.x = 1+0.30*progress
 	clamp_head.visible = state.running
 	scanner_light.position.x = SCAN.x+1.27*sin(time*2.3)

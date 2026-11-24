@@ -4,13 +4,21 @@
 
 ![七代设备装到同一座工场后的游戏取景，同等存量，同等订户模型数](hardware-in-context.png)
 
-七代在同一座工场用同一机位实渲。摄像机共用 ARGUS 的 34° 透视、32° 默认方位和 30° 俯角，以及同一像素后处理。每格固定设备存量和 650 个付费代表。算力柜、研究夹具、收银与资金库在各代采用重新制作的模型，继续使用共用工场的安装位置。 [转镜对照](hardware-angled.png) · [共享摄像机](../../../../game/preview/argus/orbit_camera.gd)
+七代在同一座工场用同一机位实渲。摄像机共用 ARGUS 的 34° 透视、32° 默认方位和 30° 俯角，以及同一像素后处理。每格固定设备存量和 650 个付费代表。算力、研究夹具、知识存储和资金储备设备使用共用工场的安装位置。 [转镜对照](hardware-angled.png) · [共享摄像机](../../../../game/preview/argus/orbit_camera.gd)
 
 ![同源透视下的七代体素对象近看](seven-generations.png)
 
-算力设备依次采用旧机风冷、开放插卡、开放冷板、镂空冷却芯、翼式冷却、双核耦合和三极场核。L05～L07 还在阵列顶部安装共用的单、双、三组光场耦合器。研究设备从手压和飞轮转向对向读头与悬浮环，资金设施从计数轮转向开放磁托和光学结算。 [设备少量状态](hardware-sparse.png) · [密集扩容状态](hardware-dense.png) · [模型近看](seven-generations.png)
+算力设备依次采用旧机风冷、开放插卡、开放冷板、镂空冷却芯、翼式冷却、双核耦合和三极场核。L05～L07 还在阵列顶部安装共用的单、双、三组光场耦合器。知识存储从纸档、卡带转库、透明片架、记忆棱柱，演进到悬浮知识核、双核链与立体知识场。资金储备从现金托盘、票砖和金属压缩块演进到储备芯、磁约束金库、双核财富库与场约束库。 [设备少量状态](hardware-sparse.png) · [密集扩容状态](hardware-dense.png) · [模型近看](seven-generations.png)
 
 此前的设备围绕固定宽高的长方体设计，游戏再把它们压进同一个安装尺寸并重复排列，结构细节和颜色变化被密集队列吞没。现在模型先定义裸露的工作部件、空腔和连接方式，再使用体素构造。后期算力的耦合器跨设备放置，并随实际阵列位置移动；研究档架按代更换，保留逐片装入的智力样片。共用安装面、工场布局和操作反馈继续沿用。
+
+## 智力和资金的存量变化
+
+[少量存储状态](storage-low.png) · [高存储状态](storage-high.png)
+
+两张图使用相同算力和用户模型数量。少量状态的智力为 1,300、基础智力为 1,300、余额为 20,000；高存量状态的智力为 2,700、基础智力为 1,300、余额为 10 亿。单体查看板的智力行包含研究夹具和一组完整知识载体，资金行展示储备库及其内容。单体和实机共用各代模型和载体位置。
+
+当前表现层最多显示 3 组各 7 个知识载体，以及 8 个各容纳 10 个资金单元的库位。智力载体的显示数由智力与基础智力的比值决定，资金单元的显示数按余额的对数映射。数值继续增长时，显示数量会达到这些预算；本轮保留原有映射和游戏数值。[智力模型](../../../../game/preview/objects/intelligence_growth.gd) · [资金模型](../../../../game/preview/objects/funds_growth.gd)
 
 ## L04 PROMETHEUS · 镂空冷却芯
 
@@ -63,6 +71,8 @@ out="$PWD/design/presentation/godot/objects"
 "$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --angled --capture-crowd-range "$out/hardware-angled.png"
 "$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --sparse --capture-crowd-range "$out/hardware-sparse.png"
 "$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --dense --capture-crowd-range "$out/hardware-dense.png"
+"$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --resource-low --capture-crowd-range "$out/storage-low.png"
+"$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --resource-high --capture-crowd-range "$out/storage-high.png"
 "$godot_app" --path game --resolution 1680x1160 res://preview/objects/crowd_range.tscn -- --capture-crowd-range "$out/crowd-range.png"
 "$godot_app" --path game --resolution 1680x1040 res://preview/objects/study.tscn -- --capture-object-study "$out"
 ```

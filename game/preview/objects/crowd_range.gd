@@ -70,11 +70,19 @@ static func presentation_state(row: Dictionary) -> Dictionary:
 	var demo_capacity := 430_000.0
 	if "--sparse" in args: demo_capacity = 8_000.0
 	if "--dense" in args: demo_capacity = 8_000_000.0
+	var cash := 8_250_000.0
+	var iq := 1_690.0
+	if "--resource-low" in args:
+		cash = 20_000.0
+		iq = 1_300.0
+	if "--resource-high" in args:
+		cash = 1_000_000_000.0
+		iq = 2_700.0
 	return {
 		"level":row.level, "humans":row.humans, "pending":row.waiting,
 		"agent_counts":[row.a1,row.a2], "paused":false, "fee":12.0,
-		"capacity":demo_capacity, "cash":8_250_000.0, "used":demo_capacity*0.67, "locked":0.0,
-		"iq":1_690.0, "base_iq":1_300.0, "revenue":75_000.0,
+		"capacity":demo_capacity, "cash":cash, "used":demo_capacity*0.67, "locked":0.0,
+		"iq":iq, "base_iq":1_300.0, "revenue":75_000.0,
 		"running":false, "job":{}, "purchases":[], "product_learned":false, "spending":false,
 	}
 
@@ -94,6 +102,8 @@ func _draw() -> void:
 	var args := OS.get_cmdline_user_args()
 	if hardware_only and "--sparse" in args: subtitle = "少量算力设备 · 8,000 算力 · 同等用户模型数量"
 	if hardware_only and "--dense" in args: subtitle = "密集扩容 · 8,000,000 算力 · 同等用户模型数量"
+	if hardware_only and "--resource-low" in args: subtitle = "智力 1,300 / 基础智力 1,300 · 资金 20,000 · 相同算力和用户模型数量"
+	if hardware_only and "--resource-high" in args: subtitle = "智力 2,700 / 基础智力 1,300 · 资金 10 亿 · 相同算力和用户模型数量"
 	draw_string(body,Vector2(58,84),subtitle,HORIZONTAL_ALIGNMENT_LEFT,-1,17,SOFT)
 	for i in cases.size():
 		var row: Dictionary = cases[i]
