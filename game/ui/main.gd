@@ -4,9 +4,10 @@ extends Control
 const Session = preload("res://local/session.gd")
 const PlaytestSession = preload("res://local/playtest_session.gd")
 const Dashboard = preload("res://ui/dashboard.gd")
+const Studio = preload("res://preview/studio.gd")
 
 var _session: Session
-var _dashboard: Dashboard
+var _desk: Studio
 var _opened := false
 var _playtest := false
 var _quit_dialog: ConfirmationDialog
@@ -24,7 +25,7 @@ func _open_mode(playtest: bool) -> void:
 	if _opened:
 		var save_error := _session.flush()
 		if save_error != OK:
-			_dashboard.show_save_error(save_error)
+			_desk.show_notice("存档失败（%s）" % error_string(save_error))
 			return
 
 	var candidate: Session
@@ -37,23 +38,26 @@ func _open_mode(playtest: bool) -> void:
 		candidate = Session.new()
 		result = candidate.open()
 	if not result["ok"] and _opened:
-		_dashboard.show_mode_error(result["reason"])
+		_desk.show_notice("无法切换模式 · " + Dashboard.REASONS.get(result["reason"], "当前不可用"))
 		return
 
-	if _dashboard != null:
-		remove_child(_dashboard)
-		_dashboard.queue_free()
-	_dashboard = Dashboard.new()
-	add_child(_dashboard)
-	_dashboard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _desk != null:
+		remove_child(_desk)
+		_desk.queue_free()
 	_opened = result["ok"]
 	if _opened:
 		_session = candidate
 		_playtest = playtest
 		get_tree().auto_accept_quit = false
-		_dashboard.start(_session.query, _session.submit, result, _toggle_mode)
+		_desk = Studio.new()
+		_desk.configure_game(_session.query, _session.submit, result, _toggle_mode)
+		add_child(_desk)
+		_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	else:
-		_dashboard.show_start_error(result["reason"])
+		var error_view := Dashboard.new()
+		add_child(error_view)
+		error_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		error_view.show_start_error(result["reason"])
 
 
 func _notification(what: int) -> void:
@@ -64,7 +68,7 @@ func _notification(what: int) -> void:
 		if error == OK:
 			get_tree().quit()
 		else:
-			_dashboard.show_save_error(error)
+			_desk.show_notice("存档失败（%s）" % error_string(error))
 			_confirm_quit()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_session.flush()

@@ -47,6 +47,8 @@ func command(request: Dictionary) -> Dictionary:
 func view() -> Dictionary:
 	var stage: Dictionary = _stage()
 	var result := snapshot()
+	result["base_iq"] = float(stage["iq"])
+	result["pack"] = float(stage["pack"])
 	result["model"] = {
 		"id": stage["id"], "name": stage["name"], "meaning": stage.get("meaning", {}).duplicate(true),
 		"capability": stage.get("capability", ""), "power": stage.get("power", ""),
@@ -179,6 +181,7 @@ func _purchase_quote(id: String) -> Dictionary:
 		reason = "cash"
 	return {
 		"id": id, "name": item["name"], "group": item.get("group", ""), "description": item.get("description", ""),
+		"effects": item["effects"].duplicate(true),
 		"count": count, "cap": cap, "cash": cost if is_finite(cost) else 0.0, "available": reason.is_empty(), "reason": reason,
 	}
 

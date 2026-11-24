@@ -24,6 +24,7 @@ const VAULT := Vector3(5.70,-1.30,0.90)
 const GATE := Vector3(-4.85,-1.50,1.45)
 const SCAN := Vector3(2.60,0.31,0.02)
 
+var use_live_resource_scale := false
 var camera := Camera3D.new()
 var matte := StandardMaterial3D.new()
 var crowd := Crowd.new()
@@ -353,15 +354,19 @@ func _plate_count(view: Dictionary) -> int:
 	var grown := float(view.iq) / maxf(1,float(view.base_iq)) - 1
 	return clampi(3+ceili(grown*16.0),3,KnowledgeBay.LIMIT)
 
-static func _bay_units(value: float) -> float:
+func _bay_units(value: float) -> float:
+	if use_live_resource_scale:
+		return 0.55+4.3*log(1.0+maxf(0,value)/400.0)
 	return 1.0+13.0*log(1.0+maxf(0,value)/210_000.0)
 
-static func _bay_count(value: float) -> int:
+func _bay_count(value: float) -> int:
 	if value <= 0: return 0
 	return mini(TOWER_SLOTS,ceili(_bay_units(value)))
 
-static func _stock_count(cash: float) -> int:
+func _stock_count(cash: float) -> int:
 	if cash <= 0: return 0
+	if use_live_resource_scale:
+		return mini(VAULT_BAYS*BONDS_PER_BAY,ceili(0.4+2.8*log(1.0+cash/145.0)))
 	return mini(VAULT_BAYS*BONDS_PER_BAY,ceili(9.0*log(1.0+cash/145_000.0)))
 
 func _perform(kind: String, item: String) -> void:
@@ -369,7 +374,7 @@ func _perform(kind: String, item: String) -> void:
 		cash_heat = 1.0
 	match kind:
 		"rack":
-			_burst(_rack_position(_bay_count(state.capacity)-1)+Vector3(0,0.7,0.8),Art.ICE,32,1.0)
+			_burst(_rack_position(maxi(0,_bay_count(state.capacity)-1))+Vector3(0,0.7,0.8),Art.ICE,32,1.0)
 		"research":
 			_burst(WELL+Vector3(0,-0.7,0.45),Art.LILAC,32,0.90)
 		"market":

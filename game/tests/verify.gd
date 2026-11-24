@@ -6,6 +6,7 @@ const SaveStore = preload("res://local/save_store.gd")
 const Session = preload("res://local/session.gd")
 const PlaytestSession = preload("res://local/playtest_session.gd")
 const Dashboard = preload("res://ui/dashboard.gd")
+const Studio = preload("res://preview/studio.tscn")
 
 var _errors: Array[String] = []
 
@@ -36,6 +37,7 @@ func _verify() -> void:
 	_verify_purchase_limits(catalog)
 	_verify_multi_use_event()
 	_ui_flow(args[1])
+	_live_studio_flow(args[1])
 	_playtest_flow(args[1])
 	if not _errors.is_empty():
 		for issue in _errors.slice(0, 12):
@@ -311,6 +313,61 @@ func _playtest_flow(path: String) -> void:
 	_check(reopened["ok"] and resumed.query()["model"]["id"] == "L5", "reentering playtest restores that profile")
 	_check(resumed.query()["playtest_speed"] == 1, "playtest reopens at normal speed")
 	screen.queue_free()
+
+
+func _live_studio_flow(path: String) -> void:
+	var normal := Session.new()
+	var opened := normal.open(Session.DATA_PATH, path.path_join("studio-normal"))
+	_check(opened["ok"], "pixel game opens its normal profile")
+	if not opened["ok"]:
+		return
+	var studio = Studio.instantiate()
+	studio.configure_game(normal.query, normal.submit, opened, func() -> void: pass)
+	root.add_child(studio)
+	studio.set_process(false)
+	_check(studio.shared_voxel and studio.argus.hardware_level == 0 and studio.argus.active_slots == 1,
+		"normal pixel game begins with one ECHO cabinet")
+	_check(not studio.buttons.has("speed") and studio.models.is_empty(), "normal pixel game cannot change speed or jump")
+	studio.buttons.row0.pressed.emit()
+	_check(normal.query()["capacity"] == 156 and studio.argus.active_slots > 1,
+		"the live compute order expands both capacity and equipment")
+	studio.buttons.research.pressed.emit()
+	_check(studio.argus.state.running and studio.argus.state.locked > 0, "research locks equipment in the live workshop")
+	normal._last_ticks -= 60_000_000
+	studio._tick(1.0)
+	_check(not studio.argus.state.running and studio.argus.archive_reveal > 0,
+		"completed research grows live knowledge storage")
+	studio.free()
+
+	var test_session := PlaytestSession.new()
+	var test_profile := test_session.open_playtest(path.path_join("studio-playtest"))
+	_check(test_profile["ok"], "pixel game opens its independent test profile")
+	if not test_profile["ok"]:
+		return
+	studio = Studio.instantiate()
+	studio.configure_game(test_session.query, test_session.submit, test_profile, func() -> void: pass)
+	root.add_child(studio)
+	studio.set_process(false)
+	for level in 10:
+		studio.model_menu.id_pressed.emit(level)
+		_check(studio.live.level == level, "pixel game jumps to checkpoint %d" % (level+1))
+		if level < 7:
+			_check(studio.argus.visible and studio.argus.knowledge.generation == level+1,
+				"three-dimensional workshop installs model %d" % (level+1))
+		else:
+			_check(studio.world.visible and not studio.argus.visible, "the late-scale scene replaces the workshop")
+	studio.buttons.speed.pressed.emit()
+	_check(test_session.query()["playtest_speed"] == 10, "pixel game changes the real test session's speed")
+	studio.model_menu.id_pressed.emit(102)
+	_check(studio.restart_dialog.visible and studio.live.level == 9, "pixel game asks before restarting")
+	studio.restart_dialog.get_cancel_button().pressed.emit()
+	_check(test_session.query()["level"] == 9, "cancel keeps the test checkpoint")
+	studio.model_menu.id_pressed.emit(102)
+	studio.restart_dialog.get_ok_button().pressed.emit()
+	_check(studio.live.level == 0 and studio.argus.knowledge.generation == 1 and studio.argus.pulses.is_empty(),
+		"confirmed restart restores the ECHO workshop and clears feedback")
+	_check(normal.query()["capacity"] == 156, "test profile changes leave the normal profile intact")
+	studio.free()
 
 
 func _button(node: Node, caption: String) -> BaseButton:

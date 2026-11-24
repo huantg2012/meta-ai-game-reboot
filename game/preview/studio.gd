@@ -71,11 +71,34 @@ var pending_income := 0.0
 var next_payout := 0.0
 var popup := ""
 var shared_voxel := false
+var game_query: Callable
+var game_submit: Callable
+var toggle_mode: Callable
+var opened_game: Dictionary
+var playtest_stages: Array = []
+var restart_dialog: ConfirmationDialog
+var details_dialog: AcceptDialog
+var host_window: Window
 # Anchors for the three late-generation scenes, in their native 400 × 230 camera.
 const TILLS := [Vector2(144,188),Vector2(124,186),Vector2(123,184)]
 const LABS := [Vector2(322,145),Vector2(331,150),Vector2(343,144)]
 const COMPUTE := [Vector2(65,158),Vector2(144,132),Vector2(78,129)]
 const AGENT_DESKS := [Vector2(239,151),Vector2(278,166),Vector2(210,153)]
+
+func configure_game(query: Callable, submit: Callable, opened: Dictionary, toggle: Callable) -> void:
+	game_query = query
+	game_submit = submit
+	opened_game = opened
+	toggle_mode = toggle
+	playtest_stages = opened.get("playtest",{}).get("stages",[])
+
+func show_notice(text: String) -> void:
+	receipt = text
+	receipt_life = 6.0
+	queue_redraw()
+
+func _submit(request: Dictionary) -> Dictionary:
+	return game_submit.call(request) if game_submit.is_valid() else session.submit(request)
 
 func _ready() -> void:
 	get_window().title = "模型公司 · 夜班营业所"
@@ -83,20 +106,24 @@ func _ready() -> void:
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	get_window().min_size = Vector2i(800, 500)
 	var args := OS.get_cmdline_user_args()
-	shared_voxel = "--shared-voxel" in args
+	shared_voxel = game_query.is_valid() or "--shared-voxel" in args
 	if get_window().size == Vector2i(980,760) or DisplayServer.get_name() == "headless" or "--capture-studio" in args or "--capture-shift" in args or "--capture-workplaces" in args or "--capture-argus" in args:
 		get_window().size = DESIGN
 	_sync_window_scale()
-	get_window().size_changed.connect(_sync_window_scale)
+	host_window = get_window()
+	host_window.size_changed.connect(_sync_window_scale)
 	main_font.font_names = PackedStringArray(["PingFang SC","Noto Sans CJK SC","Microsoft YaHei","sans-serif"])
 	heavy.font_names = main_font.font_names
 	heavy.font_weight = 720
 	mono.font_names = PackedStringArray(["Menlo","Consolas","DejaVu Sans Mono","monospace"])
-	if not session.open():
-		push_error("无法载入评审样机的本地经济数据")
-		get_tree().quit(1)
-		return
-	models=session.model_list()
+	if game_query.is_valid():
+		models = playtest_stages
+	else:
+		if not session.open():
+			push_error("无法载入评审样机的本地经济数据")
+			get_tree().quit(1)
+			return
+		models=session.model_list()
 	frame.size = PIXEL_SCENE
 	frame.own_world_3d = true
 	frame.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -118,6 +145,12 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	_refresh()
+	if game_query.is_valid():
+		if float(opened_game.get("offline_seconds",0.0)) >= 1.0:
+			show_notice("离线 %s，订阅到账 ¥%s" % [_duration(opened_game.offline_seconds),_n(opened_game.offline_income)])
+		elif opened_game.get("recovered",false):
+			show_notice("已从有效的本地备份恢复")
+		return
 	if "--argus" in args:
 		_open_argus_shift()
 	for mode in ["--capture-studio","--capture-layouts","--capture-shift","--capture-workplaces","--capture-argus"]:
@@ -127,23 +160,40 @@ func _ready() -> void:
 			_capture.call_deferred(mode, args[index + 1])
 			break
 
+func _exit_tree() -> void:
+	if is_instance_valid(host_window) and host_window.size_changed.is_connected(_sync_window_scale):
+		host_window.size_changed.disconnect(_sync_window_scale)
+
 func _controls() -> void:
-	_hit("model",Rect2(12,5,176,66),_select_model,"选择观测代际（← →），返回时保留本次操作。")
+	_hit("model",Rect2(12,5,176,66),_select_model,"代际、模型说明、Agent 明细和重开" if game_query.is_valid() else "选择观测代际（← →），返回时保留本次操作。")
 	_hit("buytab",Rect2(843,99,124,39),_tab.bind(false),"浏览本代购买项")
 	_hit("labtab",Rect2(971,99,125,39),_tab.bind(true),"浏览本代能力研究")
 	for i in MAX_ROWS:
 		_hit("row"+str(i),Rect2(844,ROW_TOP+i*ROW_H,285,ROW_H-6),_order.bind(i),"")
 	_hit("prev",Rect2(846,497,53,34),_page.bind(-1),"上一页")
 	_hit("next",Rect2(1076,497,53,34),_page.bind(1),"下一页")
-	_hit("speed",Rect2(842,548,287,32),_change_speed,"切换本次试演的时间倍率")
+	if game_query.is_valid():
+		if not playtest_stages.is_empty():
+			_hit("speed",Rect2(835,548,145,33),_change_speed,"切换独立试玩存档的速度")
+		var mode_x := 985 if not playtest_stages.is_empty() else 835
+		_hit("mode",Rect2(mode_x,548,1134-mode_x,33),toggle_mode,"在正常存档和独立试玩存档间切换")
+	else:
+		_hit("speed",Rect2(842,548,287,32),_change_speed,"切换本次试演的时间倍率")
 	_hit("admission",Rect2(692,552,124,29),_admission,"暂停或恢复新用户接入")
 	_hit("research",Rect2(491,597,176,41),_quick_research,"开始当前课题；其余课题在研究页")
 	_hit("evolve",Rect2(684,591,451,49),_evolve,"提交当前代进化研究")
 	add_child(model_menu)
 	for i in models.size():
 		var model:Dictionary = models[i]
-		model_menu.add_item("%02d   %s  ·  %s" % [i+1,model.name,model.gloss],i)
-	model_menu.id_pressed.connect(_jump)
+		var gloss: String = model.get("gloss","")
+		model_menu.add_item("%02d   %s" % [i+1,model.name] if gloss.is_empty() else "%02d   %s  ·  %s" % [i+1,model.name,gloss],i)
+	if game_query.is_valid():
+		if not playtest_stages.is_empty():
+			model_menu.add_separator("跳代将覆盖独立试玩存档")
+		model_menu.add_item("模型说明",100)
+		model_menu.add_item("付费 Agent 明细",101)
+		model_menu.add_item("重开游戏…",102)
+	model_menu.id_pressed.connect(_select_menu_item)
 
 func _hit(id:String, area:Rect2, fn:Callable, tip:String) -> void:
 	var b := Button.new()
@@ -186,7 +236,7 @@ func _layout() -> void:
 	for id: String in buttons:
 		var area: Rect2 = button_areas[id]
 		var offset := Vector2.ZERO
-		if id == "admission" or id in ["prev","next","speed","evolve"]:
+		if id == "admission" or id in ["prev","next","speed","mode","evolve"]:
 			offset = extra
 		elif id == "research":
 			offset = Vector2(roundf(extra.x * 0.55), extra.y)
@@ -208,8 +258,67 @@ func _select_model() -> void:
 	model_menu.position = Vector2i(factor * Vector2(14,68))
 	model_menu.popup()
 
+func _select_menu_item(id: int) -> void:
+	match id:
+		100: _show_details("模型说明", "%s · %s\n\n%s\n\n%s\n\n%s" % [
+			live.model.name,live.model.meaning.gloss,live.model.capability,live.model.meaning.connection,live.model.power])
+		101: _show_agents()
+		102: _confirm_restart()
+		_: _jump(id)
+
+func _show_details(title: String, text: String) -> void:
+	if details_dialog == null:
+		details_dialog = AcceptDialog.new()
+		details_dialog.ok_button_text = "返回"
+		details_dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		add_child(details_dialog)
+	details_dialog.title = title
+	details_dialog.dialog_text = text
+	details_dialog.reset_size()
+	details_dialog.popup_centered(Vector2i(560,180))
+
+func _show_agents() -> void:
+	var lines := PackedStringArray()
+	for agent: Dictionary in live.agents:
+		if not agent.unlocked: continue
+		lines.append("A%d · %s   |   付费 %s   |   派生比 %s\n单席算力 %s   |   任务收入 %s − 成本 %s − 会费 %s = 留存 %s 钱/分" % [
+			agent.generation,agent.work,_n(agent.count),_n(agent.ratio),_n(agent.load),
+			_n(agent.earnings),_n(agent.operating),_n(agent.subscription),_n(agent.retained)])
+	_show_details("付费 Agent 明细","TALOS 开放第一代派生协议。" if lines.is_empty() else "\n\n".join(lines))
+
+func _confirm_restart() -> void:
+	if restart_dialog == null:
+		restart_dialog = ConfirmationDialog.new()
+		restart_dialog.title = "重开游戏"
+		restart_dialog.dialog_text = "当前存档将清除进度，从 ECHO 重新开始。"
+		restart_dialog.ok_button_text = "确认重开"
+		restart_dialog.cancel_button_text = "取消"
+		restart_dialog.confirmed.connect(_restart)
+		add_child(restart_dialog)
+	restart_dialog.popup_centered()
+	restart_dialog.get_cancel_button().grab_focus()
+
+func _restart() -> void:
+	var result := _submit({"type":"restart"})
+	if result.ok:
+		_reset_view()
+		_refresh()
+		show_notice("已重开，从 ECHO 开始")
+	else:
+		show_notice("重开失败 · 无法保存新的游戏进度")
+
 func _jump(level:int) -> void:
-	if level==int(live.level) or not session.visit(level): return
+	if level<0 or level>=models.size(): return
+	if game_query.is_valid():
+		var result := _submit({"type":"playtest_jump","id":models[level].id})
+		if not result.ok:
+			show_notice("跳代失败 · 无法载入试玩进度")
+			return
+	elif level==int(live.level) or not session.visit(level): return
+	_reset_view()
+	_refresh()
+
+func _reset_view() -> void:
 	page=0
 	research_tab=false
 	effect=0.0
@@ -222,8 +331,9 @@ func _jump(level:int) -> void:
 	payout_age=0
 	next_payout=0
 	pending_income=0
-	if argus != null: argus.clear()
-	_refresh()
+	if argus != null:
+		argus.clear()
+		argus.home()
 
 func _tab(research:bool) -> void:
 	research_tab=research
@@ -245,12 +355,16 @@ func _pages() -> int:
 	return maxi(1,ceili(float(rows.size())/page_size))
 
 func _change_speed() -> void:
+	if game_query.is_valid() and playtest_stages.is_empty(): return
 	speed=(speed+1)%SPEEDS.size()
+	if game_query.is_valid():
+		_submit({"type":"playtest_set_speed","speed":SPEEDS[speed]})
+		_refresh()
 	queue_redraw()
 
 func _admission() -> void:
 	var previous := int(live.humans)
-	session.submit({"type":"set_admission_paused","paused":not live.paused})
+	_submit({"type":"set_admission_paused","paused":not live.paused})
 	_refresh()
 	if argus == null or not argus.visible: return
 	var joined := int(live.humans)-previous
@@ -282,9 +396,11 @@ func _order(slot:int) -> void:
 
 func _act(item:Dictionary,kind:String) -> void:
 	var before:=live
-	var result:=session.submit({"type":kind,"id":item.id})
+	var result:=_submit({"type":kind,"id":item.id})
 	if not result.ok:
 		_refresh()
+		if game_query.is_valid():
+			show_notice("操作未执行 · "+REASONS.get(result.get("reason",""),"当前不可用"))
 		return
 	event_kind=_item_kind(item) if kind=="purchase" else "research"
 	visual_event+=1
@@ -337,7 +453,8 @@ func _tick(elapsed:float) -> void:
 	effect=maxf(0,effect-elapsed/1.35)
 	shutter=maxf(0,shutter-elapsed/1.3)
 	receipt_life=maxf(0,receipt_life-elapsed)
-	session.advance(elapsed*SPEEDS[speed])
+	if not game_query.is_valid():
+		session.advance(elapsed*SPEEDS[speed])
 	_refresh()
 	next_payout+=elapsed
 	payout_age=maxf(0,payout_age-elapsed)
@@ -373,7 +490,9 @@ func _tick(elapsed:float) -> void:
 		_refresh()
 
 func _refresh() -> void:
-	live=session.query()
+	live=game_query.call() if game_query.is_valid() else session.query()
+	if live.has("playtest_speed"):
+		speed = SPEEDS.find(live.playtest_speed)
 	var source:Array=live.research if research_tab else live.purchases
 	rows=[]
 	var focus:Array=["product","signal","reason"] if research_tab else ["stellar" if live.level==9 else "rack",FOCUS_BUYS[int(live.level)],"fee"]
@@ -421,7 +540,8 @@ func _refresh() -> void:
 	queue_redraw()
 
 func _refresh_argus() -> void:
-	var active := int(live.level) == 2 or (shared_voxel and int(live.level) < 7)
+	var displayed_level := int(world.view.level)
+	var active := displayed_level == 2 or (shared_voxel and displayed_level < 7)
 	var render_size := PIXEL_SCENE
 	if active:
 		var fit := minf(1.0,ARGUS_RENDER_WIDTH/maxf(image.size.x,1))
@@ -435,10 +555,11 @@ func _refresh_argus() -> void:
 	if active:
 		if argus == null:
 			argus = Argus.new()
+			argus.use_live_resource_scale = game_query.is_valid()
 			frame.add_child(argus)
 		argus.show_view(true)
 		argus.resize_view(render_size)
-		argus.apply(world_view)
+		argus.apply(world.view)
 	elif argus != null and argus.visible:
 		argus.show_view(false)
 		argus.clear()
@@ -481,9 +602,10 @@ func _reason(q:Dictionary) -> String:
 
 func _input(event:InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo or live.is_empty() or model_menu.visible: return
+	if (restart_dialog != null and restart_dialog.visible) or (details_dialog != null and details_dialog.visible): return
 	match event.keycode:
-		KEY_LEFT: _jump(maxi(0,int(live.level)-1))
-		KEY_RIGHT: _jump(mini(models.size()-1,int(live.level)+1))
+		KEY_LEFT: _jump(int(live.level)-1)
+		KEY_RIGHT: _jump(int(live.level)+1)
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: _order(event.keycode-KEY_1)
 		KEY_R: _quick_research()
 		KEY_T: _change_speed()
@@ -540,8 +662,10 @@ func _status() -> void:
 	var message: String = FACILITY_NAME if rank < 7 else LATE_PLACES[rank-7]
 	if rank == 2: message = "百眼校证所"
 	var detail: String
-	if receipt_life>0: detail=receipt
+	if live.get("save_error",OK) != OK: detail="存档失败 · 游戏会定期重试"
+	elif receipt_life>0 and receipt.begins_with("存档失败"): detail=receipt
 	elif live.pending>0: detail="候补 "+_n(live.pending)+(" 人  ·  已暂停，恢复接入" if live.paused else " 人  ·  算力不足，扩容可接入")
+	elif receipt_life>0: detail=receipt
 	elif live.paused: detail="已暂停新接入，现有订阅继续结算"
 	else: detail="营业中   ·   候补 0"
 	_p(16,551,scene_area.size.x,31,DECK)
@@ -575,7 +699,14 @@ func _shop() -> void:
 	_plate("prev",Rect2(846,499+extra,51,28),"‹",21,Color("#b3a386"),PRINT)
 	_plate("next",Rect2(1077,499+extra,51,28),"›",21,Color("#b3a386"),PRINT)
 	_text_center(905,519+extra,"第 %d / %d 页" % [page+1,_pages()],13,DIM_INK,165)
-	_plate("speed",Rect2(835,548+extra,299,33),"试演速度     ×%d     ▸" % SPEEDS[speed],14,DECK,SOFT)
+	if game_query.is_valid():
+		if not playtest_stages.is_empty():
+			_plate("speed",Rect2(835,548+extra,145,33),"试玩速度 ×%d ▸" % SPEEDS[speed],14,DECK,SOFT)
+			_plate("mode",Rect2(985,548+extra,149,33),"返回正常玩法",14,DECK,SOFT)
+		else:
+			_plate("mode",Rect2(835,548+extra,299,33),"试玩测试",14,DECK,SOFT)
+	else:
+		_plate("speed",Rect2(835,548+extra,299,33),"试演速度     ×%d     ▸" % SPEEDS[speed],14,DECK,SOFT)
 
 func _row(slot:int, item:Dictionary) -> void:
 	var x:=846

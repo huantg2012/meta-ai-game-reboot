@@ -64,14 +64,7 @@ func _prepare(key: String) -> void:
 
 
 func query() -> Dictionary:
-	var live:=economy.view()
-	var entries:=catalog.entries(live.level,"purchase")
-	for quote:Dictionary in live.purchases:
-		quote["effects"]=entries[quote.id].effects.duplicate(true)
-	var stage := catalog.stage_at(live.level)
-	live["pack"] = stage.pack
-	live["base_iq"] = stage.iq
-	return live
+	return economy.view()
 
 
 func model_list() -> Array:
