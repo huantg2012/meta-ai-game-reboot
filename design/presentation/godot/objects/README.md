@@ -16,11 +16,20 @@
 
 算力使用青绿、智力使用紫色、资金使用金色。机械构件保留中性金属与早期材料色，三种资源的活跃区域使用各自的识别色。THEMIS 的算力发光从紫色调整为青蓝色，研究开工反馈使用紫色。
 
-## 七代智力设备的外形粗模
+## 七代智力设备装进工场后怎样升级
 
-![固定 ARGUS 工场和玩家镜头下的七代智力设备](intelligence-silhouettes.png)
+![三段载体在七代安装装置上的分配，玩家镜头](intelligence-silhouettes.png)
 
-对照图固定 ARGUS 工场、摄像机、资金、算力和用户，每格只替换智力设备。七代均安装一组、填入三个载体。左上角白框标出取样位置，各代裁切按原图像素放大两倍。观察工场前沿的紫色机身。L03 的晶带连接两个错位的卷盘，L06 的两股宽带交织成柱，L07 的两片悬晶沿斜向存储管分开。可在同一裁切中比较这三台的前后两版。[三代改模对照](intelligence-revision.png) 另可查看每组装满七个载体时的单体轮廓。[满载近看](intelligence-valves.png)
+低存量图中每代共有三段知识载体。全景白框标出同一机位的取样位置，局部图按原像素放大两倍。高存量图把载体增到二十一段，用户、算力、资金和摄像机均与低存量图相同。[满载工场对照](intelligence-installations-full.png)
+
+- **L01 ECHO → L02 HERMES**　从细夹头吊着的一只小晶管，变成挂在共同横梁上的三管匣。
+- **L03 ARGUS**　两盘晶带移到独立的输送台。研究夹具至读写头有一条连续的送带路径，多台设备可以共用输送台。
+- **L04 PROMETHEUS**　偏置的动力背架托住上下钳口，写入脉冲沿绝缘馈线进入夹具。
+- **L05 TALOS**　光信号经过存储环，再沿回程送回研究端。玩家能看到一次完整的回读。
+- **L06 HYDRA**　两个螺旋柱共用一条分支母线，光信号错相传递。载体在两柱间交替填入，第十五段启用第三柱。
+- **L07 THEMIS**　两翼低位辅核与高位主核构成开放三角，两翼同步向主核发送光信号。载体从第一段起就在三个节点间轮流填入。[L05～L07 运行动画](intelligence-operation.webp)
+
+同一代内，亮起的载体数表示这座工场的智力存量。L01～L05 的每组容纳七段，填满后增加下一组；L06、L07 把相同的总量分配给多个节点。光信号表现设备的写入和回读。单体近看板可独立检查每台仪器的形状。[七代单体满载](intelligence-valves.png) · [上一轮 L03、L06、L07 单体改模记录](intelligence-revision.png)
 
 在四类近看板点击智力设备，可单独放大、旋转晶管。也可以直接打开指定代际，例如 L03。
 
@@ -28,7 +37,9 @@
 /Applications/Godot.app/Contents/MacOS/Godot --path game --resolution 1440x900 res://preview/objects/study.tscn -- --inspect-intelligence 3
 ```
 
-下方的 `--intelligence-silhouettes` 命令生成玩家视角对照，`--capture-object-study` 同时生成单体近看图和四类对象样板。
+下方的 `--intelligence-silhouettes` 命令生成玩家视角对照，附加 `--resource-high` 生成二十一段载体的同场对照，`--capture-object-study` 同时生成单体近看图和四类对象样板。
+
+在仓库根目录运行 `python3 tools/intelligence-operation.py` 可从 Godot 重新录制 L05～L07 的同机位循环动图。脚本使用 Pillow 编码 WebP。
 
 ## 智力和资金的存量变化
 
@@ -85,7 +96,8 @@ L01 到 L07 的基础采样为 **1、4、40、1,000、12,000、140,000、1,500,0
 ```sh
 godot_app=/Applications/Godot.app/Contents/MacOS/Godot
 out="$PWD/design/presentation/godot/objects"
-"$godot_app" --path game --resolution 1456x632 res://preview/objects/crowd_range.tscn -- --intelligence-silhouettes --capture-crowd-range "$out/intelligence-silhouettes.png"
+"$godot_app" --path game --resolution 2128x832 res://preview/objects/crowd_range.tscn -- --intelligence-silhouettes --capture-crowd-range "$out/intelligence-silhouettes.png"
+"$godot_app" --path game --resolution 2128x832 res://preview/objects/crowd_range.tscn -- --intelligence-silhouettes --resource-high --capture-crowd-range "$out/intelligence-installations-full.png"
 "$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --capture-crowd-range "$out/hardware-in-context.png"
 "$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --angled --capture-crowd-range "$out/hardware-angled.png"
 "$godot_app" --path game --resolution 1680x1968 res://preview/objects/crowd_range.tscn -- --hardware-range --sparse --capture-crowd-range "$out/hardware-sparse.png"

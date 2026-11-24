@@ -6,9 +6,11 @@ const SIZE := Vector2i(1680,1160)
 const FRAME := Vector2i(784,433)
 const HARDWARE_SIZE := Vector2i(1680,1968)
 const HARDWARE_FRAME := Vector2i(784,425)
-const SILHOUETTE_SIZE := Vector2i(1456, 632)
+const SILHOUETTE_SIZE := Vector2i(2128, 832)
 const SILHOUETTE_VIEW := Vector2i(1008, 648)
-const CROP := Vector2i(168, 108)
+const CROP := Vector2i(252, 162)
+const WORK_MODES := ["单管独立", "三管共座", "晶带连续读写", "聚束写入", "闭环回读", "双路并行", "三核联动"]
+const HIGH_IQ := 2_700.0
 const STAGES := ["ECHO","HERMES","ARGUS","PROMETHEUS","TALOS","HYDRA","THEMIS"]
 const CASES := [
 	{"title":"L01 ECHO", "level":0, "humans":300, "a1":0, "a2":0, "waiting":35},
@@ -28,6 +30,7 @@ var silhouettes := false
 var context_texture: ImageTexture
 var crop_textures: Array[ImageTexture] = []
 var crop_region := Rect2i()
+var sample_carriers := 0
 
 
 func _ready() -> void:
@@ -50,7 +53,16 @@ func _ready() -> void:
 		if DisplayServer.get_name() == "headless":
 			get_tree().quit(1)
 			return
-		await _sample_silhouettes()
+		var sequence := args.find("--capture-intelligence-frames")
+		var directory := args[sequence + 1] if sequence >= 0 and sequence + 1 < args.size() else ""
+		if sequence >= 0 and not DirAccess.dir_exists_absolute(directory):
+			push_error("The intelligence frame output directory must exist")
+			get_tree().quit(1)
+			return
+		var error := await _sample_silhouettes("--resource-high" in args, directory)
+		if sequence >= 0 or error != OK:
+			get_tree().quit(0 if error == OK else 1)
+			return
 		var output := args.find("--capture-crowd-range")
 		if output >= 0 and output + 1 < args.size():
 			await _capture(args[output + 1])
@@ -88,7 +100,7 @@ func _board_size() -> Vector2i:
 	return HARDWARE_SIZE if hardware_only else SIZE
 
 
-func _sample_silhouettes() -> void:
+func _sample_silhouettes(high_stock: bool, sequence_dir: String) -> Error:
 	var frame := SubViewport.new()
 	frame.size = SILHOUETTE_VIEW
 	frame.own_world_3d = true
@@ -97,15 +109,24 @@ func _sample_silhouettes() -> void:
 	var art := Exchange.new()
 	frame.add_child(art)
 	art.resize_view(frame.size)
-	var state := presentation_state({"level":2, "humans":26_000, "a1":0, "a2":0, "waiting":0})
-	state.iq = state.base_iq
+	var state := presentation_state({"level":2, "humans":26_000, "a1":0, "a2":0, "waiting":0}, false)
+	state.iq = HIGH_IQ if high_stock else state.base_iq
+	sample_carriers = art._plate_count(state)
 	art.apply(state)
 	for step in 90:
 		art.advance(1.0/45.0)
-	var center := art.camera.unproject_position(Exchange.INTELLIGENCE + Vector3.DOWN * 0.86)
+	var center := art.camera.unproject_position(Exchange.INTELLIGENCE + Vector3(0, -0.98, 0.36))
 	crop_region = Rect2i(Vector2i(center.round()) - CROP/2, CROP)
 	for stage in STAGES.size():
 		art.install_archive_generation(stage + 1)
+		art.advance(0.0)
+		if not sequence_dir.is_empty():
+			if stage >= 4:
+				var error := await _save_operating_cycle(frame, art, stage + 1, sequence_dir)
+				if error != OK:
+					frame.queue_free()
+					return error
+			continue
 		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
 		var shot := frame.get_texture().get_image()
@@ -115,10 +136,24 @@ func _sample_silhouettes() -> void:
 	frame.queue_free()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	queue_redraw()
+	return OK
 
 
-static func presentation_state(row: Dictionary) -> Dictionary:
-	var args := OS.get_cmdline_user_args()
+func _save_operating_cycle(frame: SubViewport, art: Exchange, stage: int, directory: String) -> Error:
+	for step in 48:
+		# Sample two periods at 24 frames per period; the camera, cash and crowd stay frozen.
+		art.knowledge.animate(step / (24.0 * Exchange.KnowledgeBay.SIGNAL_HZ), true, false, 0.0, 0)
+		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		var crop := frame.get_texture().get_image().get_region(crop_region)
+		var error := crop.save_png(directory.path_join("L%02d-%02d.png" % [stage,step]))
+		if error != OK:
+			return error
+	return OK
+
+
+static func presentation_state(row: Dictionary, use_capture_options := true) -> Dictionary:
+	var args := OS.get_cmdline_user_args() if use_capture_options else PackedStringArray()
 	var demo_capacity := 430_000.0
 	if "--sparse" in args: demo_capacity = 8_000.0
 	if "--dense" in args: demo_capacity = 8_000_000.0
@@ -129,7 +164,7 @@ static func presentation_state(row: Dictionary) -> Dictionary:
 		iq = 1_300.0
 	if "--resource-high" in args:
 		cash = 1_000_000_000.0
-		iq = 2_700.0
+		iq = HIGH_IQ
 	return {
 		"level":row.level, "humans":row.humans, "pending":row.waiting,
 		"agent_counts":[row.a1,row.a2], "paused":false, "fee":12.0,
@@ -179,12 +214,12 @@ func _draw() -> void:
 
 
 func _draw_silhouettes() -> void:
-	draw_string(heavy,Vector2(28,47),"智力设备 · 工场轮廓对照",HORIZONTAL_ALIGNMENT_LEFT,-1,30,PAPER)
-	draw_string(body,Vector2(28,77),"固定 ARGUS 工场与玩家机位　·　每台装入 3 段芯体　·　七格均为同位置的实机裁切，按原图像素放大 2 倍",HORIZONTAL_ALIGNMENT_LEFT,-1,17,SOFT)
+	draw_string(heavy,Vector2(28,47),"智力设备 · 七代工场对照",HORIZONTAL_ALIGNMENT_LEFT,-1,30,PAPER)
+	draw_string(body,Vector2(28,77),"固定 ARGUS 工场与玩家机位　·　每代共装入 %d 个知识载体　·　同位置实机裁切，原图像素放大 2 倍" % sample_carriers,HORIZONTAL_ALIGNMENT_LEFT,-1,17,SOFT)
 	if not context_texture:
 		return
 	for i in crop_textures.size() + 1:
-		var at := Vector2(28 + (i % 4) * 354, 124 + (i / 4) * 261)
+		var at := Vector2(28 + (i % 4) * 522, 124 + (i / 4) * 367)
 		var tile := Rect2(at, Vector2(CROP * 2))
 		if i == 0:
 			draw_string(heavy,at - Vector2(0,9),"ARGUS / 全景定位",HORIZONTAL_ALIGNMENT_LEFT,-1,19,MINT)
@@ -192,7 +227,7 @@ func _draw_silhouettes() -> void:
 			var ratio := tile.size / Vector2(SILHOUETTE_VIEW)
 			draw_rect(Rect2(at + Vector2(crop_region.position) * ratio,Vector2(CROP) * ratio),PAPER,false,1.5)
 		else:
-			draw_string(heavy,at - Vector2(0,9),"L%02d / %s" % [i,STAGES[i-1]],HORIZONTAL_ALIGNMENT_LEFT,-1,19,PAPER)
+			draw_string(heavy,at - Vector2(0,9),"L%02d / %s　·　%s" % [i,STAGES[i-1],WORK_MODES[i-1]],HORIZONTAL_ALIGNMENT_LEFT,-1,19,PAPER)
 			draw_texture_rect(crop_textures[i-1],tile,false)
 
 

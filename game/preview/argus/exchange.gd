@@ -4,6 +4,7 @@ const Art = preload("res://preview/argus/assets.gd")
 const Crowd = preload("res://preview/argus/crowd.gd")
 const OrbitCamera = preload("res://preview/argus/orbit_camera.gd")
 const Models = preload("res://preview/objects/models.gd")
+const KnowledgeBay = preload("res://preview/argus/knowledge_bay.gd")
 const ArrayStructure = preload("res://preview/argus/array_structure.gd")
 const Ground = preload("res://preview/argus/ground.gdshader")
 const Finish = preload("res://preview/argus/pixel_finish.gdshader")
@@ -14,8 +15,6 @@ const RACK_PITCH_Y := 1.64
 const RACK_ROWS := 4
 const RACK_FLOORS := 6
 const TOWER_SLOTS := RACK_COLUMNS * RACK_ROWS * RACK_FLOORS
-const ARCHIVE_COLUMNS := 3
-const PLATES_PER_COLUMN := 7
 const VAULT_BAYS := 8
 const BONDS_PER_BAY := 10
 const INTELLIGENCE := Vector3(2.35,-0.02,3.26)
@@ -42,7 +41,7 @@ var state: Dictionary = {}
 var towers: Array[MeshInstance3D] = []
 var hardware_level := -1
 var hardware: Dictionary = {}
-var archive_hardware: Dictionary = {}
+var knowledge := KnowledgeBay.new()
 var array_structure: MeshInstance3D
 var well_body: MeshInstance3D
 var cashier_body: MeshInstance3D
@@ -50,12 +49,10 @@ var rack_footings: Array[MeshInstance3D] = []
 var rack_cells: Array[Vector3i] = []
 var occupied_footings := PackedByteArray()
 var rack_bounds := AABB()
-var archives: Array[MeshInstance3D] = []
 var vaults: Array[MeshInstance3D] = []
 var visible_stock := 0
 var status_lights: Array[MeshInstance3D] = []
 var tower_heights := PackedFloat32Array()
-var archive: Array[MeshInstance3D] = []
 var inventory: Array[MeshInstance3D] = []
 var slips: Array[MeshInstance3D] = []
 var cargo: Array[MeshInstance3D] = []
@@ -161,12 +158,8 @@ func _build_storage() -> void:
 		towers.append(_piece(rack,_rack_position(i)))
 		towers[i].visible = false
 		status_lights.append(_block(Vector3(0.93,0.10,0.08),Art.JADE,Vector3.ZERO))
-	var plate := Art.plate()
-	var spindle := Art.archive_spindle()
-	for i in ARCHIVE_COLUMNS:
-		archives.append(_piece(spindle,_archive_origin(i)))
-		for j in PLATES_PER_COLUMN:
-			archive.append(_piece(plate,_archive_origin(i)-Vector3(0,0.19+j*0.26,0)))
+	knowledge.position = INTELLIGENCE
+	add_child(knowledge)
 	var housing := Art.vault()
 	var money := Art.bond()
 	for i in VAULT_BAYS:
@@ -178,10 +171,6 @@ func _build_storage() -> void:
 
 func _vault_origin(index: int) -> Vector3:
 	return VAULT+Vector3((index/2)*1.86,0.04*(index%2),(index%2)*1.65)
-
-func _archive_origin(index: int) -> Vector3:
-	var offsets := [0.0,1.76,-1.76]
-	return INTELLIGENCE+Vector3(offsets[index],-0.02*(index%2),0.30*(index%2))
 
 func _rack_priority(cell: Vector3i) -> float:
 	var across := [1.0,0.0,1.6,3.1]
@@ -278,20 +267,7 @@ func _equip_generation(level: int) -> void:
 
 # The comparison board swaps this one assembly on the ordinary ARGUS set.
 func install_archive_generation(generation: int) -> void:
-	if not archive_hardware.has(generation):
-		var plates: Array[ArrayMesh] = []
-		for slot in PLATES_PER_COLUMN:
-			plates.append(Models.archive_plate(generation, slot))
-		archive_hardware[generation] = {"frame": Models.archive(generation, false), "plates": plates}
-	var parts: Dictionary = archive_hardware[generation]
-	for spindle in archives:
-		spindle.mesh = parts.frame
-		spindle.material_override = null
-	for index in archive.size():
-		var slot := index % PLATES_PER_COLUMN
-		archive[index].mesh = parts.plates[slot]
-		archive[index].material_override = null
-		archive[index].position = _archive_origin(index / PLATES_PER_COLUMN) + Models.archive_offset(generation, slot)
+	knowledge.install(generation, _plate_count(state))
 
 func apply(next: Dictionary) -> void:
 	var first := state.is_empty()
@@ -300,6 +276,7 @@ func apply(next: Dictionary) -> void:
 	var level := int(next.get("level",2))
 	var changing_level := level != hardware_level
 	_equip_generation(clampi(level,0,6))
+	knowledge.show_count(_plate_count(next))
 	var desired := _bay_count(float(next.capacity))
 	var has_new_extent := desired!=active_slots or first
 	var old_stock := visible_stock
@@ -342,14 +319,14 @@ func apply(next: Dictionary) -> void:
 			tower_heights[i] = 1.30+0.14*float(mini(i-active_slots,9))
 		_burst(_rack_position(desired-1)+Vector3(0,1.0,0.7),Art.ICE,46,1.35)
 	if not first and changing_level:
-		_burst(_archive_origin(0)-Vector3(0,0.85,0),Art.LILAC,64,1.1)
+		_burst(knowledge.frames[0].to_global(Vector3(0,-0.85,0)),Art.LILAC,64,1.1)
 		_burst(vault_end+Vector3(0,0.55,0),Art.GOLD,64,1.1)
 	if not first and int(next.humans) > int(old.humans):
 		_burst(GATE+Vector3(0.15,0.3,0),Art.GOLD,39,0.80)
 	if not first and float(next.iq) > float(old.iq):
 		previous_plate_count = _plate_count(old)
 		archive_reveal = 1.0
-		_burst(_archive_origin((_plate_count(next)-1)/PLATES_PER_COLUMN)-Vector3(0,0.92,0),Art.LILAC,92,1.7)
+		_burst(knowledge.carriers[_plate_count(next)-1].global_position,Art.LILAC,92,1.7)
 	if not first and old.paused != next.paused:
 		_burst(GATE,Color("#dc886e") if next.paused else Art.ICE,22,0.8)
 	if not first and visible_stock>old_stock and visible_stock%BONDS_PER_BAY==1:
@@ -374,7 +351,7 @@ func _rebuild_footprint(active: int) -> void:
 
 func _plate_count(view: Dictionary) -> int:
 	var grown := float(view.iq) / maxf(1,float(view.base_iq)) - 1
-	return clampi(3+ceili(grown*16.0),3,archive.size())
+	return clampi(3+ceili(grown*16.0),3,KnowledgeBay.LIMIT)
 
 static func _bay_units(value: float) -> float:
 	return 1.0+13.0*log(1.0+maxf(0,value)/210_000.0)
@@ -468,7 +445,7 @@ func _update_camera(weight: float) -> void:
 		var phase := TAU*sample/24.0
 		var outer := Vector3(cos(phase)*envelope.x,-1.2,sin(phase)*envelope.y)
 		required = _distance_for(outer-desired_focus,direction,right,up,width,height,required)
-	var fitting_boxes := [rack_bounds, AABB(Vector3(-5.9,-2.15,-2.4),Vector3(12.8,5.0,7.4))]
+	var fitting_boxes := [rack_bounds, knowledge.transform * knowledge.bounds, AABB(Vector3(-5.9,-2.15,-2.4),Vector3(12.8,5.0,7.4))]
 	var vault_end := _vault_origin(maxi(0,ceili(float(visible_stock)/BONDS_PER_BAY)-1))
 	fitting_boxes.append(AABB(VAULT-Vector3.ONE,Vector3(vault_end.x-VAULT.x+2.1,2.25,3.35)))
 	for box: AABB in fitting_boxes:
@@ -524,13 +501,7 @@ func _equipment(dt: float) -> void:
 			var origin := SCAN+Vector3(-0.6,0.6,0.65)
 			var end := WELL+Vector3(0.15,-0.79,0.11)
 			bead.position = origin.lerp(end,progress_along)
-	var plate_count := _plate_count(state)
-	for i in archives.size(): archives[i].visible = i*PLATES_PER_COLUMN<plate_count
-	for i in archive.size():
-		archive[i].visible = i < plate_count
-		if not archive[i].visible: continue
-		var settling := archive_reveal * archive_reveal if i >= previous_plate_count else 0.0
-		archive[i].scale = Vector3.ONE * (1.0 - 0.85 * settling)
+	knowledge.animate(time, state.revenue > 0, state.running, archive_reveal, previous_plate_count)
 	clamp_head.position.y = lerpf(clamp_head.position.y,WELL.y-0.55-0.22*float(state.running),minf(1,dt*7))
 	clamp_head.scale.x = 1+0.30*progress
 	clamp_head.visible = state.running

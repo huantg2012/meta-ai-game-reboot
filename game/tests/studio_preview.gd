@@ -56,12 +56,7 @@ func _shared_voxel_view() -> void:
 			failures.append("The shared facility is missing at level "+str(level+1))
 			return
 		_check(studio.argus.hardware_level == level, "a stage installs its own hardware")
-		var tube: MeshInstance3D = studio.argus.archives[0]
-		var shell := tube.get_active_material(1) as ShaderMaterial
-		_check(shell != null and shell.shader == CrystalGlass, "the installed vessel retains its transparent glass surface")
-		for slot in studio.argus.PLATES_PER_COLUMN:
-			var core: MeshInstance3D = studio.argus.archive[slot]
-			_check(core.get_aabb().has_volume() and core.get_active_material(0) is StandardMaterial3D, "each storage slot adds solid visible charge")
+		_check_knowledge_installation(level + 1)
 		_check(Models.cash_unit(level + 1).get_aabb().size.length() > 0, "each generation has visible funds")
 		_check(studio.argus.camera.projection == Camera3D.PROJECTION_PERSPECTIVE and studio.argus.camera.fov == OrbitCamera.FOV,
 			"all seven live stages use the ARGUS projection")
@@ -74,6 +69,49 @@ func _shared_voxel_view() -> void:
 	var large := Crowd.sample(6,30_000_000_000,3_200_000_000,2_000_000_000,680_000_000)
 	_check(large.near == 900 and large.paid == 3500 and large.waiting == 132, "full logical scale stays within the instance budget")
 	_check(large.far[0] > large.far[1] and large.far[1] > large.far[2] and large.far[2] > 0, "GPU budget represents each paying kind in proportion")
+
+
+func _check_knowledge_installation(generation: int) -> void:
+	var plant = studio.argus.knowledge
+	var label := "L%02d knowledge storage" % generation
+	if plant.frames.size() != 3 or plant.carriers.size() != 21:
+		failures.append(label + " requires three frames and 21 carriers")
+		return
+	var tube: MeshInstance3D = plant.frames[0]
+	var shell := tube.get_active_material(1) as ShaderMaterial
+	_check(shell != null and shell.shader == CrystalGlass, label + " retains the transparent envelope")
+	var seen_nodes := {}
+	var seen_slots := {}
+	for core: MeshInstance3D in plant.carriers:
+		_check(core.get_aabb().has_volume() and core.get_active_material(0) is StandardMaterial3D,
+			label + " has solid charge geometry")
+		var frame_index: int = plant.frames.find(core.get_parent())
+		var socket := [frame_index, core.mesh, core.transform.origin]
+		if frame_index < 0 or seen_nodes.has(core) or seen_slots.has(socket):
+			failures.append(label + " has a detached or duplicate carrier")
+			return
+		seen_nodes[core] = true
+		seen_slots[socket] = true
+
+	var distributions := [[3,0,0], [7,0,0], [7,1,0], [7,7,0], [7,7,1], [7,7,7]]
+	if generation == 6:
+		distributions = [[2,1,0], [4,3,0], [4,4,0], [7,7,0], [7,7,1], [7,7,7]]
+	elif generation == 7:
+		distributions = [[1,1,1], [3,2,2], [3,3,2], [5,5,4], [5,5,5], [7,7,7]]
+	distributions.append(distributions[0]) # After saturation, return to opening stock.
+	var live_count: int = studio.argus._plate_count(studio.world_view)
+	for expected: Array in distributions:
+		var count: int = expected[0] + expected[1] + expected[2]
+		plant.show_count(count)
+		var observed := [0, 0, 0]
+		for i in plant.carriers.size():
+			var core: MeshInstance3D = plant.carriers[i]
+			var visible := core.is_visible_in_tree()
+			_check(visible == (i < count), "%s at %d carriers: visibility of #%d" % [label, count, i])
+			if visible:
+				observed[plant.frames.find(core.get_parent())] += 1
+		_check(observed == expected, "%s at %d carriers: expected %s, saw %s" % [label, count, expected, observed])
+	plant.show_count(live_count)
 
 
 func _check(ok: bool, message: String) -> void:
