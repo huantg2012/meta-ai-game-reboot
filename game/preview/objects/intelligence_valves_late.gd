@@ -5,17 +5,25 @@ const BODY := Color("#9e79b0")
 const CERAMIC := Color("#c8add6")
 const SHADE := Color("#755387")
 const CORE := Color("#e6a3fb")
-const FEET := [Vector3(0.31,-1.70,0.78), Vector3(-0.93,-1.70,-0.03), Vector3(0.66,-1.70,-0.70)]
-const ROOT := Vector3(-0.18,-1.63,0.02)
-const TIPS := [Vector3(-0.85,-0.14,0.35),Vector3(0.85,-0.56,-0.43)]
+# The split runs diagonally through both machined crystal poles and the carrier.
+const FAULT_YAW := 0.44
+const HALF_SECTION := [Vector2(0, -0.37), Vector2(0.42, -0.51),
+		Vector2(0.78, -0.23), Vector2(0.78, 0.17), Vector2(0.46, 0.53), Vector2(0, 0.40)]
+const LEFT_SHOULDER := -0.72
+const RIGHT_SHOULDER := -0.88
+const LEFT_TIP := -0.13
+const RIGHT_TIP := -0.32
+const CRYSTAL_ORDER := [0,-1,1,-2,2,-3,3]
+
+const HELIX_RADIUS := 0.58
 
 
 static func frame(v: Tube, generation: int) -> void:
 	match generation:
 		4: _clamp(v)
 		5: _delay_loop(v)
-		6: _fork(v)
-		7: _crown(v)
+		6: _double_helix(v)
+		7: _split_crystal(v)
 
 
 static func _clamp(v: Tube) -> void:
@@ -50,36 +58,103 @@ static func _delay_loop(v: Tube) -> void:
 	v.block(Vector3(0,-0.04,-0.18),Vector3(0.48,0.22,0.40),SHADE)
 
 
-static func _fork(v: Tube) -> void:
-	v.bar(ROOT-Vector3.UP*0.14,ROOT+Vector3.UP*0.17,0.29,SHADE,8)
-	for tip: Vector3 in TIPS:
-		var dir := tip-ROOT
-		var pose := Transform3D(Basis(Quaternion(Vector3.UP,dir.normalized())),ROOT)
-		var length := dir.length()
-		# A solid spar runs along the back of each tapering chamber.
-		v.bar(ROOT-Vector3.BACK*0.12,tip-Vector3.BACK*0.12,0.17,BODY,6)
-		v.body(PackedVector2Array([Vector2(0.11,0.06),Vector2(0.23,0.39),
-			Vector2(0.21,length-0.19),Vector2(0.14,length)]),pose,8)
-		v.bar(tip-dir.normalized()*0.18,tip+dir.normalized()*0.06,0.24,CERAMIC,8)
-	v.bar(TIPS[0],Vector3(-0.85,0.01,0.35),0.18,SHADE)
+static func _helix_axis(strand: int, t: float) -> Vector3:
+	var angle := -0.52 + t * TAU * 1.03 + strand * PI
+	return Vector3(cos(angle), 0, sin(angle))
 
 
-static func _crown(v: Tube) -> void:
-	# Three haunches sweep out, then down. Their feet define a triangle in
-	# plan, leaving arched openings through the whole lower half of the rig.
-	for foot: Vector3 in FEET:
-		var out := Vector3(foot.x,0,foot.z)
-		var shoulder := out*0.44 + Vector3.DOWN*0.58
-		var knee := out*0.9 + Vector3.DOWN*0.91
-		v.bar(shoulder,knee,0.23,CERAMIC,6)
-		v.bar(knee,foot,0.175,BODY,6)
-		v.bar(foot+Vector3.UP*0.04,foot-Vector3.UP*0.09,0.21,SHADE,6)
-	v.metal(PackedVector2Array([Vector2(0,-0.80),Vector2(0.40,-0.77),
-		Vector2(0.64,-0.62),Vector2(0.60,-0.50),Vector2(0,-0.50)]),BODY,Transform3D.IDENTITY,8)
-	v.body(PackedVector2Array([Vector2(0.50,-0.54),Vector2(0.59,-0.40),
-		Vector2(0.51,-0.24),Vector2(0.34,-0.18)]),Transform3D.IDENTITY,8)
-	v.metal(PackedVector2Array([Vector2(0,-0.25),Vector2(0.58,-0.25),
-		Vector2(0.49,-0.12),Vector2(0.23,0.03),Vector2(0,0.03)]),CERAMIC,Transform3D.IDENTITY,8)
+# Lean the spindle into its mounting rail so the live elevated view can
+# look through the spaces between the two windings.
+static func _spindle_point(point: Vector3) -> Vector3:
+	var pivot := Vector3.DOWN*0.95
+	return pivot + (point-pivot).rotated(Vector3(-0.85,0,0.53).normalized(), 0.37)
+
+
+static func _ribbon_slice(strand: int, t: float, inner: float, outer: float,
+		height: float, local_origin: Vector3) -> PackedVector3Array:
+	var radial := _helix_axis(strand, t)
+	var center := Vector3.UP * lerpf(-1.72, -0.22, t)
+	return PackedVector3Array([_spindle_point(center + radial*inner - Vector3.UP*height) - local_origin,
+		_spindle_point(center + radial*outer - Vector3.UP*height) - local_origin,
+		_spindle_point(center + radial*outer + Vector3.UP*height) - local_origin,
+		_spindle_point(center + radial*inner + Vector3.UP*height) - local_origin])
+
+
+# Both the permanent ceramic and the stored charge follow the same two paths.
+static func _ribbon(v: Tube, strand: int, start: float, end: float, inner: float, outer: float,
+		height: float, tint: Color, glass := false, local_origin := Vector3.ZERO) -> void:
+	var steps := maxi(1, ceili((end - start) * 16))
+	var previous := _ribbon_slice(strand, start, inner, outer, height, local_origin)
+	v.quad(previous[0],previous[1],previous[2],previous[3],glass,tint)
+	for step in range(1, steps + 1):
+		var t := lerpf(start, end, float(step) / steps)
+		var current := _ribbon_slice(strand, t, inner, outer, height, local_origin)
+		for side in 4:
+			var next := (side+1)%4
+			v.quad(previous[side],current[side],current[next],previous[next],glass,tint)
+		previous = current
+	v.quad(previous[3],previous[2],previous[1],previous[0],glass,tint)
+
+
+static func _double_helix(v: Tube) -> void:
+	var socket := Vector3(0,-0.12,0)
+	v.bar(Vector3.ZERO, socket, 0.23, SHADE, 8)
+	for strand in 2:
+		var pole := _spindle_point(_helix_axis(strand, 1.0) * HELIX_RADIUS + Vector3.DOWN * 0.22)
+		v.bar(socket, pole, 0.13, SHADE, 6)
+		var pigment := Color("#dbc3ed") if strand == 0 else Color("#9161bd")
+		_ribbon(v,strand,0,1,0.45,0.67,0.125,pigment)
+		_ribbon(v,strand,0,1,0.67,0.77,0.088,Color.WHITE,true)
+
+
+static func _fault_axis(y: float) -> Vector3:
+	return Vector3(-0.30 * (y + 0.96), y, -0.44 * (y + 0.96)).rotated(Vector3.UP, FAULT_YAW)
+
+
+static func _pole_slice(side: int, y: float, width: float) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for uv: Vector2 in HALF_SECTION:
+		var p := Vector3(side * (0.32 + width * uv.x), 0, width * uv.y)
+		points.append(_fault_axis(y) + p.rotated(Vector3.UP, FAULT_YAW))
+	if side < 0:
+		points.reverse()
+	return points
+
+
+static func _crystal_pole(v: Tube, side: int, profile: Array[Vector2]) -> void:
+	var ring := _pole_slice(side, profile[0].y, profile[0].x)
+	for i in range(1, ring.size() - 1):
+		v.quad(ring[0], ring[i+1], ring[i], ring[0], false, SHADE)
+	for layer in range(1, profile.size()):
+		var upper := _pole_slice(side, profile[layer].y, profile[layer].x)
+		for i in ring.size():
+			var next := (i + 1) % ring.size()
+			var tint := BODY if side < 0 else Color("#9275ba")
+			if layer == 2:
+				tint = Color("#594c71")
+			elif layer >= 3:
+				tint = CERAMIC if side < 0 else Color("#bba1da")
+			v.quad(ring[i], ring[next], upper[next], upper[i], false, tint)
+		ring = upper
+	for i in range(1, ring.size() - 1):
+		v.quad(ring[0], ring[i], ring[i+1], ring[0], false, CERAMIC)
+
+
+static func _split_crystal(v: Tube) -> void:
+	# Offset the two shoulders as well as the tips. The dark slit through
+	# their full height remains visible when the central channel is full.
+	_crystal_pole(v, -1, [Vector2(0.08,-1.64), Vector2(0.94,LEFT_SHOULDER-0.09),
+		Vector2(0.97,LEFT_SHOULDER), Vector2(0.12,LEFT_TIP)])
+	_crystal_pole(v, 1, [Vector2(0.05,-1.86), Vector2(0.98,RIGHT_SHOULDER-0.09),
+		Vector2(1.0,RIGHT_SHOULDER), Vector2(0.18,RIGHT_TIP)])
+	var top := _fault_axis(-0.16)
+	var base := _fault_axis(-1.76)
+	v.bar(top, Vector3(top.x,0.035,top.z), 0.235, SHADE, 8)
+	var pose := Transform3D(Basis(Quaternion(Vector3.UP,(top-base).normalized())), base)
+	var length := top.distance_to(base)
+	v.body(PackedVector2Array([Vector2(0,0),Vector2(0.18,length*0.18),
+		Vector2(0.33,length*0.51),Vector2(0.19,length*0.79),Vector2(0.07,length)]),pose,6)
+
 
 
 static func offset(generation: int, slot: int) -> Vector3:
@@ -89,14 +164,11 @@ static func offset(generation: int, slot: int) -> Vector3:
 			var angle := -PI*0.5 + TAU*slot/7.0
 			return _loop_pose()*Vector3(0.72*cos(angle),0.21,0.72*sin(angle))
 		6:
-			var arm := slot%2
-			var tip: Vector3 = TIPS[arm]
-			var count := 4 if arm == 0 else 3
-			return ROOT.lerp(tip,0.13+(floori(slot/2.0)+0.5)*0.72/count)+Vector3.BACK*0.065
-		7:
-			if slot == 0: return Vector3(0,-0.39,0)
-			var angle := TAU*(slot-1)/6.0
-			return Vector3(0.31*cos(angle),-0.39,0.31*sin(angle))
+			var strand := slot%2
+			var count := 4 if strand == 0 else 3
+			var t := (floori(slot/2.0) + 0.5) / count
+			return _spindle_point(_helix_axis(strand, t)*0.70 + Vector3.UP*lerpf(-1.72,-0.22,t))
+		7: return _fault_axis(-0.96 + 0.178 * CRYSTAL_ORDER[slot])
 	return Vector3.ZERO
 
 
@@ -111,7 +183,15 @@ static func carrier(v: Tube, generation: int, slot: int) -> void:
 				var arm := Vector3(cos(edge),0,sin(edge))*0.72-mid
 				v.bar(Vector3.ZERO,_loop_pose().basis*arm,0.09,CORE)
 		6:
-			var tip: Vector3 = TIPS[slot%2]
-			var dir := (tip-ROOT).normalized()
-			v.bar(-dir*0.15,dir*0.15,0.13,CORE,6)
-		7: v.bar(Vector3.DOWN*0.09,Vector3.UP*0.09,0.17,CORE,6)
+			var strand := slot%2
+			var count := 4 if strand == 0 else 3
+			var start := (floori(slot/2.0) + 0.08) / count
+			var end := (floori(slot/2.0) + 0.92) / count
+			_ribbon(v,strand,start,end,0.685,0.735,0.072,CORE,false,offset(6,slot))
+		7:
+			var axis := (_fault_axis(-0.35) - _fault_axis(-1.35)).normalized()
+			var pose := Transform3D(Basis(Quaternion(Vector3.UP,axis)),Vector3.ZERO)
+			var radius := 0.264 - absf(CRYSTAL_ORDER[slot]) * 0.047
+			v.metal(PackedVector2Array([Vector2(0,-0.10),Vector2(radius*0.81,-0.10),
+				Vector2(radius,-0.02),Vector2(radius,0.045),Vector2(radius*0.82,0.097),
+				Vector2(0,0.097)]),Color("#df97ff"),pose,6)

@@ -58,7 +58,7 @@ func _lathe(profile: PackedVector2Array, pose: Transform3D, sides: int, glass: b
 			var q := pose * Vector3(low.x * cos(b), low.y, low.x * sin(b))
 			var r := pose * Vector3(high.x * cos(b), high.y, high.x * sin(b))
 			var s := pose * Vector3(high.x * cos(a), high.y, high.x * sin(a))
-			_quad(p, q, r, s, glass, tint)
+			quad(p, q, r, s, glass, tint)
 
 
 func loop_shell(radius: float, minor_radius: float, pose: Transform3D, segments := 24) -> void:
@@ -69,7 +69,7 @@ func loop_shell(radius: float, minor_radius: float, pose: Transform3D, segments 
 		for side in SIDES:
 			var c := TAU * side / SIDES
 			var d := TAU * ((side + 1) % SIDES) / SIDES
-			_quad(pose * _torus_point(a, c, radius, minor_radius),
+			quad(pose * _torus_point(a, c, radius, minor_radius),
 				pose * _torus_point(b, c, radius, minor_radius),
 				pose * _torus_point(b, d, radius, minor_radius),
 				pose * _torus_point(a, d, radius, minor_radius), true, Color.WHITE)
@@ -98,11 +98,11 @@ func block(center: Vector3, size: Vector3, tint: Color, basis := Basis.IDENTITY)
 			var face := Vector3.ZERO
 			face[axis] = 0.5 * size[axis] * sign_value
 			var du: Vector3 = u * sign_value
-			_quad(center + basis * (face - du - v), center + basis * (face - du + v),
+			quad(center + basis * (face - du - v), center + basis * (face - du + v),
 				center + basis * (face + du + v), center + basis * (face + du - v), false, tint)
 
 
-func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, glass: bool, tint: Color) -> void:
+func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, glass: bool, tint: Color) -> void:
 	# One triangle degenerates where a lathed band ends at a point.
 	var n1 := (c-a).cross(b-a)
 	var n2 := (d-a).cross(c-a)
