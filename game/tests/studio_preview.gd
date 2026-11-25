@@ -90,7 +90,7 @@ func _shared_voxel_view() -> void:
 
 func _scene_resize() -> void:
 	studio.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT,Control.PRESET_MODE_KEEP_SIZE)
-	for desk_size in [Vector2(1152,900),Vector2(1920,648)]:
+	for desk_size in [Vector2(944,560),Vector2(1152,900),Vector2(1920,648)]:
 		studio.size = desk_size
 		var area: Rect2 = studio.scene_area
 		var viewport: Vector2 = Vector2(studio.frame.size)
@@ -104,6 +104,16 @@ func _scene_resize() -> void:
 		_check(hint.visible and hint.get_parent() == studio and hint.scale == Vector2.ONE
 			and area.encloses(hint.get_rect()) and hint.mouse_filter == Control.MOUSE_FILTER_IGNORE,
 			"the camera hint stays on the HUD and passes mouse input through")
+		var border: Rect2 = studio.scene_frame
+		var shop: Rect2 = studio.shop_area
+		var status: Rect2 = studio.status_area
+		var admission: Rect2 = studio.buttons.admission.get_rect()
+		var speed: Rect2 = studio.buttons.speed.get_rect()
+		_check(border.position.x == status.position.x and border.end.x == status.end.x and border.end.y == shop.end.y,
+			"both columns share their lower edge and the left strip follows the scene frame")
+		_check(admission.position.y == speed.position.y and admission.end.y == speed.end.y
+			and admission.end.x == border.end.x and speed.position.x == shop.position.x and speed.end.x == shop.end.x,
+			"status and sidebar actions use the same edges as their visible panels")
 	studio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 

@@ -217,14 +217,17 @@ func capture_layouts(studio: Control, path: String) -> bool:
 		for i in 5: await desk.get_tree().process_frame
 		var window: Window = desk.get_window()
 		var canvas_size: Vector2 = desk.size
-		var expected_height: float = desk.ORDER_AREA.size.y + canvas_size.y - 648.0
-		if window.size != target or not is_equal_approx(desk.order_scroll.size.y,expected_height): return false
+		var expected_scroll: Vector2 = desk.shop_area.size-desk.ORDER_INSET-desk.ORDER_END_PADDING
+		if window.size != target or not desk.order_scroll.size.is_equal_approx(expected_scroll): return false
 		var compact: Vector2i = desk.COMPACT_DESK
 		if canvas_size.x < compact.x-1.0 or canvas_size.y < compact.y-1.0: return false
 		if not desk.get_rect().encloses(desk.scene_area): return false
 		var research: Rect2 = desk.buttons.research.get_rect()
 		var evolve: Rect2 = desk.buttons.evolve.get_rect()
 		if research.intersects(evolve) or not desk.get_rect().encloses(evolve): return false
+		var admission: Rect2 = desk.buttons.admission.get_rect()
+		var speed: Rect2 = desk.buttons.speed.get_rect()
+		if admission.position.y != speed.position.y or admission.end.y != speed.end.y: return false
 		if not await _click("admission") or not desk.live.paused: return false
 		if not await _click("admission") or desk.live.paused: return false
 		print("Desk %s, logical %s, camera %s, scroll height %d" % [target, canvas_size, desk.image.size, desk.order_scroll.size.y])
