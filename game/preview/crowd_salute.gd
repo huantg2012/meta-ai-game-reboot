@@ -4,10 +4,14 @@ signal started(purchase_id: String)
 
 const DURATION := 1.70
 const SUBSCRIBER_FIELDS := ["fee", "human_fee", "agent_fee", "efficiency", "audit_load", "audit_fee"]
+const Lines = preload("res://preview/crowd_salute_lines.gd")
 
 var age := -1.0
 var variation := 0.0
 var _pending: Array[String] = []
+var _lines: Array[String] = []
+var _line_group := -1
+var _last_line := ""
 
 
 static func applies_to(item: Dictionary) -> bool:
@@ -43,31 +47,59 @@ func clear() -> void:
 	age = -1.0
 	_pending.clear()
 
-# Centerline height used for receipts that start while the GPU figures jump.
+func take_line(stage_index: int) -> String:
+	var group := floori(stage_index*0.5)
+	if group != _line_group:
+		_line_group = group
+		_lines.clear()
+		_last_line = ""
+	if _lines.is_empty():
+		_lines.assign(Lines.BY_GENERATION[group])
+		_lines.shuffle()
+		if _lines.back() == _last_line:
+			_lines[_lines.size()-1] = _lines[0]
+			_lines[0] = _last_line
+	_last_line = _lines.pop_back()
+	return _last_line
+
+
+# Keep the lift and bow in sync with crowd_salute.gdshaderinc for projected heads.
+static func _jump_and_bow(progress: float, seeds: Vector2, variation_seed: float) -> Vector2:
+	var strength := fposmod(seeds.y+variation_seed,1.0)
+	var double_jump := fposmod(seeds.dot(Vector2(1.37,0.73))+variation_seed*1.81,1.0)<0.43
+	var second_strength := fposmod(seeds.dot(Vector2(0.73,1.91))+variation_seed*1.41,1.0)
+	var lift := sin(PI*clampf((progress-0.30)/0.44,0.0,1.0))*lerpf(0.74,1.30,strength)
+	if double_jump:
+		lift += sin(PI*clampf((progress-0.79)/0.32,0.0,1.0))*lerpf(0.55,1.10,second_strength)
+	var bow_time := progress-(1.09 if double_jump else 0.72)
+	var bow := smoothstep(0.0,0.12,bow_time)*(1.0-smoothstep(0.12,0.34,bow_time))
+	return Vector2(lift,bow)
+
+
+# Centerline height used for floating text that starts while the GPU figures jump.
 static func head_offset(height: float, delay_seed: float, strength_seed: float, material: ShaderMaterial) -> float:
 	var salute_age := float(material.get_shader_parameter("salute_age"))
 	if salute_age < 0.0: return height
 	var variation := float(material.get_shader_parameter("salute_variation"))
 	var progress := salute_age-fposmod(delay_seed+variation,1.0)*0.24
 	var strength := fposmod(strength_seed+variation,1.0)
-	var hop := sin(PI*clampf((progress-0.35)/0.50,0.0,1.0))
-	var crouch := smoothstep(0.13,0.32,progress)*(1.0-smoothstep(0.32,0.41,progress))
-	var bow := smoothstep(0.81,0.99,progress)*(1.0-smoothstep(0.99,1.28,progress))
-	var nod := bow*lerpf(0.51,0.77,strength)-hop*0.12
-	return height*(1.0-crouch*0.34-bow*0.17)*cos(nod)+hop*lerpf(1.90,2.55,strength)
+	var motion := _jump_and_bow(progress,Vector2(delay_seed,strength_seed),variation)
+	var crouch := smoothstep(0.08,0.24,progress)*(1.0-smoothstep(0.24,0.35,progress))
+	var nod := motion.y*lerpf(0.51,0.77,strength)-motion.x*0.12
+	return height*(1.0-crouch*0.34-motion.y*0.17)*cos(nod)+motion.x*2.1
 
 
 # The pixel scenes draw around the feet so landings meet the same ground point.
 func pose(screen_position: Vector2, focus: Vector2, index: int, height: float) -> Transform2D:
 	if age < 0.0: return Transform2D.IDENTITY
-	var delay := fposmod(index*0.618034 + variation, 1.0)*0.24
+	var seeds := Vector2(fposmod(index*0.618034,1.0),fposmod(index*0.438447,1.0))
+	var delay := fposmod(seeds.x+variation,1.0)*0.24
 	var progress := age-delay
-	var strength := fposmod(index*0.438447 + variation, 1.0)
+	var strength := fposmod(seeds.y+variation,1.0)
 	var toward := screen_position.direction_to(focus).rotated((strength-0.5)*0.23)
 	var turn := smoothstep(0.0,0.24,progress)*(1.0-smoothstep(1.05,1.43,progress))
-	var hop := sin(PI*clampf((progress-0.35)/0.50,0.0,1.0))
-	var bow := smoothstep(0.81,0.99,progress)*(1.0-smoothstep(0.99,1.28,progress))
-	var tilt := toward.x*(turn*0.19 + bow*0.34)
-	var lift := height*lerpf(0.79,1.17,strength)*hop
+	var motion := _jump_and_bow(progress,seeds,variation)
+	var tilt := toward.x*(turn*0.19 + motion.y*0.34)
+	var lift := height*motion.x
 	var displacement := toward*(lift*0.30) - Vector2(0,lift)
 	return Transform2D(tilt,screen_position+displacement-screen_position.rotated(tilt))

@@ -58,6 +58,11 @@ const PAYOUT_INTERVAL := 2.0
 const PAYOUT_LIFETIME := 1.46
 const PAYOUT_POP := 0.37
 const PAYOUT_ARRIVAL := 1.20
+const SALUTE_LINE_BEATS := [0.25,0.59,0.93]
+const SALUTE_LINE_LIFE := 0.96
+const SALUTE_LINE_RISE := 23.0
+const SALUTE_LINE_PT := 16
+const SALUTE_LINE_COLOR := Color("#e8d3f2")
 
 var session := Session.new()
 var world := World.new()
@@ -107,6 +112,10 @@ var payout_source: Variant
 var last_payer := -1
 var pending_income := 0.0
 var next_payout := 0.0
+var salute_lines: Array[Dictionary] = []
+var salute_speakers: Array[int] = []
+var salute_beat := 0
+var salute_line_delay := 0.0
 var popup := ""
 var game_query: Callable
 var game_submit: Callable
@@ -179,7 +188,7 @@ func _ready() -> void:
 	add_child(frame)
 	world.hide()
 	frame.add_child(world)
-	world.salute.started.connect(func(id: String) -> void: crowd_salute_started.emit(id,int(live.level)+1))
+	world.salute.started.connect(_on_crowd_salute_started)
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -467,6 +476,7 @@ func _load_playtest_level(level: int, preset: String) -> void:
 
 func _reset_view() -> void:
 	world.salute.clear()
+	salute_lines.clear()
 	world.view = {}
 	order_scroll.scroll_vertical=0
 	research_tab=false
@@ -617,6 +627,7 @@ func _tick(elapsed:float) -> void:
 	pending_income+=maxf(0,live.cash-before.cash)
 	if before.level != live.level:
 		world.salute.clear()
+		salute_lines.clear()
 		payout_age=0.0
 		last_payer=-1
 		event_kind="evolve"
@@ -649,17 +660,76 @@ func _tick(elapsed:float) -> void:
 
 func _launch_payout() -> void:
 	if pending_income<=0.0: return
-	var payer: Dictionary
-	if argus != null and argus.visible:
-		payer = argus.pick_payer(last_payer)
-	elif world.payment_level == int(live.level):
-		payer = world.pick_payer(last_payer)
+	var payer := _pick_scene_payer(last_payer)
 	if payer.is_empty(): return
 	last_payer = payer.id
 	payout_source = payer.head
 	payout = pending_income
 	pending_income = 0.0
 	payout_age = PAYOUT_LIFETIME
+
+func _pick_scene_payer(previous: int) -> Dictionary:
+	if argus != null and argus.visible:
+		return argus.pick_payer(previous)
+	if world.payment_level == int(live.level):
+		return world.pick_payer(previous)
+	return {}
+
+func _on_crowd_salute_started(id: String) -> void:
+	salute_beat = 0
+	salute_speakers.clear()
+	salute_line_delay = randf_range(0.0,0.12)
+	crowd_salute_started.emit(id,int(live.level)+1)
+
+func _advance_salute_lines(delta: float) -> void:
+	var had_lines := not salute_lines.is_empty()
+	for index in range(salute_lines.size()-1,-1,-1):
+		var line: Dictionary = salute_lines[index]
+		line.age += delta
+		if line.age >= SALUTE_LINE_LIFE: salute_lines.remove_at(index)
+	if world.salute.age >= 0.0 and salute_beat < SALUTE_LINE_BEATS.size():
+		if world.salute.age >= SALUTE_LINE_BEATS[salute_beat]+salute_line_delay:
+			salute_beat += 1
+			_launch_salute_line()
+	if had_lines or not salute_lines.is_empty(): overlay.queue_redraw()
+
+func _launch_salute_line() -> void:
+	var value := world.salute.take_line(int(live.level))
+	var width := ceilf(heavy.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,SALUTE_LINE_PT).x)
+	var previous: int = -1 if salute_speakers.is_empty() else salute_speakers.back()
+	for attempt in 16:
+		var speaker := _pick_scene_payer(previous)
+		if speaker.is_empty(): continue
+		previous = speaker.id
+		if previous in salute_speakers: continue
+		var bounds := _salute_line_bounds(speaker.head,width,0.0)
+		var path := Rect2(bounds.position-Vector2(0,SALUTE_LINE_RISE),bounds.size+Vector2(0,SALUTE_LINE_RISE)).grow(4)
+		if not Rect2(Vector2.ZERO,overlay.size).encloses(path): continue
+		var screen_path := Rect2(overlay.position+path.position*overlay.scale,path.size*overlay.scale)
+		if scene_actions.visible and (screen_path.intersects(research_marker) or screen_path.intersects(evolve_marker)): continue
+		if camera_hint.visible and screen_path.intersects(camera_hint.get_rect()): continue
+		var overlaps := false
+		for line in salute_lines:
+			var other := _salute_line_bounds(line.head,line.width,line.age)
+			if path.intersects(other.grow(6)):
+				overlaps = true
+				break
+		if overlaps: continue
+		salute_speakers.append(previous)
+		salute_lines.append({"head":speaker.head,"text":value,"width":width,"age":0.0})
+		return
+
+func _salute_line_bounds(source: Variant, width: float, age: float) -> Rect2:
+	var head: Vector2
+	if source is Vector3:
+		if argus == null or not argus.visible or argus.camera.is_position_behind(source): return Rect2(Vector2.INF,Vector2.ZERO)
+		head = argus.project(source)
+	else:
+		head = source
+	head *= overlay.size/Vector2(PIXEL_SCENE)
+	var progress := age/SALUTE_LINE_LIFE
+	var lift := SALUTE_LINE_RISE*(1.0-(1.0-progress)*(1.0-progress))
+	return Rect2(head-Vector2(width*0.5,SALUTE_LINE_PT+7.0+lift),Vector2(width,SALUTE_LINE_PT))
 
 func _refresh() -> void:
 	live=game_query.call() if game_query.is_valid() else session.query()
@@ -773,6 +843,7 @@ func _advance_argus(delta: float) -> void:
 	elif was_saluting or power_changed:
 		world.queue_redraw()
 		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_advance_salute_lines(delta)
 
 func _position_scene_actions() -> void:
 	var field := image.get_rect().grow(-12)
@@ -1180,6 +1251,12 @@ func _on_overlay_draw() -> void:
 		if cover>0.66:
 			overlay.draw_string(heavy,Vector2(0,overlay.size.y*0.5-5),"发布  "+str(live.model.name),HORIZONTAL_ALIGNMENT_CENTER,overlay.size.x,27,PALE)
 		return
+	for line in salute_lines:
+		var bounds := _salute_line_bounds(line.head,line.width,line.age)
+		if not bounds.position.is_finite(): continue
+		var alpha := smoothstep(0.0,0.12,line.age)*(1.0-smoothstep(0.54,SALUTE_LINE_LIFE,line.age))
+		var baseline := bounds.position+Vector2(0,heavy.get_ascent(SALUTE_LINE_PT))
+		_float_text(line.text,baseline.round(),SALUTE_LINE_PT,Color(SALUTE_LINE_COLOR,alpha))
 	if payout_age>0.0: _draw_payout()
 	if effect<=0 or popup.is_empty(): return
 	var ink:=GOLD if event_kind in ["fee","market"] else (LILAC if event_kind in ["agent","research"] else MINT)

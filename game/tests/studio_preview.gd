@@ -6,6 +6,7 @@ const OrbitCamera := preload("res://preview/argus/orbit_camera.gd")
 const Models := preload("res://preview/objects/models.gd")
 const CrystalGlass := preload("res://preview/objects/crystal_glass.gdshader")
 const ComputeLoad := preload("res://preview/compute_load.gd")
+const Salute := preload("res://preview/crowd_salute.gd")
 
 var studio
 var failures: Array[String] = []
@@ -37,6 +38,7 @@ func _run() -> void:
 		_scene_resize()
 		_rack_growth()
 	_compute_banks()
+	_salute_variation()
 	studio.free()
 	if not failures.is_empty():
 		for problem in failures:
@@ -45,6 +47,25 @@ func _run() -> void:
 		return
 	print("Studio preview verified: admission, visible equipment expansion, research and single slot, A2/A5 payment, retained visits and natural publication.")
 	quit(0)
+
+
+func _salute_variation() -> void:
+	var salute := Salute.new()
+	for group in Salute.Lines.BY_GENERATION.size():
+		var entries: Array = Salute.Lines.BY_GENERATION[group]
+		var seen := {}
+		var last := ""
+		for i in entries.size():
+			last = salute.take_line(group*2+i%2)
+			seen[last] = true
+		_check(seen.size() == entries.size() and seen.keys().all(func(line): return line in entries)
+			and salute.take_line(group*2) != last, "each pair of generations shuffles its own salute dialogue")
+	var single := Salute._jump_and_bow(0.95,Vector2(0.5,0.0),0.0)
+	var double := Salute._jump_and_bow(0.95,Vector2.ZERO,0.0)
+	var taller := Salute._jump_and_bow(0.95,Vector2(0.2,0.0),0.0)
+	var landing := Salute._jump_and_bow(0.76,Vector2.ZERO,0.0)
+	_check(is_zero_approx(single.x) and double.x > 0.0 and taller.x > double.x and is_zero_approx(landing.x),
+		"salute seeds select one or two jumps with independent heights and a landing between them")
 
 
 func _shared_voxel_view() -> void:

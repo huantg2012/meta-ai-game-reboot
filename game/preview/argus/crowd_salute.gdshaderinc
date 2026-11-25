@@ -6,21 +6,28 @@ uniform vec2 salute_target;
 vec3 salute_pose(vec3 body, vec2 feet, float yaw, vec2 seeds) {
 	if (salute_age < 0.0) return body;
 	float progress = salute_age - fract(seeds.x + salute_variation) * 0.24;
-	if (progress <= 0.0 || progress >= 1.43) return body;
+	if (progress <= 0.0 || progress >= 1.44) return body;
 	float strength = fract(seeds.y + salute_variation);
 	float turn = smoothstep(0.0, 0.24, progress) * (1.0 - smoothstep(1.05, 1.43, progress));
-	float hop = sin(PI * clamp((progress - 0.35) / 0.50, 0.0, 1.0));
-	float bow = smoothstep(0.81, 0.99, progress) * (1.0 - smoothstep(0.99, 1.28, progress));
-	float crouch = smoothstep(0.13, 0.32, progress) * (1.0 - smoothstep(0.32, 0.41, progress));
+	// Match CrowdSalute._jump_and_bow so text can use the animated head height.
+	bool double_jump = fract(dot(seeds, vec2(1.37, 0.73)) + salute_variation * 1.81) < 0.43;
+	float second_strength = fract(dot(seeds, vec2(0.73, 1.91)) + salute_variation * 1.41);
+	float lift = sin(PI * clamp((progress - 0.30) / 0.44, 0.0, 1.0)) * mix(0.74, 1.30, strength);
+	if (double_jump) {
+		lift += sin(PI * clamp((progress - 0.79) / 0.32, 0.0, 1.0)) * mix(0.55, 1.10, second_strength);
+	}
+	float bow_time = progress - (double_jump ? 1.09 : 0.72);
+	float bow = smoothstep(0.0, 0.12, bow_time) * (1.0 - smoothstep(0.12, 0.34, bow_time));
+	float crouch = smoothstep(0.08, 0.24, progress) * (1.0 - smoothstep(0.24, 0.35, progress));
 	vec2 inward = salute_target - feet;
 	float toward = atan(inward.x, inward.y) + (strength - 0.5) * 0.34;
 	float difference = toward - yaw;
 	float swivel = atan(sin(difference), cos(difference)) * turn;
-	float nod = bow * mix(0.51, 0.77, strength) - hop * 0.12;
+	float nod = bow * mix(0.51, 0.77, strength) - lift * 0.12;
 	body.y *= 1.0 - crouch * 0.34 - bow * 0.17;
 	body.yz = mat2(vec2(cos(nod), sin(nod)), vec2(-sin(nod), cos(nod))) * body.yz;
 	body.xz = mat2(vec2(cos(swivel), -sin(swivel)), vec2(sin(swivel), cos(swivel))) * body.xz;
 	// The mesh sizes differ by LOD. Both sets rise by over a body height.
-	body.y += hop * mix(1.90, 2.55, strength);
+	body.y += lift * 2.1;
 	return body;
 }
