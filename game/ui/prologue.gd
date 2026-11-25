@@ -4,20 +4,20 @@ signal finished
 
 const PAGES := [
 	{
-		"image": preload("res://ui/prologue/01-print.webp"),
-		"text": "从前，报纸上漏了一个字，半夜也得把排字工叫回来。\n印刷机再快，也得等他把那块铅字嵌进去。",
+		"image": preload("res://ui/prologue/01-clay.webp"),
+		"text": "五千多年前，羊群进了圈。有人用一截芦苇把数目记在湿泥上。\n羊圈早塌了。泥板还记得那晚有几只羊。",
 	},
 	{
-		"image": preload("res://ui/prologue/02-inbox.webp"),
-		"text": "后来，信和表格都进了电脑。半夜寄来的件还是堆到天亮。\n谁能替人回一句，谁就有生意。",
+		"image": preload("res://ui/prologue/02-print.webp"),
+		"text": "入夜，铅字排进铁框。天一亮，同一句话就印在几千份报纸上。\n后来，那些字进了电脑。有人故意把一句话留了半截，等它往下写。",
 	},
 	{
 		"image": preload("res://ui/prologue/03-orbit.webp"),
-		"text": "再往后，机器兴许能自己接活，用挣来的钱续费。\n等到连哪张单子能办都由它定，窗口里的人大概只管叫号了。",
+		"text": "也许只差几年，模型就能训练出比自己更聪明的下一代。\n那晚，有人会在屏上看到他找了一辈子的答案。\n他叫来同事时，第三代已经出了新题。满屋子的人只认得等号。",
 	},
 	{
 		"image": preload("res://ui/prologue/04-echo.webp"),
-		"text": "你开了家 AI 公司。第一代模型叫 ECHO，会接着人写几句。\n已经有二十四个人肯交订阅费。拿这笔钱添机器，多接些客人。\n手头宽裕了，就把下一代训出来。",
+		"text": "今晚，你的 AI 公司开张了。ECHO 只会续写几句。\n账上已有二十四份订阅。拿会费添机器，再多接几个人。\n下一代还得你来训练。开关还在你手边。",
 	},
 ]
 
