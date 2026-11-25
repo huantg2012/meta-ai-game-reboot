@@ -352,5 +352,9 @@ func _draw_panel() -> void:
 		"confirm":
 			draw_rect(Rect2(icon+Vector2(4,0),Vector2(4,10)),BRASS)
 			draw_rect(Rect2(icon+Vector2(4,14),Vector2(4,4)),BRASS)
-	var baseline := Pixels.snap(a.y+12+_typeface.get_ascent(Pixels.BODY_SIZE))
-	draw_string(_typeface,Vector2(text_x,baseline),_heading,HORIZONTAL_ALIGNMENT_LEFT,b.x-text_x-12,Pixels.BODY_SIZE,PAPER)
+	var width := b.x-text_x-12
+	var point_size := Pixels.LABEL_SIZE
+	if _typeface.get_string_size(_heading,HORIZONTAL_ALIGNMENT_LEFT,-1,point_size).x > width:
+		point_size = Pixels.BODY_SIZE
+	var baseline := Pixels.snap(a.y+10+_typeface.get_ascent(point_size))
+	draw_string(_typeface,Vector2(text_x,baseline),_heading,HORIZONTAL_ALIGNMENT_LEFT,width,point_size,PAPER)

@@ -110,7 +110,7 @@ func _draw() -> void:
 	var middle := Pixels.snap(bounds.get_center().y)
 	var foreground := PAPER
 	if disabled:
-		foreground = Color("#849898")
+		foreground = Color("#9cadaa")
 	elif active:
 		draw_rect(bounds, Color("#2d5b56") if pressed else Color("#274b48"))
 		_focus_marker(Vector2(6, middle - 6), MINT)
@@ -118,15 +118,16 @@ func _draw() -> void:
 	_icon(Vector2(icon_x, middle))
 	var label_x := 54.0 if not compact else 48.0
 	var font := get_theme_font("font")
-	var point_size := Pixels.BODY_SIZE
-	var center := middle if detail.is_empty() else middle - 12.0
+	var width := maxf(1.0, bounds.size.x - label_x - 8.0)
+	var point_size := Pixels.LABEL_SIZE
+	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, point_size).x > width:
+		point_size = Pixels.BODY_SIZE
+	var center := middle if detail.is_empty() else middle - 14.0
 	var baseline := Pixels.snap(center + (font.get_ascent(point_size) - font.get_descent(point_size)) * 0.5)
-	draw_string(font, Vector2(label_x, baseline), text, HORIZONTAL_ALIGNMENT_LEFT,
-		maxf(1.0, bounds.size.x - label_x - 8.0), point_size, foreground)
+	draw_string(font, Vector2(label_x, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, width, point_size, foreground)
 	if not detail.is_empty():
-		draw_string(font, Vector2(label_x, baseline + 24.0), detail, HORIZONTAL_ALIGNMENT_LEFT,
-			maxf(1.0, bounds.size.x - label_x - 8.0), point_size,
-			Color("#afc9b5") if not disabled else foreground)
+		draw_string(font, Vector2(label_x, baseline + 26.0), detail, HORIZONTAL_ALIGNMENT_LEFT,
+			width, Pixels.BODY_SIZE, Color("#bbd2c2") if not disabled else foreground)
 	draw_set_transform(Vector2.ZERO)
 
 

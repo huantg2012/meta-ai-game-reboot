@@ -232,7 +232,7 @@ func _layout() -> void:
 	var width: float
 	if page == "models":
 		var header_width := 160.0 + Engraving.width(_code, 2)
-		width = maxf(292.0, header_width) if not _models.visible else minf(754.0, size.x - 28.0)
+		width = maxf(292.0, header_width) if not _models.visible else minf(850.0, size.x - 28.0)
 		var action_width := 244.0 if _models.visible else width - 2 * inset
 		models_width = width - inset * 2.0 - action_width - 16.0 if _models.visible else 0.0
 		var body := maxf(_models.get_combined_minimum_size().y if _models.visible else 0, _actions.get_combined_minimum_size().y)
