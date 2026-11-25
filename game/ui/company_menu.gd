@@ -12,6 +12,9 @@ const PAPER := Color("#f0e5c8")
 const BRASS := Color("#deb878")
 const PANEL := Color("#102328")
 const FRAME := Color("#526863")
+const ARCHIVE_ROW_HEIGHT := 64
+const ARCHIVE_ROW_GAP := 8
+const ARCHIVE_FOOTER_GAP := 16
 
 var _page := ""
 var _title_background := true
@@ -46,7 +49,7 @@ func _ready() -> void:
 	add_child(_scroll)
 	_scroll.add_child(_archives)
 	_archives.size_flags_horizontal = SIZE_EXPAND_FILL
-	_archives.add_theme_constant_override("separation",2)
+	_archives.add_theme_constant_override("separation",ARCHIVE_ROW_GAP)
 	Key.style_scrollbar(_scroll.get_v_scroll_bar())
 	for caption in [_message,_notice]:
 		add_child(caption)
@@ -123,7 +126,7 @@ func show_slots(title: String, slots: Array) -> void:
 		var row := _key(_archives, str(item.get("glyph","slot")), str(item.title), not bool(item.get("disabled",false)), str(item.get("detail","")))
 		row.name = "Slot_" + slot_id
 		row.pressed.connect(func() -> void: slot_chosen.emit(slot_id))
-		row.custom_minimum_size.y = 60
+		row.custom_minimum_size.y = ARCHIVE_ROW_HEIGHT
 	if slots.is_empty():
 		_message.text = "还没有存档"
 		_message.show()
@@ -213,9 +216,10 @@ func _layout() -> void:
 		return
 	var w := size.x
 	var h := size.y
-	var compact := h < 580
-	var row_h := 40 if _page != "title" or compact else 44
-	var gap := 2
+	var compact := h < 620
+	var pause_menu := _page == "pause"
+	var row_h := 44 if compact else 46
+	var gap := (12 if compact else 14) if pause_menu else (8 if compact else 10)
 	_stack.add_theme_constant_override("separation",gap)
 	for button in _stack.get_children():
 		button.custom_minimum_size.y = row_h
@@ -225,22 +229,23 @@ func _layout() -> void:
 		var left := Pixels.snap(clampf(w*0.071,32.0,140.0))
 		var width := Pixels.snap(clampf(w*0.21,200.0,280.0))
 		_letter_unit = Pixels.GRID * (3 if w >= 1540 and h >= 800 else 2)
-		var heading_h := 27*_letter_unit+(24 if compact else 32)
+		var heading_h := 27*_letter_unit+(32 if compact else 36)
 		# In a taller crop the lit console moves under the lower title line.
 		var top := Pixels.snap(minf((h-heading_h-stack_h)*0.46,w*0.17))
 		_wordmark = Vector2(left,top)
 		_stack.position = Vector2(left,top+heading_h)
 		_stack.size = Vector2(width,stack_h)
 	else:
-		var width := Pixels.snap(minf(w-32,288 if _page == "pause" else 480))
-		var inset := 16
-		var head_h := 52
+		var width := Pixels.snap(minf(w-32,328 if pause_menu else 480))
+		var inset := 24 if pause_menu else 22
+		var head_h := 72 if pause_menu else 64
 		var body_width := width-2*inset
 		var content_h := 0.0
 		if _page == "slots":
 			var row_count := _archives.get_child_count()
-			var natural := maxf(44.0,60*row_count+2*maxi(0,row_count-1))
-			content_h = Pixels.snap(minf(natural,h-head_h-stack_h-72))+8
+			var natural := maxf(44.0,ARCHIVE_ROW_HEIGHT*row_count+ARCHIVE_ROW_GAP*maxi(0,row_count-1))
+			var available := h-head_h-stack_h-inset-ARCHIVE_FOOTER_GAP-48.0
+			content_h = Pixels.snap(minf(natural,maxf(0.0,available)))+ARCHIVE_FOOTER_GAP
 		elif _page == "confirm":
 			var bounds := _typeface.get_multiline_string_size(_message.text,HORIZONTAL_ALIGNMENT_LEFT,body_width,Pixels.BODY_SIZE)
 			content_h = Pixels.snap(maxf(bounds.y,32)+16)
@@ -248,7 +253,7 @@ func _layout() -> void:
 		_panel = Rect2(Pixels.point((size-extent)*0.5),extent)
 		var body := _panel.position+Vector2(inset,head_h)
 		_scroll.position = body
-		_scroll.size = Vector2(body_width,maxf(0,content_h-8))
+		_scroll.size = Vector2(body_width,maxf(0,content_h-ARCHIVE_FOOTER_GAP))
 		_message.position = body
 		_message.size = Vector2(body_width,maxf(0,content_h-4))
 		_stack.position = body+Vector2(0,content_h)
@@ -340,8 +345,8 @@ func _draw_panel() -> void:
 	draw_rect(Rect2(a+Vector2(0,4),_panel.size-Vector2(0,8)),PANEL)
 	draw_rect(Rect2(a+Vector2(4,0),Vector2(_panel.size.x-8,Pixels.GRID)),FRAME)
 
-	var icon := a+Vector2(18,18)
-	var text_x := a.x+44
+	var icon := a+Vector2(24,24)
+	var text_x := a.x+50
 	match _page:
 		"pause":
 			draw_rect(Rect2(icon,Vector2(4,16)),BRASS)
@@ -356,5 +361,5 @@ func _draw_panel() -> void:
 	var point_size := Pixels.LABEL_SIZE
 	if _typeface.get_string_size(_heading,HORIZONTAL_ALIGNMENT_LEFT,-1,point_size).x > width:
 		point_size = Pixels.BODY_SIZE
-	var baseline := Pixels.snap(a.y+10+_typeface.get_ascent(point_size))
+	var baseline := Pixels.snap(a.y+16+_typeface.get_ascent(point_size))
 	draw_string(_typeface,Vector2(text_x,baseline),_heading,HORIZONTAL_ALIGNMENT_LEFT,width,point_size,PAPER)

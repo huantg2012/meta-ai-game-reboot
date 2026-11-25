@@ -7,7 +7,7 @@ signal restart_confirmed
 const KeyCap = preload("res://ui/menu_key.gd")
 const Pixels = preload("res://ui/menu_pixels.gd")
 const Engraving = preload("res://preview/studio_type.gd")
-const ROW_HEIGHT := 40.0
+const ROW_HEIGHT := 44.0
 
 var page := ""
 var _font: Font
@@ -35,10 +35,10 @@ func setup(typeface: Font, heading_font: Font) -> void:
 	hide()
 	_models.columns = 2
 	_models.add_theme_constant_override("h_separation", 7)
-	_models.add_theme_constant_override("v_separation", 5)
+	_models.add_theme_constant_override("v_separation", 8)
 	for box in [_models, _actions, _foot, _scroll, _warning]:
 		add_child(box)
-	_actions.add_theme_constant_override("separation", 5)
+	_actions.add_theme_constant_override("separation", 10)
 	_foot.add_theme_constant_override("separation", 8)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.add_child(_document)
@@ -226,7 +226,7 @@ func _layout() -> void:
 	if not visible or page.is_empty():
 		return
 	var inset := 22.0
-	var header := 66.0
+	var header := 72.0
 	var models_width := 0.0
 	var height: float
 	var width: float
