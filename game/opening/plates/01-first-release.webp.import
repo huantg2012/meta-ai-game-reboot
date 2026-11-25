@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dvwsicofxsn32"
-path="res://.godot/imported/05-opening-balance.webp-f678e7acbe969774e0e49b3700733755.ctex"
+uid="uid://dkf4od4hfhcww"
+path="res://.godot/imported/01-first-release.webp-02d12ddd6690db6166c70c906a4fb454.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://opening/plates/05-opening-balance.webp"
-dest_files=["res://.godot/imported/05-opening-balance.webp-f678e7acbe969774e0e49b3700733755.ctex"]
+source_file="res://opening/plates/01-first-release.webp"
+dest_files=["res://.godot/imported/01-first-release.webp-02d12ddd6690db6166c70c906a4fb454.ctex"]
 
 [params]
 

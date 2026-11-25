@@ -21,11 +21,11 @@
       "meaning": {
         "gloss": "回声",
         "origin": "希腊神话中的厄科只能重复别人说过的话。",
-        "connection": "初代模型只能顺着输入补字，偶尔碰巧听起来像在回答。",
+        "connection": "用户指出答错的地方，ECHO 常把刚才的答案原样发回来。",
         "source": "https://ftp.theoi.com/Text/OvidMetamorphoses3.html"
       },
-      "capability": "从文本里接下一句话，语气比答案可靠。",
-      "power": "出错由人负责。拟声机连责任两个字都拼不好。",
+      "capability": "能回答简短的问题，追问时容易重复原话。",
+      "power": "答错了，负责核对的还是提问的人。",
       "recruitment_base": 296,
       "iq": 10,
       "fee": 3.2,
@@ -263,7 +263,7 @@
     {
       "id": "L1/BUY/rack",
       "stage": "L1",
-      "name": "网吧夜班",
+      "name": "租用推理算力",
       "group": "算力扩容",
       "event": false,
       "price": 115,

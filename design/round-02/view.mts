@@ -143,7 +143,7 @@ function stat(title:string,value:string,context:string) {
 }
 function currentGame(data:Report) {
   const count=(kind:string)=>data.directory.filter(row=>row.kind===kind).length;
-  return '<h2>游戏现状</h2><p class="muted">Godot 主场景「模型公司 · 夜班营业所」 · '+esc(data.game.ruleset)+'</p>'+
+  return '<h2>游戏现状</h2><p class="muted">Godot 主场景「模型公司」 · '+esc(data.game.ruleset)+'</p>'+
     '<section class="live-panel"><h3>正在运行的游戏</h3><p data-session-message class="muted"></p><div data-session></div></section>'+
     '<section><h3>当前规则目录</h3><div class="stats">'+
     stat('模型',num(data.stages.length),'从 ECHO 至 ALEPH')+

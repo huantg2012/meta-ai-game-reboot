@@ -261,7 +261,7 @@ func _show_shot(index: int) -> void:
 	_narration.text = shot.text
 	_previous.disabled = index == 0
 	_pause.disabled = last and not _plate.is_motion()
-	_next.text = ("返回营业所" if replay else "开始营业") if last else "下一幕"
+	_next.text = ("返回公司" if replay else "进入公司") if last else "下一幕"
 	_next.tooltip_text = _next.text + "（→）"
 	for step in _progress.size():
 		_progress[step].value = 1.0 if step < index or (last and step == index) else 0.0

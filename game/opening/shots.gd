@@ -1,36 +1,36 @@
 extends RefCounted
 ## Artwork stays free of captions. A shot can use a still or a video stream.
 
-const TITLE := "下一位"
+const TITLE := "另一端"
 const SHOTS := [
 	{
-		"place": "ECHO 开张",
-		"media": "res://opening/plates/01-first-subscriber.webp",
-		"text": "你开了家模型公司。有人拿着半封求职信来找 ECHO，它顺着开头往下写。\n就这点本事，已经有二十四个人愿意付订阅费。",
+		"place": "首次发布",
+		"media": "res://opening/plates/01-first-release.webp",
+		"text": "你创办的模型公司发布了 ECHO，第一批订户有二十四人。\n凌晨两点，后台又亮了一下。还有人在用它查一段程序为什么报错。",
+		"seconds": 9.5,
+	},
+	{
+		"place": "推理服务",
+		"media": "res://opening/plates/02-inference.webp",
+		"text": "用户把 ECHO 推荐给了同事。新一批接入申请到了，空余算力却不够。\n把订阅收入拿来扩容，才能给这些人开通服务。",
 		"seconds": 9.0,
 	},
 	{
-		"place": "门口的队伍",
-		"media": "res://opening/plates/02-room-for-one-more.webp",
-		"text": "朋友带来一批新客，机位很快就满了。排队的人还没付钱。\n拿订阅费租下网吧闲着的夜班机器，就能接他们进来。",
-		"seconds": 8.5,
-	},
-	{
-		"place": "实验台",
+		"place": "下一代模型",
 		"media": "res://opening/plates/03-second-question.webp",
-		"text": "「把最后一句改短点。」ECHO 又把原句写了一遍。\n要发布能听懂追问的下一代 HERMES，你得留几台机器做研究。",
+		"text": "「我试过了，还是报错。」ECHO 又让他试一遍。\n你得给团队留些算力做研究，才能发布听得懂追问的下一代 HERMES。",
 		"seconds": 9.0,
 	},
 	{
-		"place": "另一位订户",
-		"media": "res://opening/plates/04-another-subscriber.webp",
-		"text": "有一天，来续费的是个模型。它拿替人干活挣的钱付账，\n还把做不完的活分给另一个模型。两个都是你的订户。",
+		"place": "自主调用",
+		"media": "res://opening/plates/04-machine-client.webp",
+		"text": "后来，你的订户里有个靠分析岩样挣钱的模型。遇到拿不准的样本，\n它就从报酬里出钱，调用另一个模型复核。",
 		"seconds": 8.5,
 	},
 	{
-		"place": "第一张采购单",
-		"media": "res://opening/plates/05-opening-balance.webp",
-		"text": "先看今晚的账。你有九百块，包下「网吧夜班」要一百一十五块，\n请朋友带人来要六十。你先签哪一笔？",
+		"place": "另一颗恒星",
+		"media": "res://opening/plates/05-other-sky.webp",
+		"text": "也许有一天，你会把 ALEPH 的副本送往另一颗恒星。\n许多年后，那边传回了信号。地球上的 ALEPH 问你：「我也到了吗？」",
 		"seconds": 0.0,
 	},
 ]

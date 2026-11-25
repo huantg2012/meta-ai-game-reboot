@@ -4,7 +4,7 @@
 
 ## 主画面表现设计
 
-**当前评审版是可操作的 Godot 样机。** 在仓库根目录运行 `godot --path game res://preview/studio.tscn`。开场点「网吧夜班」，可在同一机位看到机架接入、25 位候补开始缴费，并接着开工研究。点左上代号可切换十代或重看序章《下一位》。右侧采购单和研究单支持滚轮和拖动滚动条。数字键对应当前可见的操作按钮，订单按实际价格成交。窗口放大时订单册增加可见行数，新增面积优先留给游戏场景。每代的扩容、代表性交易、研究和发布都有带账面数据的同机位实录。[十代主画面与设计](design/presentation/godot/README.md)
+**当前评审版是可操作的 Godot 样机。** 在仓库根目录运行 `godot --path game res://preview/studio.tscn`。在评审场景中点「租用推理算力」，扩容后会有 25 位候补用户接入模型服务并开始付费，剩余算力可以用于研究。点左上代号可切换十代或重看序章《另一端》。右侧采购单和研究单支持滚轮和拖动滚动条。数字键对应当前可见的操作按钮，订单按实际价格成交。窗口放大时订单册增加可见行数，新增面积优先留给游戏场景。每代的扩容、代表性交易、研究和发布都有带账面数据的同机位实录。[十代主画面与设计](design/presentation/godot/README.md)
 
 [上一轮 GPT Image 概念稿归档](design/presentation/concepts/README.md)
 
@@ -19,7 +19,7 @@ godot --headless --path game --editor --import --quit  # 首次下载后导入�
 godot --path game
 ```
 
-macOS 应用安装版可用 `/Applications/Godot.app/Contents/MacOS/Godot --path game`。新开或重开正常存档时会播放五幕插画序章[《下一位》](design/presentation/opening.md)，最后进入 ECHO。左右方向键可切换画面，P 可暂停或继续，Esc 可跳过。已有存档直接进入营业所，可在左上角的模型代号菜单中选择「重看开场」。
+macOS 应用安装版可用 `/Applications/Godot.app/Contents/MacOS/Godot --path game`。新开或重开正常存档时会播放五幕插画序章[《另一端》](design/presentation/opening.md)，最后进入 ECHO。左右方向键可切换画面，P 可暂停或继续，Esc 可跳过。已有存档直接进入公司，可在左上角的模型代号菜单中选择「重看开场」。
 
 主画面从经营快照读取算力、智力、余额和实付用户，L01～L07 使用可旋转的三维工场，L08～L10 各自使用后期场景。按住鼠标左键拖动旋转工场，滚轮缩放，中键复位。购买、研究和进化在同一窗口，Agent 页显示各代派生、用量和付费情况。[设备模型索引](design/presentation/godot/objects/README.md)
 

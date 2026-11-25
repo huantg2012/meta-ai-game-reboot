@@ -178,7 +178,7 @@ func _submit(request: Dictionary) -> Dictionary:
 	return game_submit.call(request) if game_submit.is_valid() else session.submit(request)
 
 static func configure_window(window: Window) -> void:
-	window.title = "模型公司 · 夜班营业所"
+	window.title = ProjectSettings.get_setting("application/config/name")
 	window.content_scale_size = DESIGN
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	window.min_size = Vector2i(800, 500)

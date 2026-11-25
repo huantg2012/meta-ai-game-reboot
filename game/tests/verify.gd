@@ -225,7 +225,7 @@ func _ui_flow(path: String) -> void:
 	screen.start(session.query, session.submit, opened)
 	var purchase := _button(screen, "朋友也算付费客户")
 	var reserve := _button(screen, "暂停新接入 · 为研究预留算力")
-	var rack := _button(screen, "网吧夜班")
+	var rack := _button(screen, "租用推理算力")
 	var research := _button(screen, "去除重复句尾")
 	var evolve := _button(screen, "进化 · ECHO → HERMES")
 	var restart := _button(screen, "重开")
