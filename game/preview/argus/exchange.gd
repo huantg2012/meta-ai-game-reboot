@@ -120,13 +120,13 @@ func _build() -> void:
 	ground.position.y = -1.70
 	add_child(ground)
 	_piece(Art.service_floor(),Vector3.UP*ground.position.y)
-	well_body = _piece(Art.well(),WELL)
-	cashier_body = _piece(Art.cashier(),CASH)
+	well_body = _piece(null,WELL)
+	cashier_body = _piece(null,CASH)
 	_piece(Art.admission_lane(),GATE)
 	gate_arm = _piece(Art.admission_arm(),GATE+Vector3(-0.94,0.50,0))
 	gate_lamp = _block(Vector3(0.39,0.20,0.51),Art.JADE,GATE+Vector3(-0.94,0.96,0))
 	_build_storage()
-	array_structure = _piece(ArrayStructure.build(4,3.0),Vector3.ZERO)
+	array_structure = _piece(null,Vector3.ZERO)
 	_install_power_material(array_structure,0.27)
 	array_structure.visible = false
 	var slip := Art.slip()
@@ -153,25 +153,21 @@ func _build_storage() -> void:
 	for row in RACK_ROWS:
 		for col in RACK_COLUMNS:
 			rack_footings.append(_piece(footing,_slot_position(Vector3i(col,0,row))))
-	var rack := Art.rack()
 	tower_heights.resize(TOWER_SLOTS)
 	rack_flashes.resize(TOWER_SLOTS)
 	for i in TOWER_SLOTS:
-		var tower := _piece(rack,_rack_position(i))
+		var tower := _piece(null,_rack_position(i))
 		tower.visible = false
 		_install_power_material(tower,fposmod(i*0.618,1.0))
 		towers.append(tower)
 		tower_loads.append(ComputeLoad.new())
 	knowledge.position = INTELLIGENCE
 	add_child(knowledge)
-	var housing := Art.vault()
-	var money := Art.bond()
 	for i in VAULT_BAYS:
 		var origin := _vault_origin(i)
-		vaults.append(_piece(housing,origin))
+		vaults.append(_piece(null,origin))
 		for j in BONDS_PER_BAY:
-			var stack := j / 2
-			inventory.append(_piece(money,origin+Vector3(-0.33+(j%2)*0.65,0.13+stack*0.2,0.21)))
+			inventory.append(_piece(null,origin))
 
 func _vault_origin(index: int) -> Vector3:
 	return VAULT+Vector3((index/2)*1.86,0.04*(index%2),(index%2)*1.65)
@@ -359,6 +355,9 @@ func apply(next: Dictionary) -> void:
 	if first or changing_level:
 		gate_arm.scale.x = gate_extension
 	crowd.update_count(level,humans,a1,a2,int(next.pending),bool(next.paused),first or changing_level,float(next.get("fee",0)))
+	if first:
+		_equipment(0.0)
+		_tickets()
 
 func _rebuild_footprint(active: int) -> void:
 	occupied_footings.fill(0)

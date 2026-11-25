@@ -1,6 +1,5 @@
 extends Node2D
-## Draw inside a physical 400 × 230 framebuffer. HUD and typography live outside this node.
-const Facility = preload("res://preview/studio_facility.gd")
+## Draw the late-generation scenes inside the 400 × 230 framebuffer.
 const Orbit = preload("res://preview/studio_orbit.gd")
 const CrowdSalute = preload("res://preview/crowd_salute.gd")
 const ComputeLoad = preload("res://preview/compute_load.gd")
@@ -18,15 +17,13 @@ var funds_at := Vector2.ZERO
 var payment_level := -1
 
 func _draw() -> void:
-	if view.is_empty():
+	payer_heads.clear()
+	payment_level = -1
+	if view.is_empty() or int(view.level) < 7:
 		return
 	var level := int(view.level)
-	payer_heads.clear()
 	payment_level = level
-	if level < 7:
-		Facility.paint(self, view, t, pulse)
-	else:
-		Orbit.paint(self, level, view, t, pulse)
+	Orbit.paint(self, level, view, t, pulse)
 
 func record_payer(head: Vector2) -> void:
 	if Rect2(24,23,352,193).has_point(head):

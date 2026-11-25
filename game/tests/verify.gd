@@ -333,7 +333,8 @@ func _live_studio_flow(path: String) -> void:
 	studio.configure_game(normal.query, normal.submit, opened, func() -> void: pass)
 	root.add_child(studio)
 	studio.set_process(false)
-	_check(studio.shared_voxel and studio.argus.hardware_level == 0 and studio.argus.active_slots == 1,
+	_check(not studio.world.visible and studio.argus.hardware_level == 0 and studio.argus.active_slots == 1
+		and studio.argus.towers[0].visible and not studio.argus.towers[1].visible,
 		"normal pixel game begins with one ECHO cabinet")
 	_check(not studio.buttons.has("speed") and studio.models.is_empty(), "normal pixel game cannot change speed or jump")
 	_check(not studio.buttons.has("playtest_level_0") and not studio.buttons.has("playtest_preset_expanded"), "normal pixel game has no playtest shortcuts")
@@ -369,7 +370,7 @@ func _live_studio_flow(path: String) -> void:
 		studio.buttons["playtest_level_%d" % level].pressed.emit()
 		_check(studio.live.level == level, "pixel game jumps to checkpoint %d" % (level+1))
 		if level < 7:
-			_check(studio.argus.visible and studio.argus.knowledge.generation == level+1,
+			_check(studio.argus.visible and not studio.world.visible and studio.argus.knowledge.generation == level+1,
 				"three-dimensional workshop installs model %d" % (level+1))
 		else:
 			_check(studio.world.visible and not studio.argus.visible, "the late-scale scene replaces the workshop")

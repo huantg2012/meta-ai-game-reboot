@@ -105,7 +105,6 @@ var last_payer := -1
 var pending_income := 0.0
 var next_payout := 0.0
 var popup := ""
-var shared_voxel := false
 var game_query: Callable
 var game_submit: Callable
 var toggle_mode: Callable
@@ -147,7 +146,6 @@ func _ready() -> void:
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	get_window().min_size = Vector2i(800, 500)
 	var args := OS.get_cmdline_user_args()
-	shared_voxel = game_query.is_valid() or "--shared-voxel" in args
 	if DisplayServer.get_name() == "headless" or "--capture-studio" in args or "--capture-layouts" in args or "--capture-shift" in args or "--capture-workplaces" in args or "--capture-argus" in args:
 		get_window().size = DESIGN
 	elif get_window().size == Vector2i(980,760):
@@ -172,9 +170,10 @@ func _ready() -> void:
 		models=session.model_list()
 	frame.size = PIXEL_SCENE
 	frame.own_world_3d = true
-	frame.render_target_update_mode = SubViewport.UPDATE_ONCE
+	frame.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	frame.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	add_child(frame)
+	world.hide()
 	frame.add_child(world)
 	world.salute.started.connect(func(id: String) -> void: crowd_salute_started.emit(id,int(live.level)+1))
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -721,7 +720,7 @@ func _sync_order_buttons() -> void:
 
 func _refresh_argus() -> void:
 	var displayed_level := int(world.view.level)
-	var active := displayed_level == 2 or (shared_voxel and displayed_level < 7)
+	var active := displayed_level < 7
 	var zoom := minf(scene_area.size.x/SCENE_REFERENCE.x,scene_area.size.y/SCENE_REFERENCE.y)
 	if zoom <= 0.0: return
 	image.size = scene_area.size if active else (SCENE_REFERENCE*zoom).floor()
@@ -741,20 +740,18 @@ func _refresh_argus() -> void:
 	world.visible = not active
 	image.mouse_filter = Control.MOUSE_FILTER_STOP if active else Control.MOUSE_FILTER_IGNORE
 	image.mouse_default_cursor_shape = Control.CURSOR_DRAG if active else Control.CURSOR_ARROW
-	frame.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_ONCE
 	if active:
 		if argus == null:
 			argus = Argus.new()
 			argus.use_live_resource_scale = game_query.is_valid()
 			frame.add_child(argus)
-		argus.show_view(true)
 		argus.apply(world.view)
 		argus.resize_view(render_size)
+		argus.show_view(true)
 	elif argus != null and argus.visible:
 		argus.show_view(false)
 		argus.clear()
-		# The legacy pixel art spans the frame when another observation scale is active.
-		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
+	frame.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_ONCE
 
 func _advance_argus(delta: float) -> void:
 	if payout_age>0.0:
@@ -1196,12 +1193,7 @@ func _feedback_anchor(rank: int, kind: String) -> Vector2:
 	if argus != null and argus.visible:
 		return argus.anchor(kind)
 	if rank < 7:
-		match kind:
-			"research": return World.Facility.RESEARCH
-			"agent": return World.Facility.AGENTS
-			"rack": return World.Facility.COMPUTE
-			"evolve": return World.Facility.INTELLIGENCE
-			_: return World.Facility.CASHIER
+		return Vector2(PIXEL_SCENE)*0.5
 	match kind:
 		"research": return LABS[rank-7]
 		"agent": return AGENT_DESKS[rank-7]

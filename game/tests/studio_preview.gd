@@ -22,12 +22,6 @@ func _run() -> void:
 		printerr("Studio preview failed to load the playable scene")
 		quit(1)
 		return
-	for file in ["studio_facility", "studio_orbit"]:
-		var art: GDScript = load("res://preview/%s.gd" % file)
-		if art == null or not art.can_instantiate() or not art.has_method("paint"):
-			printerr("Studio preview failed to load " + file)
-			quit(1)
-			return
 	studio.set_process(false)
 	_capacity_scale()
 	_echo()
@@ -54,13 +48,12 @@ func _run() -> void:
 
 
 func _shared_voxel_view() -> void:
-	studio.shared_voxel = true
 	for level in [0,1,2,3,4,5,6]:
 		studio._jump(level)
 		if studio.argus == null or not studio.argus.visible:
 			failures.append("The shared facility is missing at level "+str(level+1))
 			return
-		_check(studio.argus.hardware_level == level, "a stage installs its own hardware")
+		_check(studio.argus.hardware_level == level and not studio.world.visible, "a stage installs its own workshop without a pixel fallback")
 		var rack: MeshInstance3D = studio.argus.towers[0]
 		var faces := rack.mesh.surface_get_arrays(0)
 		var vertices: PackedVector3Array = faces[Mesh.ARRAY_VERTEX]
@@ -252,12 +245,12 @@ func _press(key: String) -> bool:
 
 
 func _capacity_scale() -> void:
-	var facility = studio.world.Facility
-	_check(facility.compressed_capacity(0.0) == 0.0, "empty capacity leaves all rack sockets empty")
-	for index in 5:
-		var capacity := pow(10.0, index)
-		_check(ceili(facility.compressed_capacity(capacity)) == index + 1, "fixed camera distinguishes capacities from 1 to 10000")
-	_check(ceili(facility.compressed_capacity(156.0)) > ceili(facility.compressed_capacity(40.0)), "the first ECHO order installs a third rack")
+	var yard = studio.argus
+	var original: bool = yard.use_live_resource_scale
+	yard.use_live_resource_scale = true
+	for sample in [[0.0,0],[40.0,1],[156.0,2],[400.0,4],[850.0,6],[10000.0,15]]:
+		_check(yard._bay_count(sample[0]) == sample[1], "the current workshop maps capacity %s to its expected rack count" % sample[0])
+	yard.use_live_resource_scale = original
 
 
 func _echo() -> void:
@@ -350,7 +343,8 @@ func _publish() -> void:
 	_check(studio.live.locked > 0 and studio.live.model.name == "ECHO", "publication locks the laboratory and keeps ECHO online")
 	if not _finish_job(): return
 	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication refits the shared facility")
-	_check(studio.shutter == 0, "early evolution preserves the open view of the same facility")
+	_check(studio.shutter == 0 and not studio.world.visible and studio.argus.hardware_level == 1,
+		"early evolution preserves the open view and installs HERMES hardware immediately")
 	studio._process(2)
 	_check(studio.world.view.level == 1 and studio.shutter == 0, "the new scene remains visible after its transition")
 

@@ -102,7 +102,7 @@ godot --path game
 取样时可启动评审工场。左上代号可直接切换阶段，采购与研究使用评审会话。
 
 ```sh
-/Applications/Godot.app/Contents/MacOS/Godot --path game --resolution 1440x900 res://preview/studio.tscn -- --shared-voxel
+/Applications/Godot.app/Contents/MacOS/Godot --path game --resolution 1440x900 res://preview/studio.tscn
 ```
 
 设备近看板支持单击放大、拖动旋转、Home 恢复机位和 F 切换费率板。
