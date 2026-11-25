@@ -62,7 +62,9 @@ export function createEconomy(loadStep = config.loadStep) {
   function quote(key) {
     const item=buyByLevel[s.level].get(key), count=s.bought[key]??0;
     if (!item || (item.cap!==null && count>=item.cap)) return null;
-    if (s.policy && purchaseEffects[key]?.some(effect=>effect.op==='recovery')) return null;
+    const effects=purchaseEffects[key];
+    if (s.job?.key==='evolve' && effects?.some(effect=>effect.op==='multiply'&&effect.field==='permit')) return null;
+    if (s.policy && effects?.some(effect=>effect.op==='recovery')) return null;
     return {...item, cash:Math.ceil(item.price*item.growth**count)};
   }
   function afford(cash) {return Number.isFinite(cash)&&s.cash+epsilon(cash)>=cash;}

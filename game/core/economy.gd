@@ -179,6 +179,8 @@ func _purchase_quote(id: String) -> Dictionary:
 	var reason := ""
 	if cap != null and count >= int(cap):
 		reason = "purchase_cap"
+	elif _state["job"].get("kind") == "evolve" and _has_effect(item["effects"], "multiply", "permit"):
+		reason = "evolution_started"
 	elif _has_effect(item["effects"], "recovery") and not _state["policy"].is_empty():
 		reason = "policy_active"
 	elif not _afford(cost):
@@ -569,9 +571,9 @@ static func _error(reason: String) -> Dictionary:
 	return {"ok": false, "reason": reason}
 
 
-static func _has_effect(operations: Array, operation: String) -> bool:
+static func _has_effect(operations: Array, operation: String, field := "") -> bool:
 	for effect: Dictionary in operations:
-		if effect["op"] == operation:
+		if effect["op"] == operation and (field.is_empty() or effect.get("field") == field):
 			return true
 	return false
 

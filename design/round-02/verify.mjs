@@ -22,6 +22,15 @@ startup.advance(startup.s.job.end);
 assert.equal(startup.snapshot().locked,0);
 assert(startup.snapshot().iq>stages[0].iq);
 
+const argus=createEconomy();
+Object.assign(argus.s,{level:2,points:2,cash:1e14,capacity:1e10});
+assert(argus.buy('permit'));
+assert(argus.start('evolve'));
+const evolving=argus.snapshot();
+assert(!argus.buy('permit'),'进化启动后，不能购买已锁定的本代减免');
+assert.deepEqual(argus.snapshot(),evolving);
+assert(argus.buy('rack'),'进化期间仍可扩容');
+
 const policy=createEconomy();
 Object.assign(policy.s,{level:1,humanSeats:100,cash:1e6,capacity:500});
 const before=policy.snapshot();

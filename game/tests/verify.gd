@@ -37,6 +37,7 @@ func _verify() -> void:
 	_save_slots(catalog, args[1].path_join("slots"))
 	_uncapped_recruitment(catalog)
 	_verify_purchase_limits(catalog)
+	_verify_evolution_discounts(catalog)
 	_verify_multi_use_event()
 	_ui_flow(args[1])
 	_live_studio_flow(args[1])
@@ -240,6 +241,37 @@ func _verify_purchase_limits(catalog: Catalog) -> void:
 		_check(economy.command({"type": "purchase", "id": "L1/BUY/permit"})["ok"], "stack an evolution discount")
 	discounted = economy.export_state()
 	_check(discounted.state.permit < 0.000001 and economy.restore(discounted), "repeated discounts remain valid after saving")
+
+
+func _verify_evolution_discounts(catalog: Catalog) -> void:
+	var economy := Economy.new(catalog)
+	var state := economy.export_state()
+	state.state.merge({"level": 2, "points": 2.0, "cash": 1e14, "capacity": 1e10}, true)
+	_check(economy.restore(state), "fund ARGUS at its evolution gate")
+	var permit := {"type": "purchase", "id": "L3/BUY/permit"}
+	var original: Dictionary = economy.view().evolution
+	_check(economy.command({"type": "research", "id": "L3/RES/signal"}).ok, "start ordinary research")
+	_check(economy.command(permit).ok, "the discount can be bought during research")
+	economy.advance(float(economy.snapshot().job.ends))
+	var terms: Dictionary = economy.view().evolution
+	_check(terms.cash < original.cash and terms.capacity < original.capacity and terms.min_iq < original.min_iq,
+		"buying before evolution reduces all three terms")
+	_check(economy.command({"type": "evolve", "id": terms.id}).ok, "start the discounted evolution")
+	var started := economy.export_state()
+	_check(started.state.job.capacity == terms.capacity, "the job locks the discounted compute")
+	_check(economy.command(permit).get("reason") == "evolution_started", "reject a discount after evolution starts")
+	_check(economy.export_state() == started, "the rejected order leaves the balance and job intact")
+	_check(economy.restore(started) and economy.command(permit).get("reason") == "evolution_started",
+		"reopening a running evolution keeps the restriction")
+	_check(economy.command({"type": "purchase", "id": "L3/BUY/rack"}).ok, "expansion stays available during evolution")
+	economy.advance(float(terms.duration))
+	_check(economy.command({"type": "purchase", "id": "L4/BUY/permit"}).ok, "the next generation offers its own discount")
+
+	state.state.merge({"level": 6, "capacity": 1e12}, true)
+	_check(economy.restore(state), "fund THEMIS at its evolution gate")
+	_check(economy.command({"type": "evolve", "id": economy.view().evolution.id}).ok, "start THEMIS evolution")
+	var bundle := {"type": "purchase", "id": "L7/BUY/charter"}
+	_check(economy.command(bundle).get("reason") == "evolution_started", "discount bundles are also blocked after launch")
 
 
 func _verify_multi_use_event() -> void:
