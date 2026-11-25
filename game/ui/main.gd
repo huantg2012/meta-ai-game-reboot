@@ -5,6 +5,7 @@ const Session = preload("res://local/session.gd")
 const PlaytestSession = preload("res://local/playtest_session.gd")
 const Dashboard = preload("res://ui/dashboard.gd")
 const Studio = preload("res://preview/studio.gd")
+const Prologue = preload("res://ui/prologue.gd")
 const ReviewSnapshot = preload("res://local/review_snapshot.gd")
 
 var _session: Session
@@ -12,10 +13,13 @@ var _desk: Studio
 var _opened := false
 var _playtest := false
 var _quit_dialog: ConfirmationDialog
+var _prologue: Prologue
 var _review := ReviewSnapshot.new()
 
 
 func _ready() -> void:
+	get_window().content_scale_size = Vector2i.ZERO
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	_open_mode(false)
 	var review_timer := Timer.new()
 	review_timer.wait_time = 0.4
@@ -28,7 +32,7 @@ func _toggle_mode() -> void:
 	_open_mode(not _playtest)
 
 
-func _open_mode(playtest: bool) -> void:
+func _open_mode(playtest: bool, show_intro := true) -> void:
 	if _opened:
 		var save_error := _session.flush()
 		if save_error != OK:
@@ -51,22 +55,57 @@ func _open_mode(playtest: bool) -> void:
 	if _desk != null:
 		remove_child(_desk)
 		_desk.queue_free()
-	_opened = result["ok"]
-	if _opened:
-		_session = candidate
-		_playtest = playtest
-		get_tree().auto_accept_quit = false
-		_desk = Studio.new()
-		_desk.configure_game(_session.query, _session.submit, result, _toggle_mode)
-		add_child(_desk)
-		_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_review.rules_hash = result["rules_hash"]
-		_publish_review()
+		_desk = null
+	_opened = false
+	if result["ok"]:
+		if not playtest and result["is_new"] and show_intro:
+			_show_prologue(_open_mode.bind(false, false))
+		else:
+			_start_game(candidate, result, playtest)
+			if not playtest and result["is_new"]:
+				var error := _session.flush()
+				if error != OK:
+					_desk.show_notice("存档失败（%s）" % error_string(error))
 	else:
 		var error_view := Dashboard.new()
 		add_child(error_view)
 		error_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		error_view.show_start_error(result["reason"])
+
+
+func _start_game(session: Session, result: Dictionary, playtest: bool) -> void:
+	_session = session
+	_playtest = playtest
+	_opened = true
+	get_tree().auto_accept_quit = false
+	_desk = Studio.new()
+	_desk.configure_game(_session.query, _session.submit, result, _toggle_mode)
+	_desk.prologue_requested.connect(_replay_prologue)
+	add_child(_desk)
+	_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_review.rules_hash = result["rules_hash"]
+	_publish_review()
+
+
+func _show_prologue(on_finished: Callable) -> void:
+	_prologue = Prologue.new()
+	_prologue.finished.connect(func() -> void:
+		remove_child(_prologue)
+		_prologue.queue_free()
+		_prologue = null
+		on_finished.call()
+	)
+	add_child(_prologue)
+	_prologue.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _replay_prologue() -> void:
+	_desk.hide()
+	_desk.set_process_input(false)
+	_show_prologue(func() -> void:
+		_desk.show()
+		_desk.set_process_input(true)
+	)
 
 
 func _publish_review() -> void:

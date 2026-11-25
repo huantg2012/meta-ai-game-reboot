@@ -4,7 +4,7 @@
 
 ## 主画面表现设计
 
-[新玩家怎样认出自己在经营一家 AI 公司](design/presentation/player-premise.md)收录了开场、首笔生意和模型发布时交代主题的三个备选方向。
+[四幕图文开场](design/presentation/opening.md)从夜里的印刷车间讲到 ECHO 的第一批订户。正常新档可观看或跳过，模型菜单可以重看。
 
 **当前评审版是可操作的 Godot 样机。** 在仓库根目录运行 `godot --path game res://preview/studio.tscn`。开场点「网吧夜班」，可在同一机位看到机架接入、25 位候补开始缴费，并接着开工研究。点左上代号切换十代，右侧采购单和研究单支持滚轮和拖动滚动条。数字键对应当前可见的操作按钮，订单按实际价格成交。窗口放大时订单册增加可见行数，新增面积优先留给游戏场景。每代的扩容、代表性交易、研究和发布都有带账面数据的同机位实录。[十代主画面与设计](design/presentation/godot/README.md)
 
@@ -17,6 +17,7 @@
 在 Godot 4 中导入 `game/project.godot`，按 F5 运行主场景。也可以在仓库根目录启动：
 
 ```sh
+godot --headless --path game --editor --import --quit  # 首次下载后导入插画
 godot --path game
 ```
 

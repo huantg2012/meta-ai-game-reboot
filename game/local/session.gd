@@ -45,7 +45,7 @@ func open(data_path: String = DATA_PATH, save_path: String = SAVE_PATH) -> Dicti
 	if elapsed > 0:
 		_persist(_begin_ticks)
 	return {
-		"ok": true, "offline_seconds": elapsed,
+		"ok": true, "is_new": not loaded.has("wall"), "offline_seconds": elapsed,
 		"offline_income": float(_economy.snapshot()["cash"]) - prior, "recovered": loaded.get("recovered", false),
 		"rules_hash": rules.sha256_text(),
 	}
