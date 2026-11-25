@@ -1,6 +1,6 @@
 extends RefCounted
 ## Playback stays on real frame time, including when the test economy is accelerated.
-signal started(purchase_id: String)
+signal started(action_id: String)
 
 const DURATION := 1.70
 const SUBSCRIBER_FIELDS := ["fee", "human_fee", "agent_fee", "efficiency", "audit_load", "audit_fee"]
@@ -8,9 +8,15 @@ const Lines = preload("res://preview/crowd_salute_lines.gd")
 
 var age := -1.0
 var variation := 0.0
-var _pending: Array[String] = []
+var is_release := false
+var paused := false:
+	set(value):
+		paused = value
+		if not paused and age < 0.0 and not _pending.is_empty():
+			_start_next()
+var _pending: Array[Dictionary] = []
 var _lines: Array[String] = []
-var _line_group := -1
+var _line_pool: Array = []
 var _last_line := ""
 
 
@@ -23,13 +29,13 @@ static func applies_to(item: Dictionary) -> bool:
 	return false
 
 
-func enqueue(purchase_id: String) -> void:
-	_pending.append(purchase_id)
-	if age < 0.0: _start_next()
+func enqueue(action_id: String, release := false) -> void:
+	_pending.append({"id":action_id,"release":release})
+	if age < 0.0 and not paused: _start_next()
 
 
 func advance(delta: float) -> void:
-	if age < 0.0: return
+	if age < 0.0 or paused: return
 	age += delta
 	if age >= DURATION: _start_next()
 
@@ -37,24 +43,30 @@ func advance(delta: float) -> void:
 func _start_next() -> void:
 	if _pending.is_empty():
 		age = -1.0
+		is_release = false
 		return
+	var action: Dictionary = _pending.pop_front()
+	is_release = action.release
 	age = 0.0
 	variation = randf()
-	started.emit(_pending.pop_front())
+	started.emit(action.id)
 
 
 func clear() -> void:
 	age = -1.0
 	_pending.clear()
+	is_release = false
+	paused = false
 
 func take_line(stage_index: int) -> String:
-	var group := floori(stage_index*0.5)
-	if group != _line_group:
-		_line_group = group
+	var pool: Array = Lines.RELEASE_BY_STAGE[stage_index] if is_release else Lines.PURCHASE_BY_STAGE[stage_index]
+	if not is_same(pool,_line_pool):
+		_line_pool = pool
 		_lines.clear()
 		_last_line = ""
+	if pool.is_empty(): return ""
 	if _lines.is_empty():
-		_lines.assign(Lines.BY_GENERATION[group])
+		_lines.assign(pool)
 		_lines.shuffle()
 		if _lines.back() == _last_line:
 			_lines[_lines.size()-1] = _lines[0]

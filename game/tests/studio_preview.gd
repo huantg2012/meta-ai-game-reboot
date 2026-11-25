@@ -33,6 +33,7 @@ func _run() -> void:
 	if failures.is_empty():
 		_publish()
 	if failures.is_empty():
+		_late_publication_cue()
 		_shared_voxel_view()
 	if failures.is_empty():
 		_scene_resize()
@@ -51,15 +52,19 @@ func _run() -> void:
 
 func _salute_variation() -> void:
 	var salute := Salute.new()
-	for group in Salute.Lines.BY_GENERATION.size():
-		var entries: Array = Salute.Lines.BY_GENERATION[group]
-		var seen := {}
-		var last := ""
-		for i in entries.size():
-			last = salute.take_line(group*2+i%2)
-			seen[last] = true
-		_check(seen.size() == entries.size() and seen.keys().all(func(line): return line in entries)
-			and salute.take_line(group*2) != last, "each pair of generations shuffles its own salute dialogue")
+	for release in [false,true]:
+		var pools: Array = Salute.Lines.RELEASE_BY_STAGE if release else Salute.Lines.PURCHASE_BY_STAGE
+		for stage in range(1 if release else 0,pools.size()):
+			salute.clear()
+			salute.enqueue("sample",release)
+			var entries: Array = pools[stage]
+			var seen := {}
+			var last := ""
+			for i in entries.size():
+				last = salute.take_line(stage)
+				seen[last] = true
+			_check(seen.size() == entries.size() and seen.keys().all(func(line): return line in entries)
+				and salute.take_line(stage) != last, "each stage and action shuffles its own crowd lines")
 	var single := Salute._jump_and_bow(0.95,Vector2(0.5,0.0),0.0)
 	var double := Salute._jump_and_bow(0.95,Vector2.ZERO,0.0)
 	var taller := Salute._jump_and_bow(0.95,Vector2(0.2,0.0),0.0)
@@ -372,18 +377,47 @@ func _publish() -> void:
 	var evolution: Dictionary = studio.live.evolution
 	_check(studio.buttons.evolve.tooltip_text.contains(studio._n(evolution.required_capacity)),
 		"evolution exposes the separate total compute requirement before starting")
+	var cues: Array[String] = []
+	var on_salute := func(id: String, _level: int): cues.append(id)
+	studio.crowd_salute_started.connect(on_salute)
 	if not _press("evolve"): return
 	_check(studio.live.locked > 0 and studio.live.model.name == "ECHO", "publication locks the laboratory and keeps ECHO online")
 	_check(studio.buttons.research.disabled and studio.buttons.evolve.disabled, "publication blocks both scene buttons while running")
 	var remaining: float = studio.live.job.ends-studio.live.time
 	studio._process(remaining/2.0)
 	_check(is_equal_approx(studio._action_progress(studio.live.job),0.5), "publication fills its scene button using elapsed job time")
+	_check(cues.is_empty(), "starting evolution does not celebrate its completion")
 	if not _finish_job(): return
+	_check(cues == [evolution.id] and studio.world.salute.is_release, "publication gives the new model a single release salute")
+	studio.crowd_salute_started.disconnect(on_salute)
 	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication refits the shared facility")
 	_check(studio.shutter == 0 and not studio.world.visible and studio.argus.hardware_level == 1,
 		"early evolution preserves the open view and installs HERMES hardware immediately")
 	studio._process(2)
 	_check(studio.world.view.level == 1 and studio.shutter == 0, "the new scene remains visible after its transition")
+
+
+func _late_publication_cue() -> void:
+	var cues: Array[String] = []
+	var on_salute := func(id: String, _level: int): cues.append(id)
+	studio.crowd_salute_started.connect(on_salute)
+	studio._jump(6)
+	var release_id: String = studio.live.evolution.id
+	# A live query can first observe the new model outside the regular tick.
+	studio.session.visit(7)
+	studio._refresh()
+	_check(cues.is_empty() and studio.shutter > 0, "late publication waits for the destination scene")
+	studio.world.salute.enqueue("purchase during transition")
+	studio._process(0.8)
+	_check(cues.is_empty(), "a purchase during the cut waits behind the release")
+	studio._process(0.6)
+	_check(cues == [release_id] and studio.world.salute.is_release, "the release starts when the shutter opens")
+	studio._process(Salute.DURATION)
+	_check(cues == [release_id,"purchase during transition"] and not studio.world.salute.is_release,
+		"queued purchases resume with purchase dialogue")
+	studio._jump(8)
+	_check(cues.size() == 2 and studio.world.salute.age < 0, "a preset jump starts no release cue")
+	studio.crowd_salute_started.disconnect(on_salute)
 
 
 func _expand_while_paused() -> bool:

@@ -1,6 +1,6 @@
 extends Control
 ## Emitted at the start of each crowd performance for the future sound player.
-signal crowd_salute_started(purchase_id: String, model_level: int)
+signal crowd_salute_started(action_id: String, model_level: int)
 
 const Session = preload("res://preview/studio_session.gd")
 const Argus = preload("res://preview/argus/exchange.gd")
@@ -60,6 +60,7 @@ const PAYOUT_POP := 0.37
 const PAYOUT_ARRIVAL := 1.20
 const SALUTE_LINE_BEATS := [0.25,0.59,0.93]
 const SALUTE_LINE_LIFE := 0.96
+const RELEASE_LINE_LIFE := 2.6
 const SALUTE_LINE_RISE := 23.0
 const SALUTE_LINE_PT := 16
 const SALUTE_LINE_COLOR := Color("#e8d3f2")
@@ -616,7 +617,6 @@ func _process(delta:float) -> void:
 
 func _tick(elapsed:float) -> void:
 	var before:=live
-	var old_world:=world_view
 	effect=maxf(0,effect-elapsed/1.35)
 	shutter=maxf(0,shutter-elapsed/1.3)
 	receipt_life=maxf(0,receipt_life-elapsed)
@@ -625,25 +625,7 @@ func _tick(elapsed:float) -> void:
 	_refresh()
 	next_payout+=elapsed
 	pending_income+=maxf(0,live.cash-before.cash)
-	if before.level != live.level:
-		world.salute.clear()
-		salute_lines.clear()
-		payout_age=0.0
-		last_payer=-1
-		event_kind="evolve"
-		visual_event+=1
-		visual_item=""
-		spending=false
-		# Early releases refit the existing floor plan. The cut marks the change of scene at L08.
-		shutter=1 if int(live.level)>=7 else 0
-		prior_world=old_world
-		popup="发布  "+str(live.model.name)
-		order_scroll.scroll_vertical=0
-		receipt="发布成功    "+live.model.name+" · "+live.model.meaning.gloss
-		receipt_life=5
-		effect=1
-		_refresh()
-	elif not before.job.is_empty() and live.job.is_empty():
+	if before.level == live.level and not before.job.is_empty() and live.job.is_empty():
 		event_kind="research"
 		visual_event+=1
 		visual_item=""
@@ -686,7 +668,7 @@ func _advance_salute_lines(delta: float) -> void:
 	for index in range(salute_lines.size()-1,-1,-1):
 		var line: Dictionary = salute_lines[index]
 		line.age += delta
-		if line.age >= SALUTE_LINE_LIFE: salute_lines.remove_at(index)
+		if line.age >= line.lifetime: salute_lines.remove_at(index)
 	if world.salute.age >= 0.0 and salute_beat < SALUTE_LINE_BEATS.size():
 		if world.salute.age >= SALUTE_LINE_BEATS[salute_beat]+salute_line_delay:
 			salute_beat += 1
@@ -695,6 +677,7 @@ func _advance_salute_lines(delta: float) -> void:
 
 func _launch_salute_line() -> void:
 	var value := world.salute.take_line(int(live.level))
+	if value.is_empty(): return
 	var width := ceilf(heavy.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,SALUTE_LINE_PT).x)
 	var previous: int = -1 if salute_speakers.is_empty() else salute_speakers.back()
 	for attempt in 16:
@@ -710,16 +693,17 @@ func _launch_salute_line() -> void:
 		if camera_hint.visible and screen_path.intersects(camera_hint.get_rect()): continue
 		var overlaps := false
 		for line in salute_lines:
-			var other := _salute_line_bounds(line.head,line.width,line.age)
+			var other := _salute_line_bounds(line.head,line.width,line.age/line.lifetime)
 			if path.intersects(other.grow(6)):
 				overlaps = true
 				break
 		if overlaps: continue
 		salute_speakers.append(previous)
-		salute_lines.append({"head":speaker.head,"text":value,"width":width,"age":0.0})
+		var lifetime := RELEASE_LINE_LIFE if world.salute.is_release else SALUTE_LINE_LIFE
+		salute_lines.append({"head":speaker.head,"text":value,"width":width,"age":0.0,"lifetime":lifetime})
 		return
 
-func _salute_line_bounds(source: Variant, width: float, age: float) -> Rect2:
+func _salute_line_bounds(source: Variant, width: float, progress: float) -> Rect2:
 	var head: Vector2
 	if source is Vector3:
 		if argus == null or not argus.visible or argus.camera.is_position_behind(source): return Rect2(Vector2.INF,Vector2.ZERO)
@@ -727,12 +711,31 @@ func _salute_line_bounds(source: Variant, width: float, age: float) -> Rect2:
 	else:
 		head = source
 	head *= overlay.size/Vector2(PIXEL_SCENE)
-	var progress := age/SALUTE_LINE_LIFE
 	var lift := SALUTE_LINE_RISE*(1.0-(1.0-progress)*(1.0-progress))
 	return Rect2(head-Vector2(width*0.5,SALUTE_LINE_PT+7.0+lift),Vector2(width,SALUTE_LINE_PT))
 
 func _refresh() -> void:
+	var previous := live
 	live=game_query.call() if game_query.is_valid() else session.query()
+	# A command or resize can be the first query to observe a completed evolution.
+	# Loading a profile or a test preset clears world.view before refreshing.
+	var released: bool = not world.view.is_empty() and int(live.level) == int(previous.level)+1
+	if released:
+		world.salute.clear()
+		salute_lines.clear()
+		payout_age=0.0
+		last_payer=-1
+		event_kind="evolve"
+		visual_event+=1
+		visual_item=""
+		spending=false
+		shutter=1 if int(live.level)>=7 else 0
+		prior_world=world_view
+		popup="发布  "+str(live.model.name)
+		order_scroll.scroll_vertical=0
+		receipt="发布成功    "+live.model.name+" · "+live.model.meaning.gloss
+		receipt_life=5
+		effect=1
 	if live.has("playtest_speed"):
 		speed = SPEEDS.find(live.playtest_speed)
 	var source:Array=live.research if research_tab else live.purchases
@@ -773,6 +776,9 @@ func _refresh() -> void:
 	world.pulse=effect
 	world.queue_redraw()
 	_refresh_argus()
+	world.salute.paused = shutter > 0.0
+	if released:
+		world.salute.enqueue(str(previous.evolution.id),true)
 	_position_scene_actions()
 	scene_actions.queue_redraw()
 	overlay.queue_redraw()
@@ -1252,9 +1258,9 @@ func _on_overlay_draw() -> void:
 			overlay.draw_string(heavy,Vector2(0,overlay.size.y*0.5-5),"发布  "+str(live.model.name),HORIZONTAL_ALIGNMENT_CENTER,overlay.size.x,27,PALE)
 		return
 	for line in salute_lines:
-		var bounds := _salute_line_bounds(line.head,line.width,line.age)
+		var bounds := _salute_line_bounds(line.head,line.width,line.age/line.lifetime)
 		if not bounds.position.is_finite(): continue
-		var alpha := smoothstep(0.0,0.12,line.age)*(1.0-smoothstep(0.54,SALUTE_LINE_LIFE,line.age))
+		var alpha := smoothstep(0.0,0.12,line.age)*(1.0-smoothstep(line.lifetime-0.42,line.lifetime,line.age))
 		var baseline := bounds.position+Vector2(0,heavy.get_ascent(SALUTE_LINE_PT))
 		_float_text(line.text,baseline.round(),SALUTE_LINE_PT,Color(SALUTE_LINE_COLOR,alpha))
 	if payout_age>0.0: _draw_payout()
