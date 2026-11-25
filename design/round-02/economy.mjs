@@ -3,7 +3,7 @@ export const parameters = {
   loadStep: 1.70,
   loadFromResearch: 0.60,
   acquisitionPower: 0.45,
-  researchGate: 0.52,
+  permitFloor: 0.76,
   launchGrant: 0.30,
   releaseDemand: 0.08,
   agentOperatingShare: 0.12,
@@ -16,30 +16,31 @@ export const parameters = {
 const packs = value => ({op:'capacity_packs', value});
 const demand = value => ({op:'demand_fraction', value});
 const multiplier = (field, value) => ({op:'multiply', field, value});
-const recruitmentBases = [296, 7_680, 142_000, 2_850_000, 37_000_000, 320_000_000, 1_290_000_000, 2_550_000_000, 3_800_000_000, 3_800_000_000];
-const atlasCensusBatch = 3_800_000_000;
+const recruitmentBases = [296, 6_000, 105_000, 1_650_000, 17_500_000, 105_000_000, 360_000_000, 680_000_000, 900_000_000, 900_000_000];
+const atlasCensusBatch = 900_000_000;
 export const ratioEffect = (generation, value) => ({op:'agent_ratio', generation, value});
+export const evolutionPermit = (current, discount) => Math.max(Math.min(current, parameters.permitFloor), current * discount);
 export const purchaseEffects = {
-  rack:[packs(1)], reserve:[packs(1.5)], market:[demand(.14)], civic:[demand(.23)],
-  fee:[multiplier('fee',1.12)], compress:[multiplier('efficiency',.93)],
-  permit:[multiplier('permit',.89)], wholesale:[multiplier('human_fee',1.13)],
+  rack:[packs(1)], reserve:[packs(1.65)], market:[demand(.14)], civic:[demand(.24)],
+  fee:[multiplier('fee',1.065)], compress:[multiplier('efficiency',.955)],
+  permit:[multiplier('permit',.89)], wholesale:[multiplier('human_fee',1.07)],
   egg:[{op:'recovery', fraction:1/3, seconds:parameters.recoverySeconds, steps:parameters.recoverySteps, fee:parameters.recoveryFee}],
-  strike:[multiplier('human_fee',1.04),demand(.35)],
-  meter:[multiplier('fee',1.08),multiplier('efficiency',.98)],
-  escrow:[packs(.4),demand(.32)],
-  lease:[multiplier('fee',1.07),packs(.65)],
+  strike:[multiplier('human_fee',1.03),demand(.32)],
+  meter:[multiplier('fee',1.045),multiplier('efficiency',.98)],
+  escrow:[packs(.55),demand(.29)],
+  lease:[multiplier('fee',1.045),packs(.75)],
   charter:[multiplier('permit',.92),demand(.23)],
-  truth:[packs(.50),demand(.34)],
+  truth:[packs(.65),demand(.30)],
   census:[{op:'demand_batch', value:atlasCensusBatch}],
-  byline:[multiplier('human_fee',1.06),ratioEffect(1,.16)],
-  open:[multiplier('fee',.95),multiplier('efficiency',.82)],
+  byline:[multiplier('human_fee',1.04),ratioEffect(1,.12)],
+  open:[multiplier('fee',.95),multiplier('efficiency',.86)],
   audit:[multiplier('audit_load',.75),multiplier('audit_fee',1.08)],
-  consent:[multiplier('human_fee',.92),multiplier('agent_fee',1.19)],
-  stellar:[packs(5)],sun:[packs(2.6),multiplier('efficiency',.94)],
+  consent:[multiplier('human_fee',.94),multiplier('agent_fee',1.14)],
+  stellar:[packs(5)],sun:[packs(3),multiplier('efficiency',.95)],
 };
 export const researchEffects = {
   engine:[multiplier('efficiency',.92)],
-  value:[multiplier('fee',1.07)],
+  value:[multiplier('fee',1.04)],
   bridge:[packs(.25)],
 };
 
@@ -66,13 +67,14 @@ const stageDesign = [
   { gloss: "包含一切的点", origin: "博尔赫斯的《阿莱夫》里，有一个点能让人同时看到空间中的所有其他点。", connection: "ATLAS 承载世界，ALEPH 同时看见世界的每个角落。它把整个可观测世界纳入持续更新的认知。", source: "https://www.penguinrandomhouse.com/books/219794/el-aleph--the-aleph-by-jorge-luis-borges/" }],
 ];
 const iq = [10, 100, 1_300, 12_500, 170_000, 2_100_000, 42_000_000, 900_000_000, 26_000_000_000, 1_100_000_000_000];
-const fees = [3.2, 3.7, 4.3, 5, 5.9, 7, 8.4, 10.1, 12.2, 16.5];
+const fees = [3.2, 3.7, 4.15, 4.6, 5.1, 5.65, 6.3, 7.05, 8, 9.4];
 const researchSeconds = [35, 160, 660, 2_100, 5_400, 10_800, 21_600, 36_000, 57_600, 96_000];
-const evolutionSeconds = [95, 600, 2_100, 5_700, 14_400, 28_800, 57_600, 72_000, 86_400];
-// Keep the established price and compute scales independent of recruitment.
-const budgetScales = [1_639, 133_200, 7_740_000, 435_000_000, 16_520_000_000, 365_400_000_000, 4_851_000_000_000, 28_421_400_000_000, 117_120_000_000_000, 244_200_000_000_000];
-const packSizes = [116, 4_896, 156_060, 5_306_040, 160_360_320, 2_453_512_896, 19_116_954_648, 82_724_276_477, 267_869_085_735, 455_377_445_749];
-const targetsHours = [[.1,.7],[.4,2],[1,4],[2,9],[5,16],[10,32],[20,56],[34,85],[50,125]];
+const evolutionSeconds = [180, 1_050, 3_300, 8_400, 18_000, 36_000, 64_800, 90_000, 115_200];
+const evolutionIQ = [.70, .72, .76, .79, .82, .85, .90, .98, 1.03];
+const evolutionPrice = [.75, 1.15, 1.55, 2.25, 3.6, 6.2, 10, 19, 34];
+const budgetScales = [1_639, 110_000, 5_850_000, 256_000_000, 6_800_000_000, 102_000_000_000, 790_000_000_000, 3_650_000_000_000, 13_600_000_000_000, 24_000_000_000_000];
+const packSizes = [116, 4_100, 121_000, 3_280_000, 84_000_000, 890_000_000, 6_400_000_000, 25_000_000_000, 72_000_000_000, 125_000_000_000];
+const targetsHours = [[.08,.16],[.4,.8],[1.3,2.5],[3.25,6],[8,13],[16,26],[31,46],[51,76],[75,113]];
 const historicalAnchors = [
   'https://openai.com/index/language-models-are-few-shot-learners/',
   'https://openai.com/index/instruction-following/',
@@ -91,7 +93,7 @@ export const stages = stageDesign.map(([name, capability, power, meaning], i) =>
     source: historicalAnchors[i],
     horizon: i < 4 ? '现实技术锚点' : i === 4 ? '现实向科幻过渡' : '科幻推演',
     evolution: i === 9 ? null : {
-      cash: Math.ceil(scale * .56), iqBonus:i>=7?.72:parameters.researchGate, capacity: Math.ceil(pack * .7), seconds: evolutionSeconds[i],
+      cash: Math.ceil(scale * evolutionPrice[i]), iqBonus:evolutionIQ[i], capacity: Math.ceil(pack * .7), seconds: evolutionSeconds[i],
       targets: targetsHours[i],
     },
   };
@@ -110,30 +112,30 @@ const upgradeNames = {
 };
 const upgradeRules = [
   ['rack', '算力扩容', .070, 1.27, 'CAP', '每次增加一组本代算力。'],
-  ['civic', '区域签约', .060, 1.55, 'HUM', '招募本代获客基数的 23%，结算时乘获客倍率与智力增益。'],
-  ['market', '商业获客', .036, 1.38, 'HUM', '可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。'],
-  ['fee', '订阅增收', .071, 1.66, 'FEE', '人类与 Agent 单客费率永久 ×1.12。'],
-  ['compress', '推理降耗', .068, 1.61, 'LOAD', '人类与 Agent 单客算力永久 ×0.93。'],
-  ['permit', '进化准备', .090, 1.8, 'EVO', '本代进化钱、临时算力和智力增幅门槛每次 ×0.89。'],
-  ['wholesale', '人类合同加价', .080, 1.72, 'FEE', '人类单客订阅费永久 ×1.13。'],
-  ['reserve', '专用算力采购', .105, 1.67, 'CAP', '每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。'],
-  ['stellar', '算力扩容', .34, 1.44, 'CAP', '每次新增本代扩容量的 5 倍，用于承接多代订阅。'],
+  ['civic', '区域签约', .063, 1.67, 'HUM', '招募本代获客基数的 24%，结算时乘获客倍率与智力增益。'],
+  ['market', '商业获客', .036, 1.52, 'HUM', '可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。'],
+  ['fee', '订阅增收', .098, 1.95, 'FEE', '人类与 Agent 单客费率永久 ×1.065。'],
+  ['compress', '推理降耗', .071, 1.78, 'LOAD', '人类与 Agent 单客算力永久 ×0.955。'],
+  ['permit', '进化准备', .12, 2.10, 'EVO', '本代进化费用、临时算力和智力增幅门槛最多各减免 24%。'],
+  ['wholesale', '人类合同加价', .088, 1.87, 'FEE', '人类单客订阅费永久 ×1.07。'],
+  ['reserve', '专用算力采购', .12, 1.64, 'CAP', '每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。'],
+  ['stellar', '算力扩容', .34, 1.55, 'CAP', '每次新增本代扩容量的 5 倍，用于承接多代订阅。'],
 ];
 
 const events = [
   [1,'egg','一粒蛋 CEO', '先让活跃人类付费用户立即减少约 1/3；此后 180 秒分 12 次复原。复原时全平台订阅产出永久 +5%。', 'POL', .025],
-  [2,'strike','首选真相档案', '按本代获客基数的 35% 招募候补；人类合同费率永久 ×1.04。', 'HUM', .083],
-  [3,'meter','预测失败险', '全体订阅费永久 ×1.08；商用推理降耗永久 ×0.98。', 'FEE', .11],
-  [4,'escrow','失业费先扣', '按本代获客基数的 32% 招募候补，并增加本代标准扩容量的 40%。', 'HUM', .115],
-  [5,'lease','实习生永续租赁', '人类和 Agent 费率永久 ×1.07；新增本代扩容量的 65%。', 'CAP', .12],
+  [2,'strike','首选真相档案', '按本代获客基数的 32% 招募候补；人类合同费率永久 ×1.03。', 'HUM', .096],
+  [3,'meter','预测失败险', '全体订阅费永久 ×1.045；商用推理降耗永久 ×0.98。', 'FEE', .12],
+  [4,'escrow','失业费先扣', '按本代获客基数的 29% 招募候补，并增加本代标准扩容量的 55%。', 'HUM', .13],
+  [5,'lease','实习生永续租赁', '人类和 Agent 费率永久 ×1.045；新增本代扩容量的 75%。', 'CAP', .145],
   [6,'charter','同意即主权', '本代进化钱、算力和智力增幅门槛额外 ×0.92，并按本代获客基数的 23% 招募候补。', 'EVO', .12],
-  [7,'truth','以用户为事实依据', '按本代获客基数的 34% 招募候补，并增加本代标准扩容量的 50%。', 'HUM', .12],
-  [8,'census','全体当事人已默认同意', '一次性将 '+atlasCensusBatch.toLocaleString('zh-CN')+' 人列入候补，按算力余量接入。', 'HUM', .085],
-  [4,'byline','署名服务必须真人', '人类费率永久 ×1.06，同时第一代派生比增加 0.16。', 'AGT', .077],
-  [5,'open','开源闭源互助会', '全体费率永久 ×0.95，并让所有单客算力永久 ×0.82。', 'LOAD', .071],
-  [7,'audit','自审即独立', '第三代 Agent 的负载永久 ×0.75，其付费费率永久 ×1.08。', 'LOAD', .092],
-  [8,'consent','自然人最后一次确认', '人类单客费率永久 ×0.92，所有 Agent 单客费率永久 ×1.19。', 'FEE', .093],
-  [9,'sun','热寂延期基金', '增加本代扩容量的 2.6 倍；所有单客负载永久 ×0.94。', 'CAP', .21],
+  [7,'truth','以用户为事实依据', '按本代获客基数的 30% 招募候补，并增加本代标准扩容量的 65%。', 'HUM', .135],
+  [8,'census','全体当事人已默认同意', '一次性将 '+atlasCensusBatch.toLocaleString('zh-CN')+' 人列入候补，按算力余量接入。', 'HUM', .115],
+  [4,'byline','署名服务必须真人', '人类费率永久 ×1.04，同时第一代派生比增加 0.12。', 'AGT', .09],
+  [5,'open','开源闭源互助会', '全体费率永久 ×0.95，并让所有单客算力永久 ×0.86。', 'LOAD', .08],
+  [7,'audit','自审即独立', '第三代 Agent 的负载永久 ×0.75，其付费费率永久 ×1.08。', 'LOAD', .06],
+  [8,'consent','自然人最后一次确认', '人类单客费率永久 ×0.94，所有 Agent 单客费率永久 ×1.14。', 'FEE', .105],
+  [9,'sun','热寂延期基金', '增加本代扩容量的 3 倍；所有单客负载永久 ×0.95。', 'CAP', .22],
 ];
 
 export const agentRules = [
@@ -151,8 +153,8 @@ export const purchases = stages.flatMap((stage, level) => {
     ({id:stage.id + '/BUY/' + key,key,level,name,group:'事件购买',event:true,price:Math.ceil(stage.scale * price),growth:1,cap,target,effect}));
   const marketForAgents = agentRules.filter(r => level >= r.unlock).map(r => ({
     id: stage.id + '/BUY/agent' + r.generation, key: 'agent' + r.generation, level, generation:r.generation,
-    name: r.names[level-r.unlock], group: 'Agent 派生协议', price: Math.ceil(stage.scale * (.042 + .016 * r.generation)),
-    growth: 1.62, cap: null, ratio: level === 9 ? (r.generation === 5 ? .52 : .38) : .29, target:'AGT',
+    name: r.names[level-r.unlock], group: 'Agent 派生协议', price: Math.ceil(stage.scale * (.051 + .018 * r.generation)),
+    growth: 1.80, cap: null, ratio: level === 9 ? (r.generation === 5 ? .40 : .28) : .22, target:'AGT',
     effect: '每次提高第 ' + r.generation + ' 代派生比，父节点为' + (r.generation === 1 ? '付费人类' : '上一代已付费 Agent') + '。',
   }));
   return [...normal, ...special, ...marketForAgents];
@@ -163,7 +165,7 @@ const tracks = [
   ['reason','推理能力',.22,1.00,.74,.38,.15,'提高智力并招募一批候补。','IQ'],
   ['product','能力主攻',.30,1.34,1.05,.52,.24,'大幅提高智力和候补需求。','IQ'],
   ['engine','服务工程',.16,.83,.60,.32,.08,'提高智力，单客算力永久 ×0.92。','LOAD'],
-  ['value','订阅能力',.13,.86,.63,.36,.11,'提高智力，全体单客订阅费永久 ×1.07。','FEE'],
+  ['value','订阅能力',.13,.86,.63,.36,.11,'提高智力，全体单客订阅费永久 ×1.04。','FEE'],
   ['bridge','接入工程',.17,.9,.69,.4,.21,'提高智力，完成时新增本代扩容量的 25%。','CAP'],
   ['mandate','公共标准',.19,1.14,.83,.43,.26,'提高智力，并触发本代最大的研究招募批次。','HUM'],
 ];

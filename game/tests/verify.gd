@@ -194,16 +194,16 @@ func _uncapped_recruitment(catalog: Catalog) -> void:
 	state["state"].merge({"level": 8, "seats": 8_000_000_000, "pending": 123, "paused": true, "bought": {}}, true)
 	_check(economy.restore(state), "load ATLAS with existing candidates at 8 billion")
 	_check(economy.command({"type": "purchase", "id": "L9/BUY/census"})["ok"], "buy fixed ATLAS recruitment batch")
-	_check(economy.snapshot()["pending"] == 3_800_000_123, "fixed batch appends while admission is paused")
+	_check(economy.snapshot()["pending"] == 900_000_123, "fixed batch appends while admission is paused")
 	economy.command({"type": "set_admission_paused", "paused": false})
-	_check(economy.snapshot()["humans"] == 11_800_000_123, "ATLAS can admit more than 8 billion humans")
+	_check(economy.snapshot()["humans"] == 8_900_000_123, "ATLAS can admit more than 8 billion humans")
 
 	state = economy.export_state()
 	state["state"].merge({"level": 9, "bought": {}}, true)
 	_check(economy.restore(state), "restore ALEPH above the old limit")
 	for i in range(6):
 		_check(economy.command({"type": "purchase", "id": "L10/BUY/market"})["ok"], "repeat ALEPH recruitment")
-	_check(economy.snapshot()["humans"] > 11_800_000_123, "ALEPH continues to admit humans above the old limit")
+	_check(economy.snapshot()["humans"] > 8_900_000_123, "ALEPH continues to admit humans above the old limit")
 
 
 func _verify_purchase_limits(catalog: Catalog) -> void:
@@ -215,10 +215,13 @@ func _verify_purchase_limits(catalog: Catalog) -> void:
 		for item: Dictionary in catalog.entries(level, "purchase").values():
 			var purchase := {"type": "purchase", "id": item.id}
 			var cap: Variant = item.cap
-			var count := 10 if cap == null else int(cap)
+			var pure_permit: bool = str(item.id).ends_with("/permit")
+			var count := 3 if pure_permit else (10 if cap == null else int(cap))
 			for i in count:
 				_check(economy.command(purchase)["ok"], "%s purchase %d succeeds" % [item.id, i + 1])
-			if cap != null:
+			if pure_permit:
+				_check(economy.command(purchase).get("reason") == "permit_floor", "%s cannot go below the permit floor" % item.id)
+			elif cap != null:
 				_check(item.event and economy.command(purchase).get("reason") == "purchase_cap", "%s exhausts as an event" % item.id)
 			else:
 				_check(economy.command(purchase)["ok"], "%s remains available beyond ten purchases" % item.id)
@@ -232,15 +235,15 @@ func _verify_purchase_limits(catalog: Catalog) -> void:
 	}, true)
 	_check(economy.restore(legacy), "load previously capped A5 protocol from a v2 save")
 	_check(economy.command({"type": "purchase", "id": "L10/BUY/agent5"})["ok"], "fourth A5 contract after loading v2")
-	_check(is_equal_approx(economy.snapshot()["agents"][4]["ratio"], 2.07), "A5 adds the full 0.52 beyond the old cap")
+	_check(is_equal_approx(economy.snapshot()["agents"][4]["ratio"], 1.95), "A5 adds the new 0.40 increment to the legacy ratio")
 
 	var discounted := Economy.new(catalog).export_state()
-	discounted.state.cash = 1e90
-	_check(economy.restore(discounted), "load a funded ECHO for stacking discounts")
-	for i in 120:
-		_check(economy.command({"type": "purchase", "id": "L1/BUY/permit"})["ok"], "stack an evolution discount")
-	discounted = economy.export_state()
-	_check(discounted.state.permit < 0.000001 and economy.restore(discounted), "repeated discounts remain valid after saving")
+	discounted.ruleset = "round-02-v3"
+	discounted.state.permit = 0.51
+	discounted.state.cash = 1e6
+	_check(economy.restore(discounted), "load a legacy discount below the new multiplier floor")
+	_check(economy.view().evolution.cash == ceilf(catalog.stages[0].evolution.cash * 0.51), "preserve the accumulated legacy discount")
+	_check(economy.command({"type": "purchase", "id": "L1/BUY/permit"}).get("reason") == "permit_floor", "legacy discounts cannot stack further")
 
 
 func _verify_evolution_discounts(catalog: Catalog) -> void:
@@ -269,8 +272,18 @@ func _verify_evolution_discounts(catalog: Catalog) -> void:
 
 	state.state.merge({"level": 6, "capacity": 1e12}, true)
 	_check(economy.restore(state), "fund THEMIS at its evolution gate")
-	_check(economy.command({"type": "evolve", "id": economy.view().evolution.id}).ok, "start THEMIS evolution")
 	var bundle := {"type": "purchase", "id": "L7/BUY/charter"}
+	for i in 3:
+		_check(economy.command({"type": "purchase", "id": "L7/BUY/permit"}).ok, "stack a THEMIS permit up to the floor")
+	var capped := economy.export_state()
+	var capped_gate: Dictionary = economy.view().evolution
+	_check(is_equal_approx(capped.state.permit, 0.76), "three permits reach the exact floor")
+	_check(economy.command(bundle).ok, "the mixed order still recruits after reaching the floor")
+	var after_bundle := economy.snapshot()
+	_check(economy.view().evolution.cash == capped_gate.cash and after_bundle.humans + after_bundle.pending > capped.state.seats + capped.state.pending,
+		"the mixed order recruits without additional discount")
+	_check(economy.restore(capped), "restore capped THEMIS without the bundle")
+	_check(economy.command({"type": "evolve", "id": economy.view().evolution.id}).ok, "start THEMIS evolution")
 	_check(economy.command(bundle).get("reason") == "evolution_started", "discount bundles are also blocked after launch")
 
 

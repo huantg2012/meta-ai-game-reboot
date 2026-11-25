@@ -11,6 +11,7 @@ const REASONS := {
 	"intelligence": "智力点不足",
 	"slot_busy": "研究槽已占用",
 	"evolution_started": "进化已启动",
+	"permit_floor": "已达本代减免上限",
 	"learned": "本代已完成",
 	"purchase_cap": "事件次数已用完",
 	"policy_active": "上一次事件仍在结算",

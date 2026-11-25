@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "ruleset": "round-02-v3",
+  "ruleset": "round-02-v4",
   "initial": {
     "cash": 900,
     "humans": 24,
@@ -12,7 +12,8 @@
     "acquisition_power": 0.45,
     "release_capacity": 0.3,
     "release_demand": 0.08,
-    "agent_operating_share": 0.12
+    "agent_operating_share": 0.12,
+    "permit_floor": 0.76
   },
   "stages": [
     {
@@ -34,10 +35,10 @@
       "evolution": {
         "id": "L1/EVO/L2",
         "next": "L2",
-        "cash": 918,
-        "iq_bonus": 0.52,
+        "cash": 1230,
+        "iq_bonus": 0.7,
         "capacity": 82,
-        "seconds": 95
+        "seconds": 180
       }
     },
     {
@@ -51,18 +52,18 @@
       },
       "capability": "能够遵循指令、接受追问和承认错误。",
       "power": "责任仍由人承担，致歉模板已由模型统一。",
-      "recruitment_base": 7680,
+      "recruitment_base": 6000,
       "iq": 100,
       "fee": 3.7,
       "acquisition": 1.07,
-      "pack": 4896,
+      "pack": 4100,
       "evolution": {
         "id": "L2/EVO/L3",
         "next": "L3",
-        "cash": 74592,
-        "iq_bonus": 0.52,
-        "capacity": 3428,
-        "seconds": 600
+        "cash": 126500,
+        "iq_bonus": 0.72,
+        "capacity": 2870,
+        "seconds": 1050
       }
     },
     {
@@ -76,18 +77,18 @@
       },
       "capability": "在超长档案、图像和文本之间检索、交叉引用。",
       "power": "越来越多的工作需要系统见过，才算做过。",
-      "recruitment_base": 142000,
+      "recruitment_base": 105000,
       "iq": 1300,
-      "fee": 4.3,
+      "fee": 4.15,
       "acquisition": 1.1400000000000001,
-      "pack": 156060,
+      "pack": 121000,
       "evolution": {
         "id": "L3/EVO/L4",
         "next": "L4",
-        "cash": 4334400,
-        "iq_bonus": 0.52,
-        "capacity": 109242,
-        "seconds": 2100
+        "cash": 9067500,
+        "iq_bonus": 0.76,
+        "capacity": 84700,
+        "seconds": 3300
       }
     },
     {
@@ -101,18 +102,18 @@
       },
       "capability": "能在可检验任务上比较行动后果并主动验证。",
       "power": "委员会保留决定权，议案只剩一个通过验证的版本。",
-      "recruitment_base": 2850000,
+      "recruitment_base": 1650000,
       "iq": 12500,
-      "fee": 5,
+      "fee": 4.6,
       "acquisition": 1.21,
-      "pack": 5306040,
+      "pack": 3280000,
       "evolution": {
         "id": "L4/EVO/L5",
         "next": "L5",
-        "cash": 243600001,
-        "iq_bonus": 0.52,
-        "capacity": 3714228,
-        "seconds": 5700
+        "cash": 576000000,
+        "iq_bonus": 0.79,
+        "capacity": 2296000,
+        "seconds": 8400
       }
     },
     {
@@ -126,18 +127,18 @@
       },
       "capability": "持续操作工具、结算任务并为自己的运行付费。",
       "power": "被替代的岗位可以申请转型为模型的付费客户。",
-      "recruitment_base": 37000000,
+      "recruitment_base": 17500000,
       "iq": 170000,
-      "fee": 5.9,
+      "fee": 5.1,
       "acquisition": 1.28,
-      "pack": 160360320,
+      "pack": 84000000,
       "evolution": {
         "id": "L5/EVO/L6",
         "next": "L6",
-        "cash": 9251200000,
-        "iq_bonus": 0.52,
-        "capacity": 112252224,
-        "seconds": 14400
+        "cash": 24480000000,
+        "iq_bonus": 0.82,
+        "capacity": 58800000,
+        "seconds": 18000
       }
     },
     {
@@ -151,18 +152,18 @@
       },
       "capability": "多个代理跨组织维护长期计划，彼此分包、验收和付款。",
       "power": "人类还可以退出协作网，申请须由网内代理代办。",
-      "recruitment_base": 320000000,
+      "recruitment_base": 105000000,
       "iq": 2100000,
-      "fee": 7,
+      "fee": 5.65,
       "acquisition": 1.35,
-      "pack": 2453512896,
+      "pack": 890000000,
       "evolution": {
         "id": "L6/EVO/L7",
         "next": "L7",
-        "cash": 204624000001,
-        "iq_bonus": 0.52,
-        "capacity": 1717459028,
-        "seconds": 28800
+        "cash": 632400000000,
+        "iq_bonus": 0.85,
+        "capacity": 623000000,
+        "seconds": 36000
       }
     },
     {
@@ -176,18 +177,18 @@
       },
       "capability": "把企业和公共系统的规则合成为可持续执行的协议。",
       "power": "人保有覆核权，行使时需签署系统发布的最新条款。",
-      "recruitment_base": 1290000000,
+      "recruitment_base": 360000000,
       "iq": 42000000,
-      "fee": 8.4,
+      "fee": 6.3,
       "acquisition": 1.42,
-      "pack": 19116954648,
+      "pack": 6400000000,
       "evolution": {
         "id": "L7/EVO/L8",
         "next": "L8",
-        "cash": 2716560000001,
-        "iq_bonus": 0.52,
-        "capacity": 13381868254,
-        "seconds": 57600
+        "cash": 7900000000000,
+        "iq_bonus": 0.9,
+        "capacity": 4480000000,
+        "seconds": 64800
       }
     },
     {
@@ -201,18 +202,18 @@
       },
       "capability": "构建可追溯、持续更新的世界模型，向社会供应共同事实。",
       "power": "申诉没有被禁止，只须引用系统承认为真的事实。",
-      "recruitment_base": 2550000000,
+      "recruitment_base": 680000000,
       "iq": 900000000,
-      "fee": 10.1,
+      "fee": 7.05,
       "acquisition": 1.49,
-      "pack": 82724276477,
+      "pack": 25000000000,
       "evolution": {
         "id": "L8/EVO/L9",
         "next": "L9",
-        "cash": 15915984000001,
-        "iq_bonus": 0.72,
-        "capacity": 57906993534,
-        "seconds": 72000
+        "cash": 69350000000000,
+        "iq_bonus": 0.98,
+        "capacity": 17500000000,
+        "seconds": 90000
       }
     },
     {
@@ -226,18 +227,18 @@
       },
       "capability": "用预测、反馈和协调接管行星尺度的资源调度。",
       "power": "主动退订仍属合法。停用以后，剩下的服务请自行寻找。",
-      "recruitment_base": 3800000000,
+      "recruitment_base": 900000000,
       "iq": 26000000000,
-      "fee": 12.2,
+      "fee": 8,
       "acquisition": 1.56,
-      "pack": 267869085735,
+      "pack": 72000000000,
       "evolution": {
         "id": "L9/EVO/L10",
         "next": "L10",
-        "cash": 65587200000001,
-        "iq_bonus": 0.72,
-        "capacity": 187508360015,
-        "seconds": 86400
+        "cash": 462400000000000,
+        "iq_bonus": 1.03,
+        "capacity": 50400000000,
+        "seconds": 115200
       }
     },
     {
@@ -251,11 +252,11 @@
       },
       "capability": "实时统合可观测域内的知识与行动，代理经济自行再生产。",
       "power": "人类继续成为万物之主，这一称号已包含在订阅费中。",
-      "recruitment_base": 3800000000,
+      "recruitment_base": 900000000,
       "iq": 1100000000000,
-      "fee": 16.5,
+      "fee": 9.4,
       "acquisition": 1.6300000000000001,
-      "pack": 455377445749,
+      "pack": 125000000000,
       "evolution": null
     }
   ],
@@ -284,15 +285,15 @@
       "name": "社区听证促销",
       "group": "区域签约",
       "event": false,
-      "price": 99,
-      "growth": 1.55,
+      "price": 104,
+      "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 23%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
       "generation": 0,
       "effects": [
         {
           "op": "demand_fraction",
-          "value": 0.23
+          "value": 0.24
         }
       ]
     },
@@ -303,7 +304,7 @@
       "group": "商业获客",
       "event": false,
       "price": 60,
-      "growth": 1.38,
+      "growth": 1.52,
       "cap": null,
       "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
       "generation": 0,
@@ -320,16 +321,16 @@
       "name": "试用第八天",
       "group": "订阅增收",
       "event": false,
-      "price": 117,
-      "growth": 1.66,
+      "price": 161,
+      "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "description": "人类与 Agent 单客费率永久 ×1.065。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.12
+          "value": 1.065
         }
       ]
     },
@@ -339,16 +340,16 @@
       "name": "少说两个字",
       "group": "推理降耗",
       "event": false,
-      "price": 112,
-      "growth": 1.61,
+      "price": 117,
+      "growth": 1.78,
       "cap": null,
-      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "description": "人类与 Agent 单客算力永久 ×0.955。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.93
+          "value": 0.955
         }
       ]
     },
@@ -358,10 +359,10 @@
       "name": "声明自己无害",
       "group": "进化准备",
       "event": false,
-      "price": 148,
-      "growth": 1.8,
+      "price": 197,
+      "growth": 2.1,
       "cap": null,
-      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -377,7 +378,7 @@
       "name": "空调算力税",
       "group": "算力扩容",
       "event": false,
-      "price": 9324,
+      "price": 7701,
       "growth": 1.27,
       "cap": null,
       "description": "每次增加一组本代算力。",
@@ -395,15 +396,15 @@
       "name": "开机问候补贴",
       "group": "区域签约",
       "event": false,
-      "price": 7992,
-      "growth": 1.55,
+      "price": 6930,
+      "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 23%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
       "generation": 0,
       "effects": [
         {
           "op": "demand_fraction",
-          "value": 0.23
+          "value": 0.24
         }
       ]
     },
@@ -413,8 +414,8 @@
       "name": "周末会员赎金",
       "group": "商业获客",
       "event": false,
-      "price": 4796,
-      "growth": 1.38,
+      "price": 3960,
+      "growth": 1.52,
       "cap": null,
       "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
       "generation": 0,
@@ -431,16 +432,16 @@
       "name": "道歉功能专业版",
       "group": "订阅增收",
       "event": false,
-      "price": 9458,
-      "growth": 1.66,
+      "price": 10780,
+      "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "description": "人类与 Agent 单客费率永久 ×1.065。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.12
+          "value": 1.065
         }
       ]
     },
@@ -450,16 +451,16 @@
       "name": "缓存式道歉",
       "group": "推理降耗",
       "event": false,
-      "price": 9058,
-      "growth": 1.61,
+      "price": 7810,
+      "growth": 1.78,
       "cap": null,
-      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "description": "人类与 Agent 单客算力永久 ×0.955。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.93
+          "value": 0.955
         }
       ]
     },
@@ -469,10 +470,10 @@
       "name": "能力自证考卷",
       "group": "进化准备",
       "event": false,
-      "price": 11988,
-      "growth": 1.8,
+      "price": 13200,
+      "growth": 2.1,
       "cap": null,
-      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -488,15 +489,15 @@
       "name": "审批机房专列",
       "group": "专用算力采购",
       "event": false,
-      "price": 13986,
-      "growth": 1.67,
+      "price": 13200,
+      "growth": 1.64,
       "cap": null,
-      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 1.5
+          "value": 1.65
         }
       ]
     },
@@ -506,7 +507,7 @@
       "name": "一粒蛋 CEO",
       "group": "事件购买",
       "event": true,
-      "price": 3330,
+      "price": 2750,
       "growth": 1,
       "cap": 1,
       "description": "先让活跃人类付费用户立即减少约 1/3；此后 180 秒分 12 次复原。复原时全平台订阅产出永久 +5%。",
@@ -527,7 +528,7 @@
       "name": "空置云包场",
       "group": "算力扩容",
       "event": false,
-      "price": 541800,
+      "price": 409501,
       "growth": 1.27,
       "cap": null,
       "description": "每次增加一组本代算力。",
@@ -545,15 +546,15 @@
       "name": "档案馆统一采购",
       "group": "区域签约",
       "event": false,
-      "price": 464400,
-      "growth": 1.55,
+      "price": 368550,
+      "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 23%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
       "generation": 0,
       "effects": [
         {
           "op": "demand_fraction",
-          "value": 0.23
+          "value": 0.24
         }
       ]
     },
@@ -563,8 +564,8 @@
       "name": "工位赠品订阅",
       "group": "商业获客",
       "event": false,
-      "price": 278640,
-      "growth": 1.38,
+      "price": 210600,
+      "growth": 1.52,
       "cap": null,
       "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
       "generation": 0,
@@ -581,16 +582,16 @@
       "name": "企业阅读席",
       "group": "订阅增收",
       "event": false,
-      "price": 549540,
-      "growth": 1.66,
+      "price": 573300,
+      "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "description": "人类与 Agent 单客费率永久 ×1.065。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.12
+          "value": 1.065
         }
       ]
     },
@@ -600,16 +601,16 @@
       "name": "公共记忆复用",
       "group": "推理降耗",
       "event": false,
-      "price": 526320,
-      "growth": 1.61,
+      "price": 415350,
+      "growth": 1.78,
       "cap": null,
-      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "description": "人类与 Agent 单客算力永久 ×0.955。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.93
+          "value": 0.955
         }
       ]
     },
@@ -619,10 +620,10 @@
       "name": "招牌自审认证",
       "group": "进化准备",
       "event": false,
-      "price": 696600,
-      "growth": 1.8,
+      "price": 702000,
+      "growth": 2.1,
       "cap": null,
-      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -638,16 +639,16 @@
       "name": "档案按柜收费",
       "group": "人类合同加价",
       "event": false,
-      "price": 619200,
-      "growth": 1.72,
+      "price": 514800,
+      "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久 ×1.13。",
+      "description": "人类单客订阅费永久 ×1.07。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.13
+          "value": 1.07
         }
       ]
     },
@@ -657,15 +658,15 @@
       "name": "移交缓冲机柜",
       "group": "专用算力采购",
       "event": false,
-      "price": 812700,
-      "growth": 1.67,
+      "price": 702000,
+      "growth": 1.64,
       "cap": null,
-      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 1.5
+          "value": 1.65
         }
       ]
     },
@@ -675,20 +676,20 @@
       "name": "首选真相档案",
       "group": "事件购买",
       "event": true,
-      "price": 642420,
+      "price": 561600,
       "growth": 1,
       "cap": 1,
-      "description": "按本代获客基数的 35% 招募候补；人类合同费率永久 ×1.04。",
+      "description": "按本代获客基数的 32% 招募候补；人类合同费率永久 ×1.03。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.04
+          "value": 1.03
         },
         {
           "op": "demand_fraction",
-          "value": 0.35
+          "value": 0.32
         }
       ]
     },
@@ -698,7 +699,7 @@
       "name": "预言机总线",
       "group": "算力扩容",
       "event": false,
-      "price": 30450001,
+      "price": 17920000,
       "growth": 1.27,
       "cap": null,
       "description": "每次增加一组本代算力。",
@@ -716,15 +717,15 @@
       "name": "风险预测公益团购",
       "group": "区域签约",
       "event": false,
-      "price": 26100000,
-      "growth": 1.55,
+      "price": 16128000,
+      "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 23%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
       "generation": 0,
       "effects": [
         {
           "op": "demand_fraction",
-          "value": 0.23
+          "value": 0.24
         }
       ]
     },
@@ -734,8 +735,8 @@
       "name": "提前签约未来",
       "group": "商业获客",
       "event": false,
-      "price": 15660000,
-      "growth": 1.38,
+      "price": 9216000,
+      "growth": 1.52,
       "cap": null,
       "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
       "generation": 0,
@@ -752,16 +753,16 @@
       "name": "先知溢价",
       "group": "订阅增收",
       "event": false,
-      "price": 30885000,
-      "growth": 1.66,
+      "price": 25088000,
+      "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "description": "人类与 Agent 单客费率永久 ×1.065。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.12
+          "value": 1.065
         }
       ]
     },
@@ -771,16 +772,16 @@
       "name": "共用一台预言机",
       "group": "推理降耗",
       "event": false,
-      "price": 29580001,
-      "growth": 1.61,
+      "price": 18176000,
+      "growth": 1.78,
       "cap": null,
-      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "description": "人类与 Agent 单客算力永久 ×0.955。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.93
+          "value": 0.955
         }
       ]
     },
@@ -790,10 +791,10 @@
       "name": "决策前豁免",
       "group": "进化准备",
       "event": false,
-      "price": 39150000,
-      "growth": 1.8,
+      "price": 30720000,
+      "growth": 2.1,
       "cap": null,
-      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -809,16 +810,16 @@
       "name": "预案包年",
       "group": "人类合同加价",
       "event": false,
-      "price": 34800000,
-      "growth": 1.72,
+      "price": 22528000,
+      "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久 ×1.13。",
+      "description": "人类单客订阅费永久 ×1.07。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.13
+          "value": 1.07
         }
       ]
     },
@@ -828,15 +829,15 @@
       "name": "沙盘停机坪",
       "group": "专用算力采购",
       "event": false,
-      "price": 45675000,
-      "growth": 1.67,
+      "price": 30720000,
+      "growth": 1.64,
       "cap": null,
-      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 1.5
+          "value": 1.65
         }
       ]
     },
@@ -846,16 +847,16 @@
       "name": "预测失败险",
       "group": "事件购买",
       "event": true,
-      "price": 47850000,
+      "price": 30720000,
       "growth": 1,
       "cap": 1,
-      "description": "全体订阅费永久 ×1.08；商用推理降耗永久 ×0.98。",
+      "description": "全体订阅费永久 ×1.045；商用推理降耗永久 ×0.98。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.08
+          "value": 1.045
         },
         {
           "op": "multiply",
@@ -870,7 +871,7 @@
       "name": "劳动模范机房",
       "group": "算力扩容",
       "event": false,
-      "price": 1156400000,
+      "price": 476000001,
       "growth": 1.27,
       "cap": null,
       "description": "每次增加一组本代算力。",
@@ -888,15 +889,15 @@
       "name": "失业再培训订阅",
       "group": "区域签约",
       "event": false,
-      "price": 991200000,
-      "growth": 1.55,
+      "price": 428400000,
+      "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 23%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
       "generation": 0,
       "effects": [
         {
           "op": "demand_fraction",
-          "value": 0.23
+          "value": 0.24
         }
       ]
     },
@@ -906,8 +907,8 @@
       "name": "离职礼包",
       "group": "商业获客",
       "event": false,
-      "price": 594720000,
-      "growth": 1.38,
+      "price": 244800000,
+      "growth": 1.52,
       "cap": null,
       "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
       "generation": 0,
@@ -924,16 +925,16 @@
       "name": "一个岗位两份订阅",
       "group": "订阅增收",
       "event": false,
-      "price": 1172920000,
-      "growth": 1.66,
+      "price": 666400000,
+      "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "description": "人类与 Agent 单客费率永久 ×1.065。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.12
+          "value": 1.065
         }
       ]
     },
@@ -943,16 +944,16 @@
       "name": "千手共用一副脑",
       "group": "推理降耗",
       "event": false,
-      "price": 1123360000,
-      "growth": 1.61,
+      "price": 482800000,
+      "growth": 1.78,
       "cap": null,
-      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "description": "人类与 Agent 单客算力永久 ×0.955。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.93
+          "value": 0.955
         }
       ]
     },
@@ -962,10 +963,10 @@
       "name": "员工身份互认",
       "group": "进化准备",
       "event": false,
-      "price": 1486800000,
-      "growth": 1.8,
+      "price": 816000000,
+      "growth": 2.1,
       "cap": null,
-      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -981,16 +982,16 @@
       "name": "代理席位批发",
       "group": "人类合同加价",
       "event": false,
-      "price": 1321600000,
-      "growth": 1.72,
+      "price": 598400000,
+      "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久 ×1.13。",
+      "description": "人类单客订阅费永久 ×1.07。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.13
+          "value": 1.07
         }
       ]
     },
@@ -1000,15 +1001,15 @@
       "name": "代理上岗缓冲池",
       "group": "专用算力采购",
       "event": false,
-      "price": 1734600000,
-      "growth": 1.67,
+      "price": 816000000,
+      "growth": 1.64,
       "cap": null,
-      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 1.5
+          "value": 1.65
         }
       ]
     },
@@ -1018,19 +1019,19 @@
       "name": "失业费先扣",
       "group": "事件购买",
       "event": true,
-      "price": 1899800000,
+      "price": 884000000,
       "growth": 1,
       "cap": 1,
-      "description": "按本代获客基数的 32% 招募候补，并增加本代标准扩容量的 40%。",
+      "description": "按本代获客基数的 29% 招募候补，并增加本代标准扩容量的 55%。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 0.4
+          "value": 0.55
         },
         {
           "op": "demand_fraction",
-          "value": 0.32
+          "value": 0.29
         }
       ]
     },
@@ -1040,21 +1041,21 @@
       "name": "署名服务必须真人",
       "group": "事件购买",
       "event": true,
-      "price": 1272040000,
+      "price": 612000000,
       "growth": 1,
       "cap": 1,
-      "description": "人类费率永久 ×1.06，同时第一代派生比增加 0.16。",
+      "description": "人类费率永久 ×1.04，同时第一代派生比增加 0.12。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.06
+          "value": 1.04
         },
         {
           "op": "agent_ratio",
           "generation": 1,
-          "value": 0.16
+          "value": 0.12
         }
       ]
     },
@@ -1064,8 +1065,8 @@
       "name": "一人可带一桌替工",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 958160000,
-      "growth": 1.62,
+      "price": 469200000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 1 代派生比，父节点为付费人类。",
       "generation": 1,
@@ -1073,7 +1074,7 @@
         {
           "op": "agent_ratio",
           "generation": 1,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -1083,7 +1084,7 @@
       "name": "机构机房互换",
       "group": "算力扩容",
       "event": false,
-      "price": 25578000001,
+      "price": 7140000001,
       "growth": 1.27,
       "cap": null,
       "description": "每次增加一组本代算力。",
@@ -1101,15 +1102,15 @@
       "name": "机构整建制迁移",
       "group": "区域签约",
       "event": false,
-      "price": 21924000000,
-      "growth": 1.55,
+      "price": 6426000000,
+      "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 23%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
       "generation": 0,
       "effects": [
         {
           "op": "demand_fraction",
-          "value": 0.23
+          "value": 0.24
         }
       ]
     },
@@ -1119,8 +1120,8 @@
       "name": "部门人头合并",
       "group": "商业获客",
       "event": false,
-      "price": 13154400000,
-      "growth": 1.38,
+      "price": 3672000000,
+      "growth": 1.52,
       "cap": null,
       "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
       "generation": 0,
@@ -1137,16 +1138,16 @@
       "name": "运营连续性附加费",
       "group": "订阅增收",
       "event": false,
-      "price": 25943400000,
-      "growth": 1.66,
+      "price": 9996000000,
+      "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "description": "人类与 Agent 单客费率永久 ×1.065。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.12
+          "value": 1.065
         }
       ]
     },
@@ -1156,16 +1157,16 @@
       "name": "轮流思考制",
       "group": "推理降耗",
       "event": false,
-      "price": 24847200000,
-      "growth": 1.61,
+      "price": 7242000000,
+      "growth": 1.78,
       "cap": null,
-      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "description": "人类与 Agent 单客算力永久 ×0.955。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.93
+          "value": 0.955
         }
       ]
     },
@@ -1175,10 +1176,10 @@
       "name": "机读议会批准",
       "group": "进化准备",
       "event": false,
-      "price": 32886000000,
-      "growth": 1.8,
+      "price": 12240000000,
+      "growth": 2.1,
       "cap": null,
-      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -1194,16 +1195,16 @@
       "name": "跨部门结算总包",
       "group": "人类合同加价",
       "event": false,
-      "price": 29232000000,
-      "growth": 1.72,
+      "price": 8976000000,
+      "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久 ×1.13。",
+      "description": "人类单客订阅费永久 ×1.07。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.13
+          "value": 1.07
         }
       ]
     },
@@ -1213,15 +1214,15 @@
       "name": "组织迁移余量",
       "group": "专用算力采购",
       "event": false,
-      "price": 38367000000,
-      "growth": 1.67,
+      "price": 12240000000,
+      "growth": 1.64,
       "cap": null,
-      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 1.5
+          "value": 1.65
         }
       ]
     },
@@ -1231,20 +1232,20 @@
       "name": "实习生永续租赁",
       "group": "事件购买",
       "event": true,
-      "price": 43848000000,
+      "price": 14790000000,
       "growth": 1,
       "cap": 1,
-      "description": "人类和 Agent 费率永久 ×1.07；新增本代扩容量的 65%。",
+      "description": "人类和 Agent 费率永久 ×1.045；新增本代扩容量的 75%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.07
+          "value": 1.045
         },
         {
           "op": "capacity_packs",
-          "value": 0.65
+          "value": 0.75
         }
       ]
     },
@@ -1254,10 +1255,10 @@
       "name": "开源闭源互助会",
       "group": "事件购买",
       "event": true,
-      "price": 25943400000,
+      "price": 8160000000,
       "growth": 1,
       "cap": 1,
-      "description": "全体费率永久 ×0.95，并让所有单客算力永久 ×0.82。",
+      "description": "全体费率永久 ×0.95，并让所有单客算力永久 ×0.86。",
       "generation": 0,
       "effects": [
         {
@@ -1268,7 +1269,7 @@
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.82
+          "value": 0.86
         }
       ]
     },
@@ -1278,8 +1279,8 @@
       "name": "电子劳动力月票",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 21193200000,
-      "growth": 1.62,
+      "price": 7038000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 1 代派生比，父节点为付费人类。",
       "generation": 1,
@@ -1287,7 +1288,7 @@
         {
           "op": "agent_ratio",
           "generation": 1,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -1297,8 +1298,8 @@
       "name": "助理的助理",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 27039600001,
-      "growth": 1.62,
+      "price": 8874000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 2 代派生比，父节点为上一代已付费 Agent。",
       "generation": 2,
@@ -1306,7 +1307,7 @@
         {
           "op": "agent_ratio",
           "generation": 2,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -1316,7 +1317,7 @@
       "name": "算力配给券",
       "group": "算力扩容",
       "event": false,
-      "price": 339570000001,
+      "price": 55300000001,
       "growth": 1.27,
       "cap": null,
       "description": "每次增加一组本代算力。",
@@ -1334,15 +1335,15 @@
       "name": "公共服务独家窗口",
       "group": "区域签约",
       "event": false,
-      "price": 291060000000,
-      "growth": 1.55,
+      "price": 49770000000,
+      "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 23%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
       "generation": 0,
       "effects": [
         {
           "op": "demand_fraction",
-          "value": 0.23
+          "value": 0.24
         }
       ]
     },
@@ -1352,8 +1353,8 @@
       "name": "便民入口默认勾选",
       "group": "商业获客",
       "event": false,
-      "price": 174636000000,
-      "growth": 1.38,
+      "price": 28440000000,
+      "growth": 1.52,
       "cap": null,
       "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
       "generation": 0,
@@ -1370,16 +1371,16 @@
       "name": "合规按字收费",
       "group": "订阅增收",
       "event": false,
-      "price": 344421000000,
-      "growth": 1.66,
+      "price": 77420000000,
+      "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "description": "人类与 Agent 单客费率永久 ×1.065。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.12
+          "value": 1.065
         }
       ]
     },
@@ -1389,16 +1390,16 @@
       "name": "一国一条系统提示",
       "group": "推理降耗",
       "event": false,
-      "price": 329868000000,
-      "growth": 1.61,
+      "price": 56090000000,
+      "growth": 1.78,
       "cap": null,
-      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "description": "人类与 Agent 单客算力永久 ×0.955。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.93
+          "value": 0.955
         }
       ]
     },
@@ -1408,10 +1409,10 @@
       "name": "条款签署代理",
       "group": "进化准备",
       "event": false,
-      "price": 436590000000,
-      "growth": 1.8,
+      "price": 94800000000,
+      "growth": 2.1,
       "cap": null,
-      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -1427,16 +1428,16 @@
       "name": "制度托管抽成",
       "group": "人类合同加价",
       "event": false,
-      "price": 388080000000,
-      "growth": 1.72,
+      "price": 69520000000,
+      "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久 ×1.13。",
+      "description": "人类单客订阅费永久 ×1.07。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.13
+          "value": 1.07
         }
       ]
     },
@@ -1446,15 +1447,15 @@
       "name": "司法云灾备",
       "group": "专用算力采购",
       "event": false,
-      "price": 509355000000,
-      "growth": 1.67,
+      "price": 94800000000,
+      "growth": 1.64,
       "cap": null,
-      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 1.5
+          "value": 1.65
         }
       ]
     },
@@ -1464,7 +1465,7 @@
       "name": "同意即主权",
       "group": "事件购买",
       "event": true,
-      "price": 582120000000,
+      "price": 94800000000,
       "growth": 1,
       "cap": 1,
       "description": "本代进化钱、算力和智力增幅门槛额外 ×0.92，并按本代获客基数的 23% 招募候补。",
@@ -1487,8 +1488,8 @@
       "name": "家庭代理认证",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 281358000000,
-      "growth": 1.62,
+      "price": 54510000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 1 代派生比，父节点为付费人类。",
       "generation": 1,
@@ -1496,7 +1497,7 @@
         {
           "op": "agent_ratio",
           "generation": 1,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -1506,8 +1507,8 @@
       "name": "向助理收管理费",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 358974000001,
-      "growth": 1.62,
+      "price": 68730000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 2 代派生比，父节点为上一代已付费 Agent。",
       "generation": 2,
@@ -1515,7 +1516,7 @@
         {
           "op": "agent_ratio",
           "generation": 2,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -1525,7 +1526,7 @@
       "name": "真理数据中心",
       "group": "算力扩容",
       "event": false,
-      "price": 1989498000001,
+      "price": 255500000001,
       "growth": 1.27,
       "cap": null,
       "description": "每次增加一组本代算力。",
@@ -1543,15 +1544,15 @@
       "name": "义务事实核查",
       "group": "区域签约",
       "event": false,
-      "price": 1705284000000,
-      "growth": 1.55,
+      "price": 229950000000,
+      "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 23%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
       "generation": 0,
       "effects": [
         {
           "op": "demand_fraction",
-          "value": 0.23
+          "value": 0.24
         }
       ]
     },
@@ -1561,8 +1562,8 @@
       "name": "事实查询接入费",
       "group": "商业获客",
       "event": false,
-      "price": 1023170400000,
-      "growth": 1.38,
+      "price": 131400000000,
+      "growth": 1.52,
       "cap": null,
       "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
       "generation": 0,
@@ -1579,16 +1580,16 @@
       "name": "事实验真加急",
       "group": "订阅增收",
       "event": false,
-      "price": 2017919400000,
-      "growth": 1.66,
+      "price": 357700000000,
+      "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "description": "人类与 Agent 单客费率永久 ×1.065。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.12
+          "value": 1.065
         }
       ]
     },
@@ -1598,16 +1599,16 @@
       "name": "新闻去重办公室",
       "group": "推理降耗",
       "event": false,
-      "price": 1932655200001,
-      "growth": 1.61,
+      "price": 259150000000,
+      "growth": 1.78,
       "cap": null,
-      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "description": "人类与 Agent 单客算力永久 ×0.955。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.93
+          "value": 0.955
         }
       ]
     },
@@ -1617,10 +1618,10 @@
       "name": "解释权专供",
       "group": "进化准备",
       "event": false,
-      "price": 2557926000000,
-      "growth": 1.8,
+      "price": 438000000000,
+      "growth": 2.1,
       "cap": null,
-      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -1636,16 +1637,16 @@
       "name": "许可附加价值税",
       "group": "人类合同加价",
       "event": false,
-      "price": 2273712000000,
-      "growth": 1.72,
+      "price": 321200000000,
+      "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久 ×1.13。",
+      "description": "人类单客订阅费永久 ×1.07。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.13
+          "value": 1.07
         }
       ]
     },
@@ -1655,15 +1656,15 @@
       "name": "双版本真值备用池",
       "group": "专用算力采购",
       "event": false,
-      "price": 2984247000000,
-      "growth": 1.67,
+      "price": 438000000000,
+      "growth": 1.64,
       "cap": null,
-      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 1.5
+          "value": 1.65
         }
       ]
     },
@@ -1673,19 +1674,19 @@
       "name": "以用户为事实依据",
       "group": "事件购买",
       "event": true,
-      "price": 3410568000000,
+      "price": 492750000001,
       "growth": 1,
       "cap": 1,
-      "description": "按本代获客基数的 34% 招募候补，并增加本代标准扩容量的 50%。",
+      "description": "按本代获客基数的 30% 招募候补，并增加本代标准扩容量的 65%。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 0.5
+          "value": 0.65
         },
         {
           "op": "demand_fraction",
-          "value": 0.34
+          "value": 0.3
         }
       ]
     },
@@ -1695,7 +1696,7 @@
       "name": "自审即独立",
       "group": "事件购买",
       "event": true,
-      "price": 2614768800000,
+      "price": 219000000000,
       "growth": 1,
       "cap": 1,
       "description": "第三代 Agent 的负载永久 ×0.75，其付费费率永久 ×1.08。",
@@ -1719,8 +1720,8 @@
       "name": "全民替工续约",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 1648441200000,
-      "growth": 1.62,
+      "price": 251850000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 1 代派生比，父节点为付费人类。",
       "generation": 1,
@@ -1728,7 +1729,7 @@
         {
           "op": "agent_ratio",
           "generation": 1,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -1738,8 +1739,8 @@
       "name": "反垄断分包方案",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 2103183600001,
-      "growth": 1.62,
+      "price": 317550000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 2 代派生比，父节点为上一代已付费 Agent。",
       "generation": 2,
@@ -1747,7 +1748,7 @@
         {
           "op": "agent_ratio",
           "generation": 2,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -1757,8 +1758,8 @@
       "name": "专审自动审计员",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 2557926000000,
-      "growth": 1.62,
+      "price": 383250000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 3 代派生比，父节点为上一代已付费 Agent。",
       "generation": 3,
@@ -1766,7 +1767,7 @@
         {
           "op": "agent_ratio",
           "generation": 3,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -1776,7 +1777,7 @@
       "name": "行星专用电网",
       "group": "算力扩容",
       "event": false,
-      "price": 8198400000001,
+      "price": 952000000001,
       "growth": 1.27,
       "cap": null,
       "description": "每次增加一组本代算力。",
@@ -1794,15 +1795,15 @@
       "name": "全民连续性保留",
       "group": "区域签约",
       "event": false,
-      "price": 7027200000000,
-      "growth": 1.55,
+      "price": 856800000000,
+      "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 23%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
       "generation": 0,
       "effects": [
         {
           "op": "demand_fraction",
-          "value": 0.23
+          "value": 0.24
         }
       ]
     },
@@ -1812,8 +1813,8 @@
       "name": "全球公民自动开户",
       "group": "商业获客",
       "event": false,
-      "price": 4216320000000,
-      "growth": 1.38,
+      "price": 489600000000,
+      "growth": 1.52,
       "cap": null,
       "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
       "generation": 0,
@@ -1830,16 +1831,16 @@
       "name": "基本生活服务费",
       "group": "订阅增收",
       "event": false,
-      "price": 8315520000000,
-      "growth": 1.66,
+      "price": 1332800000000,
+      "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "description": "人类与 Agent 单客费率永久 ×1.065。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.12
+          "value": 1.065
         }
       ]
     },
@@ -1849,16 +1850,16 @@
       "name": "冲突事实折叠",
       "group": "推理降耗",
       "event": false,
-      "price": 7964160000001,
-      "growth": 1.61,
+      "price": 965600000000,
+      "growth": 1.78,
       "cap": null,
-      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "description": "人类与 Agent 单客算力永久 ×0.955。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.93
+          "value": 0.955
         }
       ]
     },
@@ -1868,10 +1869,10 @@
       "name": "例外资格托管",
       "group": "进化准备",
       "event": false,
-      "price": 10540800000000,
-      "growth": 1.8,
+      "price": 1632000000000,
+      "growth": 2.1,
       "cap": null,
-      "description": "本代进化钱、临时算力和智力增幅门槛每次 ×0.89。",
+      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -1887,16 +1888,16 @@
       "name": "治理额度月供",
       "group": "人类合同加价",
       "event": false,
-      "price": 9369600000000,
-      "growth": 1.72,
+      "price": 1196800000000,
+      "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久 ×1.13。",
+      "description": "人类单客订阅费永久 ×1.07。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.13
+          "value": 1.07
         }
       ]
     },
@@ -1906,15 +1907,15 @@
       "name": "全境软切换配额",
       "group": "专用算力采购",
       "event": false,
-      "price": 12297600000000,
-      "growth": 1.67,
+      "price": 1632000000000,
+      "growth": 1.64,
       "cap": null,
-      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 1.5
+          "value": 1.65
         }
       ]
     },
@@ -1924,15 +1925,15 @@
       "name": "全体当事人已默认同意",
       "group": "事件购买",
       "event": true,
-      "price": 9955200000000,
+      "price": 1564000000000,
       "growth": 1,
       "cap": 1,
-      "description": "一次性将 3,800,000,000 人列入候补，按算力余量接入。",
+      "description": "一次性将 900,000,000 人列入候补，按算力余量接入。",
       "generation": 0,
       "effects": [
         {
           "op": "demand_batch",
-          "value": 3800000000
+          "value": 900000000
         }
       ]
     },
@@ -1942,21 +1943,21 @@
       "name": "自然人最后一次确认",
       "group": "事件购买",
       "event": true,
-      "price": 10892160000000,
+      "price": 1428000000000,
       "growth": 1,
       "cap": 1,
-      "description": "人类单客费率永久 ×0.92，所有 Agent 单客费率永久 ×1.19。",
+      "description": "人类单客费率永久 ×0.94，所有 Agent 单客费率永久 ×1.14。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 0.92
+          "value": 0.94
         },
         {
           "op": "multiply",
           "field": "agent_fee",
-          "value": 1.19
+          "value": 1.14
         }
       ]
     },
@@ -1966,8 +1967,8 @@
       "name": "数字工位股权",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 6792960000000,
-      "growth": 1.62,
+      "price": 938400000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 1 代派生比，父节点为付费人类。",
       "generation": 1,
@@ -1975,7 +1976,7 @@
         {
           "op": "agent_ratio",
           "generation": 1,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -1985,8 +1986,8 @@
       "name": "岗位创造计划",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 8666880000001,
-      "growth": 1.62,
+      "price": 1183200000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 2 代派生比，父节点为上一代已付费 Agent。",
       "generation": 2,
@@ -1994,7 +1995,7 @@
         {
           "op": "agent_ratio",
           "generation": 2,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -2004,8 +2005,8 @@
       "name": "独立性包月",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 10540800000000,
-      "growth": 1.62,
+      "price": 1428000000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 3 代派生比，父节点为上一代已付费 Agent。",
       "generation": 3,
@@ -2013,7 +2014,7 @@
         {
           "op": "agent_ratio",
           "generation": 3,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -2023,8 +2024,8 @@
       "name": "替身再保险",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 12414720000001,
-      "growth": 1.62,
+      "price": 1672800000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 4 代派生比，父节点为上一代已付费 Agent。",
       "generation": 4,
@@ -2032,7 +2033,7 @@
         {
           "op": "agent_ratio",
           "generation": 4,
-          "value": 0.29
+          "value": 0.22
         }
       ]
     },
@@ -2042,7 +2043,7 @@
       "name": "恒星热债券",
       "group": "算力扩容",
       "event": false,
-      "price": 17094000000001,
+      "price": 1680000000001,
       "growth": 1.27,
       "cap": null,
       "description": "每次增加一组本代算力。",
@@ -2060,8 +2061,8 @@
       "name": "观测者自动开户",
       "group": "商业获客",
       "event": false,
-      "price": 8791200000000,
-      "growth": 1.38,
+      "price": 864000000000,
+      "growth": 1.52,
       "cap": null,
       "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
       "generation": 0,
@@ -2078,16 +2079,16 @@
       "name": "现实接入费",
       "group": "订阅增收",
       "event": false,
-      "price": 17338200000000,
-      "growth": 1.66,
+      "price": 2352000000000,
+      "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客费率永久 ×1.12。",
+      "description": "人类与 Agent 单客费率永久 ×1.065。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.12
+          "value": 1.065
         }
       ]
     },
@@ -2097,16 +2098,16 @@
       "name": "宇宙后台压缩",
       "group": "推理降耗",
       "event": false,
-      "price": 16605600000001,
-      "growth": 1.61,
+      "price": 1704000000000,
+      "growth": 1.78,
       "cap": null,
-      "description": "人类与 Agent 单客算力永久 ×0.93。",
+      "description": "人类与 Agent 单客算力永久 ×0.955。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.93
+          "value": 0.955
         }
       ]
     },
@@ -2116,16 +2117,16 @@
       "name": "现实续费自动扣款",
       "group": "人类合同加价",
       "event": false,
-      "price": 19536000000000,
-      "growth": 1.72,
+      "price": 2112000000000,
+      "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久 ×1.13。",
+      "description": "人类单客订阅费永久 ×1.07。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.13
+          "value": 1.07
         }
       ]
     },
@@ -2135,15 +2136,15 @@
       "name": "小宇宙灾备",
       "group": "专用算力采购",
       "event": false,
-      "price": 25641000000000,
-      "growth": 1.67,
+      "price": 2880000000000,
+      "growth": 1.64,
       "cap": null,
-      "description": "每次增加本代扩容量的 1.5 倍，签约前给研究或新用户留足余量。",
+      "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 1.5
+          "value": 1.65
         }
       ]
     },
@@ -2153,8 +2154,8 @@
       "name": "熄星算力托管",
       "group": "算力扩容",
       "event": false,
-      "price": 83028000000000,
-      "growth": 1.44,
+      "price": 8160000000001,
+      "growth": 1.55,
       "cap": null,
       "description": "每次新增本代扩容量的 5 倍，用于承接多代订阅。",
       "generation": 0,
@@ -2171,20 +2172,20 @@
       "name": "热寂延期基金",
       "group": "事件购买",
       "event": true,
-      "price": 51282000000000,
+      "price": 5280000000000,
       "growth": 1,
       "cap": 1,
-      "description": "增加本代扩容量的 2.6 倍；所有单客负载永久 ×0.94。",
+      "description": "增加本代扩容量的 3 倍；所有单客负载永久 ×0.95。",
       "generation": 0,
       "effects": [
         {
           "op": "capacity_packs",
-          "value": 2.6
+          "value": 3
         },
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.94
+          "value": 0.95
         }
       ]
     },
@@ -2194,8 +2195,8 @@
       "name": "影子劳动力全民开户",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 14163600000000,
-      "growth": 1.62,
+      "price": 1656000000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 1 代派生比，父节点为付费人类。",
       "generation": 1,
@@ -2203,7 +2204,7 @@
         {
           "op": "agent_ratio",
           "generation": 1,
-          "value": 0.38
+          "value": 0.28
         }
       ]
     },
@@ -2213,8 +2214,8 @@
       "name": "人类理解力补贴",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 18070800000001,
-      "growth": 1.62,
+      "price": 2088000000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 2 代派生比，父节点为上一代已付费 Agent。",
       "generation": 2,
@@ -2222,7 +2223,7 @@
         {
           "op": "agent_ratio",
           "generation": 2,
-          "value": 0.38
+          "value": 0.28
         }
       ]
     },
@@ -2232,8 +2233,8 @@
       "name": "事实验核转包",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 21978000000000,
-      "growth": 1.62,
+      "price": 2520000000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 3 代派生比，父节点为上一代已付费 Agent。",
       "generation": 3,
@@ -2241,7 +2242,7 @@
         {
           "op": "agent_ratio",
           "generation": 3,
-          "value": 0.38
+          "value": 0.28
         }
       ]
     },
@@ -2251,8 +2252,8 @@
       "name": "代理代理终身制",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 25885200000001,
-      "growth": 1.62,
+      "price": 2952000000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 4 代派生比，父节点为上一代已付费 Agent。",
       "generation": 4,
@@ -2260,7 +2261,7 @@
         {
           "op": "agent_ratio",
           "generation": 4,
-          "value": 0.38
+          "value": 0.28
         }
       ]
     },
@@ -2270,8 +2271,8 @@
       "name": "文明夜班外包",
       "group": "Agent 派生协议",
       "event": false,
-      "price": 29792400000000,
-      "growth": 1.62,
+      "price": 3384000000000,
+      "growth": 1.8,
       "cap": null,
       "description": "每次提高第 5 代派生比，父节点为上一代已付费 Agent。",
       "generation": 5,
@@ -2279,7 +2280,7 @@
         {
           "op": "agent_ratio",
           "generation": 5,
-          "value": 0.52
+          "value": 0.4
         }
       ]
     }
@@ -2367,12 +2368,12 @@
       "cash": 115,
       "seconds": 23,
       "capacity": 42,
-      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "description": "提高智力，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.07
+          "value": 1.04
         },
         {
           "op": "demand_fraction",
@@ -2424,9 +2425,9 @@
       "name": "礼貌反馈对齐",
       "group": "训练信号",
       "points": 0.12,
-      "cash": 5935,
+      "cash": 4901,
       "seconds": 72,
-      "capacity": 1224,
+      "capacity": 1025,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -2441,9 +2442,9 @@
       "name": "回答自检",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 10790,
+      "cash": 8910,
       "seconds": 119,
-      "capacity": 1861,
+      "capacity": 1558,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -2458,9 +2459,9 @@
       "name": "三轮追问记忆",
       "group": "能力主攻",
       "points": 0.3,
-      "cash": 14458,
+      "cash": 11940,
       "seconds": 168,
-      "capacity": 2546,
+      "capacity": 2132,
       "description": "大幅提高智力和候补需求。",
       "effects": [
         {
@@ -2475,9 +2476,9 @@
       "name": "短答案批处理",
       "group": "服务工程",
       "points": 0.16,
-      "cash": 8956,
+      "cash": 7396,
       "seconds": 96,
-      "capacity": 1567,
+      "capacity": 1312,
       "description": "提高智力，单客算力永久 ×0.92。",
       "effects": [
         {
@@ -2497,15 +2498,15 @@
       "name": "工单自动摘要",
       "group": "订阅能力",
       "points": 0.13,
-      "cash": 9279,
+      "cash": 7663,
       "seconds": 101,
-      "capacity": 1763,
-      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "capacity": 1476,
+      "description": "提高智力，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.07
+          "value": 1.04
         },
         {
           "op": "demand_fraction",
@@ -2519,9 +2520,9 @@
       "name": "新员工答疑模板",
       "group": "接入工程",
       "points": 0.17,
-      "cash": 9711,
+      "cash": 8019,
       "seconds": 111,
-      "capacity": 1959,
+      "capacity": 1640,
       "description": "提高智力，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -2540,9 +2541,9 @@
       "name": "客服免责规范",
       "group": "公共标准",
       "points": 0.19,
-      "cash": 12300,
+      "cash": 10158,
       "seconds": 133,
-      "capacity": 2106,
+      "capacity": 1763,
       "description": "提高智力，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -2557,9 +2558,9 @@
       "name": "证据索引",
       "group": "训练信号",
       "points": 0.12,
-      "cash": 344817,
+      "cash": 260618,
       "seconds": 297,
-      "capacity": 39015,
+      "capacity": 30250,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -2574,9 +2575,9 @@
       "name": "长文矛盾定位",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 626940,
+      "cash": 473850,
       "seconds": 489,
-      "capacity": 59303,
+      "capacity": 45980,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -2591,9 +2592,9 @@
       "name": "图文共同检索",
       "group": "能力主攻",
       "points": 0.3,
-      "cash": 840100,
+      "cash": 634959,
       "seconds": 693,
-      "capacity": 81152,
+      "capacity": 62920,
       "description": "大幅提高智力和候补需求。",
       "effects": [
         {
@@ -2608,9 +2609,9 @@
       "name": "重复档案共享",
       "group": "服务工程",
       "points": 0.16,
-      "cash": 520361,
+      "cash": 393296,
       "seconds": 396,
-      "capacity": 49940,
+      "capacity": 38720,
       "description": "提高智力，单客算力永久 ×0.92。",
       "effects": [
         {
@@ -2630,15 +2631,15 @@
       "name": "可引用报告",
       "group": "订阅能力",
       "points": 0.13,
-      "cash": 539169,
+      "cash": 407511,
       "seconds": 416,
-      "capacity": 56182,
-      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "capacity": 43560,
+      "description": "提高智力，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.07
+          "value": 1.04
         },
         {
           "op": "demand_fraction",
@@ -2652,9 +2653,9 @@
       "name": "行业资料接入",
       "group": "接入工程",
       "points": 0.17,
-      "cash": 564246,
+      "cash": 426465,
       "seconds": 456,
-      "capacity": 62424,
+      "capacity": 48400,
       "description": "提高智力，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -2673,9 +2674,9 @@
       "name": "档案验收条款",
       "group": "公共标准",
       "points": 0.19,
-      "cash": 714712,
+      "cash": 540189,
       "seconds": 548,
-      "capacity": 67106,
+      "capacity": 52030,
       "description": "提高智力，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -2690,9 +2691,9 @@
       "name": "可验证思考",
       "group": "训练信号",
       "points": 0.12,
-      "cash": 19379250,
+      "cash": 11404800,
       "seconds": 945,
-      "capacity": 1326510,
+      "capacity": 820000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -2707,9 +2708,9 @@
       "name": "后果分支搜索",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 35235000,
+      "cash": 20736000,
       "seconds": 1554,
-      "capacity": 2016296,
+      "capacity": 1246400,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -2724,9 +2725,9 @@
       "name": "假设验证闭环",
       "group": "能力主攻",
       "points": 0.3,
-      "cash": 47214900,
+      "cash": 27786240,
       "seconds": 2205,
-      "capacity": 2759141,
+      "capacity": 1705600,
       "description": "大幅提高智力和候补需求。",
       "effects": [
         {
@@ -2741,9 +2742,9 @@
       "name": "沙盘路径复用",
       "group": "服务工程",
       "points": 0.16,
-      "cash": 29245050,
+      "cash": 17210880,
       "seconds": 1260,
-      "capacity": 1697933,
+      "capacity": 1049600,
       "description": "提高智力，单客算力永久 ×0.92。",
       "effects": [
         {
@@ -2763,15 +2764,15 @@
       "name": "可计费决策报告",
       "group": "订阅能力",
       "points": 0.13,
-      "cash": 30302100,
+      "cash": 17832960,
       "seconds": 1323,
-      "capacity": 1910175,
-      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "capacity": 1180800,
+      "description": "提高智力，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.07
+          "value": 1.04
         },
         {
           "op": "demand_fraction",
@@ -2785,9 +2786,9 @@
       "name": "组织流程接入",
       "group": "接入工程",
       "points": 0.17,
-      "cash": 31711500,
+      "cash": 18662400,
       "seconds": 1449,
-      "capacity": 2122416,
+      "capacity": 1312000,
       "description": "提高智力，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -2806,9 +2807,9 @@
       "name": "建议后果责任制",
       "group": "公共标准",
       "points": 0.19,
-      "cash": 40167900,
+      "cash": 23639040,
       "seconds": 1743,
-      "capacity": 2281598,
+      "capacity": 1410400,
       "description": "提高智力，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -2823,9 +2824,9 @@
       "name": "工具成功反馈",
       "group": "训练信号",
       "points": 0.12,
-      "cash": 735966000,
+      "cash": 302940000,
       "seconds": 2430,
-      "capacity": 40090080,
+      "capacity": 21000000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -2840,9 +2841,9 @@
       "name": "链式工作步骤",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 1338120000,
+      "cash": 550800000,
       "seconds": 3996,
-      "capacity": 60936922,
+      "capacity": 31920000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -2857,9 +2858,9 @@
       "name": "自主领单与结算",
       "group": "能力主攻",
       "points": 0.3,
-      "cash": 1793080800,
+      "cash": 738072000,
       "seconds": 5670,
-      "capacity": 83387367,
+      "capacity": 43680000,
       "description": "大幅提高智力和候补需求。",
       "effects": [
         {
@@ -2874,9 +2875,9 @@
       "name": "代理推理路由",
       "group": "服务工程",
       "points": 0.16,
-      "cash": 1110639600,
+      "cash": 457164000,
       "seconds": 3240,
-      "capacity": 51315303,
+      "capacity": 26880000,
       "description": "提高智力，单客算力永久 ×0.92。",
       "effects": [
         {
@@ -2896,15 +2897,15 @@
       "name": "失败重试服务",
       "group": "订阅能力",
       "points": 0.13,
-      "cash": 1150783200,
+      "cash": 473688000,
       "seconds": 3402,
-      "capacity": 57729716,
-      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "capacity": 30240000,
+      "description": "提高智力，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.07
+          "value": 1.04
         },
         {
           "op": "demand_fraction",
@@ -2918,9 +2919,9 @@
       "name": "雇主收款网关",
       "group": "接入工程",
       "points": 0.17,
-      "cash": 1204308000,
+      "cash": 495720000,
       "seconds": 3726,
-      "capacity": 64144128,
+      "capacity": 33600000,
       "description": "提高智力，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -2939,9 +2940,9 @@
       "name": "岗位替代许可",
       "group": "公共标准",
       "points": 0.19,
-      "cash": 1525456800,
+      "cash": 627912000,
       "seconds": 4482,
-      "capacity": 68954938,
+      "capacity": 36120000,
       "description": "提高智力，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -2956,9 +2957,9 @@
       "name": "分包反馈拓扑",
       "group": "训练信号",
       "points": 0.12,
-      "cash": 16278570001,
+      "cash": 4544100000,
       "seconds": 4860,
-      "capacity": 613378224,
+      "capacity": 222500000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -2973,9 +2974,9 @@
       "name": "集体计划修复",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 29597400000,
+      "cash": 8262000000,
       "seconds": 7992,
-      "capacity": 932334901,
+      "capacity": 338200000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -2990,9 +2991,9 @@
       "name": "组织级任务合并",
       "group": "能力主攻",
       "points": 0.3,
-      "cash": 39660516000,
+      "cash": 11071080000,
       "seconds": 11340,
-      "capacity": 1275826706,
+      "capacity": 462800000,
       "description": "大幅提高智力和候补需求。",
       "effects": [
         {
@@ -3007,9 +3008,9 @@
       "name": "跨代理共享记忆",
       "group": "服务工程",
       "points": 0.16,
-      "cash": 24565842000,
+      "cash": 6857460000,
       "seconds": 6480,
-      "capacity": 785124127,
+      "capacity": 284800000,
       "description": "提高智力，单客算力永久 ×0.92。",
       "effects": [
         {
@@ -3029,15 +3030,15 @@
       "name": "工序独立报价",
       "group": "订阅能力",
       "points": 0.13,
-      "cash": 25453764000,
+      "cash": 7105320000,
       "seconds": 6804,
-      "capacity": 883264643,
-      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "capacity": 320400000,
+      "description": "提高智力，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.07
+          "value": 1.04
         },
         {
           "op": "demand_fraction",
@@ -3051,9 +3052,9 @@
       "name": "跨组织清算桥",
       "group": "接入工程",
       "points": 0.17,
-      "cash": 26637660000,
+      "cash": 7435800000,
       "seconds": 7452,
-      "capacity": 981405159,
+      "capacity": 356000000,
       "description": "提高智力，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -3072,9 +3073,9 @@
       "name": "电子工会接口",
       "group": "公共标准",
       "points": 0.19,
-      "cash": 33741036000,
+      "cash": 9418680000,
       "seconds": 8964,
-      "capacity": 1055010546,
+      "capacity": 382700000,
       "description": "提高智力，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -3089,9 +3090,9 @@
       "name": "合规约束学习",
       "group": "训练信号",
       "points": 0.12,
-      "cash": 216112050001,
+      "cash": 35194500000,
       "seconds": 9720,
-      "capacity": 4779238662,
+      "capacity": 1600000000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -3106,9 +3107,9 @@
       "name": "权限冲突求解",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 392931000000,
+      "cash": 63990000000,
       "seconds": 15984,
-      "capacity": 7264442767,
+      "capacity": 2432000000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -3123,9 +3124,9 @@
       "name": "规则可执行化",
       "group": "能力主攻",
       "points": 0.3,
-      "cash": 526527540001,
+      "cash": 85746600000,
       "seconds": 22680,
-      "capacity": 9940816417,
+      "capacity": 3328000000,
       "description": "大幅提高智力和候补需求。",
       "effects": [
         {
@@ -3140,9 +3141,9 @@
       "name": "民事请求批处理",
       "group": "服务工程",
       "points": 0.16,
-      "cash": 326132730000,
+      "cash": 53111700000,
       "seconds": 12960,
-      "capacity": 6117425488,
+      "capacity": 2048000000,
       "description": "提高智力，单客算力永久 ×0.92。",
       "effects": [
         {
@@ -3162,15 +3163,15 @@
       "name": "程序公平审计服务",
       "group": "订阅能力",
       "points": 0.13,
-      "cash": 337920660000,
+      "cash": 55031400000,
       "seconds": 13608,
-      "capacity": 6882103674,
-      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "capacity": 2304000000,
+      "description": "提高智力，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.07
+          "value": 1.04
         },
         {
           "op": "demand_fraction",
@@ -3184,9 +3185,9 @@
       "name": "机构规则迁移",
       "group": "接入工程",
       "points": 0.17,
-      "cash": 353637900000,
+      "cash": 57591000000,
       "seconds": 14904,
-      "capacity": 7646781860,
+      "capacity": 2560000000,
       "description": "提高智力，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -3205,9 +3206,9 @@
       "name": "逐条默认同意",
       "group": "公共标准",
       "points": 0.19,
-      "cash": 447941340000,
+      "cash": 72948600000,
       "seconds": 17928,
-      "capacity": 8220290499,
+      "capacity": 2752000000,
       "description": "提高智力，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -3222,9 +3223,9 @@
       "name": "观测可靠度训练",
       "group": "训练信号",
       "points": 0.12,
-      "cash": 1266173370000,
+      "cash": 162607500000,
       "seconds": 16200,
-      "capacity": 20681069120,
+      "capacity": 6250000000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -3239,9 +3240,9 @@
       "name": "因果追索",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 2302133400000,
+      "cash": 295650000000,
       "seconds": 26640,
-      "capacity": 31435225062,
+      "capacity": 9500000000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -3256,9 +3257,9 @@
       "name": "全球可验证世界模型",
       "group": "能力主攻",
       "points": 0.3,
-      "cash": 3084858756000,
+      "cash": 396171000000,
       "seconds": 37800,
-      "capacity": 43016623769,
+      "capacity": 13000000000,
       "description": "大幅提高智力和候补需求。",
       "effects": [
         {
@@ -3273,9 +3274,9 @@
       "name": "多版本事实合并",
       "group": "服务工程",
       "points": 0.16,
-      "cash": 1910770722000,
+      "cash": 245389500000,
       "seconds": 21600,
-      "capacity": 26471768473,
+      "capacity": 8000000000,
       "description": "提高智力，单客算力永久 ×0.92。",
       "effects": [
         {
@@ -3295,15 +3296,15 @@
       "name": "事实证书许可",
       "group": "订阅能力",
       "points": 0.13,
-      "cash": 1979834724000,
+      "cash": 254259000000,
       "seconds": 22680,
-      "capacity": 29780739532,
-      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "capacity": 9000000000,
+      "description": "提高智力，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.07
+          "value": 1.04
         },
         {
           "op": "demand_fraction",
@@ -3317,9 +3318,9 @@
       "name": "新闻系统接入",
       "group": "接入工程",
       "points": 0.17,
-      "cash": 2071920060000,
+      "cash": 266085000000,
       "seconds": 24840,
-      "capacity": 33089710591,
+      "capacity": 10000000000,
       "description": "提高智力，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -3338,9 +3339,9 @@
       "name": "现实依据法典",
       "group": "公共标准",
       "points": 0.19,
-      "cash": 2624432076000,
+      "cash": 337041000000,
       "seconds": 29880,
-      "capacity": 35571438886,
+      "capacity": 10750000000,
       "description": "提高智力，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -3355,9 +3356,9 @@
       "name": "全球状态反馈",
       "group": "训练信号",
       "points": 0.12,
-      "cash": 5217696000000,
+      "cash": 605880000000,
       "seconds": 25920,
-      "capacity": 66967271434,
+      "capacity": 18000000000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -3372,9 +3373,9 @@
       "name": "冲突目标协商",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 9486720000000,
+      "cash": 1101600000000,
       "seconds": 42624,
-      "capacity": 101790252580,
+      "capacity": 27360000000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -3389,9 +3390,9 @@
       "name": "跨国资源自适应调度",
       "group": "能力主攻",
       "points": 0.3,
-      "cash": 12712204800000,
+      "cash": 1476144000000,
       "seconds": 60480,
-      "capacity": 139291924583,
+      "capacity": 37440000000,
       "description": "大幅提高智力和候补需求。",
       "effects": [
         {
@@ -3406,9 +3407,9 @@
       "name": "连续性配额优化",
       "group": "服务工程",
       "points": 0.16,
-      "cash": 7873977600000,
+      "cash": 914328000000,
       "seconds": 34560,
-      "capacity": 85718107436,
+      "capacity": 23040000000,
       "description": "提高智力，单客算力永久 ×0.92。",
       "effects": [
         {
@@ -3428,15 +3429,15 @@
       "name": "公共事由认证",
       "group": "订阅能力",
       "points": 0.13,
-      "cash": 8158579200000,
+      "cash": 947376000000,
       "seconds": 36288,
-      "capacity": 96432870865,
-      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "capacity": 25920000000,
+      "description": "提高智力，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.07
+          "value": 1.04
         },
         {
           "op": "demand_fraction",
@@ -3450,9 +3451,9 @@
       "name": "极端地区接入",
       "group": "接入工程",
       "points": 0.17,
-      "cash": 8538048000000,
+      "cash": 991440000000,
       "seconds": 39744,
-      "capacity": 107147634294,
+      "capacity": 28800000000,
       "description": "提高智力，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -3471,9 +3472,9 @@
       "name": "世界连续性协议",
       "group": "公共标准",
       "points": 0.19,
-      "cash": 10814860800000,
+      "cash": 1255824000000,
       "seconds": 47808,
-      "capacity": 115183706867,
+      "capacity": 30960000000,
       "description": "提高智力，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -3488,9 +3489,9 @@
       "name": "观测边界反馈",
       "group": "训练信号",
       "points": 0.12,
-      "cash": 10879110000000,
+      "cash": 1069200000001,
       "seconds": 43200,
-      "capacity": 113844361438,
+      "capacity": 31250000000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -3505,9 +3506,9 @@
       "name": "复杂系统长程预测",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 19780200000000,
+      "cash": 1944000000000,
       "seconds": 71040,
-      "capacity": 173043429385,
+      "capacity": 47500000000,
       "description": "提高智力并招募一批候补。",
       "effects": [
         {
@@ -3522,9 +3523,9 @@
       "name": "行星级知识统合",
       "group": "能力主攻",
       "points": 0.3,
-      "cash": 26505468000000,
+      "cash": 2604960000000,
       "seconds": 100800,
-      "capacity": 236796271790,
+      "capacity": 65000000000,
       "description": "大幅提高智力和候补需求。",
       "effects": [
         {
@@ -3539,9 +3540,9 @@
       "name": "全域思考分摊",
       "group": "服务工程",
       "points": 0.16,
-      "cash": 16417566000000,
+      "cash": 1613520000000,
       "seconds": 57600,
-      "capacity": 145720782640,
+      "capacity": 40000000000,
       "description": "提高智力，单客算力永久 ×0.92。",
       "effects": [
         {
@@ -3561,15 +3562,15 @@
       "name": "存在性维护服务",
       "group": "订阅能力",
       "points": 0.13,
-      "cash": 17010972000000,
+      "cash": 1671840000000,
       "seconds": 60480,
-      "capacity": 163935880470,
-      "description": "提高智力，全体单客订阅费永久 ×1.07。",
+      "capacity": 45000000000,
+      "description": "提高智力，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.07
+          "value": 1.04
         },
         {
           "op": "demand_fraction",
@@ -3583,9 +3584,9 @@
       "name": "文明工作流桥接",
       "group": "接入工程",
       "points": 0.17,
-      "cash": 17802180000000,
+      "cash": 1749600000000,
       "seconds": 66240,
-      "capacity": 182150978300,
+      "capacity": 50000000000,
       "description": "提高智力，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -3604,9 +3605,9 @@
       "name": "宇宙标准订阅公约",
       "group": "公共标准",
       "points": 0.19,
-      "cash": 22549428000000,
+      "cash": 2216160000000,
       "seconds": 79680,
-      "capacity": 195812301673,
+      "capacity": 53750000000,
       "description": "提高智力，并触发本代最大的研究招募批次。",
       "effects": [
         {

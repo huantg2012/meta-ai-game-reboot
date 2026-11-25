@@ -36,7 +36,7 @@ macOS 应用安装版可用 `/Applications/Godot.app/Contents/MacOS/Godot --path
 ### 数据及后端边界
 
 - `game/data/round-02.json` 是有版本号的本地规则数据。模型、购买、研究、进化都使用稳定 ID。修改设计数据 `design/round-02/economy.mjs` 后，运行 `node tools/export-game-data.mjs` 生成。
-- `round-02-v3` 允许常规增益和派生协议持续购买，只有配置次数的事件会用尽。继续读取 `round-02-v1` 和 `round-02-v2` 存档。分代获客基数用于计算购买、研究和发布的单批招募数量，价格与标准扩容量各自配置。
+- `round-02-v4` 重标十代的经营规模与进化门槛。进化费用、临时算力和所需智力增幅在当代各最多减免 24%。其他常规增益和派生协议继续按递增价格重复购买。兼容 `round-02-v1` 至 `round-02-v3` 存档，保留余额、已购倍率、已取得的本代减免和在途任务的完成时刻与算力锁定。新版基础费率用于后续收入结算，新报价和任务结算使用新版参数。
 - `game/core/` 根据注入的规则数据执行命令和推进游戏时间。它返回状态快照，独立于场景、系统时间、文件和网络。
 - `game/local/session.gd` 将实时时钟与本地存档接到核心规则。界面通过注入的 `query` 读取快照，通过 `submit` 发送操作。购买及研究命令只提交类型和条目 ID，金额、可用性、占用和结算全由规则执行端决定。
 - 迁移到 backend 时，从 `game/ui/main.gd` 替换会话适配器即可改变数据与操作的入口。届时由服务端决定时间、校验命令及提交持久化状态，客户端继续渲染快照。本地规则、存档各自带版本；改变结算含义时须明确升版或提供迁移。
@@ -51,7 +51,9 @@ node tools/verify-game.mjs
 node --no-warnings design/round-02/build.mjs --check
 ```
 
-`tools/verify-game.mjs` 使用本机 Godot 进行无窗口验证，可通过 `GODOT_BIN` 指定路径。它重放 12 套设计路线并逐事件比较，另覆盖标题与新档流程、暂停、另存、购买交互、研究锁定、离线研究完成、存档恢复、十代跳转、倍速和存档隔离。测试使用独立的临时存档。`godot --headless --path game --script res://tests/opening_input.gd` 检查序章的点击、触控、长按跳过和焦点恢复。
+`tools/verify-game.mjs` 使用本机 Godot 进行无窗口验证，可通过 `GODOT_BIN` 指定路径。它重放 12 套设计路线及最快的冲进化样本并逐事件比较，另覆盖标题与新档流程、暂停、另存、购买交互、研究锁定、离线研究完成、存档恢复、十代跳转、倍速和存档隔离。测试使用独立的临时存档。`godot --headless --path game --script res://tests/opening_input.gd` 检查序章的点击、触控、长按跳过和焦点恢复。
+
+数值复核可将旧版的 `design/round-02` 取到临时目录，再运行 `node design/round-02/balance-audit.mjs <旧版目录>`。输出 JSON 包含 12 套基准路线、96 种冲进化策略、单研究槽的理论时长下界，以及全部购买项在刚发布、预留算力和满载三种条件下的边际收益。v4 调优前的提交为 `65aa7ec`。
 
 ## 当前评审版本
 

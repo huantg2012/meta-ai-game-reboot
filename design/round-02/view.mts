@@ -62,7 +62,7 @@ function formulas({initial,tuning,recovery}:GameRules) {
     ['MKT / WAIT · 招募与接入',`单批招募量 = ⌊本代获客基数 × 项目比例 × 本代获客倍率 × (智力 ÷ 智力基准)^${tuning.acquisition_power}⌋。各批完整追加到候补。商业获客可重复购买，ATLAS 的「全体当事人已默认同意」按固定人数追加。开放接入时，人类优先，其次按 Agent 代际分配。暂停时暂停新增人类和 Agent 席位。`],
     ['AGT / LIC · 自费派生',`A1 的父节点是活跃付费人类，后代父节点是上一代活跃付费 Agent。可派生人数为 ⌊付费父节点数 × 累积派生比⌋，实际接入受剩余算力约束。任务收入和成本均以本代统一费率乘该代费率折扣为基准，分别再乘任务收入系数和 ${num(tuning.agent_operating_share*100,2)}%。任务收入须覆盖任务成本和实际会费。`],
     ['FEE / REV / CASH · 订阅经济',`每分钟收入 = 活跃人类 × 人类费率 + Σ(各代活跃 Agent × 对应费率)。从 ${num(initial.cash)} 钱、${num(initial.humans)} 人、${num(initial.capacity)} 算力开局。现金按经过的时间结算，跨研究完工或政策恢复点分段。第 n 次购买价 = ⌈首购价 × 涨价系数^(n−1)⌉。换代重置购买计数和本代进化减免。`],
-    ['BUY / POL · 购买次数','常规增益和派生协议均可持续购买。设有购买上限的事件达到限额后用尽，具体次数见目录。'],
+    ['BUY / POL · 购买次数',`扩容、获客、订阅加价、降耗和派生协议可持续购买。进化准备达到本代 ${num((1-tuning.permit_floor)*100,2)}% 减免后停售。限次事件的次数见目录。`],
     ['CAP / LOAD / FREE · 算力',`人类单席算力 = ${tuning.load_step}^(代际−1) × (1 + ${tuning.research_load} × 本代研究增幅之和) × 累计降耗。服务占用包含全部人类席位（含政策恢复期间预留）和各代 Agent 的负载。空闲 = 总量 − 服务 − 研究锁定。`],
     ['RES / EVO · 启动与换代',`研究和进化共用一个槽位。启动时同时校验运行中占用和完工后的存量负载，开工时恢复接入。研究期间新接入服从两套容量约束。进化启动后暂停购买含本代进化减免的订单。发布释放锁定，赠送新代扩容包的 ${num(tuning.release_capacity*100,2)}%（向上取整），并按新代获客基数的 ${num(tuning.release_demand*100,2)}% 结算一批候补。`],
     ['POL · 一粒蛋 CEO',`购买时暂停当时一部分付费人类的缴费（比例 ${num(recovery.fraction*100,3)}%，向下取整），继续预留算力席位。每 ${num(recovery.seconds/recovery.steps,2)} 秒按线性进度恢复，${num(recovery.seconds)} 秒后完全恢复，全平台订阅产出永久 ×${recovery.fee}。新增客户收取正常订阅费。`],

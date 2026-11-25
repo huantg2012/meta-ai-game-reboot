@@ -6,28 +6,28 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { purchases,research,stages,routes,scenarios } from '../design/round-02/economy.mjs';
 import { run } from '../design/round-02/simulate.mjs';
+import { rushStudy } from '../design/round-02/balance-audit.mjs';
 
 const app = '/Applications/Godot.app/Contents/MacOS/Godot';
 const godot = process.env.GODOT_BIN || (existsSync(app) ? app : 'godot');
 const game = fileURLToPath(new URL('../game', import.meta.url));
 const temp = mkdtempSync(join(tmpdir(),'model-company-'));
 
-const fixture = scenarios.flatMap(scenario=>routes.map(route=>{
-  const series=run(route,scenario);
+function replayFixture(name, load, series) {
   return {
-    name:route.id+'/'+scenario.id,
-    load:scenario.load,
+    name,
+    load,
     events:series.events.map(event=>{
-      let action=null;
-      if(event.kind==='buy') {
+      let action=event.action??null;
+      if(event.kind==='buy' && !action) {
         const entry=purchases.find(x=>x.level===event.level&&(x.name===event.name||event.name.startsWith(x.name+'（')));
         assert(entry,event.name);
         action={type:'purchase',id:entry.id};
-      } else if(event.kind==='research') {
+      } else if(event.kind==='research' && !action) {
         const entry=research.find(x=>x.level===event.level&&x.name+'启动'===event.name);
         assert(entry||event.name==='模型进化启动',event.name);
         action=entry?{type:'research',id:entry.id}:{type:'evolve',id:stages[event.level].id+'/EVO/'+stages[event.level+1].id};
-      } else if(event.kind==='allocate') action={type:'set_admission_paused',paused:true};
+      } else if(event.kind==='allocate' && !action) action={type:'set_admission_paused',paused:true};
       return {
         name:event.name,kind:event.kind,action,time:event.time,level:event.level,cash:event.cash,humans:event.humans,
         pending:event.pending,subscribers:event.total,revenue:event.revenue,capacity:event.capacity,
@@ -35,7 +35,11 @@ const fixture = scenarios.flatMap(scenario=>routes.map(route=>{
       };
     }),
   };
-}));
+}
+
+const fixture = scenarios.flatMap(scenario=>routes.map(route=>
+  replayFixture(route.id+'/'+scenario.id, scenario.load, run(route,scenario))));
+fixture.push(replayFixture('rush/fastest', scenarios[0].load, rushStudy().fastest));
 const file=join(temp,'replay.json');
 try {
   writeFileSync(file,JSON.stringify(fixture));

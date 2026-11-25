@@ -10,7 +10,7 @@ import { run } from '../design/round-02/simulate.mjs';
 
 const data = {
   schema:1,
-  ruleset:'round-02-v3',
+  ruleset:'round-02-v4',
   initial,
   tuning:{
     load_step:parameters.loadStep,
@@ -19,6 +19,7 @@ const data = {
     release_capacity:parameters.launchGrant,
     release_demand:parameters.releaseDemand,
     agent_operating_share:parameters.agentOperatingShare,
+    permit_floor:parameters.permitFloor,
   },
   stages:stages.map(({id,name,meaning,capability,power,recruitmentBase,iq,fee,acquisition,pack,evolution},level)=>({
     id,name,meaning,capability,power,recruitment_base:recruitmentBase,iq,fee,acquisition,pack,

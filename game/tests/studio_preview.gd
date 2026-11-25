@@ -70,7 +70,7 @@ func _purchase_layout() -> void:
 			var width: float = studio.heavy.get_string_size(effect[1],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
 			var title: float = studio.main_font.get_string_size(effect[0],HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
 			_check(width+title+7 <= studio.PURCHASE_ACTION.size.x, "a purchase effect shows its entire label and value: "+item.id)
-	_check(covered > 100 and first_rows["L1/BUY/compress"] == [["全体单客算力","−7%",false]],
+	_check(covered > 100 and first_rows["L1/BUY/compress"] == [["全体单客算力","−4.5%",false]],
 		"the purchase sheet shows the quantified saving across the full catalog")
 
 
@@ -432,7 +432,7 @@ func _system_notice() -> void:
 
 
 func _combined_expansion() -> void:
-	# TALOS recruits users and adds 0.4 packs with one order; its new equipment must appear too.
+	# TALOS recruits users and adds capacity with one order; its new equipment must appear too.
 	studio._jump(4)
 	for idx in studio.rows.size():
 		var item: Dictionary = studio.rows[idx]
@@ -483,8 +483,8 @@ func _fund(cost: float) -> bool:
 
 
 func _publish() -> void:
-	# In the retail catalog, signal and reason bring ECHO from IQ 13 to its publication threshold.
-	for slot in [1, 2]:
+	# Finish enough separate studies to publish without a permit.
+	for slot in [1, 2, 3]:
 		if not _expand_while_paused(): return
 		_press("labtab")
 		if not _fund(studio.rows[slot].cash) or not _press("row" + str(slot)): return

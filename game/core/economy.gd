@@ -109,8 +109,11 @@ func supports_save(document: Variant) -> bool:
 	if not document is Dictionary or document.get("schema") != STATE_VERSION:
 		return false
 	var ruleset: Variant = document.get("ruleset")
-	# Removing the limits leaves the saved state and catalog IDs compatible.
-	return ruleset == _catalog.ruleset or (_catalog.ruleset == "round-02-v3" and ruleset in ["round-02-v1", "round-02-v2"])
+	if ruleset == _catalog.ruleset:
+		return true
+	if _catalog.ruleset in ["round-02-v3", "round-02-v4"] and ruleset in ["round-02-v1", "round-02-v2"]:
+		return true
+	return _catalog.ruleset == "round-02-v4" and ruleset == "round-02-v3"
 
 
 func restore(document: Variant) -> bool:
@@ -181,6 +184,9 @@ func _purchase_quote(id: String) -> Dictionary:
 		reason = "purchase_cap"
 	elif _state["job"].get("kind") == "evolve" and _has_effect(item["effects"], "multiply", "permit"):
 		reason = "evolution_started"
+	elif item["effects"].size() == 1 and _has_effect(item["effects"], "multiply", "permit") \
+			and _next_permit(float(item["effects"][0]["value"])) == float(_state["permit"]):
+		reason = "permit_floor"
 	elif _has_effect(item["effects"], "recovery") and not _state["policy"].is_empty():
 		reason = "policy_active"
 	elif not _afford(cost):
@@ -201,6 +207,9 @@ func _purchase_effect_quote(item: Dictionary, stage: Dictionary, live_quote: boo
 			"demand_fraction":
 				if live_quote:
 					effect["amount"] = _recruitment_count(float(stage["recruitment_base"]) * float(effect["value"]))
+			"multiply":
+				if live_quote and effect["field"] == "permit":
+					effect["value"] = _next_permit(float(effect["value"])) / float(_state["permit"])
 	return effects
 
 
@@ -305,7 +314,10 @@ func _effects(operations: Array) -> void:
 			"demand_batch":
 				_state["pending"] += int(effect["value"])
 			"multiply":
-				_state[effect["field"]] *= float(effect["value"])
+				if effect["field"] == "permit":
+					_state["permit"] = _next_permit(float(effect["value"]))
+				else:
+					_state[effect["field"]] *= float(effect["value"])
 			"agent_ratio":
 				var i := int(effect["generation"]) - 1
 				_state["ratios"][i] += float(effect["value"])
@@ -315,6 +327,11 @@ func _effects(operations: Array) -> void:
 					"started": _state["time"], "count": count, "out": count, "step": 0,
 					"seconds": effect["seconds"], "steps": int(effect["steps"]), "fee": effect["fee"],
 				}
+
+
+func _next_permit(discount: float) -> float:
+	var current := float(_state["permit"])
+	return maxf(minf(current, float(_catalog.tuning.get("permit_floor", 0.0))), current * discount)
 
 
 func _recover() -> void:

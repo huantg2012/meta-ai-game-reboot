@@ -30,6 +30,15 @@ const evolving=argus.snapshot();
 assert(!argus.buy('permit'),'进化启动后，不能购买已锁定的本代减免');
 assert.deepEqual(argus.snapshot(),evolving);
 assert(argus.buy('rack'),'进化期间仍可扩容');
+const discount=createEconomy();
+Object.assign(discount.s,{level:6,cash:1e18,capacity:1e12});
+for (let i=0;i<3;i++) assert(discount.buy('permit'));
+assert.equal(discount.s.permit,parameters.permitFloor);
+assert(!discount.quote('permit')&&!discount.buy('permit'));
+const waitlist=discount.snapshot().humans+discount.snapshot().pending;
+assert(discount.buy('charter'),'已达折扣上限时仍可买含有招募的订单');
+assert.equal(discount.s.permit,parameters.permitFloor);
+assert(discount.snapshot().humans+discount.snapshot().pending>waitlist);
 
 const policy=createEconomy();
 Object.assign(policy.s,{level:1,humanSeats:100,cash:1e6,capacity:500});
@@ -49,9 +58,9 @@ assert(!policy.buy('egg'),'一次性事件不可重复触发');
 const atlas=createEconomy();
 Object.assign(atlas.s,{level:8,humanSeats:8_000_000_000,waiting:123,cash:1e17,capacity:1e14,paused:true});
 assert(atlas.buy('census'));
-assert.equal(atlas.snapshot().pending,3_800_000_123,'登记批次追加到现有候补');
+assert.equal(atlas.snapshot().pending,900_000_123,'登记批次追加到现有候补');
 atlas.setPaused(false);
-assert.equal(atlas.snapshot().humans,11_800_000_123,'接入超过旧人口上限的候补');
+assert.equal(atlas.snapshot().humans,8_900_000_123,'接入超过旧人口上限的候补');
 
 const recursion=createEconomy();
 Object.assign(recursion.s,{level:9,humanSeats:atlas.s.humanSeats,cash:1e17,capacity:1e15});
@@ -64,7 +73,8 @@ assert(sample.total>humanCount);
 for(const [i,agent] of sample.agents.entries()){
   const parent=i?sample.agents[i-1]:sample.humans;
   assert.equal(agent,Math.floor(parent*sample.ratios[i]+1e-7));
-  assert(Math.abs(sample.ratios[i]-6*(i===4?.52:.38))<1e-9);
+  const protocol=purchases.find(row=>row.level===9&&row.generation===i+1);
+  assert(Math.abs(sample.ratios[i]-6*protocol.ratio)<1e-9);
 }
 assert(sample.work.every(w=>w.retained>0));
 recursion.s.agentFee=3;

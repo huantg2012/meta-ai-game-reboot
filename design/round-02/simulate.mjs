@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { initial, parameters as config, stages, purchases, research, agentRules, routes, scenarios, purchaseEffects, researchEffects, ratioEffect } from './economy.mjs';
+import { initial, parameters as config, stages, purchases, research, agentRules, routes, scenarios, purchaseEffects, researchEffects, ratioEffect, evolutionPermit } from './economy.mjs';
 
 const epsilon = value => Math.max(1e-8, Math.abs(value) * 1e-12);
 const effectFields = {human_fee:'humanFee',agent_fee:'agentFee',audit_fee:'auditFee',audit_load:'auditLoad'};
@@ -64,6 +64,8 @@ export function createEconomy(loadStep = config.loadStep) {
     if (!item || (item.cap!==null && count>=item.cap)) return null;
     const effects=purchaseEffects[key];
     if (s.job?.key==='evolve' && effects?.some(effect=>effect.op==='multiply'&&effect.field==='permit')) return null;
+    if (effects?.length===1 && effects[0].op==='multiply' && effects[0].field==='permit'
+      && evolutionPermit(s.permit,effects[0].value)===s.permit) return null;
     if (s.policy && effects?.some(effect=>effect.op==='recovery')) return null;
     return {...item, cash:Math.ceil(item.price*item.growth**count)};
   }
@@ -83,7 +85,10 @@ export function createEconomy(loadStep = config.loadStep) {
         case 'capacity_packs': s.capacity+=Math.ceil(stage().pack*effect.value); break;
         case 'demand_fraction': recruit(stage().recruitmentBase*effect.value); break;
         case 'demand_batch': s.waiting+=effect.value; break;
-        case 'multiply': s[effectFields[effect.field]??effect.field]*=effect.value; break;
+        case 'multiply':
+          if (effect.field==='permit') s.permit=evolutionPermit(s.permit,effect.value);
+          else s[effectFields[effect.field]??effect.field]*=effect.value;
+          break;
         case 'agent_ratio': {
           const index=effect.generation-1;
           s.ratios[index]+=effect.value;
@@ -274,6 +279,13 @@ export function run(route,scenario,{onLevelEntered,onLevelExpanded}={}) {
     for(const key of route.research) doJob(key);
     if(s.level>=7) doJob(route.late);
     for(const key of route.end) purchase(key);
+    // Stay with the route's preferred research wherever it reaches the release gate.
+    while (snapshot().iq+epsilon(jobQuote('evolve').minIQ)<jobQuote('evolve').minIQ) {
+      const available=research.filter(item=>item.level===s.level&&!s.learned.has(item.key));
+      const best=available.sort((a,b)=>b.points/b.duration-a.points/a.duration)[0];
+      assert(best,'智力门槛超过当代全部研究');
+      doJob(best.key);
+    }
     racksUntil(()=>s.waiting===0,'兑现人类候补');
     agentContracts(route.id==='satire'?3:2);
     onLevelExpanded?.(structuredClone(s), snapshot().revenue, quote('rack').cash);

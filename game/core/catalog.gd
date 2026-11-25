@@ -58,6 +58,8 @@ func _load_document(document: Variant) -> bool:
 			return false
 	if tuning["load_step"] < 1:
 		return false
+	if not _number(tuning.get("permit_floor", 0.0), 0.0) or float(tuning.get("permit_floor", 0.0)) >= 1.0:
+		return false
 	for key in ["cash", "humans", "capacity"]:
 		if not _number(initial.get(key), 0.0):
 			return false
