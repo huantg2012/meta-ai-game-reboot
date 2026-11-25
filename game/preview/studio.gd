@@ -40,10 +40,9 @@ const COLUMN_GAP := 12.0
 const BODY_TOP := 76.0
 const SHOP_WIDTH := 278.0
 const UTILITY_HEIGHT := 25.0
-const FOOTER_HEIGHT := 48.0
-const FOOTER_GROUP_HEIGHT := 40.0
-const FOOTER_GROUP_GAP := 10.0
-const FOOTER_ACTION_HEIGHT := 34.0
+const SHOP_BOTTOM_RESERVE := 48.0
+const RESEARCH_MARKER_SIZE := Vector2(256,71)
+const EVOLVE_MARKER_SIZE := Vector2(255,53)
 const ORDER_INSET := Vector2(8,44)
 const ORDER_END_PADDING := Vector2(9,8)
 const ORDER_SCROLLBAR_WIDTH := 8.0
@@ -92,14 +91,15 @@ var mono := SystemFont.new()
 var world_view: Dictionary = {}
 var image := TextureRect.new()
 var camera_hint := PanelContainer.new()
+var scene_actions := Control.new()
 var overlay := Control.new()
 var button_areas: Dictionary = {}
 var scene_frame := Rect2()
 var scene_area := Rect2()
 var shop_area := Rect2()
 var status_area := Rect2()
-var footer_area := Rect2()
-var research_panel := Rect2()
+var research_marker := Rect2()
+var evolve_marker := Rect2()
 var prior_world: Dictionary = {}
 var payout_age := 0.0
 var payout := 0.0
@@ -123,6 +123,7 @@ const TILLS := [Vector2(144,188),Vector2(124,186),Vector2(123,184)]
 const LABS := [Vector2(322,145),Vector2(331,150),Vector2(343,144)]
 const COMPUTE := [Vector2(65,158),Vector2(144,132),Vector2(78,129)]
 const AGENT_DESKS := [Vector2(239,151),Vector2(278,166),Vector2(210,153)]
+const LATE_MODEL_MARKERS := [World.Orbit.MIMIR_FOCUS,World.Orbit.ATLAS_FOCUS,World.Orbit.ALEPH_FOCUS]
 
 func configure_game(query: Callable, submit: Callable, opened: Dictionary, toggle: Callable) -> void:
 	game_query = query
@@ -186,6 +187,10 @@ func _ready() -> void:
 	image.gui_input.connect(_view_input)
 	add_child(image)
 	_build_camera_hint()
+	scene_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scene_actions.clip_contents = true
+	scene_actions.draw.connect(_draw_scene_actions)
+	add_child(scene_actions)
 	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	overlay.clip_contents=true
 	add_child(overlay)
@@ -235,6 +240,9 @@ func _controls() -> void:
 	_hit("admission",Rect2(),_admission,"暂停或恢复新用户接入")
 	_hit("research",Rect2(),_quick_research,"开始当前课题；其余课题在研究页")
 	_hit("evolve",Rect2(),_evolve,"提交当前代进化研究")
+	for id in ["research","evolve"]:
+		buttons[id].focus_entered.connect(scene_actions.queue_redraw)
+		buttons[id].focus_exited.connect(scene_actions.queue_redraw)
 	add_child(model_menu)
 	for i in models.size():
 		var model:Dictionary = models[i]
@@ -334,16 +342,14 @@ func _layout() -> void:
 	if buttons.is_empty() or size.x < SHOP_WIDTH+200.0 or size.y < 300.0: return
 	var edge := size.floor()-Vector2(UI_MARGIN,0)
 	var shop_x := edge.x-SHOP_WIDTH
-	var footer_top := edge.y-FOOTER_HEIGHT
-	var utility_y := footer_top-5.0-UTILITY_HEIGHT
-	var body_bottom := utility_y-4.0
+	var utility_y := edge.y-SHOP_BOTTOM_RESERVE-5.0-UTILITY_HEIGHT
+	var status_y := edge.y-UI_MARGIN-UTILITY_HEIGHT
 	var playtest_inset := 0.0 if playtest_stages.is_empty() else PLAYTEST_ROW_HEIGHT
 	var scene_top := BODY_TOP+playtest_inset
-	scene_frame = Rect2(UI_MARGIN,scene_top,shop_x-COLUMN_GAP-UI_MARGIN,body_bottom-scene_top)
-	scene_area = scene_frame.grow(-1)
-	shop_area = Rect2(shop_x,BODY_TOP,SHOP_WIDTH,body_bottom-BODY_TOP)
-	status_area = Rect2(UI_MARGIN,utility_y,scene_frame.size.x,UTILITY_HEIGHT)
-	footer_area = Rect2(UI_MARGIN,footer_top,edge.x-UI_MARGIN,FOOTER_HEIGHT)
+	scene_frame = Rect2(UI_MARGIN,scene_top,shop_x-COLUMN_GAP-UI_MARGIN,status_y-4.0-scene_top)
+	scene_area = scene_frame
+	shop_area = Rect2(shop_x,BODY_TOP,SHOP_WIDTH,utility_y-4.0-BODY_TOP)
+	status_area = Rect2(UI_MARGIN,status_y,scene_frame.size.x,UTILITY_HEIGHT)
 	order_scroll.position = shop_area.position+ORDER_INSET
 	order_scroll.size = shop_area.size-ORDER_INSET-ORDER_END_PADDING
 	var tabs_x := order_scroll.position.x
@@ -356,15 +362,7 @@ func _layout() -> void:
 		button_areas.mode = Rect2(utility.position+Vector2(half_width+6,0),Vector2(half_width,utility.size.y))
 	else:
 		button_areas["mode" if buttons.has("mode") else "speed"] = utility
-	button_areas.admission = Rect2(status_area.end.x-112,utility_y,112,UTILITY_HEIGHT)
-	var evolve_width := clampf(roundf(size.x*0.33),280.0,388.0)
-	var evolve_x := footer_area.end.x-evolve_width
-	var group_y := footer_top+(FOOTER_HEIGHT-FOOTER_GROUP_HEIGHT)*0.5
-	research_panel = Rect2(footer_area.position.x,group_y,evolve_x-footer_area.position.x-FOOTER_GROUP_GAP,FOOTER_GROUP_HEIGHT)
-	button_areas.evolve = Rect2(evolve_x,group_y,evolve_width,FOOTER_GROUP_HEIGHT)
-	var research_width := 112.0
-	var action_y := group_y+(FOOTER_GROUP_HEIGHT-FOOTER_ACTION_HEIGHT)*0.5
-	button_areas.research = Rect2(research_panel.end.x-7.0-research_width,action_y,research_width,FOOTER_ACTION_HEIGHT)
+	button_areas.admission = Rect2(status_area.end.x-112,status_y,112,UTILITY_HEIGHT)
 	_layout_playtest_row()
 	for id: String in button_areas:
 		var area: Rect2 = button_areas[id]
@@ -388,6 +386,7 @@ func _layout_playtest_row() -> void:
 func _hover(id:String) -> void:
 	pointer=id
 	queue_redraw()
+	scene_actions.queue_redraw()
 	order_content.queue_redraw()
 
 func _select_model() -> void:
@@ -679,6 +678,8 @@ func _refresh() -> void:
 	var quick:=_quick_item()
 	buttons.research.disabled=quick.is_empty() or not quick.available
 	buttons.evolve.disabled=live.evolution.is_empty() or not live.evolution.available
+	for id in ["research","evolve"]:
+		buttons[id].mouse_filter = Control.MOUSE_FILTER_IGNORE if buttons[id].disabled else Control.MOUSE_FILTER_STOP
 	var counts:=PackedInt64Array()
 	for a:Dictionary in live.agents: counts.append(int(a.count))
 	world_view=live.duplicate(false)
@@ -703,6 +704,8 @@ func _refresh() -> void:
 	world.pulse=effect
 	world.queue_redraw()
 	_refresh_argus()
+	_position_scene_actions()
+	scene_actions.queue_redraw()
 	overlay.queue_redraw()
 	queue_redraw()
 
@@ -766,10 +769,57 @@ func _advance_argus(delta: float) -> void:
 	var power_changed := world.compute_load.advance(delta)
 	if argus != null and argus.visible:
 		argus.advance(delta,world.salute.age,world.salute.variation)
+		_position_scene_actions()
 		overlay.queue_redraw()
 	elif was_saluting or power_changed:
 		world.queue_redraw()
 		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func _position_scene_actions() -> void:
+	var field := image.get_rect().grow(-12)
+	var show_actions := shutter <= 0.0 and field.size.x >= RESEARCH_MARKER_SIZE.x and field.size.y >= RESEARCH_MARKER_SIZE.y
+	scene_actions.visible = show_actions
+	buttons.research.visible = show_actions
+	buttons.evolve.visible = show_actions
+	if not show_actions: return
+	scene_actions.position = image.position
+	scene_actions.size = image.size
+	var lab_point := Vector2.INF
+	var model_point := Vector2.INF
+	var rank := int(live.level)
+	if argus != null and argus.visible:
+		lab_point = argus.action_anchor(true)
+		model_point = argus.action_anchor(false)
+	elif rank >= 7:
+		lab_point = LABS[rank-7]
+		model_point = LATE_MODEL_MARKERS[rank-7]-Vector2(0,31)
+	var scale_to_image := image.size/Vector2(PIXEL_SCENE)
+	var lab_dock := field.end-RESEARCH_MARKER_SIZE
+	var evolve_dock := Vector2(field.end.x-EVOLVE_MARKER_SIZE.x,field.position.y)
+	var lab_offset := Vector2(-39,22) if rank < 7 else Vector2(-160,25)
+	var next_lab := _scene_marker(image.position+lab_point*scale_to_image,field,RESEARCH_MARKER_SIZE,lab_offset,lab_dock)
+	var next_evolve := _scene_marker(image.position+model_point*scale_to_image,field,EVOLVE_MARKER_SIZE,Vector2(-32,-61),evolve_dock)
+	if camera_hint.visible and next_evolve.intersects(camera_hint.get_rect()):
+		next_evolve.position = evolve_dock
+	if next_lab.grow(5).intersects(next_evolve) or (camera_hint.visible and next_lab.intersects(camera_hint.get_rect())):
+		next_lab.position = lab_dock
+	if next_lab.grow(5).intersects(next_evolve):
+		next_evolve.position = evolve_dock
+	if next_lab == research_marker and next_evolve == evolve_marker: return
+	research_marker = next_lab
+	evolve_marker = next_evolve
+	button_areas.research = Rect2(research_marker.position,Vector2(132,28))
+	button_areas.evolve = Rect2(evolve_marker.position,Vector2(evolve_marker.size.x,28))
+	for id in ["research","evolve"]:
+		var area: Rect2 = button_areas[id]
+		buttons[id].position = area.position
+		buttons[id].size = area.size
+	scene_actions.queue_redraw()
+
+func _scene_marker(anchor: Vector2, field: Rect2, extent: Vector2, offset: Vector2, dock: Vector2) -> Rect2:
+	if not anchor.is_finite() or not field.has_point(anchor): return Rect2(dock,extent)
+	var position := (anchor+offset).clamp(field.position,field.end-extent).round()
+	return Rect2(position,extent)
 
 func _view_input(event: InputEvent) -> void:
 	if argus == null or not argus.visible: return
@@ -822,10 +872,8 @@ func _draw() -> void:
 	_header()
 	if not playtest_stages.is_empty():
 		_draw_playtest_row()
-	draw_rect(scene_frame,EDGE)
 	draw_rect(scene_area, Color("#122027"))
 	_status()
-	_lab()
 	_shop()
 
 func _header() -> void:
@@ -839,25 +887,24 @@ func _header() -> void:
 		var color := MINT if index == rank else (MINT.darkened(0.42) if index < rank else EDGE.darkened(0.23))
 		_p(22+index*14,60,11,2,color)
 	var columns: Array = [
-		[199,173,"账户余额",live.cash,PALE,"wallet",GOLD],
-		[382,177,"订阅收入 / 分",live.revenue,GOLD,"income",GOLD],
-		[567,128,"付费人类",live.humans,PALE,"market",PALE],
-		[701,165,"付费 Agent",int(live.subscribers-live.humans),LILAC,"agent",LILAC],
-		[876,256,"空闲 / 总算力",0,MINT,"rack",MINT],
+		[128,"账户余额",_n(floorf(live.cash)),PALE,"wallet",GOLD],
+		[133,"订阅收入 / 分","+"+_n(live.revenue),GOLD,"income",GOLD],
+		[100,"付费人类",_n(live.humans),PALE,"market",PALE],
+		[103,"付费 Agent",_n(live.subscribers-live.humans),LILAC,"agent",LILAC],
+		[177,"空闲 / 总算力",_n(live.free)+" / "+_n(live.capacity),MINT,"rack",MINT],
+		[79,"智力",_n(live.iq),LILAC,"research",LILAC],
 	]
-	var stretch := (size.x-199.0)/(DESIGN.x-199.0)
+	var stretch := (size.x-192.0-UI_MARGIN)/720.0
+	var start := 192.0
 	for i in columns.size():
 		var col:Array=columns[i]
-		var x := 199 + roundi((col[0]-199)*stretch)
-		var width := roundi(col[1]*stretch)
-		var tint: Color = col[6]
-		Icons.stamp(self,Vector2(x+2,15),col[5],1,tint.darkened(0.25),EDGE,tint)
-		_text(x+22,27,col[2],17,SOFT,width-22)
-		var value:=_n(floorf(col[3]) if i==0 else col[3])
-		if i==1: value="+"+value
-		if i==4: value=_n(live.free)+" / "+_n(live.capacity)
-		_counter(x+3,33,value,width-6,col[4])
-	_p(UI_MARGIN,BODY_TOP-7,footer_area.size.x,1,EDGE)
+		var x := roundi(start)
+		var width := roundi(col[0]*stretch)
+		var tint: Color = col[5]
+		Icons.stamp(self,Vector2(x+2,15),col[4],1,tint.darkened(0.25),EDGE,tint)
+		_text(x+20,27,col[1],16,SOFT,width-20)
+		_counter(x+3,33,col[2],width-8,col[3])
+		start += col[0]*stretch
 
 func _draw_playtest_row() -> void:
 	for level in playtest_stages.size():
@@ -884,7 +931,6 @@ func _status() -> void:
 	else: detail="营业中   ·   候补 0"
 	var admission: Rect2 = button_areas.admission
 	var baseline := _center_baseline(status_area,DETAIL_PT,main_font)
-	draw_rect(status_area,DECK)
 	_text(status_area.position.x+9,baseline,message,15,PALE,110,heavy)
 	var status_color := MINT
 	if live.get("save_error",OK) != OK or live.paused: status_color = CLAY
@@ -989,68 +1035,73 @@ func _item_info(item:Dictionary) -> String:
 	if key=="market": return "招募本代候补用户"
 	return str(item.description).get_slice("。",0)
 
-func _lab() -> void:
-	var research_area: Rect2 = button_areas.research
-	var evolve_area: Rect2 = button_areas.evolve
-	var lab_left := research_panel.position.x+143.0
-	var lab_width := minf(420.0,research_area.position.x-lab_left-12.0)
-	var top := footer_area.position.y
-	var caption := research_panel.position.y+14.0
-	var value := research_panel.position.y+33.0
-	_p(0,top,size.x,FOOTER_HEIGHT,Color("#1c2c32"))
-	_p(footer_area.position.x,top,footer_area.size.x,1,EDGE)
-	_step_panel(self,research_panel,DECK)
-	Icons.stamp(self,research_panel.position+Vector2(7,8),"research",2,LILAC,Color("#776581"),PALE)
-	_text(research_panel.position.x+40,caption,"智力",DETAIL_PT,SOFT,91)
-	_text(research_panel.position.x+40,value,_n(live.iq),20,LILAC,91,heavy)
-	var item:=_quick_item()
-	var busy:bool=not live.job.is_empty()
-	var name:=str(live.job.name) if busy else str(item.get("name","本代研究已完成"))
-	var terms:="研究席空闲"
-	if busy: terms="运行中 · 锁定 %s 算力" % _n(live.locked)
-	elif not item.is_empty(): terms="¥%s · 需 %s 算力" % [_n(item.cash),_n(item.capacity)]
-	_text(lab_left,caption,terms,DETAIL_PT,LILAC,lab_width,heavy)
-	_text(lab_left,value,name,19,PALE,lab_width,heavy)
-	var lab_state:="已完成"
-	if busy:
-		lab_state="剩余  "+_duration(live.job.ends-live.time)
-		var progress:float=(live.time-live.job.started)/(live.job.ends-live.job.started)
-		_p(lab_left,research_panel.end.y-3,lab_width,2,EDGE)
-		_p(lab_left,research_panel.end.y-3,lab_width*clampf(progress,0,1),2,LILAC)
+func _draw_scene_actions() -> void:
+	if live.is_empty() or shutter > 0.0: return
+	var job: Dictionary = live.job
+	_draw_research_action(job)
+	_draw_evolution_action(job)
+
+func _draw_research_action(job: Dictionary) -> void:
+	var item := _quick_item()
+	var running: bool = job.get("kind","") == "research"
+	var ready: bool = not buttons.research.disabled
+	var title := str(job.name) if running else str(item.get("name","本代研究已完成"))
+	var terms := ""
+	var label := "已完成"
+	var progress := 0.0
+	if running:
+		progress = _action_progress(job)
+		label = "研究中 %d%%" % floori(progress*100.0)
+		terms = "剩余 %s · 锁定 %s 算力" % [_duration(job.ends-live.time),_n(live.locked)]
 	elif not item.is_empty():
-		lab_state="研究" if item.available else _reason(item)
-	var research_ready: bool = not buttons.research.disabled
-	_plate("research",research_area,lab_state,17,RESEARCH_ACTION if research_ready else BG,PRINT if research_ready else LILAC)
-	var evo:Dictionary=live.evolution
-	var label:="终代 · 持续经营" if evo.is_empty() else "进化   "+str(evo.next.name)
-	var gate:=""
-	if not evo.is_empty():
-		gate="可以发布研究" if evo.available else _reason(evo)
-		if evo.reason=="intelligence": gate="需智力 "+_n(evo.min_iq)
-		if evo.reason=="cash": gate="需 ¥"+_n(evo.cash)
-		if evo.reason=="capacity": gate="需总算力 "+_n(evo.required_capacity)
-	var evolution_ready: bool = not buttons.evolve.disabled
-	var end_color := PRINT if evolution_ready else SOFT
-	_plate("evolve",evolve_area,"",18,EVOLVE_ACTION if evolution_ready else DECK,end_color)
-	var left := evolve_area.position.x+(12.0 if evo.is_empty() else 32.0)
-	var right := evolve_area.end.x-12.0
-	var width := right-left
-	var label_fit := ceilf(heavy.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)
-	var gate_fit := ceilf(heavy.get_string_size(gate,HORIZONTAL_ALIGNMENT_LEFT,-1,DETAIL_PT).x)
-	var inline := gate.is_empty() or (evolve_area.size.x>=380.0 and label_fit+gate_fit+12.0<=width)
-	if not evo.is_empty():
-		Icons.stamp(self,Vector2(evolve_area.position.x+9,evolve_area.position.y+(15 if inline else 7)),"evolve",1,
-			end_color,EDGE,PRINT if evolution_ready else GOLD)
-	var gate_color := PRINT if evolution_ready else PALE
-	if inline:
-		var label_width := width if gate.is_empty() else label_fit
-		var baseline := _center_baseline(evolve_area,17,heavy)
-		_text(left,baseline,label,17,end_color,label_width,heavy)
-		if not gate.is_empty():
-			_text_right(left+label_width+12.0,baseline,gate,DETAIL_PT,gate_color,width-label_width-12.0,heavy)
-	else:
-		_text(left,evolve_area.position.y+16,label,16,end_color,width,heavy)
-		_text_right(left,evolve_area.end.y-6,gate,DETAIL_PT,gate_color,width,heavy)
+		label = "研究" if ready else _reason(item)
+		terms = "¥%s · 需 %s 算力" % [_n(item.cash),_n(item.capacity)]
+	var fill := RESEARCH_ACTION if ready else Color("#253139ec")
+	_draw_scene_button("research",label,fill,PRINT if ready else PALE,progress,Color("#795d83"))
+	var left := research_marker.position-scene_actions.position
+	_text(left.x,left.y+47,title,16,PALE,research_marker.size.x,heavy,HORIZONTAL_ALIGNMENT_LEFT,scene_actions,3)
+	if not terms.is_empty():
+		_text(left.x,left.y+66,terms,14,LILAC,research_marker.size.x,heavy,HORIZONTAL_ALIGNMENT_LEFT,scene_actions,3)
+
+func _draw_evolution_action(job: Dictionary) -> void:
+	var evo: Dictionary = live.evolution
+	var ready: bool = not buttons.evolve.disabled
+	var running: bool = job.get("kind","") == "evolve"
+	var label := "终代 · 持续经营" if evo.is_empty() else "进化  "+str(evo.next.name)
+	var gate := ""
+	var progress := 0.0
+	if running:
+		progress = _action_progress(job)
+		label = "%s · %d%%" % [label,floori(progress*100.0)]
+		gate = "剩余 %s · 锁定 %s 算力" % [_duration(job.ends-live.time),_n(live.locked)]
+	elif not evo.is_empty():
+		gate = "可以发布研究" if evo.available else _reason(evo)
+		if evo.reason == "intelligence": gate = "需智力 "+_n(evo.min_iq)
+		if evo.reason == "cash": gate = "需 ¥"+_n(evo.cash)
+		if evo.reason == "capacity": gate = "需总算力 "+_n(evo.required_capacity)
+	var fill := EVOLVE_ACTION if ready else (Color("#253139ec") if running else Color.TRANSPARENT)
+	_draw_scene_button("evolve",label,fill,PRINT if ready else GOLD,progress,Color("#775735"))
+	if not gate.is_empty():
+		var left := evolve_marker.position-scene_actions.position
+		_text(left.x+7,left.y+46,gate,14,PALE,evolve_marker.size.x-14,heavy,HORIZONTAL_ALIGNMENT_LEFT,scene_actions,3)
+
+func _action_progress(job: Dictionary) -> float:
+	if job.is_empty(): return 0.0
+	return clampf(inverse_lerp(float(job.started),float(job.ends),float(live.time)),0.0,1.0)
+
+func _draw_scene_button(id: String, label: String, fill: Color, ink: Color, progress: float, progress_color: Color) -> void:
+	var area: Rect2 = button_areas[id]
+	area.position -= scene_actions.position
+	var active: bool = not buttons[id].disabled and (pointer == id or buttons[id].has_focus())
+	if fill.a > 0.0:
+		_step_panel(scene_actions,area,fill.lightened(0.14) if active else fill)
+	if progress > 0.0:
+		var inner := area.grow(-2)
+		inner.size.x = roundf(inner.size.x*progress)
+		scene_actions.draw_rect(inner,progress_color)
+	var alignment := HORIZONTAL_ALIGNMENT_CENTER if id == "research" else HORIZONTAL_ALIGNMENT_LEFT
+	var outline := 3 if fill.a == 0.0 else 0
+	_text(area.position.x+7,_center_baseline(area,16,heavy),label,16,ink,area.size.x-14,heavy,alignment,scene_actions,outline)
 
 func _plate(id:String, area:Rect2, text:String, pt:int, fill:Color, ink:Color) -> void:
 	var hover:bool=(pointer==id or buttons[id].has_focus()) and not buttons[id].disabled
@@ -1069,7 +1120,7 @@ func _step_panel(canvas: CanvasItem, area: Rect2, fill: Color) -> void:
 func _p(x:float,y:float,w:float,h:float,col:Color) -> void:
 	draw_rect(Rect2(x,y,w,h),col)
 
-func _text(x:float, baseline:float, value:String, pt:int, col:Color, w:float, font:Font=null, align:HorizontalAlignment=HORIZONTAL_ALIGNMENT_LEFT, canvas:CanvasItem=null) -> void:
+func _text(x:float, baseline:float, value:String, pt:int, col:Color, w:float, font:Font=null, align:HorizontalAlignment=HORIZONTAL_ALIGNMENT_LEFT, canvas:CanvasItem=null, outline:=0) -> void:
 	var f:=font if font else main_font
 	while pt>14 and f.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>w:
 		pt-=1
@@ -1079,6 +1130,8 @@ func _text(x:float, baseline:float, value:String, pt:int, col:Color, w:float, fo
 			rendered=rendered.left(-1)
 		rendered+="…"
 	var target := canvas if canvas != null else self
+	if outline > 0:
+		target.draw_string_outline(f,Vector2(x,baseline),rendered,align,w,pt,outline,Color("#101a22"))
 	target.draw_string(f,Vector2(x,baseline),rendered,align,w,pt,col)
 
 func _text_center(x:float,y:float,value:String,pt:int,col:Color,w:float) -> void:
@@ -1104,6 +1157,9 @@ func _counter(x:int,y:int,value:String,w:int,color:Color) -> void:
 	for ch in value:
 		if ch in ["亿","万","京"]: han+=1
 	if Type.width(value,step)+han*3>w: step=2
+	if Type.width(value,step)+han*3>w:
+		_text(x,y+16,value,17,color,w,heavy)
+		return
 	for i in chars:
 		var ch:=value[i]
 		if ch in ["亿","万","京"]:

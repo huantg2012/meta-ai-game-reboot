@@ -441,6 +441,22 @@ func anchor(kind: String) -> Vector2:
 	var target := _operation_position(kind)+Vector3.UP*0.7
 	return project(target)
 
+func action_anchor(research: bool) -> Vector2:
+	var bounds := global_transform*rack_bounds
+	if research:
+		bounds = well_body.global_transform*well_body.get_aabb()
+	var center := bounds.get_center()
+	var point := Vector3(center.x,bounds.end.y+0.16,center.z)
+	if camera.is_position_behind(point): return Vector2.INF
+	if research and (global_transform*rack_bounds).intersects_segment(camera.global_position,point) != null:
+		for i in active_slots:
+			var tower := towers[i]
+			if (tower.global_transform*tower.get_aabb()).intersects_segment(camera.global_position,point) != null:
+				return Vector2.INF
+	if research:
+		point.y = bounds.position.y
+	return project(point)
+
 func project(point: Vector3) -> Vector2:
 	return camera.unproject_position(point)/Vector2(render_size)*CAMERA_REFERENCE
 

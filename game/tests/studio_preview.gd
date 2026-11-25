@@ -102,16 +102,15 @@ func _scene_resize() -> void:
 		var status: Rect2 = studio.status_area
 		var admission: Rect2 = studio.buttons.admission.get_rect()
 		var speed: Rect2 = studio.buttons.speed.get_rect()
-		_check(border.position.x == status.position.x and border.end.x == status.end.x and border.end.y == shop.end.y,
-			"both columns share their lower edge and the left strip follows the scene frame")
-		_check(admission.position.y == speed.position.y and admission.end.y == speed.end.y
-			and admission.end.x == border.end.x and speed.position.x == shop.position.x and speed.end.x == shop.end.x,
-			"status and sidebar actions use the same edges as their visible panels")
-		var research_panel: Rect2 = studio.research_panel
+		_check(border.position.x == status.position.x and border.end.x == status.end.x and border.end.y+4 == status.position.y,
+			"the left strip follows the expanded scene")
+		_check(admission.end.x == border.end.x and speed.position.x == shop.position.x and speed.end.x == shop.end.x
+			and shop.end.y+4 == speed.position.y,
+			"each action uses the edges of its own column")
+		var research: Rect2 = studio.buttons.research.get_rect()
 		var evolve: Rect2 = studio.buttons.evolve.get_rect()
-		_check(research_panel.encloses(studio.buttons.research.get_rect()) and research_panel.end.x < evolve.position.x
-			and research_panel.position.y == evolve.position.y and research_panel.end.y == evolve.end.y,
-			"the research control stays inside its panel and both footer groups align")
+		_check(area.encloses(research) and area.encloses(evolve) and not research.intersects(evolve),
+			"both actions remain distinct inside the scene")
 	studio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
@@ -282,8 +281,10 @@ func _echo() -> void:
 	var finish: float = studio.live.job.ends - studio.live.time
 	studio._process(finish / 2)
 	_check(not studio.live.job.is_empty() and studio.live.cash > 547, "subscribers keep paying during research")
+	_check(is_equal_approx(studio._action_progress(studio.live.job),0.5), "the scene button uses the actual elapsed research time")
 	studio._process(finish / 2)
 	_check(studio.live.job.is_empty() and studio.live.locked == 0 and not studio.world_view.running, "natural completion unlocks the drawing and UI")
+	_check(studio._action_progress(studio.live.job) == 0.0, "the completed research clears its button fill")
 	_check(studio.live.iq == 13 and studio.live.humans == 132 and studio.live.pending == 12, "completion gives the actual workload and demand")
 	_check(studio.receipt.contains("三句连续问答") and studio.receipt.contains("释放算力"), "completion receipt names the completed work")
 

@@ -227,7 +227,7 @@ func capture_layouts(studio: Control, path: String) -> bool:
 		if research.intersects(evolve) or not desk.get_rect().encloses(evolve): return false
 		var admission: Rect2 = desk.buttons.admission.get_rect()
 		var speed: Rect2 = desk.buttons.speed.get_rect()
-		if admission.position.y != speed.position.y or admission.end.y != speed.end.y: return false
+		if admission.position.y != desk.status_area.position.y or speed.position.y != desk.shop_area.end.y+4: return false
 		if not await _click("admission") or not desk.live.paused: return false
 		if not await _click("admission") or desk.live.paused: return false
 		print("Desk %s, logical %s, camera %s, scroll height %d" % [target, canvas_size, desk.image.size, desk.order_scroll.size.y])
