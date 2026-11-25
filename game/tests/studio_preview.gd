@@ -370,21 +370,23 @@ func _echo() -> void:
 	_press("row0")
 	_check(studio.live.job.get("id") == first.id and studio.live.locked == 61 and studio.world_view.running, "research button opens the one lab")
 	var notes: Array = studio.event_feed.notices
-	_check(notes.size() == 1 and notes[0].caption == "研究中" and notes[0].timer.end == studio.live.job.ends,
-		"research adds one notice with the economy's real deadline")
+	_check(notes.is_empty() and not studio.event_strip.visible and studio.popup.is_empty(),
+		"starting research leaves its progress on the action control")
 	_check(studio.buttons.research.disabled and studio.buttons.evolve.disabled, "busy slot blocks a second action and publication")
 	if not failures.is_empty(): return
 	var finish: float = studio.live.job.ends - studio.live.time
 	studio._process(finish / 2)
 	_check(not studio.live.job.is_empty() and studio.live.cash > 547, "subscribers keep paying during research")
 	_check(is_equal_approx(studio._action_progress(studio.live.job),0.5), "the scene button uses the actual elapsed research time")
+	_check(notes.is_empty(), "ongoing research leaves the event strip empty")
 	studio._process(finish / 2)
 	_check(studio.live.job.is_empty() and studio.live.locked == 0 and not studio.world_view.running, "natural completion unlocks the drawing and UI")
 	_check(studio._action_progress(studio.live.job) == 0.0, "the completed research clears its button fill")
 	_check(studio.live.iq == 13 and studio.live.humans == 132 and studio.live.pending == 12, "completion gives the actual workload and demand")
 	studio._refresh()
-	_check(notes.size() == 1 and notes[0].title == "三句连续问答" and notes[0].timer.is_empty()
-		and notes[0].detail.contains("释放算力 61"), "research replaces its timer with the result exactly once")
+	_check(notes.size() == 1 and notes[0].caption == "研究完成" and notes[0].title == "三句连续问答"
+		and notes[0].timer.is_empty() and notes[0].detail.contains("释放算力 61"),
+		"research posts one result at completion")
 
 
 func _system_notice() -> void:
@@ -478,19 +480,22 @@ func _publish() -> void:
 	var cues: Array[String] = []
 	var on_salute := func(id: String, _level: int): cues.append(id)
 	studio.crowd_salute_started.connect(on_salute)
-	if not _press("evolve"): return
 	var notes: Array = studio.event_feed.notices
-	_check(notes.size() > 1 and notes.back().caption == "进化中" and not notes.back().timer.is_empty(),
-		"evolution adds a timer below existing completion notices")
+	var completed_research := notes.duplicate(true)
+	if not _press("evolve"): return
+	_check(notes == completed_research and studio.popup.is_empty(),
+		"starting evolution adds no notice to the existing completions")
 	_check(studio.live.locked > 0 and studio.live.model.name == "ECHO", "publication locks the laboratory and keeps ECHO online")
 	_check(studio.buttons.research.disabled and studio.buttons.evolve.disabled, "publication blocks both scene buttons while running")
 	var remaining: float = studio.live.job.ends-studio.live.time
 	studio._process(remaining/2.0)
 	_check(is_equal_approx(studio._action_progress(studio.live.job),0.5), "publication fills its scene button using elapsed job time")
+	_check(notes == completed_research, "ongoing evolution adds no notice")
 	_check(cues.is_empty(), "starting evolution does not celebrate its completion")
 	if not _finish_job(): return
-	_check(notes.size() > 1 and notes.back().caption == "进化完成" and notes.back().timer.is_empty()
-		and str(notes.back().title).begins_with("HERMES"), "publication keeps the completed research and replaces only its own timer")
+	_check(notes.size() == completed_research.size() + 1 and notes.slice(0, -1) == completed_research
+		and notes.back().caption == "进化完成" and notes.back().timer.is_empty()
+		and str(notes.back().title).begins_with("HERMES"), "publication appends one notice at completion")
 	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication refits the shared facility")
 	_check(cues.is_empty() and studio.release.waiting_for_startup() and studio.argus.hardware_level == 0,
 		"publication keeps the old hardware on screen for its rundown")

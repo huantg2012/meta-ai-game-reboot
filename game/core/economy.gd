@@ -261,7 +261,6 @@ func _start(kind: String, id: String) -> Dictionary:
 	}
 	_state["paused"] = false
 	_rebalance()
-	_log("research_started", id, quote["name"])
 	return {"ok": true}
 
 

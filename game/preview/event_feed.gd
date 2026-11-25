@@ -1,5 +1,5 @@
 extends RefCounted
-## Maps the simulation journal and its active timers to session-local notices.
+## Maps completed work and the subscription recovery event to session-local notices.
 
 enum Source { RESEARCH, EVOLUTION, SYSTEM }
 const HISTORY_LIMIT := 40
@@ -26,13 +26,12 @@ func sync(view: Dictionary, number: Callable) -> Array[Dictionary]:
 				var title: String = data.job_name
 				if evolved: title = "%s · %s" % [data.model, data.meaning]
 				_post(key, Source.EVOLUTION if evolved else Source.RESEARCH,
-					"进化完成" if evolved else "研究完成", title, detail, {}, "job")
+					"进化完成" if evolved else "研究完成", title, detail, {})
 				completions.append(event)
 			"recovery_finished":
 				var change := (float(data.fee_multiplier)-1.0)*100.0
 				var percent := ("+" if change >= 0.0 else "−")+str(number.call(absf(change)))+"%"
 				_post(key, Source.SYSTEM, "订阅已恢复", "一粒蛋 CEO", "全体单客订阅费 "+percent, {}, "recovery")
-	_sync_job(view.get("job", {}))
 	_sync_recovery(view.get("policy", {}), number)
 	return completions
 
@@ -41,15 +40,6 @@ func clear() -> void:
 	notices.clear()
 	_last_sequence = 0
 	revision += 1
-
-
-func _sync_job(job: Dictionary) -> void:
-	if job.is_empty():
-		_remove("job")
-		return
-	var evolving: bool = job.kind == "evolve"
-	_post("job", Source.EVOLUTION if evolving else Source.RESEARCH,
-		"进化中" if evolving else "研究中", job.name, "", {"start":job.started, "end":job.ends})
 
 
 func _sync_recovery(policy: Dictionary, number: Callable) -> void:

@@ -615,8 +615,7 @@ func _act(item:Dictionary,kind:String) -> void:
 	if details.size()==1: details.append(str(item.name))
 	receipt="   ·   ".join(details)
 	if kind!="purchase":
-		var action := "研究" if kind == "research" else "进化"
-		popup="%s启动  ·  锁定 %s 算力" % [action,_n(live.locked)]
+		popup=""
 	elif new_agents>0:
 		var growth:PackedStringArray=[]
 		for i in live.agents.size():
