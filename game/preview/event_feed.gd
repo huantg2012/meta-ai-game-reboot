@@ -7,6 +7,7 @@ const HISTORY_LIMIT := 40
 var notices: Array[Dictionary] = []
 var revision := 0
 var _last_sequence := 0
+var _dismissed_recovery_start := -INF
 
 
 func sync(view: Dictionary, number: Callable) -> Array[Dictionary]:
@@ -20,7 +21,7 @@ func sync(view: Dictionary, number: Callable) -> Array[Dictionary]:
 		match event.kind:
 			"research_finished":
 				var evolved: bool = data.action == "evolve"
-				var detail := "智力 %s → %s\n释放算力 %s" % [
+				var detail := "智力 %s → %s · 释放算力 %s" % [
 					number.call(data.iq_before), number.call(data.iq_after), number.call(data.released_capacity),
 				]
 				var title: String = data.job_name
@@ -39,12 +40,26 @@ func sync(view: Dictionary, number: Callable) -> Array[Dictionary]:
 func clear() -> void:
 	notices.clear()
 	_last_sequence = 0
+	_dismissed_recovery_start = -INF
+	revision += 1
+
+
+func dismiss(key: String) -> void:
+	var index := _find(key)
+	if index < 0:
+		return
+	if key == "recovery":
+		_dismissed_recovery_start = float(notices[index].timer.start)
+	notices.remove_at(index)
 	revision += 1
 
 
 func _sync_recovery(policy: Dictionary, number: Callable) -> void:
 	if policy.is_empty():
 		_remove("recovery")
+		_dismissed_recovery_start = -INF
+		return
+	if float(policy.started) == _dismissed_recovery_start:
 		return
 	_post("recovery", Source.SYSTEM, "订阅恢复中", "一粒蛋 CEO",
 		"仍有 %s 人暂时停付" % number.call(policy.out),

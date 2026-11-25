@@ -239,9 +239,10 @@ func _ready() -> void:
 	release_filter.shader = ReleaseFilter
 	release_sound.volume_db = -12.0
 	add_child(release_sound)
-	add_child(event_strip)
-	event_strip.build(main_font,heavy)
 	_controls()
+	add_child(event_strip)
+	move_child(event_strip,model_menu.get_index())
+	event_strip.build(main_font,heavy)
 	resized.connect(_layout)
 	_layout()
 	_refresh()
@@ -495,6 +496,7 @@ func _load_playtest_level(level: int, preset: String) -> void:
 
 func _reset_view() -> void:
 	event_feed.clear()
+	event_strip.sync(event_feed,float(live.get("time",0.0)))
 	world.salute.clear()
 	dialogue.clear()
 	last_murmur_speaker = -1
@@ -799,7 +801,7 @@ func _refresh() -> void:
 			visual_event+=1
 			visual_item=""
 			spending=false
-			popup="研究完成  ·  智力 "+_n(completion.details.iq_after)
+			popup=""
 			receipt_life=0
 			effect=1
 	if live.has("playtest_speed"):
@@ -1023,6 +1025,8 @@ func _position_scene_actions() -> void:
 	var scale_to_image := image.size/Vector2(PIXEL_SCENE)
 	var lab_dock := field.end-ACTION_MARKER_SIZE
 	var evolve_dock := Vector2(lab_dock.x,field.position.y)
+	if event_strip.visible and Rect2(evolve_dock,ACTION_MARKER_SIZE).grow(6).intersects(event_strip.get_rect()):
+		evolve_dock.y = minf(event_strip.get_rect().end.y+10,lab_dock.y-ACTION_MARKER_SIZE.y-6)
 	var lab_offset := Vector2(-39,22) if rank < 7 else Vector2(-160,25)
 	var next_lab := _scene_marker(image.position+lab_point*scale_to_image,field,lab_offset,lab_dock)
 	var next_evolve := _scene_marker(image.position+model_point*scale_to_image,field,Vector2(-32,-ACTION_MARKER_SIZE.y-7),evolve_dock)
@@ -1464,6 +1468,10 @@ func _on_overlay_draw() -> void:
 		# Keep the miniature's equipment visible while reporting the result of an action.
 		height = 28 - drift * 10
 	var corner:=Vector2(clampf(place.x-width/2,4,overlay.size.x-5-width),clampf(height,5,overlay.size.y-36)).round()
+	var notice_area := event_strip.get_rect()
+	var popup_area := Rect2(overlay.position+corner*overlay.scale,Vector2(width,FONT_SIZE+6)*overlay.scale)
+	if event_strip.visible and popup_area.intersects(notice_area):
+		corner.y = minf(overlay.size.y-36,(notice_area.end.y-overlay.position.y)/overlay.scale.y+6)
 	var alpha := smoothstep(0.0,0.24,effect)
 	Icons.stamp(overlay,corner+Vector2(0,8),event_kind,1,Color(PALE,alpha),Color(BG,alpha),Color(ink,alpha))
 	_float_text(popup,corner+Vector2(22,FONT_SIZE+2),FONT_SIZE,Color(ink,alpha))
@@ -1481,8 +1489,14 @@ func _draw_release() -> void:
 	var title := release.title_strength()
 	if title > 0.0:
 		var label := str(live.model.name)+" · "+str(live.model.meaning.gloss)
-		var left := event_strip.get_rect().end.x-scene_area.position.x+12.0 if event_strip.visible else 24.0
-		var start := Vector2(left,42.0)
+		var start := Vector2(24.0,42.0)
+		if event_strip.visible:
+			var right := event_strip.get_rect().end-scene_area.position
+			var label_width := heavy.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x
+			if right.x+24.0+label_width <= scene_area.size.x:
+				start.x = right.x+12.0
+			else:
+				start.y = right.y+34.0
 		release_layer.draw_string_outline(heavy,start,label,HORIZONTAL_ALIGNMENT_LEFT,-1,26,6,Color(BG,title))
 		release_layer.draw_string(heavy,start,label,HORIZONTAL_ALIGNMENT_LEFT,-1,26,Color(PALE,title))
 

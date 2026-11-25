@@ -387,6 +387,14 @@ func _echo() -> void:
 	_check(notes.size() == 1 and notes[0].caption == "研究完成" and notes[0].title == "三句连续问答"
 		and notes[0].timer.is_empty() and notes[0].detail.contains("释放算力 61"),
 		"research posts one result at completion")
+	var dismiss: Button = studio.event_strip.find_child("Dismiss", true, false)
+	_check(dismiss != null and studio.event_strip.size.y == 52 and studio.event_strip.size.x >= 320
+		and studio.event_strip.size.x <= 400,
+		"a result uses one wide, fixed-height row with a close button")
+	if dismiss != null:
+		dismiss.pressed.emit()
+	studio._refresh()
+	_check(notes.is_empty() and not studio.event_strip.visible, "closing the last result keeps it dismissed")
 
 
 func _system_notice() -> void:
@@ -406,7 +414,16 @@ func _system_notice() -> void:
 	var notes: Array = studio.event_feed.notices
 	_check(notes.size() == 1 and notes[0].caption == "订阅恢复中"
 		and notes[0].timer.end-notes[0].timer.start == 180.0, "the system recovery has its own countdown")
-	studio._process(180.0)
+	var dismiss: Button = studio.event_strip.find_child("Dismiss", true, false)
+	studio._process(60.0)
+	_check(dismiss != null and dismiss == studio.event_strip.find_child("Dismiss", true, false),
+		"recovery updates preserve the close button")
+	if dismiss != null:
+		dismiss.pressed.emit()
+	studio._process(30.0)
+	_check(notes.is_empty() and not studio.event_strip.visible and not studio.live.policy.is_empty(),
+		"closing the timer hides the current recovery without interrupting it")
+	studio._process(90.0)
 	studio._refresh()
 	_check(notes.size() == 1 and notes[0].caption == "订阅已恢复" and notes[0].timer.is_empty()
 		and notes[0].detail.ends_with("+5%"), "the system settles the timer as a lasting text notice")
@@ -523,6 +540,12 @@ func _publish() -> void:
 		"natural HERMES release plays the main exchange with two different actors")
 	studio._process(2)
 	_check(studio.world.view.level == 1 and not studio.release.active(), "the new scene remains visible after its transition")
+	var close_buttons: Array[Node] = studio.event_strip.find_children("Dismiss", "Button", true, false)
+	_check(close_buttons.size() == notes.size(), "each result can be dismissed independently")
+	if close_buttons.size() == notes.size() and not close_buttons.is_empty():
+		close_buttons.back().pressed.emit()
+	studio._refresh()
+	_check(notes == completed_research, "dismissing an evolution leaves earlier research results visible")
 
 
 func _late_publication_cue() -> void:
