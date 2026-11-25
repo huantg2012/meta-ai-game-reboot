@@ -100,6 +100,10 @@ func _scene_resize() -> void:
 		_check(studio.overlay.position.is_equal_approx(area.position) and is_equal_approx(overlay_scale.x,overlay_scale.y)
 			and (studio.overlay.size*overlay_scale).is_equal_approx(area.size),
 			"the overlay covers the resized frame with uniform text scale")
+		var hint: Control = studio.camera_hint
+		_check(hint.visible and hint.get_parent() == studio and hint.scale == Vector2.ONE
+			and area.encloses(hint.get_rect()) and hint.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+			"the camera hint stays on the HUD and passes mouse input through")
 	studio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 

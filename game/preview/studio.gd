@@ -75,6 +75,7 @@ var heavy := SystemFont.new()
 var mono := SystemFont.new()
 var world_view: Dictionary = {}
 var image := TextureRect.new()
+var camera_hint := PanelContainer.new()
 var overlay := Control.new()
 var button_areas: Dictionary = {}
 var scene_area := Rect2()
@@ -164,6 +165,7 @@ func _ready() -> void:
 	image.texture = frame.get_texture()
 	image.gui_input.connect(_view_input)
 	add_child(image)
+	_build_camera_hint()
 	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	overlay.clip_contents=true
 	add_child(overlay)
@@ -244,6 +246,27 @@ func _build_order_scroll() -> void:
 	bar.add_theme_stylebox_override("grabber_highlight",_scroll_style(PRINT))
 	bar.add_theme_stylebox_override("grabber_pressed",_scroll_style(PRINT))
 	bar.value_changed.connect(func(_value: float) -> void: order_content.queue_redraw())
+
+func _build_camera_hint() -> void:
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("#15242dea")
+	panel.border_color = MINT
+	panel.border_width_left = 2
+	panel.set_content_margin(SIDE_LEFT,10)
+	panel.set_content_margin(SIDE_RIGHT,10)
+	panel.set_content_margin(SIDE_TOP,4)
+	panel.set_content_margin(SIDE_BOTTOM,4)
+	camera_hint.add_theme_stylebox_override("panel",panel)
+	camera_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camera_hint.hide()
+	add_child(camera_hint)
+	var label := Label.new()
+	label.text = "拖动旋转  ·  滚轮缩放  ·  中键复位"
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font",main_font)
+	label.add_theme_font_size_override("font_size",DETAIL_PT)
+	label.add_theme_color_override("font_color",SOFT)
+	camera_hint.add_child(label)
 
 func _scroll_style(color: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -672,6 +695,9 @@ func _refresh_argus() -> void:
 	if zoom <= 0.0: return
 	image.size = scene_area.size if active else (SCENE_REFERENCE*zoom).floor()
 	image.position = scene_area.position if active else (scene_area.get_center()-image.size/2.0).round()
+	camera_hint.visible = active
+	if active:
+		camera_hint.position = Vector2(scene_area.position.x+12,scene_area.end.y-14-camera_hint.get_combined_minimum_size().y)
 	overlay.position = image.position
 	overlay.scale = Vector2.ONE*zoom
 	overlay.size = image.size/zoom
@@ -1032,8 +1058,6 @@ func _counter(x:int,y:int,value:String,w:int,color:Color) -> void:
 
 func _on_overlay_draw() -> void:
 	if live.is_empty(): return
-	if argus != null and argus.visible:
-		_on_argus_hud()
 	if shutter>0:
 		var cover:=1.0-absf(2.0*shutter-1.0)
 		var h := ceilf(cover*overlay.size.y*0.5)
@@ -1110,15 +1134,6 @@ func _payout_position(from: Vector2, to: Vector2, elapsed: float) -> Vector2:
 	var travel := smoothstep(PAYOUT_POP,PAYOUT_ARRIVAL,elapsed)
 	var arc := clampf(from.distance_to(to)*0.18,16.0,56.0)
 	return launch.lerp(to,travel)-Vector2(0,sin(PI*travel)*arc)
-
-func _on_argus_hud() -> void:
-	var top := image.size.y-42.0
-	overlay.draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE/overlay.scale)
-	overlay.draw_rect(Rect2(12,top,258,28),Color("#15242dea"))
-	overlay.draw_rect(Rect2(12,top,2,28),MINT)
-	overlay.draw_string(main_font,Vector2(22,top+20.0),"拖动旋转  ·  滚轮缩放  ·  中键复位",
-		HORIZONTAL_ALIGNMENT_LEFT,-1,15,SOFT)
-	overlay.draw_set_transform(Vector2.ZERO)
 
 func _feedback_anchor(rank: int, kind: String) -> Vector2:
 	if argus != null and argus.visible:
