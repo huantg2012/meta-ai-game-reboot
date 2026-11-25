@@ -1,6 +1,5 @@
 extends Control
 
-signal prologue_requested
 ## Emitted at the start of each crowd performance for the future sound player.
 signal crowd_salute_started(action_id: String, model_level: int)
 
@@ -293,7 +292,6 @@ func _controls() -> void:
 			model_menu.add_separator("跳代将覆盖独立试玩存档")
 		model_menu.add_item("模型说明",100)
 		model_menu.add_item("付费 Agent 明细",101)
-		model_menu.add_item("重看开场",103)
 		model_menu.add_item("重开游戏…",102)
 	model_menu.id_pressed.connect(_select_menu_item)
 
@@ -450,7 +448,6 @@ func _select_menu_item(id: int) -> void:
 			live.model.name,live.model.meaning.gloss,live.model.capability,live.model.meaning.connection,live.model.power])
 		101: _show_agents()
 		102: _confirm_restart()
-		103: prologue_requested.emit()
 		_: _jump(id)
 
 func _show_details(title: String, text: String) -> void:
