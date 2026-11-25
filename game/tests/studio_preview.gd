@@ -45,6 +45,7 @@ func _run() -> void:
 	_idle_murmur()
 	_salute_variation()
 	_dialogue_rotation()
+	_purchase_layout()
 	studio.free()
 	if not failures.is_empty():
 		for problem in failures:
@@ -53,6 +54,23 @@ func _run() -> void:
 		return
 	print("Studio preview verified: admission, visible equipment expansion, research and single slot, A2/A5 payment, retained visits and natural publication.")
 	quit(0)
+
+
+func _purchase_layout() -> void:
+	studio._jump(0)
+	var covered := 0
+	var first_rows: Dictionary = {}
+	for item: Dictionary in studio.rows:
+		var effects: Array = studio._purchase_effects(item)
+		covered += 1
+		_check(effects.size() in [1,2], "each purchase fits the two-line effect area: "+item.id)
+		if item.id.begins_with("L1/"): first_rows[item.id] = effects
+		for effect: Array in effects:
+			var width: float = studio.heavy.get_string_size(effect[1],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+			var title: float = studio.main_font.get_string_size(effect[0],HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+			_check(width+title+7 <= studio.PURCHASE_ACTION.size.x, "a purchase effect shows its entire label and value: "+item.id)
+	_check(covered > 100 and first_rows["L1/BUY/compress"] == [["全体单客算力","−7%",false]],
+		"the purchase sheet shows the quantified saving across the full catalog")
 
 
 func _murmur_pool() -> void:

@@ -124,7 +124,13 @@ func _uncapped_recruitment(catalog: Catalog) -> void:
 	var state := economy.export_state()
 	state["state"].merge({"cash": 1e17, "capacity": 1e14}, true)
 	_check(economy.restore(state), "load ECHO with extra cash and capacity")
-	for i in range(8):
+	var before := economy.snapshot()
+	var market: Array = economy.view().purchases.filter(func(row: Dictionary): return row.id == "L1/BUY/market")
+	var quoted_candidates: int = market[0].effects[0].amount
+	_check(economy.command({"type": "purchase", "id": "L1/BUY/market"})["ok"], "buy the quoted ECHO recruitment")
+	_check(economy.snapshot().humans + economy.snapshot().pending == before.humans + before.pending + quoted_candidates,
+		"the recruitment quote matches everyone acquired before and after admission")
+	for i in range(7):
 		_check(economy.command({"type": "purchase", "id": "L1/BUY/market"})["ok"], "repeat ECHO recruitment")
 	_check(economy.snapshot()["humans"] == 352, "ECHO can exceed its previous limit of 320")
 
@@ -444,6 +450,8 @@ func _locked_order_flow(studio, session: PlaytestSession) -> void:
 		"future purchases show the unlocking generation")
 	_check(not purchase.available and studio._order_shortcut(studio.current_order_count) == 0,
 		"future purchase rows have no action shortcut")
+	var help: String = studio._order_tooltip(Vector2(0,studio.current_order_count*studio.ROW_H))
+	_check(help.begins_with(purchase.description) and help.contains("需 L02 HERMES"), "future purchases expose rules and an unlock requirement")
 	studio._order(studio.current_order_count)
 	_check(not session.submit({"type":"purchase","id":purchase.id}).ok, "the economy rejects future purchases")
 	studio.buttons.labtab.pressed.emit()

@@ -184,9 +184,21 @@ func _purchase_quote(id: String) -> Dictionary:
 		reason = "cash"
 	return {
 		"id": id, "name": item["name"], "group": item.get("group", ""), "description": item.get("description", ""),
-		"effects": item["effects"].duplicate(true),
+		"effects": _purchase_effect_quote(item, _stage(), true),
 		"count": count, "cap": cap, "cash": cost if is_finite(cost) else 0.0, "available": reason.is_empty(), "reason": reason,
 	}
+
+
+func _purchase_effect_quote(item: Dictionary, stage: Dictionary, live_quote: bool) -> Array:
+	var effects: Array = item["effects"].duplicate(true)
+	for effect: Dictionary in effects:
+		match effect["op"]:
+			"capacity_packs":
+				effect["amount"] = _capacity_pack_amount(stage, float(effect["value"]))
+			"demand_fraction":
+				if live_quote:
+					effect["amount"] = _recruitment_count(float(stage["recruitment_base"]) * float(effect["value"]))
+	return effects
 
 
 func _job_quote(kind: String, id: String) -> Dictionary:
@@ -280,7 +292,7 @@ func _effects(operations: Array) -> void:
 	for effect: Dictionary in operations:
 		match effect["op"]:
 			"capacity_packs":
-				_state["capacity"] += ceilf(float(_stage()["pack"]) * float(effect["value"]))
+				_state["capacity"] += _capacity_pack_amount(_stage(), float(effect["value"]))
 			"demand_fraction":
 				_recruit(float(_stage()["recruitment_base"]) * float(effect["value"]))
 			"demand_batch":
@@ -316,9 +328,16 @@ func _policy_event() -> float:
 	return float(policy["started"]) + float(policy["seconds"]) * (float(policy["step"]) + 1.0) / float(policy["steps"])
 
 
+static func _capacity_pack_amount(stage: Dictionary, packs: float) -> float:
+	return ceilf(float(stage["pack"]) * packs)
+
+
+func _recruitment_count(base: float) -> int:
+	return floori(base * float(_stage()["acquisition"]) * pow(1.0 + float(_state["points"]), float(_catalog.tuning["acquisition_power"])) + 1e-7)
+
+
 func _recruit(base: float) -> void:
-	var demand := floori(base * float(_stage()["acquisition"]) * pow(1.0 + float(_state["points"]), float(_catalog.tuning["acquisition_power"])) + 1e-7)
-	_state["pending"] += demand
+	_state["pending"] += _recruitment_count(base)
 
 
 func _rebalance() -> void:
@@ -369,6 +388,11 @@ func _future_orders(current_level: int) -> Dictionary:
 					"required_level": level + 1, "required_model": model["name"],
 					"available": false, "reason": "model_locked",
 				}
+				if kind == "purchase":
+					var effects := _purchase_effect_quote(item, model, false)
+					for effect: Dictionary in effects: effect.make_read_only()
+					effects.make_read_only()
+					row["effects"] = effects
 				row.make_read_only()
 				rows.append(row)
 		rows.make_read_only()

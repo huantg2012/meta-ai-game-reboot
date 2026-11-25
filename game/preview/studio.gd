@@ -14,6 +14,7 @@ const Dialogue = preload("res://preview/crowd_dialogue.gd")
 const Release = preload("res://preview/model_release.gd")
 const ReleaseFilter = preload("res://preview/model_release.gdshader")
 const ReleaseSound = preload("res://preview/model_release_sound.gd")
+const OrderSheet = preload("res://preview/order_sheet.gd")
 
 const DESIGN := Vector2i(1152,648)
 const COMPACT_DESK := Vector2i(944,560)
@@ -33,6 +34,8 @@ const CLAY := Color("#e99c7f")
 const PAPER := Color("#d3c29e")
 const PRINT := Color("#263638")
 const DIM_INK := Color("#475556")
+const BENEFIT_INK := Color("#31574c")
+const DOWNSIDE_INK := Color("#864235")
 const RESEARCH_ACTION := Color("#c7aac9")
 const EVOLVE_ACTION := Color("#dfb77e")
 const SPEEDS := [1,10,60,600,3600]
@@ -53,8 +56,12 @@ const ORDER_CONTENT_WIDTH := SHOP_WIDTH-ORDER_INSET.x-ORDER_END_PADDING.x-ORDER_
 const ROW_H := 96
 const ROW_INSET := Vector2(2,3)
 const ROW_ACTION := Rect2(42,52,ORDER_CONTENT_WIDTH-46,27)
-const ROW_ACTION_TOP := ROW_INSET.y+ROW_ACTION.position.y
-const ROW_ACTION_BOTTOM := ROW_INSET.y+ROW_ACTION.end.y
+const PURCHASE_ACTION := Rect2(42,61,ORDER_CONTENT_WIDTH-46,25)
+const RATE_LABELS := {
+	"fee":"全体单客订阅费","human_fee":"人类单客订阅费","agent_fee":"Agent 单客订阅费",
+	"audit_fee":"A3 单客订阅费","audit_load":"A3 单客算力","efficiency":"全体单客算力",
+	"permit":"进化费/锁算力/智力增量",
+}
 const ORDER_SHORTCUTS := 9
 const PLAYTEST_ROW_HEIGHT := 29.0
 const PAYOUT_INTERVAL := 2.0
@@ -77,7 +84,7 @@ var rows: Array = []
 var current_order_count := 0
 var research_tab := false
 var order_scroll := ScrollContainer.new()
-var order_content := Control.new()
+var order_content := OrderSheet.new()
 var speed := 0
 var clock := 0.0
 var since_draw := 0.0
@@ -288,6 +295,8 @@ func _build_order_scroll() -> void:
 	order_scroll.add_theme_constant_override("separation",0)
 	order_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	order_content.mouse_filter = Control.MOUSE_FILTER_PASS
+	order_content.describe = _order_tooltip
+	order_content.tooltip_font = main_font
 	order_content.draw.connect(_draw_orders)
 	add_child(order_scroll)
 	order_scroll.add_child(order_content)
@@ -330,7 +339,13 @@ func _scroll_style(color: Color) -> StyleBoxFlat:
 	return style
 
 func _hit(id:String, area:Rect2, fn:Callable, tip:String, parent: Control=null) -> Button:
-	var b := Button.new()
+	var b: Button
+	if parent == order_content:
+		var order_button := OrderSheet.OrderButton.new()
+		order_button.make_tooltip = order_content._make_custom_tooltip
+		b = order_button
+	else:
+		b = Button.new()
 	b.flat = true
 	b.modulate = Color(1,1,1,0)
 	b.position = area.position
@@ -571,12 +586,14 @@ func _order(index:int) -> void:
 		_act(rows[index],"research" if research_tab else "purchase")
 
 func _first_order_shortcut() -> int:
-	return maxi(0,ceili((order_scroll.scroll_vertical-ROW_ACTION_TOP)/ROW_H))
+	var action := ROW_ACTION if research_tab else PURCHASE_ACTION
+	return maxi(0,ceili((order_scroll.scroll_vertical-ROW_INSET.y-action.position.y)/ROW_H))
 
 func _order_shortcut(index: int) -> int:
 	if index>=current_order_count: return 0
 	var slot := index-_first_order_shortcut()
-	var bottom := index*ROW_H+ROW_ACTION_BOTTOM-order_scroll.scroll_vertical
+	var action := ROW_ACTION if research_tab else PURCHASE_ACTION
+	var bottom := index*ROW_H+ROW_INSET.y+action.end.y-order_scroll.scroll_vertical
 	return slot+1 if slot>=0 and slot<ORDER_SHORTCUTS and bottom<=order_scroll.size.y else 0
 
 func _act(item:Dictionary,kind:String) -> void:
@@ -923,9 +940,18 @@ func _sync_order_buttons() -> void:
 		if button.visible:
 			var item: Dictionary = rows[index]
 			button.disabled = not item.available
-			button.tooltip_text = str(item.description)+"  "+_reason(item)
+			button.tooltip_text = _order_tooltip(Vector2(0.0,index*ROW_H))
 	order_content.custom_minimum_size.y = rows.size()*ROW_H
 	order_content.queue_redraw()
+
+func _order_tooltip(at_position: Vector2) -> String:
+	var index := floori(at_position.y/ROW_H)
+	if index < 0 or index >= rows.size(): return ""
+	var item: Dictionary = rows[index]
+	var note := _reason(item)
+	if not item.available and item.reason == "model_locked":
+		note = "需 L%02d %s 解锁" % [item.required_level,item.required_model]
+	return str(item.description) if note.is_empty() else str(item.description)+"\n"+note
 
 func _refresh_argus() -> void:
 	var displayed_level := int(world.view.level)
@@ -1194,17 +1220,22 @@ func _draw_order(index:int, item:Dictionary) -> void:
 		order_content.draw_rect(Rect2(px,ROW_H-9,4,1),Color("#ae9f82"))
 
 func _draw_locked_order(item: Dictionary) -> void:
+	var action := ROW_ACTION if research_tab else PURCHASE_ACTION
 	order_content.draw_rect(Rect2(3,7,34,34),Color("#b4aa93"))
 	Icons.stamp(order_content,Vector2(4,15),"lock",2,DIM_INK,Color("#87816e"),PAPER)
-	_text(ROW_ACTION.position.x,24,item.name,18,DIM_INK,ROW_ACTION.size.x,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
-	_text(ROW_ACTION.position.x,44,str(item.description).get_slice("。",0),15,DIM_INK,ROW_ACTION.size.x,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
-	order_content.draw_rect(ROW_ACTION,Color("#bdaf94"))
-	var baseline := _center_baseline(ROW_ACTION,DETAIL_PT,heavy)
-	_text(ROW_ACTION.position.x+8,baseline,"未解锁",15,DIM_INK,49,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(action.position.x,24,item.name,18,DIM_INK,action.size.x,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	if research_tab:
+		_text(action.position.x,44,str(item.description).get_slice("。",0),15,DIM_INK,action.size.x,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	else:
+		_draw_purchase_effects(item,true)
+	order_content.draw_rect(action,Color("#bdaf94"))
+	var baseline := _center_baseline(action,DETAIL_PT,heavy)
+	_text(action.position.x+8,baseline,"未解锁",15,DIM_INK,49,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	var requirement := "需 L%02d %s" % [item.required_level,item.required_model]
-	_text(ROW_ACTION.position.x+58,baseline,requirement,DETAIL_PT,DIM_INK,ROW_ACTION.size.x-66,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
+	_text(action.position.x+58,baseline,requirement,DETAIL_PT,DIM_INK,action.size.x-66,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
 
 func _draw_current_order(index: int, item: Dictionary) -> void:
+	var action := ROW_ACTION if research_tab else PURCHASE_ACTION
 	var active:bool=item.available
 	var id:="row"+str(index)
 	var over:bool=pointer==id or buttons[id].has_focus()
@@ -1214,34 +1245,66 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	order_content.draw_rect(Rect2(1,9,36,35),Color("#b1a283"))
 	order_content.draw_rect(Rect2(3,7,34,34),tint)
 	Icons.stamp(order_content,Vector2(5,10),kind,2,PRINT,Color("#667770"),Color("#efe0bd"))
-	_text(ROW_ACTION.position.x,24,item.name,18,PRINT,ROW_ACTION.size.x,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
-	var info:=_item_info(item)
-	_text(ROW_ACTION.position.x,44,info,15,DIM_INK,ROW_ACTION.size.x,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(action.position.x,24,item.name,18,PRINT,action.size.x,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	if research_tab:
+		var info := "锁定 %s 算力 · %s" % [_n(item.capacity),_duration(item.duration)]
+		_text(action.position.x,44,info,15,DIM_INK,action.size.x,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	else:
+		_draw_purchase_effects(item,false)
 	var shortcut := _order_shortcut(index)
-	var baseline := _center_baseline(ROW_ACTION,18,heavy)
+	var baseline := _center_baseline(action,18,heavy)
 	if shortcut>0:
 		_text(4,baseline,"[%d]" % shortcut,15,DIM_INK,33,mono,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	var amount:="¥ "+_n(item.cash)
 	var fill:=PRINT if active else Color("#bdaf94")
 	var recommended:bool=active and not research_tab and ((kind=="rack" and live.pending>0 and not live.paused and live.pending_reason=="capacity") or (kind=="agent" and item.count==0))
 	if recommended: fill=Color("#f0bb72")
-	order_content.draw_rect(ROW_ACTION,fill)
-	order_content.draw_rect(Rect2(ROW_ACTION.position.x,ROW_ACTION.end.y-2,ROW_ACTION.size.x,2),GOLD if active and over else Color("#867c66"))
-	_text(ROW_ACTION.position.x+8,baseline,amount,18,PRINT if recommended else (PALE if active else DIM_INK),117,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
-	var state_width := 72.0
-	_text(ROW_ACTION.end.x-8-state_width,baseline,("研究" if research_tab else "购入") if active else _reason(item),DETAIL_PT,
+	order_content.draw_rect(action,fill)
+	order_content.draw_rect(Rect2(action.position.x,action.end.y-2,action.size.x,2),GOLD if active and over else Color("#867c66"))
+	var state := ("研究" if research_tab else "购入") if active else _reason(item)
+	var state_width := ceilf(heavy.get_string_size(state,HORIZONTAL_ALIGNMENT_LEFT,-1,DETAIL_PT).x)
+	_text(action.position.x+8,baseline,amount,18,PRINT if recommended else (PALE if active else DIM_INK),
+		action.size.x-state_width-26,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(action.end.x-8-state_width,baseline,state,DETAIL_PT,
 		PRINT if recommended else (MINT if active else DIM_INK),state_width,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
 
-func _item_info(item:Dictionary) -> String:
-	if research_tab: return "锁定 %s 算力 · %s" % [_n(item.capacity),_duration(item.duration)]
-	var key:=str(item.id).get_slice("/",2)
-	if item.effects.size()==1:
-		var op:Dictionary=item.effects[0]
-		if op.op=="capacity_packs": return "算力 +"+_n(ceilf(live.pack*op.value))
-		if op.op=="multiply" and op.field=="fee": return "每席订阅费 ×"+_n(op.value)
-		if op.op=="agent_ratio": return "A%d 派生比例 +%s" % [int(op.generation),_n(op.value)]
-	if key=="market": return "招募本代候补用户"
-	return str(item.description).get_slice("。",0)
+func _draw_purchase_effects(item: Dictionary, locked: bool) -> void:
+	var effects := _purchase_effects(item)
+	for index in mini(effects.size(),2):
+		var effect: Array = effects[index]
+		var baseline := 46 if effects.size()==1 else 40+16*index
+		var width := ceilf(heavy.get_string_size(effect[1],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x)
+		var ink := DIM_INK if locked else (DOWNSIDE_INK if effect[2] else BENEFIT_INK)
+		_text(PURCHASE_ACTION.position.x,baseline,effect[0],15,DIM_INK,
+			PURCHASE_ACTION.size.x-width-7,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+		_text(PURCHASE_ACTION.end.x-width,baseline,effect[1],15,ink,
+			width,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
+
+func _purchase_effects(item: Dictionary) -> Array:
+	var output := []
+	for effect: Dictionary in item.get("effects",[]):
+		match effect.op:
+			"capacity_packs":
+				output.append(["总算力","+"+_n(effect.amount),false])
+			"demand_fraction":
+				var amount := "+"+_n(effect.amount)+" 人" if effect.has("amount") else "基数的 "+_decimal(effect.value*100.0)+"%"
+				output.append(["招募候补",amount,false])
+			"demand_batch":
+				output.append(["招募候补","+"+_n(effect.value)+" 人",false])
+			"multiply":
+				var lower_is_better: bool = effect.field in ["permit","efficiency","audit_load"]
+				output.append([RATE_LABELS[effect.field],_rate_change(effect.value),
+					float(effect.value)>1.0 if lower_is_better else float(effect.value)<1.0])
+			"agent_ratio":
+				output.append(["A%d 派生比" % int(effect.generation),"+"+_decimal(effect.value),false])
+			"recovery":
+				var duration := _duration(effect.seconds).trim_suffix("00秒").trim_suffix("00分")
+				output.append(["人类暂时停付","约 "+_decimal(effect.fraction*100.0)+"%",true])
+				output.append([duration+"后全体单客费",_rate_change(effect.fee),effect.fee<1.0])
+	return output
+
+func _rate_change(multiplier: float) -> String:
+	return ("−" if multiplier < 1.0 else "+")+_decimal(absf(multiplier-1.0)*100.0)+"%"
 
 func _draw_scene_actions() -> void:
 	if live.is_empty() or release.waiting_for_startup(): return
