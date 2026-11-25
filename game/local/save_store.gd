@@ -4,7 +4,7 @@ extends RefCounted
 const FORMAT := 1
 
 var _base_path: String
-var _observed_revision := 0
+var observed_revision := -1 # -1 means neither copy exists; 0 means both were unreadable.
 var _selected_slot := -1
 
 
@@ -23,8 +23,10 @@ func load_into(economy) -> Dictionary:
 			envelope["slot"] = slot
 			candidates.append(envelope)
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["revision"] > b["revision"])
+	observed_revision = 0 if found else -1
+	_selected_slot = -1
 	if not candidates.is_empty():
-		_observed_revision = int(candidates[0]["revision"])
+		observed_revision = int(candidates[0]["revision"])
 	for candidate in candidates:
 		var payload: Dictionary = candidate["payload"]
 		if candidate["format"] != FORMAT or not economy.supports_save(payload):
@@ -39,10 +41,11 @@ func load_into(economy) -> Dictionary:
 
 func save(payload: Dictionary, wall: float) -> Error:
 	# Catch an externally updated save before replacing either slot.
-	var latest := 0
+	var latest := -1
 	for slot in range(2):
-		latest = maxi(latest, int(_read(_path(slot)).get("revision", 0)))
-	if latest > _observed_revision:
+		if FileAccess.file_exists(_path(slot)):
+			latest = maxi(latest, int(_read(_path(slot)).get("revision", 0)))
+	if latest != observed_revision:
 		return ERR_ALREADY_IN_USE
 	var destination := 1 - _selected_slot if _selected_slot >= 0 else 0
 	var path := _path(destination)
@@ -51,7 +54,7 @@ func save(payload: Dictionary, wall: float) -> Error:
 	if file == null:
 		return FileAccess.get_open_error()
 	file.store_string(JSON.stringify({
-		"format": FORMAT, "revision": _observed_revision + 1, "wall": wall, "payload": payload,
+		"format": FORMAT, "revision": maxi(0, observed_revision) + 1, "wall": wall, "payload": payload,
 	}, "", false, true))
 	file.flush()
 	var write_error := file.get_error()
@@ -63,7 +66,7 @@ func save(payload: Dictionary, wall: float) -> Error:
 	if move_error != OK:
 		DirAccess.remove_absolute(temp)
 		return move_error
-	_observed_revision += 1
+	observed_revision = maxi(0, observed_revision) + 1
 	_selected_slot = destination
 	return OK
 

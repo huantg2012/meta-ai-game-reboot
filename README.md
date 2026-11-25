@@ -19,7 +19,9 @@ godot --headless --path game --editor --import --quit  # 首次下载后导入�
 godot --path game
 ```
 
-macOS 应用安装版可用 `/Applications/Godot.app/Contents/MacOS/Godot --path game`。新开或重开正常存档时会播放五幕插画序章[《另一端》](design/presentation/opening.md)，最后进入 ECHO。左右方向键可切换画面，P 可暂停或继续，Esc 可跳过。已有存档直接进入公司，可在左上角的模型代号菜单中选择「重看开场」。
+macOS 应用安装版可用 `/Applications/Godot.app/Contents/MacOS/Godot --path game`。标题画面可开新游戏、继续最近的进度或选择存档。每次新开或重开正常存档都会进入五幕插画序章[《另一端》](design/presentation/opening.md)。点击或轻触画面翻到下一幕，长按空格跳过。读档直接回到公司，左上模型代号菜单可重看序章。
+
+经营时按 Esc 打开暂停菜单，可保存、读取、返回标题或退出。三个存档位置各自保留自动备份，原有存档位于第一个位置。另存后，自动保存跟随新位置。新游戏优先使用空位，覆盖已有存档时会先询问。
 
 主画面从经营快照读取算力、智力、余额和实付用户，L01～L07 使用可旋转的三维工场，L08～L10 各自使用后期场景。按住鼠标左键拖动旋转工场，滚轮缩放，中键复位。购买、研究和进化在同一窗口，Agent 页显示各代派生、用量和付费情况。[设备模型索引](design/presentation/godot/objects/README.md)
 
@@ -49,7 +51,7 @@ node tools/verify-game.mjs
 node --no-warnings design/round-02/build.mjs --check
 ```
 
-`tools/verify-game.mjs` 使用本机 Godot 进行无窗口验证，可通过 `GODOT_BIN` 指定路径。它重放 12 套设计路线并逐事件比较，另覆盖购买交互、研究锁定、离线研究完成、存档恢复、十代跳转、倍速和存档隔离。测试使用独立的临时存档。
+`tools/verify-game.mjs` 使用本机 Godot 进行无窗口验证，可通过 `GODOT_BIN` 指定路径。它重放 12 套设计路线并逐事件比较，另覆盖标题与新档流程、暂停、另存、购买交互、研究锁定、离线研究完成、存档恢复、十代跳转、倍速和存档隔离。测试使用独立的临时存档。`godot --headless --path game --script res://tests/opening_input.gd` 检查序章的点击、触控、长按跳过和焦点恢复。
 
 ## 当前评审版本
 

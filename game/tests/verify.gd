@@ -34,12 +34,14 @@ func _verify() -> void:
 		if not _errors.is_empty():
 			break
 	_invariants(catalog, args[1])
+	_save_slots(catalog, args[1].path_join("slots"))
 	_uncapped_recruitment(catalog)
 	_verify_purchase_limits(catalog)
 	_verify_multi_use_event()
 	_ui_flow(args[1])
 	_live_studio_flow(args[1])
 	_playtest_flow(args[1])
+	await _title_flow(args[1].path_join("title"))
 	if not _errors.is_empty():
 		for issue in _errors.slice(0, 12):
 			printerr(issue)
@@ -117,6 +119,59 @@ func _invariants(catalog: Catalog, path: String) -> void:
 	var restored := recovery.open("res://data/round-02.json", path.path_join("integration"))
 	_check(restored["ok"] and restored["recovered"], "fallback to verified save")
 	_check(recovery.flush() == OK, "fallback can repair slot")
+
+
+func _save_slots(catalog: Catalog, base: String) -> void:
+	var legacy := Economy.new(catalog)
+	legacy.command({"type": "set_admission_paused", "paused": true})
+	legacy.command({"type": "purchase", "id": "L1/BUY/rack"})
+	var payload := legacy.export_state()
+	payload.ruleset = "round-02-v1"
+	var old_store := SaveStore.new(base)
+	_check(old_store.save(payload, Time.get_unix_time_from_system() - 60) == OK, "create legacy profile")
+	var archive := Session.list_slots(base)
+	_check(archive.size() == 3 and Session.latest_slot(archive) == 1, "legacy profile is the first and latest slot")
+	_check(archive[0].model == "ECHO" and archive[0].level == 1 and archive[0].valid, "archive names the saved model")
+	_check(archive[1].revision == -1 and not archive[1].occupied and not FileAccess.file_exists(base + ".1.json"), "listing is read-only")
+	var session := Session.new()
+	_check(not session.open_slot(2, false, Session.ANY_REVISION, base).ok, "loading an empty slot does not create a profile")
+	var loaded := session.open_slot(1, false, archive[0].revision, base)
+	_check(loaded.ok and loaded.offline_income > 0 and session.query().paused, "loading legacy slot pays offline income")
+	if not loaded.ok:
+		return
+	session.set_paused(true)
+	var stopped := session.query()
+	session._last_ticks -= 3_000_000
+	_check(session.save_to_slot(2, archive[1].revision) == OK and session.slot_id == 2, "save as adopts the new slot")
+	_check(session.query().time == stopped.time and session.query().cash == stopped.cash, "saving while paused excludes menu time")
+	var original_revision: int = Session.list_slots(base)[0].revision
+	session.set_paused(false)
+	session._last_ticks -= 2_000_000
+	_check(session.query().time >= stopped.time + 2, "resuming advances the clock")
+	session.submit({"type": "set_admission_paused", "paused": false})
+	archive = Session.list_slots(base)
+	_check(archive[0].revision == original_revision and Session.latest_slot(archive) == 2, "autosaves follow the active slot")
+	var fresh := Session.new()
+	_check(fresh.open_slot(2, true, -1, base).get("reason") == "save_changed", "stale empty-slot confirmation cannot overwrite")
+	var old_revision: int = archive[1].revision
+	session.flush()
+	_check(fresh.open_slot(2, true, old_revision, base).get("reason") == "save_changed", "stale overwrite confirmation cannot replace progress")
+	var bad_file := FileAccess.open(base + "-3.0.json", FileAccess.WRITE)
+	bad_file.store_string("{}")
+	bad_file.close()
+	archive = Session.list_slots(base)
+	_check(archive[2].occupied and not archive[2].valid and archive[2].reason == "invalid_save", "damaged slot remains occupied but cannot be continued")
+	_check(session.save_to_slot(3, -1) == ERR_ALREADY_IN_USE and session.slot_id == 2, "failed save as preserves the active slot")
+	var created := fresh.open_slot(2, true, archive[1].revision, base)
+	_check(created.ok and created.is_new and created.offline_seconds == 0, "confirmed replacement starts a fresh game")
+	_check(session.flush() == ERR_ALREADY_IN_USE, "stale session cannot autosave over a replacement")
+	var damaged := FileAccess.open(base + "-2.1.json", FileAccess.WRITE)
+	damaged.store_string("{}")
+	damaged.close()
+	var recovered := Session.new()
+	var backup := recovered.open_slot(2, false, Session.ANY_REVISION, base)
+	_check(backup.ok and backup.recovered and recovered.query().capacity == catalog.initial.capacity, "backup recovers the new company, never the overwritten game")
+	_check(fresh.open_slot(3, true, 0, base).ok and Session.list_slots(base)[2].valid, "confirmed damaged slot can be reused")
 
 
 func _uncapped_recruitment(catalog: Catalog) -> void:
@@ -310,6 +365,12 @@ func _playtest_flow(path: String) -> void:
 	_check(test_session.query()["model"]["id"] == "L5" and screen._model.text.contains("TALOS"), "jump control updates the playtest dashboard")
 	screen._speed_select.item_selected.emit(screen._speed_select.get_item_index(3600))
 	_check(test_session.query()["playtest_speed"] == 3600, "speed control updates only the playtest session")
+	test_session.set_paused(true)
+	var paused_time: float = test_session.query().time
+	test_session._last_ticks -= 1_000_000
+	_check(test_session.query().time == paused_time, "pause also freezes accelerated playtest time")
+	_check(test_session.save_to_slot(1) == ERR_UNCONFIGURED, "isolated playtest cannot save as a normal profile")
+	test_session.set_paused(false)
 	_check(not test_session.submit({"type": "playtest_set_speed", "speed": 9000})["ok"], "unsupported speed is rejected")
 	test_session.submit({"type": "set_admission_paused", "paused": true})
 	_check(test_session.submit({"type": "purchase", "id": "L5/BUY/rack"})["ok"], "playtest keeps stage purchases functional")
@@ -466,6 +527,37 @@ func _locked_order_flow(studio, session: PlaytestSession) -> void:
 	_check(studio.rows[studio.current_order_count].required_level == 3, "HERMES previews begin at ARGUS")
 	studio.buttons.playtest_level_9.pressed.emit()
 	_check(studio.rows.size() == studio.current_order_count, "the final generation has no future rows")
+
+
+func _title_flow(path: String) -> void:
+	var main = preload("res://ui/main.tscn").instantiate()
+	main.save_path = path
+	root.add_child(main)
+	var menu = main._menu
+	_check(menu.visible and main._desk == null and main._opening == null, "launch opens the title first")
+	_button(menu, "新游戏").pressed.emit()
+	_check(main._opening != null and not Session.list_slots(path)[0].occupied, "new game enters the prologue before starting its clock")
+	for shot in preload("res://opening/shots.gd").SHOTS:
+		main._opening._advance()
+	await process_frame
+	await process_frame
+	_check(main._desk != null and main._session.slot_id == 1, "the last frame opens ECHO in the first empty slot")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	root.push_input(escape, true)
+	_check(menu.visible and not main._desk.can_process(), "Escape pauses the company")
+	_button(menu, "保存游戏").pressed.emit()
+	menu.find_child("Slot_2", true, false).pressed.emit()
+	_check(main._session.slot_id == 2, "save-as moves subsequent saves to the selected slot")
+	_button(menu, "返回标题").pressed.emit()
+	_button(menu, "继续游戏").pressed.emit()
+	_check(main._opening == null and main._desk != null and main._session.slot_id == 2, "continue goes straight to the last saved company")
+	root.push_input(escape, true)
+	_button(menu, "返回标题").pressed.emit()
+	_button(menu, "新游戏").pressed.emit()
+	_check(main._opening != null and main._desk == null, "a second new game also shows the prologue")
+	main.free()
 
 
 func _button(node: Node, caption: String) -> BaseButton:

@@ -43,10 +43,6 @@ func reserve_caption_space(view: Vector2, caption_height: float) -> void:
 	offset_bottom = -clampf(view.y - picture_height, 0.0, caption_height)
 
 
-func is_motion() -> bool:
-	return _video != null
-
-
 func hold(on: bool) -> void:
 	if _video != null:
 		_video.paused = on

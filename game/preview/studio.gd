@@ -104,6 +104,7 @@ var is_capturing := false
 var pointer := ""
 var buttons: Dictionary = {}
 var model_menu := PopupMenu.new()
+var _popup_escape_frame := -1
 var main_font := SystemFont.new()
 var heavy := SystemFont.new()
 var mono := SystemFont.new()
@@ -293,7 +294,7 @@ func _controls() -> void:
 	for id in ["research","evolve"]:
 		buttons[id].focus_entered.connect(scene_actions.queue_redraw)
 		buttons[id].focus_exited.connect(scene_actions.queue_redraw)
-	add_child(model_menu)
+	_add_menu_window(model_menu)
 	for i in models.size():
 		var model:Dictionary = models[i]
 		var gloss: String = model.get("gloss","")
@@ -475,7 +476,7 @@ func _show_details(title: String, text: String) -> void:
 		details_dialog = AcceptDialog.new()
 		details_dialog.ok_button_text = "返回"
 		details_dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		add_child(details_dialog)
+		_add_menu_window(details_dialog)
 	details_dialog.title = title
 	details_dialog.dialog_text = text
 	details_dialog.reset_size()
@@ -498,7 +499,7 @@ func _confirm_restart() -> void:
 		restart_dialog.ok_button_text = "确认重开"
 		restart_dialog.cancel_button_text = "取消"
 		restart_dialog.confirmed.connect(_restart)
-		add_child(restart_dialog)
+		_add_menu_window(restart_dialog)
 	restart_dialog.popup_centered()
 	restart_dialog.get_cancel_button().grab_focus()
 
@@ -1122,9 +1123,26 @@ func _item_kind(item:Dictionary) -> String:
 func _reason(q:Dictionary) -> String:
 	return str(REASONS.get(q.get("reason",""),""))
 
+func _add_menu_window(popup: Window) -> void:
+	add_child(popup)
+	popup.visibility_changed.connect(func() -> void:
+		# A subwindow can close before the parent finishes dispatching its Esc.
+		if not popup.visible and Input.is_key_pressed(KEY_ESCAPE):
+			_popup_escape_frame = Engine.get_process_frames()
+	)
+
+func handles_menu_escape() -> bool:
+	return (
+		model_menu.visible
+		or (details_dialog != null and details_dialog.visible)
+		or (restart_dialog != null and restart_dialog.visible)
+		or _popup_escape_frame == Engine.get_process_frames()
+	)
+
 func _input(event:InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo or live.is_empty() or model_menu.visible: return
-	if (restart_dialog != null and restart_dialog.visible) or (details_dialog != null and details_dialog.visible): return
+	if event is InputEventKey and event.keycode == KEY_ESCAPE and not event.pressed:
+		_popup_escape_frame = -1
+	if not event is InputEventKey or not event.pressed or event.echo or live.is_empty() or handles_menu_escape(): return
 	match event.keycode:
 		KEY_LEFT: _jump(int(live.level)-1)
 		KEY_RIGHT: _jump(int(live.level)+1)

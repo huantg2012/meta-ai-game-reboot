@@ -7,7 +7,12 @@ const SaveStore = preload("res://local/save_store.gd")
 const AUTOSAVE_SECONDS := 15.0
 const DATA_PATH := "res://data/round-02.json"
 const SAVE_PATH := "user://company"
+const SLOT_COUNT := 3
+const ANY_REVISION := -2
+enum OpenMode { RESUME_OR_CREATE, EXISTING, NEW_GAME }
 
+var slot_id := 0
+var _slot_base := SAVE_PATH
 var _catalog: Catalog
 var _economy: Economy
 var _store: SaveStore
@@ -17,22 +22,94 @@ var _last_ticks: int
 var _last_save_ticks: int
 var _save_error: Error = OK
 var _opened := false
+var _clock_paused := false
 
 
 func open(data_path: String = DATA_PATH, save_path: String = SAVE_PATH) -> Dictionary:
+	return _open_profile(data_path, save_path, OpenMode.RESUME_OR_CREATE, ANY_REVISION)
+
+
+static func _slot_path(id: int, base: String) -> String:
+	# The original rotating pair is slot one, including saves from earlier builds.
+	return base if id == 1 else "%s-%d" % [base, id]
+
+
+static func list_slots(base: String = SAVE_PATH) -> Array[Dictionary]:
+	var slots: Array[Dictionary] = []
+	var catalog: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH)))
+	for id in range(1, SLOT_COUNT + 1):
+		var store := SaveStore.new(_slot_path(id, base))
+		var row := {"id": id, "occupied": false, "valid": false, "wall": 0.0, "level": 0,
+			"model": "", "reason": "", "revision": -1}
+		if catalog != null:
+			var snapshot := Economy.new(catalog)
+			# Inspect the same recoverable copy as load, without starting its clock or writing.
+			var result := store.load_into(snapshot)
+			row.revision = store.observed_revision
+			row.occupied = row.revision >= 0
+			row.reason = result.get("reason", "")
+			if result.has("wall"):
+				var level := int(snapshot.snapshot().level)
+				row.valid = true
+				row.wall = result.wall
+				row.level = level + 1
+				row.model = catalog.stage_at(level).name
+		else:
+			row.reason = "content_invalid"
+		slots.append(row)
+	return slots
+
+
+static func latest_slot(slots: Array[Dictionary]) -> int:
+	var id := 0
+	var latest := -1.0
+	for row in slots:
+		if row.valid and row.wall > latest:
+			id = row.id
+			latest = row.wall
+	return id
+
+
+func open_slot(id: int, fresh := false, expected_revision := ANY_REVISION, base := SAVE_PATH) -> Dictionary:
+	if id < 1 or id > SLOT_COUNT:
+		return {"ok": false, "reason": "invalid_slot"}
+	var mode := OpenMode.NEW_GAME if fresh else OpenMode.EXISTING
+	var result := _open_profile(DATA_PATH, _slot_path(id, base), mode, expected_revision)
+	if result.ok:
+		slot_id = id
+		_slot_base = base
+	return result
+
+
+func _open_profile(data_path: String, path: String, mode: OpenMode, expected_revision: int) -> Dictionary:
 	var content := FileAccess.open(data_path, FileAccess.READ)
 	if content == null:
 		return {"ok": false, "reason": "content_unavailable"}
 	var rules := content.get_as_text()
-	_catalog = Catalog.from_document(JSON.parse_string(rules))
-	if _catalog == null:
+	var catalog: Catalog = Catalog.from_document(JSON.parse_string(rules))
+	if catalog == null:
 		return {"ok": false, "reason": "content_invalid"}
-	_economy = Economy.new(_catalog)
-	_store = SaveStore.new(save_path)
-	var loaded := _store.load_into(_economy)
-	if not loaded["ok"]:
-		return loaded
+	var economy := Economy.new(catalog)
+	var store := SaveStore.new(path)
+	var loaded := store.load_into(economy)
 	var wall := Time.get_unix_time_from_system()
+	if expected_revision != ANY_REVISION and expected_revision != store.observed_revision:
+		return {"ok": false, "reason": "save_changed"}
+	if mode == OpenMode.NEW_GAME:
+		economy = Economy.new(catalog)
+		var error := _write_replacement(store, economy.export_state(), wall)
+		if error != OK:
+			return {"ok": false, "reason": "save_changed" if error == ERR_ALREADY_IN_USE else "restart_save_failed"}
+		loaded = {"ok": true}
+	elif not loaded["ok"]:
+		return loaded
+	elif mode == OpenMode.EXISTING and not loaded.has("wall"):
+		return {"ok": false, "reason": "missing_save"}
+	_catalog = catalog
+	_economy = economy
+	_store = store
+	_clock_paused = false
+	slot_id = 0
 	var saved: float = loaded.get("wall", wall)
 	var elapsed := maxf(0.0, wall - saved)
 	var prior := float(_economy.snapshot()["cash"])
@@ -76,17 +153,47 @@ func _restart(ticks: int) -> Dictionary:
 
 
 func _replace_game(fresh: Economy, ticks: int) -> Error:
-	var payload := fresh.export_state()
-	var wall := _wall_at(ticks)
-	_save_error = _store.save(payload, wall)
-	if _save_error != OK:
-		return _save_error
-
+	var error := _write_replacement(_store, fresh.export_state(), _wall_at(ticks))
+	if error != OK:
+		return error
 	_economy = fresh
 	_last_save_ticks = ticks
-	# Rotate once more so backup recovery also uses the replacement game. A failed backup write is retried by autosave.
-	_save_error = _store.save(payload, wall)
 	return OK
+
+
+func _write_replacement(store: SaveStore, payload: Dictionary, wall: float) -> Error:
+	_save_error = store.save(payload, wall)
+	if _save_error != OK:
+		return _save_error
+	# Once committed, also replace the backup so recovery won't revive a different company.
+	_save_error = store.save(payload, wall)
+	return OK
+
+
+func save_to_slot(id: int, expected_revision := ANY_REVISION) -> Error:
+	if not _opened or slot_id == 0:
+		return ERR_UNCONFIGURED
+	if id < 1 or id > SLOT_COUNT:
+		return ERR_INVALID_PARAMETER
+	if id == slot_id:
+		return flush()
+	var target := SaveStore.new(_slot_path(id, _slot_base))
+	target.load_into(Economy.new(_catalog))
+	if expected_revision != ANY_REVISION and expected_revision != target.observed_revision:
+		return ERR_ALREADY_IN_USE
+	var ticks := _sync()
+	var error := _write_replacement(target, _economy.export_state(), _wall_at(ticks))
+	if error == OK:
+		_store = target
+		slot_id = id
+		_last_save_ticks = ticks
+	return error
+
+
+func set_paused(paused: bool) -> void:
+	if _opened and _clock_paused != paused:
+		_sync()
+		_clock_paused = paused
 
 
 func flush() -> Error:
@@ -95,7 +202,8 @@ func flush() -> Error:
 
 func _sync() -> int:
 	var ticks := Time.get_ticks_usec()
-	_advance_online((ticks - _last_ticks) / 1000000.0)
+	if not _clock_paused:
+		_advance_online((ticks - _last_ticks) / 1000000.0)
 	_last_ticks = ticks
 	return ticks
 

@@ -1,5 +1,5 @@
 extends Control
-## Composition root. To change the backend, replace only the session adapter here.
+## Composition root for the title, prologue and live company.
 
 const Session = preload("res://local/session.gd")
 const PlaytestSession = preload("res://local/playtest_session.gd")
@@ -7,19 +7,32 @@ const Dashboard = preload("res://ui/dashboard.gd")
 const Studio = preload("res://preview/studio.gd")
 const ReviewSnapshot = preload("res://local/review_snapshot.gd")
 const Opening = preload("res://opening/opening.gd")
+const CompanyMenu = preload("res://ui/company_menu.gd")
 
+var save_path := Session.SAVE_PATH
+var _menu := CompanyMenu.new()
 var _session: Session
 var _desk: Studio
 var _opening: Opening
-var _opened := false
+var _normal_slot := 0
 var _playtest := false
-var _quit_dialog: ConfirmationDialog
+var _prior_focus: Control
 var _review := ReviewSnapshot.new()
+var _rows: Array
+var _slot_action := ""
+var _on_back: Callable
+var _on_confirm: Callable
 
 
 func _ready() -> void:
 	Studio.configure_window(get_window())
-	_open_mode(false)
+	get_tree().auto_accept_quit = false
+	add_child(_menu)
+	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu.action.connect(_menu_action)
+	_menu.slot_chosen.connect(_slot_chosen)
+	_menu.confirmed.connect(_confirm)
+	_show_title()
 	var review_timer := Timer.new()
 	review_timer.wait_time = 0.4
 	review_timer.timeout.connect(_publish_review)
@@ -27,108 +40,297 @@ func _ready() -> void:
 	review_timer.start()
 
 
+func _show_title() -> void:
+	_rows = Session.list_slots(save_path)
+	_on_back = Callable()
+	_menu.show_title(Session.latest_slot(_rows) > 0, _has_saves(_rows))
+	_menu.show()
+
+
+func _has_saves(rows: Array) -> bool:
+	return rows.any(func(row: Dictionary) -> bool: return row.occupied)
+
+
+func _menu_action(id: String) -> void:
+	match id:
+		"new": _new_game()
+		"continue":
+			var latest := Session.latest_slot(Session.list_slots(save_path))
+			if latest > 0:
+				_load_slot(latest)
+			else:
+				_show_title()
+		"resume": _resume()
+		"save":
+			if _playtest:
+				if _flush_current():
+					_menu.show_notice("试玩进度已保存")
+			else:
+				_show_slots("save")
+		"load": _show_slots("load")
+		"title": _leave_game(false)
+		"quit": _leave_game(true)
+		"back":
+			if _on_back.is_valid():
+				_on_back.call()
+
+
+func _new_game() -> void:
+	var slots := Session.list_slots(save_path)
+	for slot: Dictionary in slots:
+		if not slot.occupied:
+			_begin_new(slot)
+			return
+	_show_slots("new")
+
+
+func _show_slots(operation: String) -> void:
+	_slot_action = operation
+	_on_back = _show_pause if _desk != null else _show_title
+	_rows = Session.list_slots(save_path)
+	var entries: Array[Dictionary] = []
+	for slot: Dictionary in _rows:
+		var details := "空存档"
+		if slot.valid:
+			var local_time := int(slot.wall) + int(Time.get_time_zone_from_system().bias) * 60
+			var date := Time.get_datetime_dict_from_unix_time(local_time)
+			details = "%s  ·  %04d/%02d/%02d  %02d:%02d" % [
+				slot.model, date.year, date.month, date.day, date.hour, date.minute]
+		elif slot.occupied:
+			details = "版本不兼容" if slot.reason == "unsupported_save" else "无法读取"
+		var title := "存档 %02d" % int(slot.id)
+		if _desk != null and not _playtest and int(slot.id) == _normal_slot:
+			title += "  ·  当前"
+		entries.append({"id": str(slot.id), "title": title, "detail": details,
+			"disabled": operation == "load" and not slot.valid})
+	var heading := "保存游戏" if operation == "save" else "读取存档"
+	_menu.show_slots("新游戏 · 选择覆盖的存档" if operation == "new" else heading, entries)
+
+
+func _slot_chosen(id: String) -> void:
+	for row: Dictionary in _rows:
+		if str(row.id) != id:
+			continue
+		var slot_id := int(row.id)
+		match _slot_action:
+			"load":
+				if row.valid:
+					_load_slot(slot_id)
+			"new":
+				if row.occupied:
+					_ask_overwrite(slot_id, _begin_new.bind(row))
+				else:
+					_begin_new(row)
+			"save":
+				if row.occupied and slot_id != _normal_slot:
+					_ask_overwrite(slot_id, _save_to.bind(row))
+				else:
+					_save_to(row)
+		return
+
+
+func _ask_overwrite(id: int, after: Callable) -> void:
+	_on_back = _show_slots.bind(_slot_action)
+	_on_confirm = after
+	_menu.show_confirm("覆盖存档 %02d？" % id, "这个位置原有的进度将被替换。", "覆盖存档")
+
+
+func _confirm() -> void:
+	var after := _on_confirm
+	_on_confirm = Callable()
+	if after.is_valid():
+		after.call()
+
+
+func _begin_new(row: Dictionary) -> void:
+	_show_opening(false, _load_slot.bind(int(row.id), true, int(row.revision)))
+
+
+func _load_slot(id: int, fresh := false, revision := Session.ANY_REVISION) -> void:
+	if _desk != null and not _flush_current():
+		return
+	var candidate := Session.new()
+	var result := candidate.open_slot(id, fresh, revision, save_path)
+	if not result.ok:
+		if _desk == null:
+			_show_title()
+		else:
+			if not _menu.visible:
+				_show_pause()
+			_show_slots("load")
+		_report_error(result)
+		return
+	_normal_slot = id
+	_start_game(candidate, result, false)
+
+
+func _save_to(row: Dictionary) -> void:
+	var error := _session.save_to_slot(int(row.id), int(row.revision))
+	if error != OK:
+		_show_slots("save")
+		_menu.show_notice("存档已被更新，请重新选择。" if error == ERR_ALREADY_IN_USE else "保存失败 · " + error_string(error))
+		return
+	_normal_slot = int(row.id)
+	_show_pause()
+	_menu.show_notice("已保存到存档 %02d" % _normal_slot)
+
+
+func _report_error(result: Dictionary) -> void:
+	var reason := str(result.get("reason", ""))
+	var message: String = Dashboard.REASONS.get(reason, {
+		"save_changed": "存档已发生变化，请重新选择。", "missing_save": "这个位置还没有存档。",
+	}.get(reason, "未能打开存档。"))
+	if _menu.visible:
+		_menu.show_notice(message)
+	elif _desk != null:
+		_desk.show_notice(message)
+
+
+func _flush_current() -> bool:
+	var error := _session.flush()
+	if error == OK:
+		return true
+	var message := "保存失败 · " + error_string(error)
+	if _menu.visible:
+		_menu.show_notice(message)
+	else:
+		_desk.show_notice(message)
+	return false
+
+
+func _start_game(session: Session, result: Dictionary, playtest: bool) -> void:
+	_clear_desk()
+	_session = session
+	_playtest = playtest
+	_menu.hide()
+	_desk = Studio.new()
+	_desk.configure_game(_session.query, _session.submit, result, _toggle_mode, _show_opening)
+	add_child(_desk)
+	move_child(_menu, -1)
+	_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_review.rules_hash = result.rules_hash
+	_publish_review()
+
+
 func _toggle_mode() -> void:
-	_open_mode(not _playtest)
-
-
-func _open_mode(playtest: bool, allow_opening := true) -> void:
-	if _opening != null:
+	if _menu.visible or _opening != null:
 		return
-	if _opened:
-		var save_error := _session.flush()
-		if save_error != OK:
-			_desk.show_notice("存档失败（%s）" % error_string(save_error))
-			return
-
-	var candidate: Session
-	var result: Dictionary
-	if playtest:
-		var test_session := PlaytestSession.new()
-		candidate = test_session
-		result = test_session.open_playtest()
-	else:
-		candidate = Session.new()
-		result = candidate.open()
-	if not result["ok"] and _opened:
-		_desk.show_notice("无法切换模式 · " + Dashboard.REASONS.get(result["reason"], "当前不可用"))
-		return
-
-	if _desk != null:
-		remove_child(_desk)
-		_desk.queue_free()
-		_desk = null
-	_opened = false
-	get_tree().auto_accept_quit = true
-	if result["ok"]:
-		if allow_opening and not playtest and result["is_new"]:
-			# Open the profile after the prologue so a new game's clock starts at the desk.
-			_show_opening(false, _open_mode.bind(false, false))
-			return
-		_start_game(candidate, result, playtest)
-		if not playtest and result["is_new"]:
-			var error := _session.flush()
-			if error != OK:
-				_desk.show_notice("存档失败（%s）" % error_string(error))
-	else:
-		var error_view := Dashboard.new()
-		add_child(error_view)
-		error_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		error_view.show_start_error(result["reason"])
+	if _playtest:
+		_load_slot(_normal_slot)
+	elif _flush_current():
+		var test := PlaytestSession.new()
+		var result := test.open_playtest()
+		if result.ok:
+			_start_game(test, result, true)
+		else:
+			_report_error(result)
 
 
 func _show_opening(replay: bool, after := Callable()) -> void:
 	if _opening != null:
 		return
+	if _desk != null:
+		_session.set_paused(true)
+		_desk.set_process(false)
+	_menu.hide()
 	_opening = Opening.new()
 	_opening.mount(self, _desk, replay)
-	_opening.finished.connect(_finish_opening.bind(after), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	_opening.finished.connect(_finish_opening.bind(after), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 func _finish_opening(after: Callable) -> void:
+	if _opening == null:
+		return
 	_opening = null
+	if _desk != null:
+		_session.set_paused(false)
+		_desk.set_process(true)
 	if after.is_valid():
 		after.call()
+	if _desk != null and not _menu.visible:
+		_desk.modulate.a = 0.0
+		_desk.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(_desk, "modulate:a", 1.0, 0.38)
 
 
-func _start_game(session: Session, result: Dictionary, playtest: bool) -> void:
-	_session = session
-	_playtest = playtest
-	_opened = true
-	get_tree().auto_accept_quit = false
-	_desk = Studio.new()
-	_desk.configure_game(_session.query, _session.submit, result, _toggle_mode, _show_opening)
-	add_child(_desk)
-	_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_review.rules_hash = result["rules_hash"]
-	_publish_review()
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Studio.BG)
+
+
+func _show_pause() -> void:
+	if _desk.process_mode != Node.PROCESS_MODE_DISABLED:
+		_prior_focus = get_viewport().gui_get_focus_owner()
+		if _prior_focus != null:
+			_prior_focus.release_focus()
+		_session.set_paused(true)
+		_desk.process_mode = Node.PROCESS_MODE_DISABLED
+	_on_back = _resume
+	_menu.show_pause(true, _has_saves(Session.list_slots(save_path)))
+	_menu.show()
+
+
+func _resume() -> void:
+	_menu.hide()
+	_desk.process_mode = Node.PROCESS_MODE_INHERIT
+	_session.set_paused(false)
+	if is_instance_valid(_prior_focus) and _prior_focus.is_visible_in_tree():
+		_prior_focus.grab_focus()
+	_prior_focus = null
+
+
+func _input(event: InputEvent) -> void:
+	if _desk == null or _opening != null or _menu.visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if _desk.handles_menu_escape():
+			return
+		get_viewport().set_input_as_handled()
+		_show_pause()
+
+
+func _leave_game(quit: bool) -> void:
+	if _session != null and not _flush_current():
+		# A replay consumes all input. Return to the desk before offering a save retry.
+		if _opening != null:
+			remove_child(_opening)
+			_opening.queue_free()
+			_opening = null
+			_desk.show()
+			_desk.set_process(true)
+			_desk.set_process_input(true)
+		if not _menu.visible:
+			_show_pause()
+		_on_back = _show_pause
+		_on_confirm = _finish_leave.bind(quit)
+		_menu.show_confirm("存档失败", "可以返回游戏重试，或放弃未保存的进度。", "放弃并退出" if quit else "放弃并返回标题")
+		return
+	_finish_leave(quit)
+
+
+func _finish_leave(quit: bool) -> void:
+	if quit:
+		get_tree().quit()
+		return
+	_clear_desk()
+	_show_title()
+
+
+func _clear_desk() -> void:
+	_prior_focus = null
+	if _desk != null:
+		remove_child(_desk)
+		_desk.queue_free()
+		_desk = null
+	_session = null
+	_playtest = false
 
 
 func _publish_review() -> void:
-	if _opened:
+	if _desk != null:
 		_review.publish(_desk.live)
 
 
 func _notification(what: int) -> void:
-	if not _opened:
-		return
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		var error := _session.flush()
-		if error == OK:
-			get_tree().quit()
-		else:
-			_desk.show_notice("存档失败（%s）" % error_string(error))
-			_confirm_quit()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
+		_leave_game(true)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and _session != null:
 		_session.flush()
-
-
-func _confirm_quit() -> void:
-	if _quit_dialog == null:
-		_quit_dialog = ConfirmationDialog.new()
-		_quit_dialog.title = "未能保存"
-		_quit_dialog.dialog_text = "关闭会丢失自上次保存以来的进度。"
-		_quit_dialog.ok_button_text = "直接退出"
-		_quit_dialog.cancel_button_text = "返回游戏"
-		_quit_dialog.confirmed.connect(func() -> void: get_tree().quit())
-		add_child(_quit_dialog)
-	_quit_dialog.popup_centered()
