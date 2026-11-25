@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { initial, parameters, stages, purchases, research, agentRules, purchaseEffects, researchEffects, ratioEffect, routes, scenarios } from '../design/round-02/economy.mjs';
 
 import { run } from '../design/round-02/simulate.mjs';
@@ -73,12 +74,22 @@ run(route, scenario, {
 });
 for (const group of Object.values(presets)) assert.equal(Object.keys(group).length, stages.length);
 
-writeData('round-02.json',data);
-writeData('playtest-checkpoints.json',{schema:2, ruleset:data.ruleset, presets});
+const documents = {
+  'round-02.json': data,
+  'playtest-checkpoints.json': {schema:2, ruleset:data.ruleset, presets},
+};
 
-function writeData(name, value) {
-  const document = JSON.stringify(value, null, 2)+'\n';
-  const path = new URL('../game/data/'+name, import.meta.url);
-  if(process.argv.includes('--check')) assert.equal(readFileSync(path,'utf8'),document,'Run node tools/export-game-data.mjs');
-  else writeFileSync(path, document);
+export function gameData(check = true) {
+  return Object.fromEntries(Object.entries(documents).map(([name, value]) => {
+    const document = JSON.stringify(value, null, 2)+'\n';
+    const path = new URL('../game/data/'+name, import.meta.url);
+    if(!check) writeFileSync(path, document);
+    const actual = readFileSync(path, 'utf8');
+    assert.ok(actual === document, name+' 与设计源有差异。运行 node tools/export-game-data.mjs 更新游戏数据。');
+    return [name, JSON.parse(actual)];
+  }));
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  gameData(process.argv.includes('--check'));
 }

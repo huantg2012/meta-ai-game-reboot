@@ -21,6 +21,7 @@ func _verify() -> void:
 		push_error("Run node tools/verify-game.mjs")
 		quit(1)
 		return
+	_check(load(ProjectSettings.get_setting("application/run/main_scene")) is PackedScene, "configured main scene loads")
 	var catalog: Catalog = Catalog.from_document(_json("res://data/round-02.json"))
 	if catalog == null:
 		push_error("无法加载本地设计数据")

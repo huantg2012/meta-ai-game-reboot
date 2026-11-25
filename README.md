@@ -42,18 +42,21 @@ macOS 应用安装版可用 `/Applications/Godot.app/Contents/MacOS/Godot --path
 node design/round-02/verify.mjs
 node tools/export-game-data.mjs --check
 node tools/verify-game.mjs
+node --no-warnings design/round-02/build.mjs --check
 ```
 
-最后一条使用本机 Godot 进行无窗口验证，可通过 `GODOT_BIN` 指定路径。它重放 12 套设计路线并逐事件比较，另覆盖购买交互、研究锁定、离线研究完成、存档恢复、十代跳转、倍速和存档隔离。测试使用独立的临时存档。
+`tools/verify-game.mjs` 使用本机 Godot 进行无窗口验证，可通过 `GODOT_BIN` 指定路径。它重放 12 套设计路线并逐事件比较，另覆盖购买交互、研究锁定、离线研究完成、存档恢复、十代跳转、倍速和存档隔离。测试使用独立的临时存档。
 
 ## 当前评审版本
 
-[0.2 交互设计页](design/round-02/review.html)可直接在浏览器离线打开。系统画布支持拖移和缩放，点击属性可查看定义、输入、输出和相关目录；进化推演包含分代付费人口、时间构成与逐笔结算。
+使用 Node.js 22.14 或更新版本，从仓库根目录运行 `node tools/serve-review.mjs`，打开[本地评审平台](http://127.0.0.1:56432/review.html)。平台读取 Godot 当前的规则目录，检测源文件改动，重新校验设计数据、试玩预设和 Godot 路线后自动更新页面。校验期间显示进度，有差异时显示错误。运行此工作区的游戏后，「游戏现状」会显示只读快照，含模式、余额、接入、算力与当前研究。游戏和平台可按任意顺序启动。
+
+[离线评审快照](design/round-02/review.html)可直接在浏览器打开。系统画布支持拖移和缩放，点击属性可查看定义、输入、输出和相关目录。进化推演包含分代付费人口、时间构成与逐笔结算。
 
 - `design/round-02/economy.mjs` 是数值及内容源，包含模型代际、属性和关系、购买项、研究及路线。每一代的模型代号、中文释义、出处和对应能力统一保存在代际数据的 `name` 与 `meaning` 中，后续调整沿用这组字段。
-- `design/round-02/progression.mjs` 记录每次进化新增的操作、关联研究和购买项，以及 THEMIS 到 ALEPH 的连续案例。玩法提案在对应条目中显式标出。
+- `design/round-02/progression.mjs` 记录各代已实现玩法、设计提案，以及 THEMIS 到 ALEPH 的提案案例。改变玩法入口或实际行为后，同时更新对应说明。
 - `design/round-02/simulate.mjs` 负责现金、服务容量、Agent 递归与事件结算。
-- 用 `node design/round-02/verify.mjs` 复验，再用 `node --no-warnings design/round-02/build.mjs` 生成交互页。可向生成脚本传入 Canvas 输出绝对路径。
+- 修改规则设计后，运行 `node tools/export-game-data.mjs` 更新游戏规则和试玩预设。运行 `node --no-warnings design/round-02/build.mjs` 更新离线快照。可向生成脚本传入 Canvas 输出绝对路径。
 - 主线以 L10 第一次上线为结束；参考推演分别比较连续操作、8 小时回访、12 小时回访和算力翻倍。推演按路线采购并扩容接入已有候补。L10 的递归扩容样本保留人类与五代 Agent 的实付与潜在规模，便于继续调参。
 
 ## 0.1 归档与复验

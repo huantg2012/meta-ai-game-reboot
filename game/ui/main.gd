@@ -5,16 +5,23 @@ const Session = preload("res://local/session.gd")
 const PlaytestSession = preload("res://local/playtest_session.gd")
 const Dashboard = preload("res://ui/dashboard.gd")
 const Studio = preload("res://preview/studio.gd")
+const ReviewSnapshot = preload("res://local/review_snapshot.gd")
 
 var _session: Session
 var _desk: Studio
 var _opened := false
 var _playtest := false
 var _quit_dialog: ConfirmationDialog
+var _review := ReviewSnapshot.new()
 
 
 func _ready() -> void:
 	_open_mode(false)
+	var review_timer := Timer.new()
+	review_timer.wait_time = 0.4
+	review_timer.timeout.connect(_publish_review)
+	add_child(review_timer)
+	review_timer.start()
 
 
 func _toggle_mode() -> void:
@@ -53,11 +60,18 @@ func _open_mode(playtest: bool) -> void:
 		_desk.configure_game(_session.query, _session.submit, result, _toggle_mode)
 		add_child(_desk)
 		_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_review.rules_hash = result["rules_hash"]
+		_publish_review()
 	else:
 		var error_view := Dashboard.new()
 		add_child(error_view)
 		error_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		error_view.show_start_error(result["reason"])
+
+
+func _publish_review() -> void:
+	if _opened:
+		_review.publish(_desk.live)
 
 
 func _notification(what: int) -> void:

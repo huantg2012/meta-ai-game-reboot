@@ -1,10 +1,25 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
-import {attributes,methods,relationships,stages,purchases,research,agentRules,routes,scenarios,parameters} from './economy.mjs';
+import {attributes,methods,relationships,stages,purchases,research,routes,scenarios,parameters} from './economy.mjs';
 import {allRuns} from './simulate.mjs';
 import {continuityCase,progressionDesign} from './progression.mjs';
+import {gameData} from '../../tools/export-game-data.mjs';
 import assert from 'node:assert/strict';
 
+const catalog = gameData()['round-02.json'];
+const models = catalog.stages.map((stage, level) => ({
+  ...stage,
+  recruitmentBase:stage.recruitment_base,
+  unit:catalog.tuning.load_step ** level,
+  horizon:stages[level].horizon,
+  source:stages[level].source,
+  evolution:stage.evolution && {
+    ...stage.evolution, iqBonus:stage.evolution.iq_bonus, targets:stages[level].evolution.targets,
+  },
+}));
+const agentRules = catalog.agents.map(rule => ({
+  ...rule, jobYield:rule.job_yield, unlock:models.findIndex(stage => stage.id === rule.stage),
+}));
 const n=value=>new Intl.NumberFormat('zh-CN',{maximumFractionDigits:3}).format(value);
 const effects={
   rack:['CAP','FREE'], reserve:['CAP','FREE'], market:['WAIT','HUM'],civic:['WAIT','HUM'],fee:['FEE','REV'],compress:['LOAD','FREE'],
@@ -14,33 +29,36 @@ const effects={
   sun:['POL','CAP','LOAD','FREE'],stellar:['CAP','FREE','AGT'],byline:['POL','FEE','AGT','RATIO'],
   open:['POL','FEE','LOAD','FREE'],audit:['POL','FEE','LOAD','AGT'],consent:['POL','FEE','REV','AGT'],
 };
-const directory=purchases.map(row=>{
-  const stage=stages[row.level], agent=row.generation;
-  const kind=agent?'Agent派生':row.event?'政策事件':'直接购买';
+const directory=catalog.purchases.map((row,index)=>{
+  const {level,key,target}=purchases[index];
+  const stage=models[level];
+  const kind=row.generation?'Agent派生':row.event?'政策事件':'直接购买';
   const count=row.cap==null?'可持续购买':'本代限 '+row.cap+' 次';
   const next=row.cap===1?count:'涨价 ×'+row.growth+' · '+count;
-  let spec='';
-  if(row.key==='rack')spec=' · 每次 +'+n(stage.pack)+' 算力';
-  if(row.key==='reserve')spec=' · 每次 +'+n(Math.ceil(stage.pack*1.5))+' 算力';
-  if(row.key==='stellar')spec=' · 每次 +'+n(stage.pack*5)+' 算力';
-  if(agent)spec=' · 派生比 +'+row.ratio;
-  return {id:row.id,name:row.name,level:row.level,kind,group:row.group,effect:row.effect,
+  const spec=row.effects.map(effect=>{
+    if(effect.op==='capacity_packs')return ' · 每次 +'+n(Math.ceil(stage.pack*effect.value))+' 算力';
+    if(effect.op==='agent_ratio')return ' · A'+effect.generation+' 派生比 +'+n(effect.value);
+    return '';
+  }).join('');
+  return {id:row.id,name:row.name,level,kind,group:row.group,effect:row.description,
     values:'首购 '+n(row.price)+' 钱 · '+next+spec,
-    targets:[...new Set([row.target,'BUY',...(agent?['LIC','RATIO','AGT','SUB','REV','USED']:effects[row.key]??[])])]};
+    targets:[...new Set([target,'BUY',...(row.generation?['LIC','RATIO','AGT','SUB','REV','USED']:effects[key]??[])])]};
 });
-for(const row of research) {
-  const stage=stages[row.level];
-  directory.push({id:row.id,name:row.name,level:row.level,kind:'能力研究',group:row.group,
-    effect:row.effect+' 智力 +'+n(row.points*100)+'% 基准。该研究的招募基数为 '+n(stage.recruitmentBase*row.demand)+' 人，结算时乘获客倍率与完工后的智力增益。',
-    values:n(row.cash)+' 钱 · '+n(row.capacity)+' 算力 · '+n(row.duration)+' 秒 · 本代一次',targets:[...new Set([row.target,'RES','IQ','WAIT','LOCK'])]});
+for(const [index,row] of catalog.research.entries()) {
+  const {level,target}=research[index];
+  const stage=models[level];
+  const demand=row.effects.find(effect=>effect.op==='demand_fraction').value;
+  directory.push({id:row.id,name:row.name,level,kind:'能力研究',group:row.group,
+    effect:row.description+' 智力 +'+n(row.points*100)+'% 基准。该研究的招募基数为 '+n(stage.recruitmentBase*demand)+' 人，结算时乘获客倍率与完工后的智力增益。',
+    values:n(row.cash)+' 钱 · '+n(row.capacity)+' 算力 · '+n(row.seconds)+' 秒 · 本代一次',targets:[...new Set([target,'RES','IQ','WAIT','LOCK'])]});
 }
-for(const [level,stage] of stages.entries()) {
+for(const [level,stage] of models.entries()) {
   const evo=stage.evolution;
   if(!evo)continue;
-  const next=stages[level+1];
-  directory.push({id:stage.id+'/EVO/'+next.id,name:stage.name+' → '+next.name,level,kind:'进化',group:'主线进化',
-    effect:'解锁 '+next.id+' '+next.name+'（'+next.meaning.gloss+'）。'+next.meaning.connection+' 获客基数 '+n(next.recruitmentBase)+'，智力基准 '+n(next.iq)+'，单客基础订阅费 '+n(next.fee)+' 钱/分。到账 '+n(Math.ceil(next.pack*parameters.launchGrant))+' 算力和 '+n(Math.floor(next.recruitmentBase*parameters.releaseDemand*next.acquisition+1e-7))+' 名候补，再按算力接入。',
-    values:n(evo.cash)+' 钱 · '+n(evo.capacity)+' 研究算力 · '+n(stage.iq*(1+evo.iqBonus))+' 智力 · '+n(evo.seconds)+' 秒。存量服务迁移量随当时负载计算。',
+  const next=models[level+1];
+  directory.push({id:evo.id,name:stage.name+' → '+next.name,level,kind:'进化',group:'主线进化',
+    effect:'解锁 '+next.id+' '+next.name+'（'+next.meaning.gloss+'）。'+next.meaning.connection+' 获客基数 '+n(next.recruitmentBase)+'，智力基准 '+n(next.iq)+'，单客基础订阅费 '+n(next.fee)+' 钱/分。到账 '+n(Math.ceil(next.pack*catalog.tuning.release_capacity))+' 算力和 '+n(Math.floor(next.recruitmentBase*catalog.tuning.release_demand*next.acquisition+1e-7))+' 名候补，再按算力接入。',
+    values:'基础门槛 '+n(evo.cash)+' 钱 · '+n(evo.capacity)+' 研究算力 · '+n(stage.iq*(1+evo.iqBonus))+' 智力 · '+n(evo.seconds)+' 秒。进化准备影响实际报价，存量迁移量随负载计算。',
     targets:['EVO','LV','IQ','MKT','CAP','FEE','LOAD','WAIT','LOCK'],
   });
 }
@@ -58,16 +76,25 @@ for(const step of progressionDesign) {
 assert.deepEqual(continuityCase.steps.map(step=>step.level),stages.slice(6).map(stage=>stage.id));
 
 const runs=allRuns().map(({events,...run})=>({...run,events:events.map(e=>[e.name,e.kind,e.time,e.humans,e.total-e.humans,e.revenue,e.cash,e.free,e.unit])}));
-const dataset=JSON.stringify({attributes,methods,relationships,stages,directory,agentRules,routes,scenarios,parameters,runs,progressionDesign,continuityCase},
+const recovery = catalog.purchases.flatMap(row=>row.effects).find(effect=>effect.op==='recovery');
+const game = {ruleset:catalog.ruleset, initial:catalog.initial, tuning:catalog.tuning, recovery};
+const dataset=JSON.stringify({attributes,methods,relationships,stages:models,directory,agentRules,routes,scenarios,parameters,runs,progressionDesign,continuityCase,game},
   (_,value)=>typeof value==='number'&&!Number.isInteger(value)?+value.toFixed(6):value).replaceAll('<','\\u003c');
 const view=readFileSync(new URL('view.mts',import.meta.url),'utf8');
 const css=readFileSync(new URL('style.css',import.meta.url),'utf8');
 const script=stripTypeScriptTypes(view).replace(/[ \t]+$/gm,'').trim();
+const liveRevision=process.argv[2]==='--live' ? process.argv[3] : undefined;
 const html='<!doctype html>\n<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
-  '<title>AI 模型公司｜系统设计与经济推演 0.2</title><style>'+css+'</style><body><main id="design"></main><script>\n'+script+
-  '\nconst data='+dataset+';\nmount(document.querySelector("#design"),data);\n</script></body></html>\n';
-writeFileSync(new URL('review.html',import.meta.url),html);
-if(process.argv[2]) {
+  '<title>AI 模型公司｜游戏评审</title><style>'+css+'</style><body><main id="design"></main><script>\n'+script+
+  '\nconst data='+dataset+';\nmount(document.querySelector("#design"),data,'+JSON.stringify(liveRevision)+');\n</script></body></html>\n';
+if(liveRevision) {
+  process.stdout.write(html);
+} else if(process.argv[2]==='--check') {
+  assert.ok(readFileSync(new URL('review.html',import.meta.url),'utf8')===html,'评审页已过期。运行 node --no-warnings design/round-02/build.mjs。');
+} else {
+  writeFileSync(new URL('review.html',import.meta.url),html);
+}
+if(process.argv[2]&&!liveRevision&&process.argv[2]!=='--check') {
   const nativeCss=css.slice(css.indexOf('*{box-sizing')).replace('*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text)}','#design,#design *{box-sizing:border-box}');
   const canvas='// Generated by design/round-02/build.mjs.\nimport {useRef,useEffect,useHostTheme,type CSSProperties} from "cursor/canvas";\n'+view+
     '\nconst nativeCss='+JSON.stringify(nativeCss)+';\nconst data:Report='+dataset+';\n'+
@@ -83,4 +110,4 @@ if(process.argv[2]) {
 }\n`;
   writeFileSync(process.argv[2],canvas);
 }
-console.log(directory.length+' 个目录条目，'+attributes.length+' 个属性，'+runs.length+' 套推演。');
+if(!liveRevision)console.log(directory.length+' 个目录条目，'+attributes.length+' 个属性，'+runs.length+' 套推演。');

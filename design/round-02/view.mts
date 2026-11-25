@@ -10,14 +10,19 @@ type EventRow = [name:string,kind:string,time:number,humans:number,agents:number
 type Run = {route:string;scenario:string;chapters:Phase[];ending:Shot;endgame:Shot;events:EventRow[];tail:{first:number}};
 type Agent = {generation:number;unlock:number;load:number;fee:number;jobYield:number;work:string};
 type DesignStep = {
-  level:string;status:string;action:string;unlock:string;
+  level:string;status:string;action:string;unlock:string;current?:string;
   research:[id:string,role:string][];purchases:[id:string,role:string][];
   feedback:string;inherits:string;
 };
 type Continuity = {
   title:string;setup:string;steps:{level:string;question:string;action:string;result:string}[];
 };
-type Report = {stages:Stage[];directory:Directory[];attributes:NodeInfo[];methods:NodeInfo[];relationships:[string,string,string][];
+type GameRules = {ruleset:string;initial:{cash:number;humans:number;capacity:number};tuning:Record<string,number>;
+  recovery:{fraction:number;seconds:number;steps:number;fee:number}};
+type LiveGame = {model:string;stage:string;playtest:boolean;speed:number;cash:number;revenue:number;iq:number;humans:number;pending:number;subscribers:number;
+  capacity:number;used:number;locked:number;free:number;paused:boolean;activity:string;remaining:number};
+type ReviewStatus = {phase:'checking'|'ready'|'error';revision:string;message:string;session:LiveGame|null;sessionMessage:string};
+type Report = {game:GameRules;stages:Stage[];directory:Directory[];attributes:NodeInfo[];methods:NodeInfo[];relationships:[string,string,string][];
   agentRules:Agent[];runs:Run[];routes:(Named & {description:string})[];scenarios:(Named & {interval:number;load:number})[];parameters:Record<string,number>;progressionDesign:DesignStep[];continuityCase:Continuity};
 
 const esc = (value:string) => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -34,7 +39,7 @@ const timeText = (value:number) => {
   return parts.slice(0,2).join(' ')||'0 秒';
 };
 const seats = (s:Shot) => s.total-s.humans;
-const tabNames = ['系统画布','进化推演','购买与研究','结算规则','进化玩法'];
+const tabNames = ['系统画布','进化推演','购买与研究','结算规则','进化玩法','游戏现状'];
 const lenses = ['核心经济','算力约束','Agent 派生','全部关系'];
 const layout:Record<string,[number,number]> = {
   BUY:[104,112],RES:[104,245],EVO:[104,378],POL:[104,511],LIC:[104,644],
@@ -51,17 +56,18 @@ const featured = new Set([
 const economic = new Set(['BUY','WAIT','HUM','SUB','REV','CASH','FEE','RES','IQ','EVO','LV','MKT']);
 const capacity = new Set(['CAP','FREE','USED','LOCK','LOAD','RES','EVO','BUY','HUM','SUB','AGT']);
 const agents = new Set(['HUM','AGT','LIC','RATIO','WORK','SUB','REV','FREE','CAP','LOAD','CASH','FEE']);
-const formulaText = [
-  ['LV / IQ · 等级与智力','智力 = 本代基准 ×（1 + 本代已研项目增幅之和）。L1–L7 进化要求超出基准 52%，L8–L9 为 72%。进化准备逐次降低增幅门槛、资金和临时算力，比例见目录。'],
-  ['MKT / WAIT · 招募与接入','单批招募量 = ⌊本代获客基数 × 项目比例 × 本代获客倍率 × (智力 ÷ 智力基准)^0.45⌋。各批完整追加到候补。商业获客可重复购买，ATLAS 的「全体当事人已默认同意」按目录列出的固定人数一次性追加候补。接入开启时，算力优先承接人类，再承接 Agent；人类接入后才付费。'],
-  ['AGT / LIC · 自费派生','第一代父节点为活跃付费人类，后代父节点为上一代活跃付费 Agent。每次购买协议都累加派生比。数量 = min(⌊父节点数 × 累积派生比⌋, ⌊余量 ÷ 本代 Agent 单席算力⌋)。由近至远分配算力，容量不足的派生资格随容量增加兑现。Agent 任务收入 = 本代统一费率 × 该代费率折扣 × 任务收入系数。任务成本取该基准的 12%，扣成本后仍须足够自付会费。'],
-  ['FEE / REV / CASH · 订阅经济','每分钟收入 = 活跃人类 × 人类费率 + Σ(第 i 代 Agent × 本代费率 × Agent 折扣与政策倍率)。从 900 钱、24 人、40 算力开局。现金逐秒结算，跨研究完工或政策恢复点分段。购买第 n 次价 = ⌈首购价 × 涨价系数^(n−1)⌉。代际切换重置购买次数，保留累计倍率。'],
-  ['BUY / POL · 购买次数','常规增益和派生协议均可持续购买。只有设定次数的事件达到该次数后会用尽，具体次数见目录。'],
-  ['CAP / LOAD / FREE · 算力','单客算力 = 代际负载系数^(代际−1) × (1 + 0.60 × 本代研究增幅之和) × 累计降耗。已服务算力把人类席位（含政策期间恢复预留）和 Agent 席位按各自负载相加。空闲 = 总量 − 服务 − 研究锁定。'],
-  ['RES / EVO · 启动与换代','一次仅能运行一项。启动时需能承载当前人类和 Agent 服务 + 研究锁定，同时要能承载完工后的现有服务负载。扩容时可以暂停新接入，启动即恢复。研究期间新接入同时遵守这两套容量。发布时释放锁定，切换代际数值，赠送新代扩容包的 30%，并按新代获客基数的 8% 结算一批候补。'],
-  ['POL · 一粒蛋 CEO','买下时暂停 ⌊当时活跃付费人类 ÷ 3⌋ 个订阅的付费，算力席位仍预留。每 15 秒按线性进度恢复一批，180 秒完全恢复，之后全平台订阅产出永久 ×1.05。只在 L2 出现且仅一次。新增客户不在此次清退名单内。'],
-  ['推演口径','连续操作的阶段目标用于校准数值；回访情景首两代即时操作，L3、L4、L5、L6 分别以 20 分钟、1 小时、2 小时、4 小时回访，之后切到所选间隔。开始的研究和政策在离线期间按时间结算。各路线扩容接入当时的候补。终代样本先签 A5 协议，在首次出现 A5 付费或完成 32 笔「熄星算力托管」采购时结束。'],
-] as const;
+function formulas({initial,tuning,recovery}:GameRules) {
+  return [
+    ['LV / IQ · 等级与智力','智力 = 本代基准 ×（1 + 本代已研项目增幅之和）。各代基础进化门槛见目录。进化准备可降低智力增幅门槛、资金和临时算力。'],
+    ['MKT / WAIT · 招募与接入',`单批招募量 = ⌊本代获客基数 × 项目比例 × 本代获客倍率 × (智力 ÷ 智力基准)^${tuning.acquisition_power}⌋。各批完整追加到候补。商业获客可重复购买，ATLAS 的「全体当事人已默认同意」按固定人数追加。开放接入时，人类优先，其次按 Agent 代际分配。暂停时暂停新增人类和 Agent 席位。`],
+    ['AGT / LIC · 自费派生',`A1 的父节点是活跃付费人类，后代父节点是上一代活跃付费 Agent。可派生人数为 ⌊付费父节点数 × 累积派生比⌋，实际接入受剩余算力约束。任务收入和成本均以本代统一费率乘该代费率折扣为基准，分别再乘任务收入系数和 ${num(tuning.agent_operating_share*100,2)}%。任务收入须覆盖任务成本和实际会费。`],
+    ['FEE / REV / CASH · 订阅经济',`每分钟收入 = 活跃人类 × 人类费率 + Σ(各代活跃 Agent × 对应费率)。从 ${num(initial.cash)} 钱、${num(initial.humans)} 人、${num(initial.capacity)} 算力开局。现金按经过的时间结算，跨研究完工或政策恢复点分段。第 n 次购买价 = ⌈首购价 × 涨价系数^(n−1)⌉。换代重置购买计数和本代进化减免。`],
+    ['BUY / POL · 购买次数','常规增益和派生协议均可持续购买。设有购买上限的事件达到限额后用尽，具体次数见目录。'],
+    ['CAP / LOAD / FREE · 算力',`人类单席算力 = ${tuning.load_step}^(代际−1) × (1 + ${tuning.research_load} × 本代研究增幅之和) × 累计降耗。服务占用包含全部人类席位（含政策恢复期间预留）和各代 Agent 的负载。空闲 = 总量 − 服务 − 研究锁定。`],
+    ['RES / EVO · 启动与换代',`研究和进化共用一个槽位。启动时同时校验运行中占用和完工后的存量负载，开工时恢复接入。研究期间新接入服从两套容量约束。发布释放锁定，赠送新代扩容包的 ${num(tuning.release_capacity*100,2)}%（向上取整），并按新代获客基数的 ${num(tuning.release_demand*100,2)}% 结算一批候补。`],
+    ['POL · 一粒蛋 CEO',`购买时暂停当时一部分付费人类的缴费（比例 ${num(recovery.fraction*100,3)}%，向下取整），继续预留算力席位。每 ${num(recovery.seconds/recovery.steps,2)} 秒按线性进度恢复，${num(recovery.seconds)} 秒后完全恢复，全平台订阅产出永久 ×${recovery.fee}。新增客户收取正常订阅费。`],
+  ];
+}
 
 function table(headers:string[],rows:string[][]) {
   return '<div class="scroll" tabindex="0" aria-label="'+esc(headers[0]+'表格，可横向滚动')+'"><table><thead><tr>'+
@@ -135,6 +141,35 @@ function inspect(data:Report,current:string) {
 function stat(title:string,value:string,context:string) {
   return '<div class="stat"><small>'+esc(title)+'</small><strong>'+esc(value)+'</strong><small>'+esc(context)+'</small></div>';
 }
+function currentGame(data:Report) {
+  const count=(kind:string)=>data.directory.filter(row=>row.kind===kind).length;
+  return '<h2>游戏现状</h2><p class="muted">Godot 主场景「模型公司 · 夜班营业所」 · '+esc(data.game.ruleset)+'</p>'+
+    '<section class="live-panel"><h3>正在运行的游戏</h3><p data-session-message class="muted"></p><div data-session></div></section>'+
+    '<section><h3>当前规则目录</h3><div class="stats">'+
+    stat('模型',num(data.stages.length),'从 ECHO 至 ALEPH')+
+    stat('购买',num(data.directory.length-count('能力研究')-count('进化')),'含派生协议和政策')+
+    stat('研究',num(count('能力研究')),'和进化共用一个槽位')+
+    stat('进化',num(count('进化')),'终代可继续经营')+'</div></section>'+
+    '<section><h3>游戏内入口</h3><ul>'+
+    '<li>采购单和研究单可滚动。场景内的研究和进化按钮显示可用性与进度。</li>'+
+    '<li>接入开关可暂停新用户接入。左上模型菜单提供模型说明、付费 Agent 明细和重开。</li>'+
+    '<li>采购单下方可进入独立存档的「试玩测试」，切换倍速并载入各代的「刚发布」或「扩张后」预设。</li>'+
+    '<li>L1–L7 使用可旋转工场，L8–L10 使用各自的后期场景。</li></ul>'+
+    '<button data-tab="4">查看各代已实现玩法与提案</button></section>';
+}
+function drawSession(root:HTMLElement,status:ReviewStatus|null,online:boolean) {
+  const message=root.querySelector<HTMLElement>('[data-session-message]');
+  if(!message)return;
+  message.textContent=status?.sessionMessage || (online?'正在读取游戏运行状态…':'在本地评审服务中打开可查看运行快照。');
+  const session=status?.session;
+  root.querySelector<HTMLElement>('[data-session]')!.innerHTML=session ? '<p><b>'+esc(session.stage+' '+session.model)+'</b> · '+
+    (session.playtest?'试玩测试 · ×'+num(session.speed):'正常玩法')+' · '+(session.paused?'暂停新接入':'接入开启')+'</p>'+
+    '<div class="stats">'+stat('余额',num(session.cash,1),num(session.revenue,1)+' 钱 / 分')+
+    stat('付费订阅',num(session.subscribers),num(session.humans)+' 人类 · '+num(session.subscribers-session.humans)+' Agent')+
+    stat('候补',num(session.pending),'等待接入的人类')+
+    stat('总算力',num(session.capacity,2),'空闲 '+num(session.free,2)+' · 服务 '+num(session.used,2)+' · 研究 '+num(session.locked,2))+'</div>'+
+    '<p>智力 '+num(session.iq,2)+' · '+(session.activity?esc(session.activity)+' · 剩余 '+timeText(session.remaining):'研究槽空闲')+'</p>' : '';
+}
 function progression(data:Report,run:Run) {
   const {ending,endgame,chapters,events}=run;
   const route=data.routes.find(x=>x.id===run.route)!, scenario=data.scenarios.find(x=>x.id===run.scenario)!;
@@ -171,7 +206,7 @@ function progression(data:Report,run:Run) {
   }).join('');
   const lineages=data.agentRules.map((r,i)=>['A'+r.generation,i?'A'+i:'付费人类',num(endgame.ratios[i],2),num(ending.agents[i]),num(endgame.agents[i]),num(endgame.potential[i]),num(endgame.work[i].earnings,2),num(endgame.work[i].operating,2),num(endgame.work[i].subscription,2),num(endgame.work[i].retained,2),r.work]);
   const minRelease=Math.min(...chapters.map(x=>x.after.revenue/x.before.revenue));
-  return '<p class="muted">'+esc(route.description)+' '+(scenario.interval?'早期逐级拉长回访，此后每 '+scenario.interval/3600+' 小时操作一次。':'资源就绪即操作。')+
+  return '<p class="muted">计划路线推演。'+esc(route.description)+' '+(scenario.interval?'早期逐级拉长回访，此后每 '+scenario.interval/3600+' 小时操作一次。':'资源就绪即操作。')+
     ' 单客负载代际系数 ×'+scenario.load+'。阶段内筹资、运行研究、等回访的时间分别统计。</p>'+stats+
     '<p class="reading">本情景进化即时收入最小增幅为 <b>×'+num(minRelease,2)+'</b>。'+(scenario.load>data.parameters.loadStep?
       '较重负载会吞掉换代赠送的空间，重点检查高代 Agent 接入与发布后的再投资步骤。':'后期以多项长研究和代理部署推进。优先验收 L8、L9 有无值得布局的间隔。')+'</p>'+
@@ -206,13 +241,15 @@ function gameplayProgression(data:Report) {
     const gate=i ? data.directory.find(entry=>entry.id===data.stages[i-1].id+'/EVO/'+stage.id) : undefined;
     return '<article class="play-stage" id="play-'+stage.id+'"><header><div><small>'+stage.id+' · '+step.status+'</small><h3>'+esc(stage.name+' · '+stage.meaning.gloss)+'</h3></div>'+
       (gate?'<button data-entry="'+esc(gate.id)+'">查看进化门槛</button>':'')+'</header>'+
-      '<p class="muted">'+esc(stage.meaning.connection)+'</p><h4>'+esc(step.action)+'</h4><p>'+esc(step.unlock)+'</p>'+
+      '<p class="muted">'+esc(stage.meaning.connection)+'</p>'+
+      (step.current?'<p class="current-rule"><b>当前游戏</b>　'+esc(step.current)+'</p>':'')+
+      '<h4>'+esc(step.action)+'</h4><p>'+esc(step.unlock)+'</p>'+
       '<div class="play-links"><div><h4>用什么研究做成</h4>'+refs(step.research)+'</div><div><h4>玩家买什么</h4>'+refs(step.purchases)+'</div></div>'+
       '<dl class="play-result"><dt>怎么玩出差异</dt><dd>'+esc(step.feedback)+'</dd><dt>给下一代留下什么</dt><dd>'+esc(step.inherits)+'</dd></dl></article>';
   }).join('');
   const late=example.steps.map(step=>'<article><small>'+step.level+' · '+stages.get(step.level)!.name+'</small><h3>'+esc(step.question)+'</h3><p>'+esc(step.action)+
     '</p><p class="muted">'+esc(step.result)+'</p>'+jump(step.level,'查看本代玩法')+'</article>').join('');
-  return '<h2>每次进化，玩家能做什么</h2><p class="muted">「已推演」沿用现有结算规则。「玩法提案」描述待评审的新增操作，对应的购买价格与研究耗时仍引用现有目录。</p>'+
+  return '<h2>各代玩法与提案</h2><p class="muted">标为「设计提案」的卡片先列出当前游戏行为，下方为待评审交互。关联目录中的价格与研究耗时取自游戏规则数据。</p>'+
     '<ol class="play-route" aria-label="十代玩法跳转">'+route+'</ol>'+
     '<section><h2>'+esc(example.title)+'</h2><p>'+esc(example.setup)+'</p><div class="late-case">'+late+'</div></section>'+
     '<section><h2>十代解锁、研究与购买</h2>'+cards+'</section>';
@@ -232,7 +269,7 @@ function rules(data:Report) {
   const policy=data.runs.find(x=>x.route==='satire'&&x.scenario==='active')!.events;
   const at=policy.findIndex(e=>e[0]==='一粒蛋 CEO');
   const samples=[policy[at-1],policy[at],...policy.slice(at+1).filter(e=>e[1]==='policy')];
-  return '<h2>公式、边界和事件样本</h2><dl class="rules">'+formulaText.map(([name,body])=>'<dt>'+name+'</dt><dd>'+body+'</dd>').join('')+'</dl>'+
+  return '<h2>公式、边界和事件样本</h2><dl class="rules">'+formulas(data.game).map(([name,body])=>'<dt>'+name+'</dt><dd>'+esc(body)+'</dd>').join('')+'</dl>'+
     '<section><h3>一粒蛋 CEO · 真正减少付费人口的三分钟</h3><p class="muted">取事故公关派连续操作样本。恢复期玩家可以继续买其他项目，因此新招募和加价也会反映在当时收入里。模型只恢复购买时被冻结的那一批人。</p>'+
     table(['事件','累计时间','活跃付费人类','钱 / 分'],samples.map(e=>[e[0],timeText(e[2]),num(e[3]),num(e[5],2)]))+'</section>'+
     '<section><h3>每代基础值</h3>'+table(['代际','智力基准','获客基数（人）','人类基础费 / 分','默认代际负载基准','标准扩容包','获客倍率'],
@@ -252,8 +289,13 @@ function graphShell(data:Report) {
     '<p>'+a.definition+'</p><p class="muted">改变它的手段：'+a.inputs+'。</p><button data-node="'+a.id+'">在图中聚焦</button></details>').join('')+'</div></section>';
 }
 
-function mount(root:HTMLElement,data:Report) {
-  const state={tab:0,lens:0,current:'',route:'standard',scenario:'daily',query:'',kind:'',target:'',level:'',x:0,y:0,scale:1};
+function mount(root:HTMLElement,data:Report,liveRevision?:string) {
+  const savedTab=liveRevision ? sessionStorage.getItem('review-tab') : null;
+  const selectedTab=tabNames.findIndex((_,i)=>String(i)===savedTab);
+  const state={tab:selectedTab>=0?selectedTab:liveRevision?5:0,lens:0,current:'',route:'standard',scenario:'daily',query:'',kind:'',target:'',level:'',x:0,y:0,scale:1};
+  let status:ReviewStatus|null=null;
+  let stopped=false;
+  let nextCheck=0;
   const pane=()=>root.querySelector<HTMLElement>('.pane')!;
   const room=()=>root.querySelector<SVGSVGElement>('.map');
   const world=()=>root.querySelector<SVGGElement>('.map-world');
@@ -292,13 +334,41 @@ function mount(root:HTMLElement,data:Report) {
         '<label>检索<input type="search" name="query" aria-label="检索" value="'+esc(state.query)+'" placeholder="名称、编号、效果"></label></div><div class="results"></div>';
       drawResults();
     } else if(state.tab===4) pane().innerHTML=gameplayProgression(data);
+    else if(state.tab===5) {
+      pane().innerHTML=currentGame(data);
+      drawSession(root,status,!!liveRevision);
+    }
     else pane().innerHTML=rules(data);
   }
   root.id='design';
-  root.innerHTML='<header><div><div class="kicker">第一轮设计修订 · 0.2</div><h1>AI 模型公司｜系统设计与经济推演</h1>'+
-    '<p class="muted">从 24 个付费人类开业，扩展到持续招募与五代付费 Agent。</p></div></header><nav aria-label="设计页签">'+
+  root.innerHTML='<header><div><h1>AI 模型公司｜游戏评审</h1>'+
+    '<p class="muted" data-review-status role="status">'+(liveRevision?'正在检查同步状态…':'离线评审快照 · '+esc(data.game.ruleset))+'</p></div></header><nav aria-label="设计页签">'+
     tabNames.map((name,i)=>'<button data-tab="'+i+'">'+name+'</button>').join('')+'</nav><div class="pane"></div>';
   draw();
+  async function refreshStatus() {
+    try {
+      const response=await fetch('/review-status.json',{cache:'no-store',signal:AbortSignal.timeout(3000)});
+      if(!response.ok)throw new Error('Review service unavailable');
+      status=await response.json() as ReviewStatus;
+      if(stopped)return;
+      if(status.phase==='ready'&&status.revision!==liveRevision) {
+        sessionStorage.setItem('review-tab',String(state.tab));
+        location.reload();
+        return;
+      }
+    } catch {
+      status=null;
+    }
+    if(stopped)return;
+    const ready=status?.phase==='ready';
+    const message=root.querySelector<HTMLElement>('[data-review-status]')!;
+    const label=ready?'已与 Godot 规则和推演核对 · '+data.game.ruleset:status?.message||'评审服务暂时无法连接，正在重试。';
+    if(message.textContent!==label)message.textContent=label;
+    pane().hidden=!ready;
+    drawSession(root,status,true);
+    nextCheck=window.setTimeout(refreshStatus,500);
+  }
+  if(liveRevision)void refreshStatus();
   function zoom(factor:number,point=[mapWidth/2,mapHeight/2]) {
     const next=Math.min(3.5,Math.max(.62,state.scale*factor)), ratio=next/state.scale;
     state.x=point[0]-(point[0]-state.x)*ratio;state.y=point[1]-(point[1]-state.y)*ratio;state.scale=next;move();
@@ -373,6 +443,8 @@ function mount(root:HTMLElement,data:Report) {
   root.addEventListener('pointercancel',onEnd);
   root.addEventListener('keydown',onKey);
   return ()=>{
+    stopped=true;
+    window.clearTimeout(nextCheck);
     root.removeEventListener('click',onClick);root.removeEventListener('input',onInput);
     root.removeEventListener('pointerdown',onDown);root.removeEventListener('pointermove',onMove);
     root.removeEventListener('pointerup',onEnd);root.removeEventListener('pointercancel',onEnd);root.removeEventListener('keydown',onKey);

@@ -23,7 +23,8 @@ func open(data_path: String = DATA_PATH, save_path: String = SAVE_PATH) -> Dicti
 	var content := FileAccess.open(data_path, FileAccess.READ)
 	if content == null:
 		return {"ok": false, "reason": "content_unavailable"}
-	_catalog = Catalog.from_document(JSON.parse_string(content.get_as_text()))
+	var rules := content.get_as_text()
+	_catalog = Catalog.from_document(JSON.parse_string(rules))
 	if _catalog == null:
 		return {"ok": false, "reason": "content_invalid"}
 	_economy = Economy.new(_catalog)
@@ -46,6 +47,7 @@ func open(data_path: String = DATA_PATH, save_path: String = SAVE_PATH) -> Dicti
 	return {
 		"ok": true, "offline_seconds": elapsed,
 		"offline_income": float(_economy.snapshot()["cash"]) - prior, "recovered": loaded.get("recovered", false),
+		"rules_hash": rules.sha256_text(),
 	}
 
 
