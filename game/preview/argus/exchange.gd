@@ -217,6 +217,7 @@ func resize_view(new_size: Vector2i) -> void:
 	if new_size == render_size: return
 	render_size = new_size
 	viewport_plate.size = Vector2(new_size)
+	if not state.is_empty(): _update_camera(1.0)
 
 func show_view(active: bool) -> void:
 	visible = active

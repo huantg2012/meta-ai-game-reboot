@@ -14,7 +14,8 @@ const DESIGN := Vector2i(1152,648)
 const COMPACT_DESK := Vector2i(944,560)
 const DETAIL_PT := 16
 const PIXEL_SCENE := Vector2i(400,230)
-const ARGUS_RENDER_WIDTH := 2560.0
+const SCENE_REFERENCE := Vector2(800,460)
+const ARGUS_RENDER_LIMIT := 2560.0
 const BG := Color("#16242b")
 const DECK := Color("#24363b")
 const EDGE := Color("#46616a")
@@ -163,7 +164,6 @@ func _ready() -> void:
 	image.texture = frame.get_texture()
 	image.gui_input.connect(_view_input)
 	add_child(image)
-	overlay.size=Vector2(800,460)
 	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	overlay.clip_contents=true
 	add_child(overlay)
@@ -292,12 +292,7 @@ func _layout() -> void:
 	if buttons.is_empty(): return
 	var extra := size - Vector2(DESIGN)
 	var playtest_inset := 0 if playtest_stages.is_empty() else PLAYTEST_ROW_HEIGHT
-	scene_area = Rect2(Vector2(16,89+playtest_inset), Vector2(800,460-playtest_inset) + extra)
-	var zoom := minf(scene_area.size.x / 800.0, scene_area.size.y / 460.0)
-	image.size = (Vector2(800,460) * zoom).floor()
-	image.position = (scene_area.get_center() - image.size / 2.0).round()
-	overlay.position = image.position
-	overlay.scale = image.size / overlay.size
+	scene_area = Rect2(Vector2(16,89+playtest_inset),SCENE_REFERENCE+extra-Vector2(0,playtest_inset))
 	order_scroll.position = ORDER_AREA.position+Vector2(extra.x,0)
 	order_scroll.size = ORDER_AREA.size+Vector2(0,extra.y)
 	var evolve_width := clampf(roundf(size.x*0.36),312.0,437.0)
@@ -673,9 +668,16 @@ func _sync_order_buttons() -> void:
 func _refresh_argus() -> void:
 	var displayed_level := int(world.view.level)
 	var active := displayed_level == 2 or (shared_voxel and displayed_level < 7)
+	var zoom := minf(scene_area.size.x/SCENE_REFERENCE.x,scene_area.size.y/SCENE_REFERENCE.y)
+	if zoom <= 0.0: return
+	image.size = scene_area.size if active else (SCENE_REFERENCE*zoom).floor()
+	image.position = scene_area.position if active else (scene_area.get_center()-image.size/2.0).round()
+	overlay.position = image.position
+	overlay.scale = Vector2.ONE*zoom
+	overlay.size = image.size/zoom
 	var render_size := PIXEL_SCENE
 	if active:
-		var fit := minf(1.0,ARGUS_RENDER_WIDTH/maxf(image.size.x,1))
+		var fit := minf(1.0,ARGUS_RENDER_LIMIT/maxf(image.size.x,image.size.y))
 		render_size = Vector2i((image.size*fit).round())
 	if frame.size != render_size:
 		frame.size = render_size
@@ -689,8 +691,8 @@ func _refresh_argus() -> void:
 			argus.use_live_resource_scale = game_query.is_valid()
 			frame.add_child(argus)
 		argus.show_view(true)
-		argus.resize_view(render_size)
 		argus.apply(world.view)
+		argus.resize_view(render_size)
 	elif argus != null and argus.visible:
 		argus.show_view(false)
 		argus.clear()
@@ -714,7 +716,7 @@ func _advance_argus(delta: float) -> void:
 func _view_input(event: InputEvent) -> void:
 	if argus == null or not argus.visible: return
 	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
-		argus.drag(event.relative * (800.0 / image.size.x))
+		argus.drag(event.relative/overlay.scale.x)
 		image.accept_event()
 	elif event is InputEventMouseButton and event.pressed:
 		match event.button_index:
@@ -1034,17 +1036,17 @@ func _on_overlay_draw() -> void:
 		_on_argus_hud()
 	if shutter>0:
 		var cover:=1.0-absf(2.0*shutter-1.0)
-		var h:=roundf(cover*231)
-		overlay.draw_rect(Rect2(0,0,800,h),BG)
-		overlay.draw_rect(Rect2(0,460-h,800,h),BG)
+		var h := ceilf(cover*overlay.size.y*0.5)
+		overlay.draw_rect(Rect2(0,0,overlay.size.x,h),BG)
+		overlay.draw_rect(Rect2(0,overlay.size.y-h,overlay.size.x,h),BG)
 		if cover>0.66:
-			overlay.draw_string(heavy,Vector2(0,225),"发布  "+str(live.model.name),HORIZONTAL_ALIGNMENT_CENTER,800,27,PALE)
+			overlay.draw_string(heavy,Vector2(0,overlay.size.y*0.5-5),"发布  "+str(live.model.name),HORIZONTAL_ALIGNMENT_CENTER,overlay.size.x,27,PALE)
 		return
 	if payout_age>0.0: _draw_payout()
 	if effect<=0 or popup.is_empty(): return
 	var ink:=GOLD if event_kind in ["fee","market"] else (LILAC if event_kind in ["agent","research"] else MINT)
 	var rank := int(live.level)
-	var place := _feedback_anchor(rank,event_kind)*2
+	var place := _feedback_anchor(rank,event_kind)*overlay.size/Vector2(PIXEL_SCENE)
 	var drift:=1.0-effect
 	const FONT_SIZE := 18
 	var width:=ceilf(heavy.get_string_size(popup,HORIZONTAL_ALIGNMENT_LEFT,-1,FONT_SIZE).x)+18
@@ -1052,7 +1054,7 @@ func _on_overlay_draw() -> void:
 	if rank < 7:
 		# Keep the miniature's equipment visible while reporting the result of an action.
 		height = 28 - drift * 10
-	var corner:=Vector2(clampf(place.x-width/2,4,795-width),clampf(height,5,424)).round()
+	var corner:=Vector2(clampf(place.x-width/2,4,overlay.size.x-5-width),clampf(height,5,overlay.size.y-36)).round()
 	overlay.draw_rect(Rect2(corner,Vector2(width,FONT_SIZE+12)),Color("#15242dee"))
 	overlay.draw_rect(Rect2(corner,Vector2(3,FONT_SIZE+12)),ink)
 	overlay.draw_string(heavy,corner+Vector2(9,FONT_SIZE+2),popup,HORIZONTAL_ALIGNMENT_LEFT,-1,FONT_SIZE,ink)
@@ -1060,13 +1062,14 @@ func _on_overlay_draw() -> void:
 func _draw_payout() -> void:
 	var from: Vector2
 	var to: Vector2
+	var projection_scale := overlay.size/Vector2(PIXEL_SCENE)
 	if payout_source is Vector3 and argus != null and argus.visible:
 		if argus.camera.is_position_behind(payout_source): return
-		from = argus.project(payout_source)*2
-		to = argus.project(argus.funds_point())*2
+		from = argus.project(payout_source)*projection_scale
+		to = argus.project(argus.funds_point())*projection_scale
 	elif payout_source is Vector2:
-		from = payout_source*2
-		to = world.funds_at*2
+		from = payout_source*projection_scale
+		to = world.funds_at*projection_scale
 	else:
 		return
 	var elapsed := PAYOUT_LIFETIME-payout_age

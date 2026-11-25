@@ -40,6 +40,7 @@ func _run() -> void:
 	if failures.is_empty():
 		_shared_voxel_view()
 	if failures.is_empty():
+		_scene_resize()
 		_rack_growth()
 	_compute_banks()
 	studio.free()
@@ -85,6 +86,21 @@ func _shared_voxel_view() -> void:
 	var large := Crowd.sample(6,30_000_000_000,3_200_000_000,2_000_000_000,680_000_000)
 	_check(large.near == 900 and large.paid == 3500 and large.waiting == 132, "full logical scale stays within the instance budget")
 	_check(large.far[0] > large.far[1] and large.far[1] > large.far[2] and large.far[2] > 0, "GPU budget represents each paying kind in proportion")
+
+
+func _scene_resize() -> void:
+	studio.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT,Control.PRESET_MODE_KEEP_SIZE)
+	for desk_size in [Vector2(1152,900),Vector2(1920,648)]:
+		studio.size = desk_size
+		var area: Rect2 = studio.scene_area
+		var viewport: Vector2 = Vector2(studio.frame.size)
+		var overlay_scale: Vector2 = studio.overlay.scale
+		_check(studio.image.get_rect().is_equal_approx(area) and viewport.is_equal_approx(area.size),
+			"the 3D camera texture fills the entire scene area at %s" % desk_size)
+		_check(studio.overlay.position.is_equal_approx(area.position) and is_equal_approx(overlay_scale.x,overlay_scale.y)
+			and (studio.overlay.size*overlay_scale).is_equal_approx(area.size),
+			"the overlay covers the resized frame with uniform text scale")
+	studio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _rack_growth() -> void:
