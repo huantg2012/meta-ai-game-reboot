@@ -36,68 +36,83 @@ func setup(icon_id: String, caption: String, typeface: Font, subline := "") -> v
 	focus_exited.connect(queue_redraw)
 
 
-# Sprites are small company artefacts: a server grows from seed, another runs
-# on a drip, its backup lives in a specimen jar, and its last chip sits in a grave.
+# Each glyph uses an 11-cell square and at most three inks so its silhouette
+# survives the smallest window. The drip bag and tombstone keep the company jokes.
+const ICON_CELLS := 11
 const OBJECTS := {
 	"new": [
-		"....gg...GGG.", "....GGg.GGg..", "......GgG....", ".......g.....",
-		"...bbbbbb....", "..bBBBBBBb...", "..bBBwwBBb...", "...lllllll...",
-		"..lWWWWWWWl..", "..BggBBwwBB..", "..BBBBBBBBB..", "...kk...kk..."],
+		"..mm...mm..", "..mmm.mmm..", "...mmmmm...", ".....m.....",
+		".....m.....", "..aaaaaaa..", "..aaaaaaa..", "...aaaaa...",
+		"...aamaa...", "....aaa....", "...........",
+	],
 	"continue": [
-		"...lllllll...", "...l..l......", "...l.bwwb....", "...l.WwwW....",
-		"...l.WGGW....", "...l..gg.....", "...l...g.....", "...l...gggg..",
-		"...l..wwwwgww", "...l..lBBggBl", "..lll.BBBwwBB", ".kk.kk.kkkkk."],
+		".wwwwwwww..", ".w....w....", ".w..wwwww..", ".w..wmmmw..",
+		".w..wmmmw..", ".w..wmmmw..", ".w...mmm...", ".w....mm...",
+		".w.....mm..", "www........", "...........",
+	],
 	"load": [
-		"....wwwww....", "...wgggggW...", "...gGkkkGg...", "...gGkGkGg...",
-		"...gGkkkGg...", "...lGGGGGl...", "....lllll....", "..lWWWWWWWl..",
-		".lwwkkkwwwwl.", ".lBBBBBBBBBl.", ".BwwBBbbbBBk.", "..kkkkkkkkk.."],
+		".....m.....", "....mmm....", "...mmmmm...", ".....m.....",
+		".....m.....", "...........", ".ww.....ww.", ".www...www.",
+		".wwwwwwwww.", "..wwwwwww..", "...........",
+	],
 	"save": [
-		"....bbbbbb...", "...bWWWWWWB..", "....llllll...", "...W......l..",
-		"..Wg......gl.", "..WG.llll.gl.", "..WG.wkkw.gl.", "..WGGGGGGGgl.",
-		"..WGGGggGGgl.", "..WGGgggGGgl.", "...Wllllllk..", "....kkkkkk..."],
+		"...aaaaa...", "...aaaaa...", "..mmmmmmm..", "..mm...mm..",
+		"..m.ww..m..", "..m.ww..m..", "..m.....m..", "..mmmmmmm..",
+		"...mmmmm...", "...........", "...........",
+	],
 	"quit": [
-		".....lll.....", "....lWWWl....", "...lWWWwWl...", "...lwwwwWl...",
-		"...lkkWkkW...", "...lwwBwwW...", "...lwwwlwW...", "...lwWlwWl.r.",
-		"...lWlwwWlrrr", "..blwwwwWlgG.", ".bBBBBBBBBg..", ".kkkkkkkkkkk."],
+		"....www....", "...wwwww...", "..wwwwwww..", "..ww...ww..",
+		"..ww...ww..", "..wwwwwww..", "..wwwwwww..", "..wwwwwww..",
+		".aaaaaaaaa.", "...........", "...........",
+	],
 	"ledger": [
-		"....wwwww....", "....wrrrw....", "....wwwrw....", "...bwwwwwb...",
-		"..bBBBBBBBl..", ".bwwwwwwwwBl.", ".lBggBBBBBkl.", ".lBBBBBBBBkl.",
-		"..kwwwwwwkk..", "...wrrrrw....", "...wwwwrw....", "...wwwwww...."],
+		"....aaa....", "..aaaaaaa..", "..aaaaaaa..", "....aaa....",
+		"..aaaaaaa..", "..aaaaaaa..", "....aaa....", "..aaaaaaa..",
+		"..aaaaaaa..", "...........", "...........",
+	],
 	"confirm": [
-		".....bb......", "....bWWb.....", "....bBBb.....", ".....BB......",
-		"....bBBb.....", "...bBBBBb....", "..lwwwwwwl...", "..BkkkkkkB...",
-		".............", ".wwwwwwwww...", ".wrrwrrwww...", ".wwrrrrwww..."],
+		"....aaa....", "....aaa....", "....aaa....", "...aaaaa...",
+		"...aaaaa...", ".aaaaaaaaa.", ".aaaaaaaaa.", "...........",
+		"..mmmmmmm..", "...........", "...........",
+	],
 	"back": [
-		".............", ".....llll....", "...llWWWWl...", "..lww....Wl..",
-		"..lw.....Wl..", ".bWWb....Wl..", ".bBBb....ll..", ".bBBb...bb...",
-		".bbbb...bb...", ".w..w...bb...", "........kk...", "............."],
+		"......mmm..", "........mm.", ".........mm", "...w.....mm",
+		"..ww.....mm", ".www.....mm", "wwwwmmmmmm.", ".wwwmmmmm..",
+		"..ww.......", "...w.......", "...........",
+	],
 	"title": [
-		"......b......", "......B......", "....lllll....", "...lWWWWWl...",
-		"...lBwwBWl...", "...lBGGBWl...", "...lBwwBWl...", "..llBBBBWll..",
-		".lwwwBBwwwwl.", ".lGGWggWGGWl.", ".lBBBgBBBBWl.", "..kkkkkkkkk.."],
+		"..w.....w..", "..w.....w..", "..w.m.m.w..", "..w.m.m.w..",
+		"..w.mmm.w..", "..w.....w..", ".aaaaaaaaa.", ".aaaaaaaaa.",
+		"..aaaaaaa..", "...........", "...........",
+	],
 	"restart": [
-		"....wwwww....", "....wrrrw....", "....wwrrw....", "..llwwwwwll..",
-		".lWWkkkkkWWl.", ".lBBBrrBBBBk.", ".lBBBBBBBBBk.", ".BkkkkkkkkkB.",
-		"...w.r.w.w...", "...w.r.r.w...", "...r.w...w...", ".....w......."],
+		".......rr..", "......rrr..", ".....rrr...", "....rrr....",
+		"...rrr.....", "...rr......", ".wwwwwwwww.", ".wwwwwwwww.",
+		"..wwwwwww..", "...........", "...........",
+	],
 	"opening": [
-		"...lll..lll..", "..lwkwllwkwl.", "...lll..lll..", "...bbbbbbb...",
-		"..bWWWWWWWb..", "..BllgggBBk.l", "..BBlgggBBlll", "..BBBBBBBBlll",
-		"...kkkBkkk..l", ".....lBl.....", "....ll.ll....", "...ll...ll..."],
+		"..ww.ww....", "..ww.ww....", "..ww.ww....", ".wwwwwww...",
+		".wwwwwwwaa.", ".wwwwwwwaaa", ".wwwwwwwaa.", "..wwwwww...",
+		"....ww.....", "...wwww....", "...........",
+	],
 	"playtest": [
-		".....bbb.....", "....bWWWb....", ".....W.l.....", ".....W.l.....",
-		"....W...l....", "....W.G.l....", "...W.....l...", "..W..vvvv.l..",
-		"..Wvvvvvvvl..", ".WvvvWvvvVvl.", ".WvvvvvvvVvl.", "..lllllllll.."],
+		"....www....", "....www....", "....www....", "...wwwww...",
+		"..vvvvvvv..", "..vvvvvvv..", ".vvvvvvvvv.", ".vvv..vvvv.",
+		".vvvvvvvvv.", "..vvvvvvv..", "...........",
+	],
 	"model": [
-		"....l..l.....", "....l..l.....", "...lW..Wl....", "...BG..Gl....",
-		"...BGGGGl....", "....gGGg.....", "....llll.....", "..bbbbbbbbb..",
-		".bWWWWWWWWWB.", ".BlllGgglllk.", ".BBBBBBBBBBk.", "..kkkkkkkkk.."],
+		"....w.w....", "....w.w....", "..wwwwwww..", "..wmmmmmw..",
+		"wwwm.m.mwww", "..wmmmmmw..", "..wwwwwww..", "....w.w....",
+		"....w.w....", "...........", "...........",
+	],
 }
 
 const PAINT := {
-	"k": Color("#101d26"), "B": Color("#4c555a"), "l": Color("#899494"),
-	"w": Color("#d3c9b2"), "W": Color("#f7e8c8"),
-	"b": Color("#c18b59"), "g": Color("#427f76"), "G": Color("#a1e1be"),
-	"r": Color("#cd796b"), "v": Color("#bd8ab4"), "V": Color("#805e83"),
+	"w": PAPER,
+	"m": MINT,
+	"a": LIGHT,
+	"r": Color("#e08c7b"),
+	"v": Color("#c79ec2"),
 }
 
 
@@ -164,7 +179,7 @@ func _icon(center: Vector2) -> void:
 		"close": object = "back"
 	var rows: Array = OBJECTS.get(object,OBJECTS.model)
 	var pixel := Pixels.GRID
-	var origin := Pixels.point(center - Vector2(13, rows.size()) * pixel * 0.5)
+	var origin := Pixels.point(center - Vector2.ONE * ICON_CELLS * pixel * 0.5)
 	for y in rows.size():
 		var row: String = rows[y]
 		for x in row.length():
@@ -173,5 +188,5 @@ func _icon(center: Vector2) -> void:
 				continue
 			var tint: Color = PAINT[pigment]
 			if disabled:
-				tint = tint.lerp(Color("#596a68"),0.42)
+				tint = tint.lerp(Color("#758885"),0.38)
 			draw_rect(Rect2(origin+Vector2(x,y)*pixel,Vector2(pixel,pixel)),tint)
