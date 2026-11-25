@@ -80,12 +80,14 @@ func advance(delta: float, place: Callable) -> void:
 	if lines.size() >= 2: return
 	var actors: Dictionary = _current.actors
 	var actor := int(actors.get(cue.speaker,-1))
+	var prior_line_visible := actor >= 0 and lines.any(func(line: Dictionary): return line.id == actor)
+	var can_skip := _time >= earliest+PICK_WINDOW and not prior_line_visible
 	var picked: Dictionary = _current.picked
 	if picked.is_empty():
 		picked = place.call(cue,actor,actors.values())
 		_current.picked = picked
 	if picked.is_empty():
-		if _time >= earliest+PICK_WINDOW: _finish_cue()
+		if can_skip: _finish_cue()
 		return
 	if phase != "reply":
 		var motion_time := Salute.cue_time(phase,picked.seeds,_current.variation)
@@ -97,7 +99,7 @@ func advance(delta: float, place: Callable) -> void:
 		line.born = _time
 		lines.append(line)
 		_finish_cue()
-	elif _time >= earliest+PICK_WINDOW:
+	elif can_skip:
 		_finish_cue()
 	elif actor < 0:
 		_current.picked = {}

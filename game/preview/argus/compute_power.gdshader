@@ -7,6 +7,8 @@ uniform float transfer = 1.0;
 uniform float phase_offset;
 uniform float rack_top = 1.6;
 uniform float seating_flash = 0.0;
+uniform float release_power = 1.0;
+uniform float release_flash = 0.0;
 varying vec3 equipment_position;
 
 void vertex() {
@@ -39,9 +41,14 @@ void fragment() {
 		vec3 off = enamel * 0.18 + vec3(0.020, 0.039, 0.053);
 		vec3 glare = mix(vec3(0.54, 0.68, 0.92), vec3(0.88, 1.0, 0.97), direction);
 		ALBEDO = mix(off, enamel * 0.32, lit.y) + charge * (0.82 + 0.20*ripple) + glare * crest * 0.59;
+		ALBEDO = mix(off, ALBEDO, release_power);
 	}
 	if (seating_flash > 0.0) {
 		float rim = smoothstep(rack_top - 0.28, rack_top - 0.06, equipment_position.y);
 		ALBEDO = mix(ALBEDO, vec3(0.85, 1.0, 0.97), rim * seating_flash * seating_flash);
+	}
+	if (release_flash > 0.0) {
+		float ridge = smoothstep(rack_top - 0.38, rack_top - 0.04, equipment_position.y);
+		ALBEDO = mix(ALBEDO, vec3(0.78, 1.0, 0.93), release_flash * max(laminate * 0.88, ridge * 0.58));
 	}
 }

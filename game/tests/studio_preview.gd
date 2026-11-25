@@ -434,11 +434,21 @@ func _publish() -> void:
 	_check(is_equal_approx(studio._action_progress(studio.live.job),0.5), "publication fills its scene button using elapsed job time")
 	_check(cues.is_empty(), "starting evolution does not celebrate its completion")
 	if not _finish_job(): return
+	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication refits the shared facility")
+	_check(cues.is_empty() and studio.release.waiting_for_startup() and studio.argus.hardware_level == 0,
+		"publication keeps the old hardware on screen for its rundown")
+	studio._advance_argus(0.8)
+	_check(studio.argus.hardware_level == 0 and studio.argus.towers[0].scale.y < 0.1,
+		"the old rack folds into its socket before the new model is installed")
+	studio._advance_argus(0.11)
+	_check(not studio.world.visible and studio.argus.hardware_level == 1 and studio.argus.towers[0].scale.y < 0.1,
+		"the new rack enters from the same socket and keeps the open 3D view")
+	studio._advance_argus(0.99)
+	_check(studio.release.boot_strength() > 0.0 and studio.argus.towers[0].scale.y > 0.8 and cues.is_empty(),
+		"the new rack reaches full size and lights before the crowd reacts")
+	studio._advance_argus(0.35)
 	_check(cues == [evolution.id] and studio.world.salute.is_release, "publication gives the new model a single release salute")
 	studio.crowd_salute_started.disconnect(on_salute)
-	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication refits the shared facility")
-	_check(studio.shutter == 0 and not studio.world.visible and studio.argus.hardware_level == 1,
-		"early evolution preserves the open view and installs HERMES hardware immediately")
 	var words: Array[String] = []
 	var speakers: Array[int] = []
 	for i in 68:
@@ -450,7 +460,7 @@ func _publish() -> void:
 	_check(words == ["“好！”","“再来一句！”"] and speakers[0] != speakers[1],
 		"natural HERMES release plays the main exchange with two different actors")
 	studio._process(2)
-	_check(studio.world.view.level == 1 and studio.shutter == 0, "the new scene remains visible after its transition")
+	_check(studio.world.view.level == 1 and not studio.release.active(), "the new scene remains visible after its transition")
 
 
 func _late_publication_cue() -> void:
@@ -462,18 +472,28 @@ func _late_publication_cue() -> void:
 	# A live query can first observe the new model outside the regular tick.
 	studio.session.visit(7)
 	studio._refresh()
-	_check(cues.is_empty() and studio.shutter > 0 and not studio.dialogue.busy(),
+	_check(cues.is_empty() and studio.release.orbital() and int(studio.world.view.level)==6 and not studio.dialogue.busy(),
 		"late publication waits for the destination scene")
 	studio.world.salute.enqueue("purchase during transition")
 	studio._process(0.8)
 	_check(cues.is_empty(), "a purchase during the cut waits behind the release")
 	studio._process(0.6)
-	_check(cues == [release_id] and studio.world.salute.is_release, "the release starts when the shutter opens")
+	_check(cues.is_empty() and studio.world.visible and int(studio.world.view.level)==7,
+		"the optical handoff reveals the destination before playing the salute")
+	studio._process(1.35)
+	_check(cues == [release_id] and studio.world.salute.is_release, "the release starts after the destination powers up")
 	studio._process(Salute.DURATION)
 	_check(cues == [release_id,"purchase during transition"] and not studio.world.salute.is_release,
 		"queued purchases resume with purchase dialogue")
 	studio._jump(8)
-	_check(cues.size() == 2 and studio.world.salute.age < 0, "a preset jump starts no release cue")
+	studio.session.visit(9)
+	studio._refresh()
+	_check(studio.release.orbital() and studio.image.material != null, "late release installs its own optical pass")
+	studio._advance_argus(0.55)
+	studio._jump(2)
+	_check(cues.size() == 2 and studio.world.salute.age < 0 and not studio.release.active() and studio.image.material == null
+		and studio.argus.hardware_level == 2,
+		"a preset jump clears the optical transition and starts no release cue")
 	studio.crowd_salute_started.disconnect(on_salute)
 
 

@@ -27,9 +27,7 @@ func _open_chapter(level: int) -> bool:
 	desk.session = Session.new()
 	if not desk.session.open(): return false
 	if level > 0 and not desk.session.visit(level): return false
-	desk.research_tab = false
-	desk.order_scroll.scroll_vertical = 0
-	desk.shutter = 0
+	desk._reset_view()
 	desk.speed = 0
 	desk.clock = 1.0
 	_clear_feedback()
@@ -110,7 +108,9 @@ func _chapter(level: int) -> bool:
 	_step(float(desk.live.job.ends - desk.live.time) / 2.0)
 	if not await _shot("-publish", "进化研究"): return false
 	_finish_job()
-	_step(1.4)
+	for i in 42:
+		_step(0.1)
+		desk._advance_argus(0.1)
 	if desk.live.level != level + 1: return false
 	if not await _shot("-next", "新代上线"): return false
 	if level == 8: return await _atlas_contract()

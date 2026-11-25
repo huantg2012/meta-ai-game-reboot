@@ -11,6 +11,9 @@ const Sampler = preload("res://preview/studio_sampling.gd")
 const Type = preload("res://preview/studio_type.gd")
 const Murmurs = preload("res://preview/crowd_murmurs.gd")
 const Dialogue = preload("res://preview/crowd_dialogue.gd")
+const Release = preload("res://preview/model_release.gd")
+const ReleaseFilter = preload("res://preview/model_release.gdshader")
+const ReleaseSound = preload("res://preview/model_release_sound.gd")
 
 const DESIGN := Vector2i(1152,648)
 const COMPACT_DESK := Vector2i(944,560)
@@ -88,7 +91,6 @@ var argus: Node3D
 var spending := false
 var receipt := ""
 var receipt_life := 0.0
-var shutter := 0.0
 var is_capturing := false
 var pointer := ""
 var buttons: Dictionary = {}
@@ -109,6 +111,11 @@ var status_area := Rect2()
 var research_marker := Rect2()
 var evolve_marker := Rect2()
 var prior_world: Dictionary = {}
+var release := Release.new()
+var release_layer := Control.new()
+var release_filter := ShaderMaterial.new()
+var release_sound := AudioStreamPlayer.new()
+var release_source := Vector2.ZERO
 var payout_age := 0.0
 var payout := 0.0
 var payout_source: Variant
@@ -208,6 +215,13 @@ func _ready() -> void:
 	overlay.clip_contents=true
 	add_child(overlay)
 	overlay.draw.connect(_on_overlay_draw)
+	release_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	release_layer.clip_contents = true
+	release_layer.draw.connect(_draw_release)
+	add_child(release_layer)
+	release_filter.shader = ReleaseFilter
+	release_sound.volume_db = -12.0
+	add_child(release_sound)
 	_controls()
 	resized.connect(_layout)
 	_layout()
@@ -487,7 +501,11 @@ func _reset_view() -> void:
 	order_scroll.scroll_vertical=0
 	research_tab=false
 	effect=0.0
-	shutter=0.0
+	release.clear()
+	prior_world = {}
+	release_sound.stop()
+	image.material = null
+	release_layer.queue_redraw()
 	receipt_life=0.0
 	event_kind=""
 	spending=false
@@ -623,7 +641,6 @@ func _process(delta:float) -> void:
 func _tick(elapsed:float) -> void:
 	var before:=live
 	effect=maxf(0,effect-elapsed/1.35)
-	shutter=maxf(0,shutter-elapsed/1.3)
 	receipt_life=maxf(0,receipt_life-elapsed)
 	if not game_query.is_valid():
 		session.advance(elapsed*SPEEDS[speed])
@@ -641,7 +658,7 @@ func _tick(elapsed:float) -> void:
 		receipt_life=5
 		_refresh()
 
-	if next_payout>=PAYOUT_INTERVAL and shutter<=0.0:
+	if next_payout>=PAYOUT_INTERVAL and not release.active():
 		next_payout=0.0
 		_launch_payout()
 
@@ -673,7 +690,7 @@ func _reset_murmur() -> void:
 	overlay.queue_redraw()
 
 func _advance_murmur(delta: float) -> void:
-	if shutter > 0.0 or world.salute.age >= 0.0: return
+	if release.active() or world.salute.age >= 0.0: return
 	if not murmur.is_empty():
 		murmur.age += delta
 		if murmur.age >= MURMUR_LIFETIME: murmur.clear()
@@ -775,9 +792,8 @@ func _refresh() -> void:
 		visual_event+=1
 		visual_item=""
 		spending=false
-		shutter=1 if int(live.level)>=7 else 0
-		prior_world=world_view
-		popup="发布  "+str(live.model.name)
+		_begin_release()
+		popup=""
 		order_scroll.scroll_vertical=0
 		receipt="发布成功    "+live.model.name+" · "+live.model.meaning.gloss
 		receipt_life=5
@@ -817,18 +833,85 @@ func _refresh() -> void:
 	for row:Dictionary in live.purchases:
 		if _adds_capacity(row): racks+=int(row.count)
 	world_view["racks"]=racks
-	world.view=prior_world if shutter>0.5 and not prior_world.is_empty() else world_view
-	world.t=clock
-	world.pulse=effect
-	world.queue_redraw()
-	_refresh_argus()
-	world.salute.paused = shutter > 0.0
+	_display_world()
 	if released:
 		world.salute.enqueue(str(previous.evolution.id),true)
 	_position_scene_actions()
 	scene_actions.queue_redraw()
 	overlay.queue_redraw()
 	queue_redraw()
+
+func _display_world() -> void:
+	world.view=world_view if release.destination_visible() else prior_world
+	world.t=clock
+	world.pulse=effect
+	world.queue_redraw()
+	_refresh_argus()
+	world.salute.paused = release.waiting_for_startup()
+	_sync_release_effects()
+
+func _begin_release() -> void:
+	release.begin(int(live.level))
+	prior_world = world_view.duplicate()
+	prior_world["running"] = false
+	prior_world["spending"] = false
+	prior_world["pulse_kind"] = ""
+	if release.orbital():
+		var anchor := Vector2(199,115)
+		if argus != null and argus.visible:
+			anchor = argus.anchor("research").clamp(Vector2(35,35),Vector2(365,193))
+		release_source = release.old_anchor(anchor)
+	_play_release_sound(false)
+
+func _advance_release(delta: float) -> void:
+	if not release.active(): return
+	var arrived := release.destination_visible()
+	var waiting := release.waiting_for_startup()
+	var boot_at := Release.ORBIT_BOOT if release.orbital() else Release.WORKSHOP_BOOT
+	if release.age < boot_at and release.age+delta >= boot_at:
+		_play_release_sound(true)
+	release.advance(delta)
+	if not arrived and release.destination_visible():
+		_display_world()
+	else:
+		_sync_release_effects()
+	if waiting and not release.waiting_for_startup():
+		world.salute.paused = false
+		_position_scene_actions()
+	if not release.active(): prior_world = {}
+	release_layer.queue_redraw()
+	overlay.queue_redraw()
+
+func _play_release_sound(startup: bool) -> void:
+	if DisplayServer.get_name() == "headless": return
+	release_sound.stream = ReleaseSound.clip(startup,release.orbital())
+	release_sound.play()
+
+func _release_optics() -> Dictionary:
+	var anchor := release.new_anchor() if release.destination_visible() else release_source
+	return release.optics(image.get_rect(),scene_area,anchor)
+
+func _sync_release_effects() -> void:
+	var has_optics := release.active() and release.orbital() and image.size.x > 0.0
+	image.material = release_filter if has_optics else null
+	if has_optics:
+		var optics := _release_optics()
+		release_filter.set_shader_parameter("source",optics.source)
+		release_filter.set_shader_parameter("pivot",optics.center)
+		release_filter.set_shader_parameter("zoom",optics.zoom)
+		release_filter.set_shader_parameter("aspect",image.size.x/maxf(1.0,image.size.y))
+		release_filter.set_shader_parameter("aperture",optics.aperture)
+		release_filter.set_shader_parameter("cover",optics.cover)
+	if argus != null and argus.visible:
+		var at := release.age if release.active() and release.age < Release.WORKSHOP_BOOT+0.62 else -1.0
+		if has_optics: at = minf(at,Release.WORKSHOP_SWAP-0.001)
+		argus.set_release_pose(at,release.boot_strength() if release.active() and not has_optics else 0.0)
+	world.compute_load.release_flash = release.boot_strength() if has_optics else 0.0
+	world.compute_load.release_power = smoothstep(Release.ORBIT_BOOT-0.05,Release.ORBIT_BOOT+0.14,release.age) \
+		if has_optics and release.destination_visible() else 1.0
+	if world.visible and release.active():
+		world.queue_redraw()
+		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _sync_order_buttons() -> void:
 	for index in range(order_content.get_child_count(),current_order_count):
@@ -859,6 +942,8 @@ func _refresh_argus() -> void:
 	overlay.position = image.position
 	overlay.scale = Vector2.ONE*zoom
 	overlay.size = image.size/zoom
+	release_layer.position = scene_area.position
+	release_layer.size = scene_area.size
 	var render_size := PIXEL_SCENE
 	if active:
 		var fit := minf(1.0,ARGUS_RENDER_LIMIT/maxf(image.size.x,image.size.y))
@@ -882,12 +967,14 @@ func _refresh_argus() -> void:
 	frame.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_ONCE
 
 func _advance_argus(delta: float) -> void:
+	var publishing := release.active()
 	if payout_age>0.0:
 		payout_age=maxf(0,payout_age-delta)
 		overlay.queue_redraw()
 	var was_saluting := world.salute.age >= 0.0
 	var was_speaking := dialogue.busy()
 	world.salute.advance(delta)
+	_advance_release(delta)
 	var power_changed := world.compute_load.advance(delta)
 	if argus != null and argus.visible:
 		argus.advance(delta,world.salute.age,world.salute.variation)
@@ -898,11 +985,13 @@ func _advance_argus(delta: float) -> void:
 		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 	dialogue.advance(delta,_place_salute_line)
 	if was_speaking or dialogue.busy(): overlay.queue_redraw()
-	if not was_saluting and not was_speaking and not dialogue.busy(): _advance_murmur(delta)
+	if not publishing and not was_saluting and not was_speaking and not dialogue.busy(): _advance_murmur(delta)
 
 func _position_scene_actions() -> void:
 	var field := image.get_rect().grow(-12)
-	var show_actions := shutter <= 0.0 and field.size.x >= ACTION_MARKER_SIZE.x and field.size.y >= ACTION_MARKER_SIZE.y
+	if release.active() and release.title_strength() > 0.0:
+		field = field.grow_side(SIDE_TOP,-43.0)
+	var show_actions := not release.waiting_for_startup() and field.size.x >= ACTION_MARKER_SIZE.x and field.size.y >= ACTION_MARKER_SIZE.y
 	scene_actions.visible = show_actions
 	buttons.research.visible = show_actions
 	buttons.evolve.visible = show_actions
@@ -947,7 +1036,7 @@ func _scene_marker(anchor: Vector2, field: Rect2, offset: Vector2, dock: Vector2
 	return Rect2(position,ACTION_MARKER_SIZE)
 
 func _view_input(event: InputEvent) -> void:
-	if argus == null or not argus.visible: return
+	if argus == null or not argus.visible or release.waiting_for_startup(): return
 	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		argus.drag(event.relative/overlay.scale.x)
 		image.accept_event()
@@ -1161,7 +1250,7 @@ func _item_info(item:Dictionary) -> String:
 	return str(item.description).get_slice("。",0)
 
 func _draw_scene_actions() -> void:
-	if live.is_empty() or shutter > 0.0: return
+	if live.is_empty() or release.waiting_for_startup(): return
 	var job: Dictionary = live.job
 	_draw_scene_action("research",_quick_item(),job,RESEARCH_ACTION)
 	_draw_scene_action("evolve",live.evolution,job,EVOLVE_ACTION)
@@ -1298,14 +1387,7 @@ func _counter(x:int,y:int,value:String,w:int,color:Color) -> void:
 
 func _on_overlay_draw() -> void:
 	if live.is_empty(): return
-	if shutter>0:
-		var cover:=1.0-absf(2.0*shutter-1.0)
-		var h := ceilf(cover*overlay.size.y*0.5)
-		overlay.draw_rect(Rect2(0,0,overlay.size.x,h),BG)
-		overlay.draw_rect(Rect2(0,overlay.size.y-h,overlay.size.x,h),BG)
-		if cover>0.66:
-			overlay.draw_string(heavy,Vector2(0,overlay.size.y*0.5-5),"发布  "+str(live.model.name),HORIZONTAL_ALIGNMENT_CENTER,overlay.size.x,27,PALE)
-		return
+	if release.waiting_for_startup(): return
 	if not murmur.is_empty():
 		var bounds := _murmur_bounds(murmur.head,murmur.width,murmur.age/MURMUR_LIFETIME)
 		if _murmur_fits(bounds):
@@ -1335,6 +1417,28 @@ func _on_overlay_draw() -> void:
 	var alpha := smoothstep(0.0,0.24,effect)
 	Icons.stamp(overlay,corner+Vector2(0,8),event_kind,1,Color(PALE,alpha),Color(BG,alpha),Color(ink,alpha))
 	_float_text(popup,corner+Vector2(22,FONT_SIZE+2),FONT_SIZE,Color(ink,alpha))
+
+func _draw_release() -> void:
+	if not release.active() or release_layer.size.x <= 0.0: return
+	if release.orbital():
+		release.draw_orbit(release_layer,_release_optics(),image.size/Vector2(PIXEL_SCENE))
+	elif argus != null and argus.visible:
+		var dim := smoothstep(0.08,0.67,release.age)*(1.0-smoothstep(1.88,2.14,release.age))
+		release_layer.draw_rect(Rect2(Vector2.ZERO,release_layer.size),Color(0.031,0.05,0.08,dim*0.52))
+		var path := _release_pixels(argus.release_path())
+		var wave := _release_pixels(argus.release_wave(release.age)) if release.boot_strength() > 0.0 else PackedVector2Array()
+		release.draw_workshop(release_layer,path,wave)
+	var title := release.title_strength()
+	if title > 0.0:
+		var label := str(live.model.name)+" · "+str(live.model.meaning.gloss)
+		var start := Vector2(24.0,42.0)
+		release_layer.draw_string_outline(heavy,start,label,HORIZONTAL_ALIGNMENT_LEFT,-1,26,6,Color(BG,title))
+		release_layer.draw_string(heavy,start,label,HORIZONTAL_ALIGNMENT_LEFT,-1,26,Color(PALE,title))
+
+func _release_pixels(points: PackedVector2Array) -> PackedVector2Array:
+	for i in points.size():
+		points[i] = image.position-scene_area.position+points[i]*image.size/Vector2(PIXEL_SCENE)
+	return points
 
 func _float_text(value: String, baseline: Vector2, font_size: int, ink: Color) -> void:
 	overlay.draw_string_outline(heavy,baseline,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,4,Color("#101a22",ink.a))

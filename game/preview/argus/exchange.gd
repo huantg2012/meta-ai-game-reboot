@@ -10,6 +10,7 @@ const Ground = preload("res://preview/argus/ground.gdshader")
 const Finish = preload("res://preview/argus/pixel_finish.gdshader")
 const ComputeLoad = preload("res://preview/compute_load.gd")
 const ComputePower = preload("res://preview/argus/compute_power.gdshader")
+const Release = preload("res://preview/model_release.gd")
 const CAMERA_HOME := OrbitCamera.HOME
 const CAMERA_REFERENCE := Vector2(400,230)
 const PAYER_VIEW := Rect2(27,24,346,180)
@@ -84,6 +85,9 @@ var spend_source := VAULT
 var spend_target := CASH
 var archive_reveal := 0.0
 var previous_plate_count := 0
+var release_age := -1.0
+var release_flash := 0.0
+var release_pose_applied := false
 
 func _ready() -> void:
 	matte.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -317,15 +321,15 @@ func apply(next: Dictionary) -> void:
 		for i in rack_flashes.size():
 			if rack_flashes[i] > 0.0: _set_rack_flash(i,0.0)
 		archive_reveal = 0
-	elif desired > active_slots:
+	elif desired > active_slots and release_age < 0.0:
 		for i in range(active_slots,desired):
 			tower_heights[i] = 1.30+0.14*float(mini(i-active_slots,9))
-	if not first and changing_level:
+	if not first and changing_level and release_age < 0.0:
 		_burst(knowledge.frames[0].to_global(Vector3(0,-0.85,0)),Art.LILAC,64,1.1)
 		_burst(vault_end+Vector3(0,0.55,0),Art.GOLD,64,1.1)
 	if not first and int(next.humans) > int(old.humans):
 		_burst(GATE+Vector3(0.15,0.3,0),Art.GOLD,39,0.80)
-	if not first and float(next.iq) > float(old.iq):
+	if not first and not changing_level and float(next.iq) > float(old.iq):
 		previous_plate_count = _plate_count(old)
 		archive_reveal = 1.0
 		_burst(knowledge.carriers[_plate_count(next)-1].global_position,Art.LILAC,92,1.7)
@@ -399,6 +403,8 @@ func _perform(kind: String, item: String) -> void:
 				_flash_rack(index)
 		"research":
 			_burst(WELL+Vector3(0,-0.7,0.45),Art.LILAC,32,0.90)
+		"evolve":
+			pass # The release controls the install and first startup.
 		"market":
 			_burst(GATE+Vector3(0,0.15,0.25),Art.GOLD,42,1.15)
 		"fee":
@@ -418,6 +424,7 @@ func clear() -> void:
 	state = {}
 	pulses.clear()
 	cash_heat = 0.0
+	set_release_pose(-1.0,0.0)
 
 func drag(delta: Vector2) -> void:
 	target_orbit.x = fposmod(target_orbit.x-delta.x*0.38+180.0,360.0)-180.0
@@ -463,6 +470,70 @@ func project(point: Vector3) -> Vector2:
 func funds_point() -> Vector3:
 	return _vault_origin(0)+Vector3(0,0.63,0.18)
 
+func release_path() -> PackedVector2Array:
+	var center := rack_bounds.get_center()
+	var start := Vector3(center.x,-0.52,rack_bounds.position.z+0.48)
+	return PackedVector2Array([
+		project(start), project(Vector3(center.x,-1.11,0.64)),
+		project(Vector3(INTELLIGENCE.x,-1.11,0.64)),
+		project(INTELLIGENCE+Vector3(0,-1.0,0.46)),
+	])
+
+func release_wave(at: float) -> PackedVector2Array:
+	var spread := Vector2(1.7,0.9).lerp(crowd.footprint(),smoothstep(Release.WORKSHOP_BOOT,2.36,at))
+	var points := PackedVector2Array()
+	for index in 65:
+		var p := Vector2.from_angle(TAU*index/64.0)*spread
+		points.append(project(Vector3(p.x,-1.65,p.y)))
+	return points
+
+func set_release_pose(at: float, flash: float) -> void:
+	release_age = at
+	release_flash = flash
+	if at >= 0.0 and not release_pose_applied:
+		release_pose_applied = true
+		pulses.clear()
+		cash_heat = 0.0
+		tower_heights.fill(0.0)
+	elif at < 0.0 and release_pose_applied:
+		_apply_release_pose()
+		release_pose_applied = false
+
+func _apply_release_pose() -> void:
+	var assembling := release_age >= 0.0
+	for i in towers.size():
+		if i >= active_slots and assembling: break
+		var cell := rack_cells[i]
+		var delay := 0.027*cell.z+0.014*cell.y+0.012*cell.x
+		var amount := Release.workshop_shape(release_age,delay) if assembling else Vector3.ONE
+		var tower := towers[i]
+		tower.scale = amount*Vector3(1.0,lerpf(0.86,1.0,tip_scale) if i == active_slots-1 else 1.0,1.0)
+		_release_power(tower,delay)
+	array_structure.scale = Release.workshop_shape(release_age,0.15) if assembling else Vector3.ONE
+	_release_power(array_structure,0.12)
+	var lab := Release.workshop_shape(release_age,0.03) if assembling else Vector3.ONE
+	well_body.scale = lab
+	for i in knowledge.poses.size():
+		knowledge.frames[i].scale = knowledge.poses[i].basis.get_scale()*lab
+	var vault := Release.workshop_shape(release_age,0.08) if assembling else Vector3.ONE
+	cashier_body.scale = vault
+	for i in vaults.size(): vaults[i].scale = vault
+	for i in visible_stock: inventory[i].scale = vault
+	if not assembling:
+		for i in range(visible_stock,inventory.size()): inventory[i].scale = Vector3.ONE
+
+func _release_power(machine: MeshInstance3D, delay: float) -> void:
+	var power := 1.0
+	var flash := release_flash
+	if release_age >= 0.0:
+		power = 1.0-smoothstep(0.07+delay,0.42+delay,release_age)
+		if release_age >= Release.WORKSHOP_SWAP:
+			power = smoothstep(Release.WORKSHOP_BOOT,Release.WORKSHOP_BOOT+0.12,release_age)
+			var fitting := smoothstep(1.06+delay,1.58+delay,release_age)
+			flash = maxf(flash,sin(fitting*PI)*0.36)
+	machine.material_override.set_shader_parameter("release_power",power)
+	machine.material_override.set_shader_parameter("release_flash",flash)
+
 func pick_payer(previous: int) -> Dictionary:
 	var count := crowd.payer_count()
 	var fallback := {}
@@ -499,7 +570,8 @@ func _payer_in_view(head: Vector3) -> bool:
 func advance(dt: float, salute_age := -1.0, salute_variation := 0.0) -> void:
 	if state.is_empty(): return
 	time += dt
-	_update_camera(1.0-exp(-dt*4.6))
+	if release_age < 0.0 or release_age >= Release.WORKSHOP_SWAP:
+		_update_camera(1.0-exp(-dt*4.6))
 	floor_material.set_shader_parameter("footprint",crowd.footprint()+Vector2(0.6,0.25))
 	gate_arm.scale.x = move_toward(gate_arm.scale.x,gate_extension,dt*3.0)
 	cash_heat = move_toward(cash_heat,0.,dt*0.85)
@@ -507,6 +579,7 @@ func advance(dt: float, salute_age := -1.0, salute_variation := 0.0) -> void:
 	var model_center := rack_bounds.get_center()
 	crowd.animate(time,dt,salute_age,salute_variation,Vector2(model_center.x,model_center.z))
 	_equipment(dt)
+	if release_pose_applied: _apply_release_pose()
 	_tickets()
 	_sparks()
 

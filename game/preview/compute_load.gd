@@ -9,6 +9,8 @@ const RESEARCH := Color("#d5a7f2")
 var from := Vector2.ZERO
 var target := Vector2.ZERO
 var elapsed := DURATION
+var release_power := 1.0
+var release_flash := 0.0
 
 
 static func fractions(view: Dictionary) -> Vector2:
@@ -62,4 +64,5 @@ func pixel_light(index: int, count: float, route: float) -> Color:
 	var load := before.lerp(after,smoothstep(0.0,1.0,phase))
 	var tint := IDLE.lerp(SERVICE,load.x).lerp(RESEARCH,load.y-load.x)
 	var change := maxf(absf(after.x-before.x),absf(after.y-before.y))
-	return tint.lerp(Color("#efffff"),sin(PI*phase)*change*0.67)
+	var playing := tint.lerp(Color("#efffff"),sin(PI*phase)*change*0.67)
+	return IDLE.lerp(playing,release_power).lerp(Color("#d9fff4"),release_flash*0.90)
