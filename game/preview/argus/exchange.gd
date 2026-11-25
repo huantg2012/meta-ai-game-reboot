@@ -18,6 +18,12 @@ const RACK_PITCH_Y := 1.64
 const RACK_ROWS := 4
 const RACK_FLOORS := 6
 const TOWER_SLOTS := RACK_COLUMNS * RACK_ROWS * RACK_FLOORS
+const RACK_OPENING: Array[Vector3i] = [
+	Vector3i(1,0,1), Vector3i(2,0,1), Vector3i(1,0,2), Vector3i(2,0,2),
+	Vector3i(1,1,2), Vector3i(2,1,2),
+	Vector3i(0,0,1), Vector3i(3,0,1), Vector3i(0,0,2), Vector3i(3,0,2),
+]
+const RACK_FLASH_SECONDS := 0.28
 const VAULT_BAYS := 8
 const BONDS_PER_BAY := 10
 const INTELLIGENCE := Vector3(2.35,-0.02,3.26)
@@ -57,6 +63,7 @@ var vaults: Array[MeshInstance3D] = []
 var visible_stock := 0
 var tower_loads: Array[ComputeLoad] = []
 var tower_heights := PackedFloat32Array()
+var rack_flashes := PackedFloat32Array()
 var inventory: Array[MeshInstance3D] = []
 var slips: Array[MeshInstance3D] = []
 var spark_pool: MultiMeshInstance3D
@@ -148,6 +155,7 @@ func _build_storage() -> void:
 			rack_footings.append(_piece(footing,_slot_position(Vector3i(col,0,row))))
 	var rack := Art.rack()
 	tower_heights.resize(TOWER_SLOTS)
+	rack_flashes.resize(TOWER_SLOTS)
 	for i in TOWER_SLOTS:
 		var tower := _piece(rack,_rack_position(i))
 		tower.visible = false
@@ -168,9 +176,17 @@ func _build_storage() -> void:
 func _vault_origin(index: int) -> Vector3:
 	return VAULT+Vector3((index/2)*1.86,0.04*(index%2),(index%2)*1.65)
 
-func _rack_priority(cell: Vector3i) -> float:
-	var across := [1.0,0.0,1.6,3.1]
-	return across[cell.x] + cell.z*2.25 + cell.y*3.02 + (cell.x+cell.z*4+cell.y*16)*0.0001
+func _rack_priority(cell: Vector3i) -> int:
+	var opening := RACK_OPENING.find(cell)
+	if opening >= 0: return opening
+	# Grow the deeper rows in height and depth together. The service edge
+	# (row 0) fills late and stays one or more tiers shorter through most expansion.
+	var depth := [13,4,0,3]
+	var across := [2,0,1,2]
+	var tier_cost := 5 if cell.z == 0 else 4
+	var band: int = depth[cell.z]+across[cell.x]+cell.y*tier_cost
+	var tie := (cell.y*RACK_ROWS+cell.z)*RACK_COLUMNS+cell.x
+	return RACK_OPENING.size()+band*TOWER_SLOTS+tie
 
 func _slot_position(cell: Vector3i) -> Vector3:
 	return Vector3(-4.25+cell.x*2.36,-0.825+cell.y*RACK_PITCH_Y,-0.90-cell.z*2.22)
@@ -237,7 +253,11 @@ func _equip_generation(level: int) -> void:
 			"stock":Models.cash_unit(gen),
 		}
 	var parts: Dictionary = hardware[level]
-	for tower in towers: tower.mesh = parts.rack
+	var rack: ArrayMesh = parts.rack
+	var top := rack.get_aabb().end.y
+	for tower in towers:
+		tower.mesh = rack
+		tower.material_override.set_shader_parameter("rack_top",top)
 	install_archive_generation(gen)
 	for vault in vaults: vault.mesh = parts.vault
 	for index in inventory.size():
@@ -297,11 +317,12 @@ func apply(next: Dictionary) -> void:
 		pulses.clear()
 		last_event = int(next.get("visual_event",-1))
 		tower_heights.fill(0.0)
+		for i in rack_flashes.size():
+			if rack_flashes[i] > 0.0: _set_rack_flash(i,0.0)
 		archive_reveal = 0
 	elif desired > active_slots:
 		for i in range(active_slots,desired):
 			tower_heights[i] = 1.30+0.14*float(mini(i-active_slots,9))
-		_burst(_rack_position(desired-1)+Vector3(0,1.0,0.7),Art.ICE,46,1.35)
 	if not first and changing_level:
 		_burst(knowledge.frames[0].to_global(Vector3(0,-0.85,0)),Art.LILAC,64,1.1)
 		_burst(vault_end+Vector3(0,0.55,0),Art.GOLD,64,1.1)
@@ -373,7 +394,9 @@ func _perform(kind: String, item: String) -> void:
 		spend_target = _operation_position("rack" if item == "compress" else kind)
 	match kind:
 		"rack":
-			_burst(_rack_position(maxi(0,_bay_count(state.capacity)-1))+Vector3(0,0.7,0.8),Art.ICE,32,1.0)
+			var index := _bay_count(state.capacity)-1
+			if index >= 0 and index < active_slots and tower_heights[index] == 0.0:
+				_flash_rack(index)
 		"research":
 			_burst(WELL+Vector3(0,-0.7,0.45),Art.LILAC,32,0.90)
 		"market":
@@ -516,6 +539,16 @@ func _retarget_power(machine: MeshInstance3D, motion: ComputeLoad, next: Vector2
 	material.set_shader_parameter("load_profile",Vector4(motion.from.x,motion.from.y,next.x,next.y))
 	material.set_shader_parameter("transfer",motion.progress())
 
+func _set_rack_flash(index: int, strength: float) -> void:
+	rack_flashes[index] = strength
+	towers[index].material_override.set_shader_parameter("seating_flash",strength)
+
+func _flash_rack(index: int) -> void:
+	_set_rack_flash(index,1.0)
+	var rack := towers[index]
+	var top := rack.mesh.get_aabb().end.y*rack.scale.y
+	_burst(_rack_position(index)+Vector3.UP*top,Art.ICE,20,0.46)
+
 func _equipment(dt: float) -> void:
 	for i in rack_footings.size():
 		rack_footings[i].visible = occupied_footings[i]!=0
@@ -524,6 +557,8 @@ func _equipment(dt: float) -> void:
 	for i in towers.size():
 		var machine := towers[i]
 		machine.visible = i < active_slots
+		if rack_flashes[i] > 0.0:
+			_set_rack_flash(i,move_toward(rack_flashes[i],0.0,dt/RACK_FLASH_SECONDS))
 		if not machine.visible: continue
 		if tower_loads[i].advance(dt):
 			machine.material_override.set_shader_parameter("transfer",tower_loads[i].progress())
@@ -532,7 +567,7 @@ func _equipment(dt: float) -> void:
 		machine.position = _rack_position(i) + Vector3(0,tower_heights[i],0)
 		machine.scale.y = lerpf(0.86,1.0,tip_scale) if i == active_slots-1 else 1.0
 		if was_lifting and tower_heights[i] == 0:
-			_burst(machine.position+Vector3(0,0.24,0.65),Art.ICE,38,0.55)
+			_flash_rack(i)
 	var progress := 0.0
 	if state.running:
 		progress = clampf((state.time-state.job.started)/(state.job.ends-state.job.started),0,1)

@@ -39,6 +39,8 @@ func _run() -> void:
 		_publish()
 	if failures.is_empty():
 		_shared_voxel_view()
+	if failures.is_empty():
+		_rack_growth()
 	_compute_banks()
 	studio.free()
 	if not failures.is_empty():
@@ -83,6 +85,41 @@ func _shared_voxel_view() -> void:
 	var large := Crowd.sample(6,30_000_000_000,3_200_000_000,2_000_000_000,680_000_000)
 	_check(large.near == 900 and large.paid == 3500 and large.waiting == 132, "full logical scale stays within the instance budget")
 	_check(large.far[0] > large.far[1] and large.far[1] > large.far[2] and large.far[2] > 0, "GPU budget represents each paying kind in proportion")
+
+
+func _rack_growth() -> void:
+	var yard = studio.argus
+	var layout: Array[Vector3i] = yard.rack_cells
+	_check(layout.slice(0,6) == [Vector3i(1,0,1),Vector3i(2,0,1),Vector3i(1,0,2),Vector3i(2,0,2),Vector3i(1,1,2),Vector3i(2,1,2)],
+		"compute growth opens a central square and raises its far row first")
+	var occupied := {}
+	for cell in layout:
+		_check(cell.y == 0 or occupied.has(cell-Vector3i.UP), "an upper rack only arrives once its support is installed")
+		occupied[cell] = true
+	_check(occupied.size() == yard.TOWER_SLOTS, "full rack layout uses every socket once")
+	for cell in layout.slice(0,24):
+		_check(cell.z > 0, "early growth leaves the service edge clear")
+
+	yard.use_live_resource_scale = true
+	yard.clear()
+	var view: Dictionary = studio.world_view.duplicate()
+	view.capacity = 400.0
+	view.used = 0.0
+	view.locked = 0.0
+	yard.apply(view)
+	yard.advance(0.5)
+	var expanded := view.duplicate()
+	expanded.capacity = 850.0
+	yard.apply(expanded)
+	yard.advance(0.02)
+	_check(yard.active_slots == 6 and yard.tower_heights[4] > 0.0 and yard.rack_flashes[4] == 0.0,
+		"the new rear tier falls into place before its flash")
+	for i in 18: yard.advance(0.02)
+	_check(yard.tower_heights[4] == 0.0 and yard.rack_flashes[4] > 0.0 and yard.rack_flashes[5] > 0.0
+		and yard.rack_flashes[0] == 0.0, "only the newly seated racks flash")
+	yard.advance(0.5)
+	_check(yard.rack_flashes[4] == 0.0 and yard.tower_loads[4].target == Vector2.ZERO,
+		"the seating flash fades back to real utilization")
 
 
 func _compute_banks() -> void:
