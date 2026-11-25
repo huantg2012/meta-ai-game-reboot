@@ -1,21 +1,22 @@
 extends Control
-## Title, pause and save menus share a set of physical keys and keyboard navigation.
+## Title, pause and save views share one pixel grid and the same keyboard navigation.
 
 signal action(id: String)
 signal slot_chosen(slot_id: String)
 signal confirmed
 
 const Key = preload("res://ui/menu_key.gd")
+const Pixels = preload("res://ui/menu_pixels.gd")
 const BACKDROP := "res://ui/art/title-observatory.webp"
 const PAPER := Color("#f0e5c8")
 const BRASS := Color("#deb878")
-const ENAMEL := Color("#182b30")
+const PANEL := Color("#102328")
+const FRAME := Color("#526863")
 
 var _page := ""
 var _title_background := true
 var _art: Texture2D
-var _sans := SystemFont.new()
-var _display := SystemFont.new()
+var _typeface: Font
 var _stack := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _archives := VBoxContainer.new()
@@ -24,7 +25,7 @@ var _notice := Label.new()
 var _heading := ""
 var _panel := Rect2()
 var _wordmark := Vector2.ZERO
-var _letter_unit := 5.0
+var _letter_unit := 4.0
 var _keys: Array[Button] = []
 var _preferred: Button
 
@@ -34,10 +35,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_sans.font_names = PackedStringArray(["PingFang SC","Microsoft YaHei","Noto Sans CJK SC","sans-serif"])
-	_sans.font_weight = 550
-	_display.font_names = PackedStringArray(["Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun","serif"])
-	_display.font_weight = 800
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_typeface = Pixels.font()
 	_art = _load_cover()
 	add_child(_stack)
 	_stack.mouse_filter = MOUSE_FILTER_IGNORE
@@ -47,20 +46,21 @@ func _ready() -> void:
 	add_child(_scroll)
 	_scroll.add_child(_archives)
 	_archives.size_flags_horizontal = SIZE_EXPAND_FILL
-	_archives.add_theme_constant_override("separation",5)
+	_archives.add_theme_constant_override("separation",2)
 	Key.style_scrollbar(_scroll.get_v_scroll_bar())
 	for caption in [_message,_notice]:
 		add_child(caption)
 		caption.mouse_filter = MOUSE_FILTER_IGNORE
 		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		caption.add_theme_font_override("font",_sans)
-		caption.add_theme_font_size_override("font_size",17)
+		caption.add_theme_font_override("font",_typeface)
+		caption.add_theme_font_size_override("font_size",Pixels.BODY_SIZE)
 		caption.add_theme_color_override("font_color",PAPER)
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var notice_style := StyleBoxFlat.new()
-	notice_style.bg_color = Color("#23383c")
+	notice_style.bg_color = PANEL
+	notice_style.anti_aliasing = false
 	notice_style.border_color = BRASS
 	notice_style.border_width_bottom = 2
 	_notice.add_theme_stylebox_override("normal",notice_style)
@@ -123,7 +123,7 @@ func show_slots(title: String, slots: Array) -> void:
 		var row := _key(_archives, str(item.get("glyph","slot")), str(item.title), not bool(item.get("disabled",false)), str(item.get("detail","")))
 		row.name = "Slot_" + slot_id
 		row.pressed.connect(func() -> void: slot_chosen.emit(slot_id))
-		row.custom_minimum_size.y = 65
+		row.custom_minimum_size.y = 60
 	if slots.is_empty():
 		_message.text = "还没有存档"
 		_message.show()
@@ -174,7 +174,7 @@ func _key(box: VBoxContainer, id: String, caption: String, enabled: bool, detail
 	button.name = id.to_pascal_case()
 	button.clip_text = true
 	box.add_child(button)
-	button.setup(id,caption,_sans,detail)
+	button.setup(id,caption,_typeface,detail)
 	button.disabled = not enabled
 	if enabled:
 		_keys.append(button)
@@ -214,45 +214,48 @@ func _layout() -> void:
 	var w := size.x
 	var h := size.y
 	var compact := h < 580
-	var key_height := 40.0 if compact else 47.0
-	var gap := 5.0 if compact else 6.0
-	_stack.add_theme_constant_override("separation",int(gap))
+	var row_h := 40 if _page != "title" or compact else 44
+	var gap := 2
+	_stack.add_theme_constant_override("separation",gap)
 	for button in _stack.get_children():
-		button.custom_minimum_size.y = key_height
+		button.custom_minimum_size.y = row_h
 		button.compact = compact
-	var stack_h := key_height*_stack.get_child_count()+gap*maxi(0,_stack.get_child_count()-1)
+	var stack_h := row_h*_stack.get_child_count()+gap*maxi(0,_stack.get_child_count()-1)
 	if _page == "title":
-		var left := roundf(clampf(w*0.071,30.0,140.0))
-		var key_width := roundf(clampf(w*0.222,208.0,294.0))
-		_letter_unit = clampf(minf(w*0.00455,h*0.008),3.4,6.0)
-		var heading_h := 26.0*_letter_unit + (21.0 if compact else 33.0)
-		var top := roundf((h-heading_h-stack_h)*0.48)
+		var left := Pixels.snap(clampf(w*0.071,32.0,140.0))
+		var width := Pixels.snap(clampf(w*0.21,200.0,280.0))
+		_letter_unit = Pixels.GRID * (3 if w >= 1540 and h >= 800 else 2)
+		var heading_h := 27*_letter_unit+(24 if compact else 32)
+		# In a taller crop the lit console moves under the lower title line.
+		var top := Pixels.snap(minf((h-heading_h-stack_h)*0.46,w*0.17))
 		_wordmark = Vector2(left,top)
-		_stack.position = Vector2(left,roundf(top+heading_h))
-		_stack.size = Vector2(key_width,stack_h)
+		_stack.position = Vector2(left,top+heading_h)
+		_stack.size = Vector2(width,stack_h)
 	else:
-		var width := minf(w-40.0,328.0 if _page == "pause" else 508.0)
-		var inset := 26.0 if compact else 33.0
-		var head_h := 69.0 if compact else 87.0
-		var body_h := stack_h
-		if _page == "slots":
-			body_h += minf(maxf(_archives.get_child_count()*70.0,65.0),h-2*inset-head_h-stack_h-55.0) + 16.0
-		elif _page == "confirm":
-			body_h += 72
-		var height := head_h+body_h+inset
-		_panel = Rect2(((size-Vector2(width,height))*0.5).round(),Vector2(width,height))
-		var body := _panel.position+Vector2(inset,head_h)
+		var width := Pixels.snap(minf(w-32,288 if _page == "pause" else 480))
+		var inset := 16
+		var head_h := 52
 		var body_width := width-2*inset
-		var body_top_h := body_h-stack_h
+		var content_h := 0.0
+		if _page == "slots":
+			var row_count := _archives.get_child_count()
+			var natural := maxf(44.0,60*row_count+2*maxi(0,row_count-1))
+			content_h = Pixels.snap(minf(natural,h-head_h-stack_h-72))+8
+		elif _page == "confirm":
+			var bounds := _typeface.get_multiline_string_size(_message.text,HORIZONTAL_ALIGNMENT_LEFT,body_width,Pixels.BODY_SIZE)
+			content_h = Pixels.snap(maxf(bounds.y,32)+16)
+		var extent := Vector2(width,head_h+content_h+stack_h+inset)
+		_panel = Rect2(Pixels.point((size-extent)*0.5),extent)
+		var body := _panel.position+Vector2(inset,head_h)
 		_scroll.position = body
-		_scroll.size = Vector2(body_width,maxf(0.0,body_top_h-16.0))
+		_scroll.size = Vector2(body_width,maxf(0,content_h-8))
 		_message.position = body
-		_message.size = Vector2(body_width,body_top_h-3)
-		_stack.position = body+Vector2(0,body_top_h)
+		_message.size = Vector2(body_width,maxf(0,content_h-4))
+		_stack.position = body+Vector2(0,content_h)
 		_stack.size = Vector2(body_width,stack_h)
-	var notice_width := minf(w-40,480)
-	_notice.position = Vector2(roundf((w-notice_width)*0.5),8)
-	_notice.size = Vector2(notice_width,36)
+	var notice_width := Pixels.snap(minf(w-32,600))
+	_notice.position = Vector2(Pixels.snap((w-notice_width)*0.5),8)
+	_notice.size = Vector2(notice_width,52)
 	queue_redraw()
 
 
@@ -264,7 +267,7 @@ func _draw() -> void:
 	if _page == "title":
 		_wordmark_draw()
 	else:
-		draw_rect(Rect2(Vector2.ZERO,size),Color("#081419b9" if _title_background else "#081419b0"))
+		draw_rect(Rect2(Vector2.ZERO,size),Color("#081419a8" if _title_background else "#08141999"))
 		_draw_panel()
 
 
@@ -277,76 +280,77 @@ func _draw_cover() -> void:
 		var region_size := size/factor
 		var region := Rect2((source-region_size)*Vector2(0.80,0.48),region_size)
 		draw_texture_rect_region(_art,Rect2(Vector2.ZERO,size),region)
-	var edge := size.x * 0.59
-	var wash := Color("#0a171ed9")
-	var clear := Color(wash,0.0)
-	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(edge,0),Vector2(edge,size.y),Vector2(0,size.y)]),PackedColorArray([wash,clear,clear,wash]))
 
-
-# Broad faces and a few stepped shoulders keep the lockup legible even before
-# the eye picks up the copper depth. Each mask is a single cast letter.
+# The counters and spacing are cut directly into the letter masks. The only
+# scale choices are integer multiples of the same pixel used by a focused row.
 const LETTERS := {
-	"M": ["##.........##","###.......###","####.....####","#####...#####","######.######","###.#####.###","###..###..###","###...#...###","###.......###","###.......###","###.......###","###.......###"],
-	"O": ["..#######..",".#########.","###########","###.....###","###.....###","###.....###","###.....###","###.....###","###.....###","###########",".#########.","..#######.."],
-	"D": ["########...","#########..","##########.","###....####","###.....###","###.....###","###.....###","###.....###","###....####","##########.","#########..","########..."],
-	"E": ["##########","##########","###.......","###.......","###.......","########..","########..","###.......","###.......","###.......","##########","##########"],
-	"L": ["###.....","###.....","###.....","###.....","###.....","###.....","###.....","###.....","###.....","###.....","########","########"],
-	"I": ["#######","#######","..###..","..###..","..###..","..###..","..###..","..###..","..###..","..###..","#######","#######"],
+	"M": ["###.......###", "####.....####", "#####...#####", "##.###.###.##",
+		"##..#####..##", "##...###...##", "##....#....##", "##.........##",
+		"##.........##", "##.........##", "##.........##", "##.........##"],
+	"O": ["..#######..", ".#########.", "###.....###", "##.......##",
+		"##.......##", "##.......##", "##.......##", "##.......##",
+		"##.......##", "###.....###", ".#########.", "..#######.."],
+	"D": ["########...", "#########..", "##.....###.", "##......###",
+		"##.......##", "##.......##", "##.......##", "##.......##",
+		"##......###", "##.....###.", "#########..", "########..."],
+	"E": ["##########", "##########", "##........", "##........",
+		"##........", "########..", "########..", "##........",
+		"##........", "##........", "##########", "##########"],
+	"L": ["##.......", "##.......", "##.......", "##.......",
+		"##.......", "##.......", "##.......", "##.......",
+		"##.......", "##.......", "#########", "#########"],
+	"I": ["######", "######", "..##..", "..##..", "..##..", "..##..",
+		"..##..", "..##..", "..##..", "..##..", "######", "######"],
+	"o": [".###.", "##.##", "#...#", "#...#", "##.##", ".###."],
+	"r": ["#.###", "###..", "##...", "#....", "#....", "#...."],
 }
 
 
 func _wordmark_draw() -> void:
-	draw_set_transform(_wordmark,0,Vector2.ONE*_letter_unit)
-	_cast_word("MODEL",Vector2.ZERO)
-	_cast_word("DIE",Vector2(17.0,14.2))
-	# The conjunction sits on a small copper package between the two outcomes.
-	var package := Rect2(0,16.8,13.4,7.6)
-	for column in 4:
-		var pin_x := 1.7+column*2.8
-		draw_rect(Rect2(pin_x,package.position.y-0.7,1.4,9.0),Color("#c2aa82"))
-	draw_rect(Rect2(package.position+Vector2(0.4,0.5),package.size),Color("#574836"))
-	draw_rect(package,Color("#b58250"))
-	draw_rect(Rect2(package.position+Vector2(0.35,0.35),package.size-Vector2(0.7,0.7)),Color("#d6ac71"))
-	var origin := package.position+Vector2(2.2,2.0)
-	var mask := [".##..#.##","#..#.##..","#..#.#...","#..#.#...",".##..#..."]
-	for y in mask.size():
-		for x in mask[y].length():
-			if mask[y][x] == "#":
-				draw_rect(Rect2(origin+Vector2(x*0.96,y*0.82),Vector2(1.0,0.85)),ENAMEL)
-	draw_set_transform(Vector2.ZERO)
+	_word("MODEL",Vector2i.ZERO,3,PAPER)
+	_word("or",Vector2i(0,18),2,BRASS)
+	# The D in DIE shares the O's column on the first line.
+	_word("DIE",Vector2i(16,15),3,PAPER)
 
 
-func _cast_word(word: String, origin: Vector2) -> void:
-	var depth := Vector2(0.5,0.78)
-	for offset in [depth, depth*0.48, Vector2.ZERO]:
-		var offset_v: Vector2 = offset
-		var ink := Color("#806951") if offset_v == depth else Color("#b89e75")
-		if offset_v == Vector2.ZERO:
-			ink = PAPER
-		var x := origin.x+offset_v.x
-		for letter in word:
-			var rows: Array = LETTERS[letter]
-			for y in rows.size():
-				var row: String = rows[y]
-				var col := 0
-				while col < row.length():
-					var a := row.find("#",col)
-					if a < 0:
-						break
-					var b := row.find(".",a)
-					if b < 0:
-						b = row.length()
-					draw_rect(Rect2(x+a,origin.y+offset_v.y+y,b-a,1.01),ink)
-					col = b
-			x += rows[0].length()+1.55
+func _word(word: String, start: Vector2i, gap: int, ink: Color) -> void:
+	var left := start.x
+	for ch in word:
+		var rows: Array = LETTERS[ch]
+		for y in rows.size():
+			var row: String = rows[y]
+			var col := 0
+			while col < row.length():
+				var a := row.find("#",col)
+				if a < 0:
+					break
+				var b := row.find(".",a)
+				if b < 0:
+					b = row.length()
+				var pos := _wordmark+Vector2(left+a,start.y+y)*_letter_unit
+				draw_rect(Rect2(pos,Vector2(b-a,1)*_letter_unit),ink)
+				col = b
+		left += rows[0].length()+gap
 
 
 func _draw_panel() -> void:
 	var a := _panel.position
 	var b := _panel.end
-	Key.draw_plate(self,_panel)
-	var inset := _stack.position.x-a.x
-	var pt := 29 if size.y < 580 else 32
-	draw_string(_display,Vector2(a.x+inset,a.y+17+_display.get_ascent(pt)),_heading,HORIZONTAL_ALIGNMENT_LEFT,_panel.size.x-2*inset,pt,PAPER)
-	var rule_y := a.y+(55 if size.y < 580 else 70)
-	draw_line(Vector2(a.x+inset,rule_y),Vector2(b.x-inset,rule_y),Color("#4b6263"))
+	draw_rect(Rect2(a+Vector2(4,0),_panel.size-Vector2(8,0)),PANEL)
+	draw_rect(Rect2(a+Vector2(0,4),_panel.size-Vector2(0,8)),PANEL)
+	draw_rect(Rect2(a+Vector2(4,0),Vector2(_panel.size.x-8,Pixels.GRID)),FRAME)
+
+	var icon := a+Vector2(18,18)
+	var text_x := a.x+44
+	match _page:
+		"pause":
+			draw_rect(Rect2(icon,Vector2(4,16)),BRASS)
+			draw_rect(Rect2(icon+Vector2(8,0),Vector2(4,16)),BRASS)
+		"slots":
+			draw_rect(Rect2(icon,Vector2(16,4)),BRASS)
+			draw_rect(Rect2(icon+Vector2(0,8),Vector2(12,4)),BRASS)
+		"confirm":
+			draw_rect(Rect2(icon+Vector2(4,0),Vector2(4,10)),BRASS)
+			draw_rect(Rect2(icon+Vector2(4,14),Vector2(4,4)),BRASS)
+	var baseline := Pixels.snap(a.y+12+_typeface.get_ascent(Pixels.BODY_SIZE))
+	draw_string(_typeface,Vector2(text_x,baseline),_heading,HORIZONTAL_ALIGNMENT_LEFT,b.x-text_x-12,Pixels.BODY_SIZE,PAPER)

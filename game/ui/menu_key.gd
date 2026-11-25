@@ -1,5 +1,7 @@
 extends Button
-## Pressed metal key with an engraved pictogram. Remains a native keyboard button.
+## A pixel-drawn menu row with native keyboard activation and focus.
+
+const Pixels = preload("res://ui/menu_pixels.gd")
 
 var glyph := ""
 var detail := ""
@@ -19,6 +21,7 @@ func setup(icon_id: String, caption: String, typeface: Font, subline := "") -> v
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	focus_mode = Control.FOCUS_ALL
 	add_theme_font_override("font", typeface)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	flat = true
 	var blank := StyleBoxEmpty.new()
 	for key in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
@@ -100,62 +103,43 @@ const PAINT := {
 
 func _draw() -> void:
 	var active := has_focus() and not disabled
-	var lifted := 3.0 if not is_pressed() or disabled else 0.0
-	var bounds := Rect2(1, 4-lifted, size.x-2, size.y-6)
-	var shape := _outline(bounds)
-	var depth := _outline(Rect2(bounds.position+Vector2(0,lifted+1),bounds.size))
-	var foreground := INK if active else PAPER
+	var pressed := is_pressed() and not disabled
+	var phase := get_global_transform().origin
+	draw_set_transform(Pixels.point(phase) - phase)
+	var bounds := Rect2(Vector2.ZERO, Pixels.point(size))
+	var middle := Pixels.snap(bounds.get_center().y)
+	var foreground := PAPER
 	if disabled:
-		foreground = Color("#96a39f")
-	draw_colored_polygon(depth,Color("#745638") if active else Color("#0c1d22"))
-	draw_colored_polygon(shape,Color("#e4bc80") if active else FACE)
-	draw_polyline(shape,Color("#f2d19b") if active else Color("#536d6e"),1.0)
-	var start := bounds.position
-	var end := bounds.end
-	draw_line(start+Vector2(3,2),Vector2(end.x-7,start.y+2),Color("#f7ddab") if active else Color("#385256"),2)
-	draw_line(Vector2(start.x+3,end.y-2),end-Vector2(5,2),Color("#ba965e") if active else Color("#233c42"),2)
-	var middle := roundf(bounds.get_center().y)
-	var x := 25.0 if not compact else 21.0
-	# Recess for the enamel miniature, with a narrow brass keeper at the left.
-	var socket_width := 34 if not compact else 30
-	draw_rect(Rect2(x-socket_width/2.0,middle-15,socket_width,30),Color("#c49b66") if active else Color("#0f2026"))
-	draw_line(Vector2(x-socket_width/2.0,middle+15),Vector2(x+socket_width/2.0,middle+15),Color("#efd19b") if active else Color("#314549"))
-	_icon(Vector2(x,middle))
-	var label_x := 53.0 if not compact else 44.0
+		foreground = Color("#849898")
+	elif active:
+		draw_rect(bounds, Color("#2d5b56") if pressed else Color("#274b48"))
+		_focus_marker(Vector2(6, middle - 6), MINT)
+	var icon_x := 32.0 if not compact else 28.0
+	_icon(Vector2(icon_x, middle))
+	var label_x := 54.0 if not compact else 48.0
 	var font := get_theme_font("font")
-	var point_size := 19 if not compact else 16
-	var line_offset := 0.0 if detail.is_empty() else -9.0
-	var baseline := roundf(middle+(font.get_ascent(point_size)-font.get_descent(point_size))*0.5+line_offset)
-	draw_string(font,Vector2(label_x,baseline),text,HORIZONTAL_ALIGNMENT_LEFT,maxf(1,bounds.size.x-label_x-14),point_size,foreground)
+	var point_size := Pixels.BODY_SIZE
+	var center := middle if detail.is_empty() else middle - 12.0
+	var baseline := Pixels.snap(center + (font.get_ascent(point_size) - font.get_descent(point_size)) * 0.5)
+	draw_string(font, Vector2(label_x, baseline), text, HORIZONTAL_ALIGNMENT_LEFT,
+		maxf(1.0, bounds.size.x - label_x - 8.0), point_size, foreground)
 	if not detail.is_empty():
-		draw_string(font,Vector2(label_x,baseline+21),detail,HORIZONTAL_ALIGNMENT_LEFT,bounds.size.x-label_x-16,14,INK.lightened(0.12) if active else Color("#b0c2b9"))
-	if active and size.x > 144:
-		# Two stepped copper contacts show which key is live.
-		draw_rect(Rect2(end.x-12,middle-4,3,8),INK)
-		draw_rect(Rect2(end.x-9,middle-2,2,4),INK)
+		draw_string(font, Vector2(label_x, baseline + 24.0), detail, HORIZONTAL_ALIGNMENT_LEFT,
+			maxf(1.0, bounds.size.x - label_x - 8.0), point_size,
+			Color("#afc9b5") if not disabled else foreground)
+	draw_set_transform(Vector2.ZERO)
 
 
-static func _outline(box: Rect2) -> PackedVector2Array:
-	var a := box.position
-	var b := box.end
-	return PackedVector2Array([
-		Vector2(a.x+2,a.y),Vector2(b.x-6,a.y),Vector2(b.x-6,a.y+3),
-		Vector2(b.x-3,a.y+3),Vector2(b.x-3,a.y+6),Vector2(b.x,a.y+6),
-		Vector2(b.x,b.y-4),Vector2(b.x-3,b.y-4),Vector2(b.x-3,b.y),
-		Vector2(a.x+2,b.y),Vector2(a.x+2,b.y-2),Vector2(a.x,b.y-2),
-		Vector2(a.x,a.y+2),Vector2(a.x+2,a.y+2),Vector2(a.x+2,a.y),
-	])
+func _focus_marker(origin: Vector2, tint: Color) -> void:
+	draw_rect(Rect2(origin, Vector2(2, 12)), tint)
+	draw_rect(Rect2(origin + Vector2(2, 2), Vector2(2, 8)), tint)
+	draw_rect(Rect2(origin + Vector2(4, 4), Vector2(2, 4)), tint)
 
 
 static func draw_plate(canvas: CanvasItem, box: Rect2) -> void:
-	var rim := _outline(box)
-	canvas.draw_colored_polygon(_outline(Rect2(box.position+Vector2(0,4),box.size)),Color("#0b171dcc"))
-	canvas.draw_colored_polygon(rim,FACE)
-	canvas.draw_polyline(rim,Color("#688078"),1.0)
-	var a := box.position
-	canvas.draw_rect(Rect2(a+Vector2(3,1),Vector2(42,3)),LIGHT)
-	canvas.draw_rect(Rect2(a+Vector2(45,1),Vector2(13,2)),Color("#ad8c66"))
-	canvas.draw_line(Vector2(a.x+4,box.end.y-2),box.end-Vector2(4,2),Color("#24393c"),2.0)
+	var bounds := Rect2(Pixels.point(box.position), Pixels.point(box.size))
+	canvas.draw_rect(bounds, Color("#506b70"))
+	canvas.draw_rect(bounds.grow(-Pixels.GRID), Color("#132831"))
 
 
 static func style_scrollbar(bar: VScrollBar) -> void:
@@ -178,8 +162,8 @@ func _icon(center: Vector2) -> void:
 		"slot": object = "save"
 		"close": object = "back"
 	var rows: Array = OBJECTS.get(object,OBJECTS.model)
-	var pixel := mini(2,maxi(1,floori((size.y-8)/rows.size())))
-	var origin := (center-Vector2(13,rows.size())*pixel*0.5).round()
+	var pixel := Pixels.GRID
+	var origin := Pixels.point(center - Vector2(13, rows.size()) * pixel * 0.5)
 	for y in rows.size():
 		var row: String = rows[y]
 		for x in row.length():

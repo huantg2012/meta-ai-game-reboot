@@ -5,7 +5,9 @@ signal selected(id: int)
 signal restart_confirmed
 
 const KeyCap = preload("res://ui/menu_key.gd")
+const Pixels = preload("res://ui/menu_pixels.gd")
 const Engraving = preload("res://preview/studio_type.gd")
+const ROW_HEIGHT := 40.0
 
 var page := ""
 var _font: Font
@@ -202,9 +204,9 @@ func _key(box: Container, id: String, glyph: String, caption: String, action: Ca
 	key.size_flags_horizontal = SIZE_EXPAND_FILL
 	key.compact = true
 	key.clip_text = true
-	key.custom_minimum_size.y = 49.0 if box == _models else 39.0
+	key.custom_minimum_size.y = 58.0 if box == _models else ROW_HEIGHT
 	box.add_child(key)
-	key.setup(glyph, caption, _font, detail)
+	key.setup(glyph, caption, Pixels.font(), detail)
 	key.pressed.connect(action)
 	_keys.append(key)
 	return key
@@ -230,8 +232,8 @@ func _layout() -> void:
 	var width: float
 	if page == "models":
 		var header_width := 160.0 + Engraving.width(_code, 2)
-		width = maxf(268.0, header_width) if not _models.visible else minf(754.0, size.x - 28.0)
-		var action_width := 210.0 if _models.visible else width - 2 * inset
+		width = maxf(292.0, header_width) if not _models.visible else minf(754.0, size.x - 28.0)
+		var action_width := 244.0 if _models.visible else width - 2 * inset
 		models_width = width - inset * 2.0 - action_width - 16.0 if _models.visible else 0.0
 		var body := maxf(_models.get_combined_minimum_size().y if _models.visible else 0, _actions.get_combined_minimum_size().y)
 		height = header + body + inset + (28.0 if _warning.visible else 0.0)
@@ -249,12 +251,12 @@ func _layout() -> void:
 		_text.size.x = inner
 		var content_h := _ledger.get_combined_minimum_size().y if _ledger.visible else _text.get_minimum_size().y
 		var text_h := clampf(content_h + 10.0, 53.0, maxf(70.0, size.y - 220.0))
-		height = header + text_h + 14.0 + 39.0 + inset
+		height = header + text_h + 14.0 + ROW_HEIGHT + inset
 		_panel = Rect2(((size - Vector2(width, height)) * 0.5).round(), Vector2(width, height))
 		_scroll.position = _panel.position + Vector2(inset, header)
 		_scroll.size = Vector2(inner, text_h)
 		_foot.position = _scroll.position + Vector2(0, text_h + 14)
-		_foot.size = Vector2(inner, 39)
+		_foot.size = Vector2(inner, ROW_HEIGHT)
 	queue_redraw()
 
 

@@ -3,6 +3,7 @@ extends Control
 
 const CompanyMenu = preload("res://ui/company_menu.gd")
 const MenuKey = preload("res://ui/menu_key.gd")
+const MenuPixels = preload("res://ui/menu_pixels.gd")
 
 const REASONS := {
 	"cash": "余额不足",
@@ -37,7 +38,6 @@ var _jump_button: Button
 var _menu := CompanyMenu.new()
 var _choice: Callable
 var _previous_focus: Control
-var _menu_font := SystemFont.new()
 var _meaning: Label
 var _cash: Label
 var _market: Label
@@ -63,7 +63,6 @@ var _last_notice: String
 func start(query: Callable, send: Callable, opened: Dictionary, toggle_mode: Callable = Callable()) -> void:
 	_query = query
 	_send = send
-	_menu_font.font_names = PackedStringArray(["PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "sans-serif"])
 	var root := _root_box()
 	var header := HBoxContainer.new()
 	root.add_child(header)
@@ -71,7 +70,7 @@ func start(query: Callable, send: Callable, opened: Dictionary, toggle_mode: Cal
 	_model.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var playtest: Dictionary = opened.get("playtest", {})
 	if toggle_mode.is_valid():
-		_mode_button = _add_menu_key(header, "back", "返回正常玩法" if not playtest.is_empty() else "试玩测试", 164)
+		_mode_button = _add_menu_key(header, "back", "返回正常玩法" if not playtest.is_empty() else "试玩测试", 204)
 		_mode_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_mode_button.pressed.connect(toggle_mode)
 	_restart = _add_menu_key(header, "new", "重开", 112)
@@ -179,7 +178,7 @@ func _add_playtest_controls(root: VBoxContainer, playtest: Dictionary) -> void:
 func _add_menu_key(parent: Control, icon: String, caption: String, width: float) -> Button:
 	var button := MenuKey.new()
 	parent.add_child(button)
-	button.setup(icon, caption, _menu_font)
+	button.setup(icon, caption, MenuPixels.font())
 	button.compact = true
 	button.custom_minimum_size = Vector2(width, 36)
 	return button
