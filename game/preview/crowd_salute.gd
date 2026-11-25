@@ -4,7 +4,6 @@ signal started(action_id: String)
 
 const DURATION := 1.70
 const SUBSCRIBER_FIELDS := ["fee", "human_fee", "agent_fee", "efficiency", "audit_load", "audit_fee"]
-const Lines = preload("res://preview/crowd_salute_lines.gd")
 
 var age := -1.0
 var variation := 0.0
@@ -15,9 +14,6 @@ var paused := false:
 		if not paused and age < 0.0 and not _pending.is_empty():
 			_start_next()
 var _pending: Array[Dictionary] = []
-var _lines: Array[String] = []
-var _line_pool: Array = []
-var _last_line := ""
 
 
 static func applies_to(item: Dictionary) -> bool:
@@ -57,22 +53,6 @@ func clear() -> void:
 	_pending.clear()
 	is_release = false
 	paused = false
-
-func take_line(stage_index: int) -> String:
-	var pool: Array = Lines.RELEASE_BY_STAGE[stage_index] if is_release else Lines.PURCHASE_BY_STAGE[stage_index]
-	if not is_same(pool,_line_pool):
-		_line_pool = pool
-		_lines.clear()
-		_last_line = ""
-	if pool.is_empty(): return ""
-	if _lines.is_empty():
-		_lines.assign(pool)
-		_lines.shuffle()
-		if _lines.back() == _last_line:
-			_lines[_lines.size()-1] = _lines[0]
-			_lines[0] = _last_line
-	_last_line = _lines.pop_back()
-	return _last_line
 
 
 # Keep the lift and bow in sync with crowd_salute.gdshaderinc for projected heads.

@@ -9,6 +9,7 @@ const World = preload("res://preview/studio_world.gd")
 const Icons = preload("res://preview/studio_icons.gd")
 const Sampler = preload("res://preview/studio_sampling.gd")
 const Type = preload("res://preview/studio_type.gd")
+const Murmurs = preload("res://preview/crowd_murmurs.gd")
 
 const DESIGN := Vector2i(1152,648)
 const COMPACT_DESK := Vector2i(944,560)
@@ -58,12 +59,12 @@ const PAYOUT_INTERVAL := 2.0
 const PAYOUT_LIFETIME := 1.46
 const PAYOUT_POP := 0.37
 const PAYOUT_ARRIVAL := 1.20
-const SALUTE_LINE_BEATS := [0.25,0.59,0.93]
-const SALUTE_LINE_LIFE := 0.96
-const RELEASE_LINE_LIFE := 2.6
-const SALUTE_LINE_RISE := 23.0
-const SALUTE_LINE_PT := 16
-const SALUTE_LINE_COLOR := Color("#e8d3f2")
+const MURMUR_MIN_INTERVAL := 8.0
+const MURMUR_MAX_INTERVAL := 16.0
+const MURMUR_LIFETIME := 2.6
+const MURMUR_RISE := 18.0
+const MURMUR_PT := 16
+const MURMUR_INK := Color("#d3e3d9")
 
 var session := Session.new()
 var world := World.new()
@@ -113,10 +114,10 @@ var payout_source: Variant
 var last_payer := -1
 var pending_income := 0.0
 var next_payout := 0.0
-var salute_lines: Array[Dictionary] = []
-var salute_speakers: Array[int] = []
-var salute_beat := 0
-var salute_line_delay := 0.0
+var murmur_pool := Murmurs.new()
+var murmur: Dictionary = {}
+var last_murmur_speaker := -1
+var murmur_delay := randf_range(MURMUR_MIN_INTERVAL,MURMUR_MAX_INTERVAL)
 var popup := ""
 var game_query: Callable
 var game_submit: Callable
@@ -477,7 +478,8 @@ func _load_playtest_level(level: int, preset: String) -> void:
 
 func _reset_view() -> void:
 	world.salute.clear()
-	salute_lines.clear()
+	last_murmur_speaker = -1
+	_reset_murmur()
 	world.view = {}
 	order_scroll.scroll_vertical=0
 	research_tab=false
@@ -658,52 +660,51 @@ func _pick_scene_payer(previous: int) -> Dictionary:
 	return {}
 
 func _on_crowd_salute_started(id: String) -> void:
-	salute_beat = 0
-	salute_speakers.clear()
-	salute_line_delay = randf_range(0.0,0.12)
+	_reset_murmur()
 	crowd_salute_started.emit(id,int(live.level)+1)
 
-func _advance_salute_lines(delta: float) -> void:
-	var had_lines := not salute_lines.is_empty()
-	for index in range(salute_lines.size()-1,-1,-1):
-		var line: Dictionary = salute_lines[index]
-		line.age += delta
-		if line.age >= line.lifetime: salute_lines.remove_at(index)
-	if world.salute.age >= 0.0 and salute_beat < SALUTE_LINE_BEATS.size():
-		if world.salute.age >= SALUTE_LINE_BEATS[salute_beat]+salute_line_delay:
-			salute_beat += 1
-			_launch_salute_line()
-	if had_lines or not salute_lines.is_empty(): overlay.queue_redraw()
+func _reset_murmur() -> void:
+	murmur.clear()
+	murmur_delay = randf_range(MURMUR_MIN_INTERVAL,MURMUR_MAX_INTERVAL)
+	overlay.queue_redraw()
 
-func _launch_salute_line() -> void:
-	var value := world.salute.take_line(int(live.level))
-	if value.is_empty(): return
-	var width := ceilf(heavy.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,SALUTE_LINE_PT).x)
-	var previous: int = -1 if salute_speakers.is_empty() else salute_speakers.back()
+func _advance_murmur(delta: float) -> void:
+	if shutter > 0.0 or world.salute.age >= 0.0: return
+	if not murmur.is_empty():
+		murmur.age += delta
+		if murmur.age >= MURMUR_LIFETIME: murmur.clear()
+		overlay.queue_redraw()
+	murmur_delay -= delta
+	if murmur_delay > 0.0: return
+	# Try again once the crowd or camera has moved if no head has room for the line.
+	murmur_delay = randf_range(MURMUR_MIN_INTERVAL,MURMUR_MAX_INTERVAL) if _launch_murmur() else 2.0
+
+func _launch_murmur() -> bool:
+	var value := murmur_pool.peek(int(live.level))
+	var width := ceilf(heavy.get_string_size("“%s”" % value,HORIZONTAL_ALIGNMENT_LEFT,-1,MURMUR_PT).x)
+	var previous := last_murmur_speaker
 	for attempt in 16:
 		var speaker := _pick_scene_payer(previous)
 		if speaker.is_empty(): continue
 		previous = speaker.id
-		if previous in salute_speakers: continue
-		var bounds := _salute_line_bounds(speaker.head,width,0.0)
-		var path := Rect2(bounds.position-Vector2(0,SALUTE_LINE_RISE),bounds.size+Vector2(0,SALUTE_LINE_RISE)).grow(4)
-		if not Rect2(Vector2.ZERO,overlay.size).encloses(path): continue
-		var screen_path := Rect2(overlay.position+path.position*overlay.scale,path.size*overlay.scale)
-		if scene_actions.visible and (screen_path.intersects(research_marker) or screen_path.intersects(evolve_marker)): continue
-		if camera_hint.visible and screen_path.intersects(camera_hint.get_rect()): continue
-		var overlaps := false
-		for line in salute_lines:
-			var other := _salute_line_bounds(line.head,line.width,line.age/line.lifetime)
-			if path.intersects(other.grow(6)):
-				overlaps = true
-				break
-		if overlaps: continue
-		salute_speakers.append(previous)
-		var lifetime := RELEASE_LINE_LIFE if world.salute.is_release else SALUTE_LINE_LIFE
-		salute_lines.append({"head":speaker.head,"text":value,"width":width,"age":0.0,"lifetime":lifetime})
-		return
+		var bounds := _murmur_bounds(speaker.head,width,0.0)
+		var path := Rect2(bounds.position-Vector2(0,MURMUR_RISE),bounds.size+Vector2(0,MURMUR_RISE))
+		if not _murmur_fits(path): continue
+		murmur = {"head":speaker.head,"text":value,"width":width,"age":0.0}
+		last_murmur_speaker = speaker.id
+		murmur_pool.consume()
+		overlay.queue_redraw()
+		return true
+	return false
 
-func _salute_line_bounds(source: Variant, width: float, progress: float) -> Rect2:
+func _murmur_fits(bounds: Rect2) -> bool:
+	if not bounds.position.is_finite() or not Rect2(Vector2.ZERO,overlay.size).grow(-4).encloses(bounds):
+		return false
+	var screen := Rect2(overlay.position+bounds.position*overlay.scale,bounds.size*overlay.scale)
+	if scene_actions.visible and (screen.intersects(research_marker) or screen.intersects(evolve_marker)): return false
+	return not camera_hint.visible or not screen.intersects(camera_hint.get_rect())
+
+func _murmur_bounds(source: Variant, width: float, progress: float) -> Rect2:
 	var head: Vector2
 	if source is Vector3:
 		if argus == null or not argus.visible or argus.camera.is_position_behind(source): return Rect2(Vector2.INF,Vector2.ZERO)
@@ -711,8 +712,8 @@ func _salute_line_bounds(source: Variant, width: float, progress: float) -> Rect
 	else:
 		head = source
 	head *= overlay.size/Vector2(PIXEL_SCENE)
-	var lift := SALUTE_LINE_RISE*(1.0-(1.0-progress)*(1.0-progress))
-	return Rect2(head-Vector2(width*0.5,SALUTE_LINE_PT+7.0+lift),Vector2(width,SALUTE_LINE_PT))
+	var lift := MURMUR_RISE*(1.0-(1.0-progress)*(1.0-progress))
+	return Rect2(head-Vector2(width*0.5,MURMUR_PT+7.0+lift),Vector2(width,MURMUR_PT))
 
 func _refresh() -> void:
 	var previous := live
@@ -722,7 +723,8 @@ func _refresh() -> void:
 	var released: bool = not world.view.is_empty() and int(live.level) == int(previous.level)+1
 	if released:
 		world.salute.clear()
-		salute_lines.clear()
+		last_murmur_speaker = -1
+		_reset_murmur()
 		payout_age=0.0
 		last_payer=-1
 		event_kind="evolve"
@@ -849,7 +851,7 @@ func _advance_argus(delta: float) -> void:
 	elif was_saluting or power_changed:
 		world.queue_redraw()
 		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_advance_salute_lines(delta)
+	if not was_saluting: _advance_murmur(delta)
 
 func _position_scene_actions() -> void:
 	var field := image.get_rect().grow(-12)
@@ -1257,12 +1259,12 @@ func _on_overlay_draw() -> void:
 		if cover>0.66:
 			overlay.draw_string(heavy,Vector2(0,overlay.size.y*0.5-5),"发布  "+str(live.model.name),HORIZONTAL_ALIGNMENT_CENTER,overlay.size.x,27,PALE)
 		return
-	for line in salute_lines:
-		var bounds := _salute_line_bounds(line.head,line.width,line.age/line.lifetime)
-		if not bounds.position.is_finite(): continue
-		var alpha := smoothstep(0.0,0.12,line.age)*(1.0-smoothstep(line.lifetime-0.42,line.lifetime,line.age))
-		var baseline := bounds.position+Vector2(0,heavy.get_ascent(SALUTE_LINE_PT))
-		_float_text(line.text,baseline.round(),SALUTE_LINE_PT,Color(SALUTE_LINE_COLOR,alpha))
+	if not murmur.is_empty():
+		var bounds := _murmur_bounds(murmur.head,murmur.width,murmur.age/MURMUR_LIFETIME)
+		if _murmur_fits(bounds):
+			var alpha := smoothstep(0.0,0.14,murmur.age)*(1.0-smoothstep(MURMUR_LIFETIME-0.42,MURMUR_LIFETIME,murmur.age))
+			var baseline := bounds.position+Vector2(0,heavy.get_ascent(MURMUR_PT))
+			_float_text("“%s”" % murmur.text,baseline.round(),MURMUR_PT,Color(MURMUR_INK,alpha))
 	if payout_age>0.0: _draw_payout()
 	if effect<=0 or popup.is_empty(): return
 	var ink:=GOLD if event_kind in ["fee","market"] else (LILAC if event_kind in ["agent","research"] else MINT)

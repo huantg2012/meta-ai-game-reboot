@@ -7,6 +7,7 @@ const Models := preload("res://preview/objects/models.gd")
 const CrystalGlass := preload("res://preview/objects/crystal_glass.gdshader")
 const ComputeLoad := preload("res://preview/compute_load.gd")
 const Salute := preload("res://preview/crowd_salute.gd")
+const Murmurs := preload("res://preview/crowd_murmurs.gd")
 
 var studio
 var failures: Array[String] = []
@@ -39,6 +40,8 @@ func _run() -> void:
 		_scene_resize()
 		_rack_growth()
 	_compute_banks()
+	_murmur_pool()
+	_idle_murmur()
 	_salute_variation()
 	studio.free()
 	if not failures.is_empty():
@@ -50,21 +53,44 @@ func _run() -> void:
 	quit(0)
 
 
+func _murmur_pool() -> void:
+	var murmurs := Murmurs.new()
+	for stage in Murmurs.BY_STAGE.size():
+		var entries: Array = Murmurs.BY_STAGE[stage]
+		var seen := {}
+		var last := ""
+		for i in entries.size():
+			last = murmurs.peek(stage)
+			_check(murmurs.peek(stage) == last, "a murmur keeps its line until it is displayed")
+			murmurs.consume()
+			seen[last] = true
+		_check(seen.size() == entries.size() and seen.keys().all(func(line): return line in entries)
+			and murmurs.peek(stage) != last, "each stage shuffles all its murmurs without repeating across the seam")
+
+
+func _idle_murmur() -> void:
+	studio._jump(7)
+	# A rendered MIMIR frame registers its visible representatives in this list.
+	studio.world.payment_level = 7
+	studio.world.payer_heads.clear()
+	studio.murmur_delay = 3.0
+	studio._advance_argus(0.25)
+	_check(studio.murmur.is_empty() and is_equal_approx(studio.murmur_delay,2.75),
+		"ordinary play counts down to ambient speech")
+	studio.murmur_delay = 0.0
+	studio._advance_argus(0.1)
+	_check(studio.murmur.is_empty(), "a murmur waits for a visible speaker")
+	studio.world.record_payer(Vector2(95,132))
+	studio._advance_argus(studio.murmur_delay)
+	_check(studio.murmur.get("text","") in Murmurs.BY_STAGE[7], "an idle MIMIR user speaks without a purchase or evolution")
+	studio.world.salute.enqueue("L8/BUY/fee")
+	_check(studio.murmur.is_empty(), "a salute clears visible ambient speech")
+	var delay: float = studio.murmur_delay
+	studio._advance_argus(Salute.DURATION)
+	_check(studio.murmur.is_empty() and is_equal_approx(studio.murmur_delay,delay), "ambient speech waits until the salute is over")
+
+
 func _salute_variation() -> void:
-	var salute := Salute.new()
-	for release in [false,true]:
-		var pools: Array = Salute.Lines.RELEASE_BY_STAGE if release else Salute.Lines.PURCHASE_BY_STAGE
-		for stage in range(1 if release else 0,pools.size()):
-			salute.clear()
-			salute.enqueue("sample",release)
-			var entries: Array = pools[stage]
-			var seen := {}
-			var last := ""
-			for i in entries.size():
-				last = salute.take_line(stage)
-				seen[last] = true
-			_check(seen.size() == entries.size() and seen.keys().all(func(line): return line in entries)
-				and salute.take_line(stage) != last, "each stage and action shuffles its own crowd lines")
 	var single := Salute._jump_and_bow(0.95,Vector2(0.5,0.0),0.0)
 	var double := Salute._jump_and_bow(0.95,Vector2.ZERO,0.0)
 	var taller := Salute._jump_and_bow(0.95,Vector2(0.2,0.0),0.0)
