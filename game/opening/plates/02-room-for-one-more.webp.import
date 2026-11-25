@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dra6jei3j1bg"
-path="res://.godot/imported/02-datum.webp-d888099ec64f65612954f73cfa4e7e2a.ctex"
+uid="uid://dh571qme2lpkb"
+path="res://.godot/imported/02-room-for-one-more.webp-57dc15dbc01e7ba18a455c9f4aa93913.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://opening/plates/02-datum.webp"
-dest_files=["res://.godot/imported/02-datum.webp-d888099ec64f65612954f73cfa4e7e2a.ctex"]
+source_file="res://opening/plates/02-room-for-one-more.webp"
+dest_files=["res://.godot/imported/02-room-for-one-more.webp-57dc15dbc01e7ba18a455c9f4aa93913.ctex"]
 
 [params]
 

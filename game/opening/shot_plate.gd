@@ -34,6 +34,15 @@ func present(path: String) -> void:
 		texture = _video.get_video_texture()
 
 
+func reserve_caption_space(view: Vector2, caption_height: float) -> void:
+	# In a taller window the letterbox can hold the captions below the picture.
+	if texture == null or texture.get_width() <= 0:
+		offset_bottom = 0
+		return
+	var picture_height := view.x * texture.get_height() / texture.get_width()
+	offset_bottom = -clampf(view.y - picture_height, 0.0, caption_height)
+
+
 func is_motion() -> bool:
 	return _video != null
 

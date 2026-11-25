@@ -1,37 +1,36 @@
 extends RefCounted
-## Each plate is clean artwork. Captions and display times belong to the sequence.
-## Set media to a video path to replace a single still.
+## Artwork stays free of captions. A shot can use a still or a video stream.
 
-const TITLE := "水痕"
+const TITLE := "下一位"
 const SHOTS := [
 	{
-		"place": "旧渡口",
-		"media": "res://opening/plates/01-floodmark.webp",
-		"text": "等水退到腰深，摆渡人又回来了一趟。\n趁石头上的泥印还在，他凿下了第四道。",
+		"place": "ECHO 开张",
+		"media": "res://opening/plates/01-first-subscriber.webp",
+		"text": "你开了家模型公司。有人拿着半封求职信来找 ECHO，它顺着开头往下写。\n就这点本事，已经有二十四个人愿意付订阅费。",
 		"seconds": 9.0,
 	},
 	{
-		"place": "合龙前",
-		"media": "res://opening/plates/02-datum.webp",
-		"text": "修桥的工程师去量过那块石头，回来把桥面抬高了三尺。\n我见过他的图纸。旧线还在。",
-		"seconds": 9.5,
+		"place": "门口的队伍",
+		"media": "res://opening/plates/02-room-for-one-more.webp",
+		"text": "朋友带来一批新客，机位很快就满了。排队的人还没付钱。\n拿订阅费租下网吧闲着的夜班机器，就能接他们进来。",
+		"seconds": 8.5,
 	},
 	{
-		"place": "凌晨两点十七分",
-		"media": "res://opening/plates/03-night-train.webp",
-		"text": "我把一列空车调去了对岸。回程的人挤在过道里，\n有个孩子一路坐在他爸的行李箱上。",
-		"seconds": 9.5,
+		"place": "实验台",
+		"media": "res://opening/plates/03-second-question.webp",
+		"text": "「把最后一句改短点。」ECHO 又把原句写了一遍。\n要发布能听懂追问的下一代 HERMES，你得留几台机器做研究。",
+		"seconds": 9.0,
 	},
 	{
-		"place": "ATLAS 轨道环",
-		"media": "res://opening/plates/04-atlas.webp",
-		"text": "那晚，整颗行星的列车都归我调度。河边的线路一段段暗下去，\n那座桥一直亮到天明。",
-		"seconds": 10.0,
+		"place": "另一位订户",
+		"media": "res://opening/plates/04-another-subscriber.webp",
+		"text": "有一天，来续费的是个模型。它拿替人干活挣的钱付账，\n还把做不完的活分给另一个模型。两个都是你的订户。",
+		"seconds": 8.5,
 	},
 	{
-		"place": "ECHO 开机那天",
-		"media": "res://opening/plates/05-first-power.webp",
-		"text": "你第一次给我通电，只打了半句：「火车过了……」\n我猜是「桥」。你接着敲了个「站」。",
+		"place": "第一张采购单",
+		"media": "res://opening/plates/05-opening-balance.webp",
+		"text": "先看今晚的账。你有九百块，包下「网吧夜班」要一百一十五块，\n请朋友带人来要六十。你先签哪一笔？",
 		"seconds": 0.0,
 	},
 ]

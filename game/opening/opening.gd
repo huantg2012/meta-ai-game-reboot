@@ -4,10 +4,13 @@ signal finished
 
 const Shots = preload("res://opening/shots.gd")
 const Plate = preload("res://opening/shot_plate.gd")
-const INK := Color("#101a21")
-const PAPER := Color("#f4efdf")
-const MUTED := Color("#b6c4c3")
-const COPPER := Color("#e9bf81")
+const INK := Color("#16242b")
+const DECK := Color("#24363b")
+const EDGE := Color("#46616a")
+const PAPER := Color("#eee2c6")
+const MUTED := Color("#a7bab6")
+const MINT := Color("#88d9ba")
+const GOLD := Color("#f2be73")
 const DISSOLVE := 0.75
 
 var replay := false
@@ -19,6 +22,7 @@ var _completed := false
 var _plate: Plate
 var _outgoing: Plate
 var _fade_time := DISSOLVE
+var _footer: MarginContainer
 var _progress: Array[ProgressBar] = []
 var _location: Label
 var _narration: Label
@@ -119,37 +123,57 @@ func _build() -> void:
 	shade.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(shade)
 
-	var footer := MarginContainer.new()
-	footer.add_theme_constant_override("margin_left", 38)
-	footer.add_theme_constant_override("margin_right", 38)
-	footer.add_theme_constant_override("margin_bottom", 18)
-	add_child(footer)
-	footer.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
-	footer.grow_vertical = GROW_DIRECTION_BEGIN
+	_footer = MarginContainer.new()
+	_footer.add_theme_constant_override("margin_bottom", 18)
+	add_child(_footer)
+	_footer.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	_footer.grow_vertical = GROW_DIRECTION_BEGIN
 
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 8)
-	footer.add_child(content)
+	content.add_theme_constant_override("separation", 5)
+	_footer.add_child(content)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 14)
+	content.add_child(heading)
 	_location = Label.new()
 	_location.add_theme_font_size_override("font_size", 15)
-	_location.add_theme_color_override("font_color", COPPER)
-	content.add_child(_location)
+	_location.add_theme_color_override("font_color", MINT)
+	heading.add_child(_location)
+
+	var track := HBoxContainer.new()
+	track.size_flags_vertical = SIZE_SHRINK_CENTER
+	track.add_theme_constant_override("separation", 3)
+	heading.add_child(track)
+	for shot in Shots.SHOTS:
+		var bar := ProgressBar.new()
+		bar.custom_minimum_size = Vector2(13, 3)
+		bar.max_value = 1.0
+		bar.step = 0.0
+		bar.show_percentage = false
+		bar.mouse_filter = MOUSE_FILTER_IGNORE
+		bar.add_theme_stylebox_override("background", _surface(EDGE))
+		bar.add_theme_stylebox_override("fill", _surface(MINT))
+		track.add_child(bar)
+		_progress.append(bar)
+
+	var sans := SystemFont.new()
+	sans.font_names = PackedStringArray(["PingFang SC","Noto Sans CJK SC","Microsoft YaHei","sans-serif"])
+	var ui_theme := Theme.new()
+	ui_theme.default_font = sans
+	theme = ui_theme
 
 	_narration = Label.new()
 	_narration.name = "Narration"
 	_narration.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_narration.add_theme_constant_override("line_spacing", 4)
-	_narration.add_theme_font_size_override("font_size", 24)
+	_narration.add_theme_font_size_override("font_size", 23)
 	_narration.add_theme_color_override("font_color", PAPER)
-	_narration.add_theme_color_override("font_shadow_color", Color("#091217c0"))
+	_narration.add_theme_color_override("font_shadow_color", Color("#0d161bd0"))
 	_narration.add_theme_constant_override("shadow_offset_y", 1)
-	var serif := SystemFont.new()
-	serif.font_names = PackedStringArray(["Songti SC","STSong","Noto Serif CJK SC","SimSun","serif"])
-	_narration.add_theme_font_override("font", serif)
 	content.add_child(_narration)
 
 	var controls := HBoxContainer.new()
-	controls.add_theme_constant_override("separation", 10)
+	controls.add_theme_constant_override("separation", 6)
 	content.add_child(controls)
 	_add_button(controls, "Skip", "跳过开场", "Esc", _finish)
 	var spacer := Control.new()
@@ -158,32 +182,26 @@ func _build() -> void:
 	_previous = _add_button(controls, "Previous", "上一幕", "←", _go_back)
 	_pause = _add_button(controls, "Pause", "暂停", "P", _toggle_pause)
 	_next = _add_button(controls, "Next", "下一幕", "→", _advance, true)
-
-	var track := HBoxContainer.new()
-	track.add_theme_constant_override("separation", 4)
-	content.add_child(track)
-	for shot in Shots.SHOTS:
-		var bar := ProgressBar.new()
-		bar.custom_minimum_size.y = 2
-		bar.size_flags_horizontal = SIZE_EXPAND_FILL
-		bar.max_value = 1.0
-		bar.step = 0.0
-		bar.show_percentage = false
-		bar.mouse_filter = MOUSE_FILTER_IGNORE
-		bar.add_theme_stylebox_override("background", _surface(Color("#515c60")))
-		bar.add_theme_stylebox_override("fill", _surface(COPPER))
-		track.add_child(bar)
-		_progress.append(bar)
-	# The scrim follows the caption block even when text wraps after a resize.
-	footer.resized.connect(func() -> void:
+	_footer.resized.connect(func() -> void:
 		shade.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
-		shade.offset_top = -footer.size.y - 95
+		shade.offset_top = -_footer.size.y - 98
+		_fit_plates()
 	)
-	var sans := SystemFont.new()
-	sans.font_names = PackedStringArray(["PingFang SC","Noto Sans CJK SC","Microsoft YaHei","sans-serif"])
-	var ui_theme := Theme.new()
-	ui_theme.default_font = sans
-	theme = ui_theme
+	resized.connect(_fit_caption_width)
+	_fit_caption_width()
+
+
+func _fit_caption_width() -> void:
+	# Keep the caption measure comfortable on wide displays.
+	var margin := maxi(28, roundi((size.x - 1032.0) * 0.5))
+	_footer.add_theme_constant_override("margin_left", margin)
+	_footer.add_theme_constant_override("margin_right", margin)
+	_fit_plates()
+
+
+func _fit_plates() -> void:
+	_plate.reserve_caption_space(size, _footer.size.y)
+	_outgoing.reserve_caption_space(size, _footer.size.y)
 
 
 func _add_button(
@@ -198,11 +216,11 @@ func _add_button(
 	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size", 15)
 	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
-		button.add_theme_color_override(state, INK if primary else PAPER)
+		button.add_theme_color_override(state, INK if primary else MUTED)
 	button.add_theme_color_override("font_disabled_color", MUTED.darkened(0.4))
-	button.add_theme_stylebox_override("normal", _surface(COPPER if primary else Color.TRANSPARENT, 12))
-	button.add_theme_stylebox_override("hover", _surface(COPPER.lightened(0.14) if primary else Color("#324349"), 12))
-	button.add_theme_stylebox_override("pressed", _surface(COPPER.darkened(0.13) if primary else Color("#29383e"), 12))
+	button.add_theme_stylebox_override("normal", _surface(GOLD if primary else Color.TRANSPARENT, 12))
+	button.add_theme_stylebox_override("hover", _surface(GOLD.lightened(0.14) if primary else EDGE.darkened(0.28), 12))
+	button.add_theme_stylebox_override("pressed", _surface(GOLD.darkened(0.13) if primary else DECK, 12))
 	button.add_theme_stylebox_override("disabled", _surface(Color.TRANSPARENT, 12))
 	var focus := _surface(Color.TRANSPARENT)
 	focus.set_border_width_all(1)
@@ -232,17 +250,18 @@ func _show_shot(index: int) -> void:
 	move_child(_plate, 2)
 	_outgoing.modulate.a = 1.0
 	_plate.present(shot.media)
+	_fit_plates()
 	var cut := _paused or _outgoing.texture == null
 	_fade_time = DISSOLVE if cut else 0.0
 	_plate.modulate.a = 1.0 if cut else 0.0
 	if cut:
 		_outgoing.clear()
 	_hold_media()
-	_location.text = "序章 · %s   /   %s" % [Shots.TITLE, shot.place]
+	_location.text = "%s  /  %s" % [Shots.TITLE, shot.place]
 	_narration.text = shot.text
 	_previous.disabled = index == 0
 	_pause.disabled = last and not _plate.is_motion()
-	_next.text = ("返回游戏" if replay else "进入 ECHO") if last else "下一幕"
+	_next.text = ("返回营业所" if replay else "开始营业") if last else "下一幕"
 	_next.tooltip_text = _next.text + "（→）"
 	for step in _progress.size():
 		_progress[step].value = 1.0 if step < index or (last and step == index) else 0.0

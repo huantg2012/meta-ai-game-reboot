@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwuh7g424js3w"
-path="res://.godot/imported/04-atlas.webp-4b590b3b4efad8fea6a21a4cc1d7ebd6.ctex"
+uid="uid://bsp8nkpwy5f1j"
+path="res://.godot/imported/01-first-subscriber.webp-9b7efe40da493b3aee8588cc47f0d03f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://opening/plates/04-atlas.webp"
-dest_files=["res://.godot/imported/04-atlas.webp-4b590b3b4efad8fea6a21a4cc1d7ebd6.ctex"]
+source_file="res://opening/plates/01-first-subscriber.webp"
+dest_files=["res://.godot/imported/01-first-subscriber.webp-9b7efe40da493b3aee8588cc47f0d03f.ctex"]
 
 [params]
 

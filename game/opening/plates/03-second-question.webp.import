@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dm1a4u23e2y38"
-path="res://.godot/imported/03-night-train.webp-e91ee3838712e3b05edb57258934db11.ctex"
+uid="uid://b4rcbmiyawev4"
+path="res://.godot/imported/03-second-question.webp-68be4b275f454c375c31c06d7c1ac2a2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://opening/plates/03-night-train.webp"
-dest_files=["res://.godot/imported/03-night-train.webp-e91ee3838712e3b05edb57258934db11.ctex"]
+source_file="res://opening/plates/03-second-question.webp"
+dest_files=["res://.godot/imported/03-second-question.webp-68be4b275f454c375c31c06d7c1ac2a2.ctex"]
 
 [params]
 

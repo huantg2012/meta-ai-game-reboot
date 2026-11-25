@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1fqv8jea0wa6"
-path="res://.godot/imported/05-first-power.webp-dc75143b0b1b717381a9070e44b42ae4.ctex"
+uid="uid://dxqnmeeg50ksy"
+path="res://.godot/imported/04-another-subscriber.webp-11589945acd58cc841022284a001537c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://opening/plates/05-first-power.webp"
-dest_files=["res://.godot/imported/05-first-power.webp-dc75143b0b1b717381a9070e44b42ae4.ctex"]
+source_file="res://opening/plates/04-another-subscriber.webp"
+dest_files=["res://.godot/imported/04-another-subscriber.webp-11589945acd58cc841022284a001537c.ctex"]
 
 [params]
 
