@@ -4,6 +4,7 @@ extends Control
 signal crowd_salute_started(action_id: String, model_level: int)
 
 const Session = preload("res://preview/studio_session.gd")
+const Opening = preload("res://opening/opening.gd")
 const Argus = preload("res://preview/argus/exchange.gd")
 const ArgusCapture = preload("res://preview/argus/replay.gd")
 const World = preload("res://preview/studio_world.gd")
@@ -141,6 +142,7 @@ var popup := ""
 var game_query: Callable
 var game_submit: Callable
 var toggle_mode: Callable
+var play_opening: Callable
 var opened_game: Dictionary
 var playtest_stages: Array = []
 var playtest_presets: Array = []
@@ -155,11 +157,12 @@ const COMPUTE := [Vector2(65,158),Vector2(144,132),Vector2(78,129)]
 const AGENT_DESKS := [Vector2(239,151),Vector2(278,166),Vector2(210,153)]
 const LATE_MODEL_MARKERS := [World.Orbit.MIMIR_FOCUS,World.Orbit.ATLAS_FOCUS,World.Orbit.ALEPH_FOCUS]
 
-func configure_game(query: Callable, submit: Callable, opened: Dictionary, toggle: Callable) -> void:
+func configure_game(query: Callable, submit: Callable, opened: Dictionary, toggle: Callable, opening := Callable()) -> void:
 	game_query = query
 	game_submit = submit
 	opened_game = opened
 	toggle_mode = toggle
+	play_opening = opening
 	var playtest: Dictionary = opened.get("playtest",{})
 	playtest_stages = playtest.get("stages",[])
 	playtest_presets = playtest.get("presets",[])
@@ -174,18 +177,22 @@ func show_notice(text: String) -> void:
 func _submit(request: Dictionary) -> Dictionary:
 	return game_submit.call(request) if game_submit.is_valid() else session.submit(request)
 
-func _ready() -> void:
-	get_window().title = "模型公司 · 夜班营业所"
-	get_window().content_scale_size = DESIGN
-	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
-	get_window().min_size = Vector2i(800, 500)
+static func configure_window(window: Window) -> void:
+	window.title = "模型公司 · 夜班营业所"
+	window.content_scale_size = DESIGN
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	window.min_size = Vector2i(800, 500)
 	var args := OS.get_cmdline_user_args()
 	if DisplayServer.get_name() == "headless" or "--capture-studio" in args or "--capture-layouts" in args or "--capture-shift" in args or "--capture-workplaces" in args or "--capture-argus" in args:
-		get_window().size = DESIGN
-	elif get_window().size == Vector2i(980,760):
-		var desired := Vector2i((Vector2(DESIGN)*_display_ui_scale()).round())
-		var available := DisplayServer.screen_get_usable_rect(get_window().current_screen).size-Vector2i(64,96)
-		get_window().size = desired.min(available.max(get_window().min_size))
+		window.size = DESIGN
+	elif window.size == Vector2i(980,760):
+		var desired := Vector2i((Vector2(DESIGN)*_display_ui_scale(window)).round())
+		var available := DisplayServer.screen_get_usable_rect(window.current_screen).size-Vector2i(64,96)
+		window.size = desired.min(available.max(window.min_size))
+
+func _ready() -> void:
+	configure_window(get_window())
+	var args := OS.get_cmdline_user_args()
 	_sync_window_scale()
 	host_window = get_window()
 	host_window.size_changed.connect(_sync_window_scale)
@@ -202,6 +209,7 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		models=session.model_list()
+		play_opening = _replay_preview
 	frame.size = PIXEL_SCENE
 	frame.own_world_3d = true
 	frame.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -259,7 +267,10 @@ func _exit_tree() -> void:
 		host_window.dpi_changed.disconnect(_sync_window_scale)
 
 func _controls() -> void:
-	_hit("model",Rect2(UI_MARGIN,5,176,60),_select_model,"代际、模型说明、Agent 明细和重开" if game_query.is_valid() else "选择观测代际（← →），返回时保留本次操作。")
+	var model_hint := "选择观测代际（← →），返回时保留本次操作。"
+	if game_query.is_valid():
+		model_hint = "代际、模型说明、Agent 明细、开场和重开" if play_opening.is_valid() else "代际、模型说明、Agent 明细和重开"
+	_hit("model",Rect2(UI_MARGIN,5,176,60),_select_model,model_hint)
 	_hit("buytab",Rect2(),_tab.bind(false),"浏览本代购买项")
 	_hit("labtab",Rect2(),_tab.bind(true),"浏览本代能力研究")
 	_build_order_scroll()
@@ -292,6 +303,9 @@ func _controls() -> void:
 			model_menu.add_separator("跳代将覆盖独立试玩存档")
 		model_menu.add_item("模型说明",100)
 		model_menu.add_item("付费 Agent 明细",101)
+	if play_opening.is_valid():
+		model_menu.add_item("重看开场",103)
+	if game_query.is_valid():
 		model_menu.add_item("重开游戏…",102)
 	model_menu.id_pressed.connect(_select_menu_item)
 
@@ -372,14 +386,14 @@ func _hit(id:String, area:Rect2, fn:Callable, tip:String, parent: Control=null) 
 	buttons[id]=b
 	return b
 
-func _display_ui_scale() -> float:
+static func _display_ui_scale(window: Window) -> float:
 	# Use screen density in high-DPI mode while leaving space for the miniature.
-	return maxf(1.0,DisplayServer.screen_get_scale(get_window().current_screen)*0.8)
+	return maxf(1.0,DisplayServer.screen_get_scale(window.current_screen)*0.8)
 
 # The desk reflows down to its compact layout before uniformly fitting smaller windows.
 func _sync_window_scale() -> void:
 	var client := Vector2(get_window().size)
-	var fit := minf(_display_ui_scale(),minf(client.x/COMPACT_DESK.x,client.y/COMPACT_DESK.y))
+	var fit := minf(_display_ui_scale(get_window()),minf(client.x/COMPACT_DESK.x,client.y/COMPACT_DESK.y))
 	if fit > 0:
 		var target := Vector2i((client / fit).ceil())
 		if get_window().content_scale_size != target:
@@ -442,12 +456,18 @@ func _select_model() -> void:
 	model_menu.position = Vector2i(factor * Vector2(14,68))
 	model_menu.popup()
 
+func _replay_preview(replay: bool) -> void:
+	if is_visible_in_tree():
+		Opening.new().mount(get_parent(), self, replay)
+
 func _select_menu_item(id: int) -> void:
 	match id:
 		100: _show_details("模型说明", "%s · %s\n\n%s\n\n%s\n\n%s" % [
 			live.model.name,live.model.meaning.gloss,live.model.capability,live.model.meaning.connection,live.model.power])
 		101: _show_agents()
 		102: _confirm_restart()
+		103:
+			if play_opening.is_valid(): play_opening.call_deferred(true)
 		_: _jump(id)
 
 func _show_details(title: String, text: String) -> void:
@@ -490,6 +510,8 @@ func _restart() -> void:
 		_reset_view()
 		_refresh()
 		show_notice("已重开，从 ECHO 开始")
+		if playtest_stages.is_empty() and play_opening.is_valid():
+			play_opening.call_deferred(false)
 	else:
 		show_notice("重开失败 · 无法保存新的游戏进度")
 

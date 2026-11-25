@@ -6,9 +6,11 @@ const PlaytestSession = preload("res://local/playtest_session.gd")
 const Dashboard = preload("res://ui/dashboard.gd")
 const Studio = preload("res://preview/studio.gd")
 const ReviewSnapshot = preload("res://local/review_snapshot.gd")
+const Opening = preload("res://opening/opening.gd")
 
 var _session: Session
 var _desk: Studio
+var _opening: Opening
 var _opened := false
 var _playtest := false
 var _quit_dialog: ConfirmationDialog
@@ -16,8 +18,7 @@ var _review := ReviewSnapshot.new()
 
 
 func _ready() -> void:
-	get_window().content_scale_size = Vector2i.ZERO
-	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	Studio.configure_window(get_window())
 	_open_mode(false)
 	var review_timer := Timer.new()
 	review_timer.wait_time = 0.4
@@ -30,7 +31,9 @@ func _toggle_mode() -> void:
 	_open_mode(not _playtest)
 
 
-func _open_mode(playtest: bool) -> void:
+func _open_mode(playtest: bool, allow_opening := true) -> void:
+	if _opening != null:
+		return
 	if _opened:
 		var save_error := _session.flush()
 		if save_error != OK:
@@ -55,7 +58,12 @@ func _open_mode(playtest: bool) -> void:
 		_desk.queue_free()
 		_desk = null
 	_opened = false
+	get_tree().auto_accept_quit = true
 	if result["ok"]:
+		if allow_opening and not playtest and result["is_new"]:
+			# Open the profile after the prologue so a new game's clock starts at the desk.
+			_show_opening(false, _open_mode.bind(false, false))
+			return
 		_start_game(candidate, result, playtest)
 		if not playtest and result["is_new"]:
 			var error := _session.flush()
@@ -68,13 +76,27 @@ func _open_mode(playtest: bool) -> void:
 		error_view.show_start_error(result["reason"])
 
 
+func _show_opening(replay: bool, after := Callable()) -> void:
+	if _opening != null:
+		return
+	_opening = Opening.new()
+	_opening.mount(self, _desk, replay)
+	_opening.finished.connect(_finish_opening.bind(after), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+
+
+func _finish_opening(after: Callable) -> void:
+	_opening = null
+	if after.is_valid():
+		after.call()
+
+
 func _start_game(session: Session, result: Dictionary, playtest: bool) -> void:
 	_session = session
 	_playtest = playtest
 	_opened = true
 	get_tree().auto_accept_quit = false
 	_desk = Studio.new()
-	_desk.configure_game(_session.query, _session.submit, result, _toggle_mode)
+	_desk.configure_game(_session.query, _session.submit, result, _toggle_mode, _show_opening)
 	add_child(_desk)
 	_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_review.rules_hash = result["rules_hash"]
