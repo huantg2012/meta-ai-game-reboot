@@ -46,6 +46,7 @@ func _run() -> void:
 	_salute_variation()
 	_dialogue_rotation()
 	_purchase_layout()
+	_system_notice()
 	studio.free()
 	if not failures.is_empty():
 		for problem in failures:
@@ -368,6 +369,9 @@ func _echo() -> void:
 	_check(studio.buttons.row3.tooltip_text.begins_with(studio.rows[3].description), "the lower row describes its actual project")
 	_press("row0")
 	_check(studio.live.job.get("id") == first.id and studio.live.locked == 61 and studio.world_view.running, "research button opens the one lab")
+	var notes: Array = studio.event_feed.notices
+	_check(notes.size() == 1 and notes[0].caption == "研究中" and notes[0].timer.end == studio.live.job.ends,
+		"research adds one notice with the economy's real deadline")
 	_check(studio.buttons.research.disabled and studio.buttons.evolve.disabled, "busy slot blocks a second action and publication")
 	if not failures.is_empty(): return
 	var finish: float = studio.live.job.ends - studio.live.time
@@ -378,7 +382,34 @@ func _echo() -> void:
 	_check(studio.live.job.is_empty() and studio.live.locked == 0 and not studio.world_view.running, "natural completion unlocks the drawing and UI")
 	_check(studio._action_progress(studio.live.job) == 0.0, "the completed research clears its button fill")
 	_check(studio.live.iq == 13 and studio.live.humans == 132 and studio.live.pending == 12, "completion gives the actual workload and demand")
-	_check(studio.receipt.contains("三句连续问答") and studio.receipt.contains("释放算力"), "completion receipt names the completed work")
+	studio._refresh()
+	_check(notes.size() == 1 and notes[0].title == "三句连续问答" and notes[0].timer.is_empty()
+		and notes[0].detail.contains("释放算力 61"), "research replaces its timer with the result exactly once")
+
+
+func _system_notice() -> void:
+	studio._jump(1)
+	var state: Dictionary = studio.session.economy.export_state()
+	state.state.cash = 1e6
+	_check(studio.session.economy.restore(state), "fund the recovery policy")
+	studio._reset_view()
+	studio._refresh()
+	var egg: Dictionary
+	for item: Dictionary in studio.live.purchases:
+		if item.id == "L2/BUY/egg": egg = item
+	if egg.is_empty():
+		_check(false, "the recovery policy is listed")
+		return
+	studio._act(egg,"purchase")
+	var notes: Array = studio.event_feed.notices
+	_check(notes.size() == 1 and notes[0].caption == "订阅恢复中"
+		and notes[0].timer.end-notes[0].timer.start == 180.0, "the system recovery has its own countdown")
+	studio._process(180.0)
+	studio._refresh()
+	_check(notes.size() == 1 and notes[0].caption == "订阅已恢复" and notes[0].timer.is_empty()
+		and notes[0].detail.ends_with("+5%"), "the system settles the timer as a lasting text notice")
+	studio._jump(2)
+	_check(notes.is_empty() and not studio.event_strip.visible, "a trial jump starts a fresh notice stack")
 
 
 func _combined_expansion() -> void:
@@ -445,6 +476,9 @@ func _publish() -> void:
 	var on_salute := func(id: String, _level: int): cues.append(id)
 	studio.crowd_salute_started.connect(on_salute)
 	if not _press("evolve"): return
+	var notes: Array = studio.event_feed.notices
+	_check(notes.size() > 1 and notes.back().caption == "进化中" and not notes.back().timer.is_empty(),
+		"evolution adds a timer below existing completion notices")
 	_check(studio.live.locked > 0 and studio.live.model.name == "ECHO", "publication locks the laboratory and keeps ECHO online")
 	_check(studio.buttons.research.disabled and studio.buttons.evolve.disabled, "publication blocks both scene buttons while running")
 	var remaining: float = studio.live.job.ends-studio.live.time
@@ -452,6 +486,8 @@ func _publish() -> void:
 	_check(is_equal_approx(studio._action_progress(studio.live.job),0.5), "publication fills its scene button using elapsed job time")
 	_check(cues.is_empty(), "starting evolution does not celebrate its completion")
 	if not _finish_job(): return
+	_check(notes.size() > 1 and notes.back().caption == "进化完成" and notes.back().timer.is_empty()
+		and str(notes.back().title).begins_with("HERMES"), "publication keeps the completed research and replaces only its own timer")
 	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication refits the shared facility")
 	_check(cues.is_empty() and studio.release.waiting_for_startup() and studio.argus.hardware_level == 0,
 		"publication keeps the old hardware on screen for its rundown")

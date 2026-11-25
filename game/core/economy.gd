@@ -9,6 +9,7 @@ var _catalog: Catalog
 var _load_step: float
 var _state: Dictionary
 var _events: Array[Dictionary] = []
+var _event_sequence := 0
 var _locked_orders_level := -1
 var _locked_orders: Dictionary
 
@@ -266,6 +267,7 @@ func _start(kind: String, id: String) -> Dictionary:
 
 func _finish() -> void:
 	var job: Dictionary = _state["job"]
+	var previous_iq := _iq()
 	_state["job"] = {}
 	var description: String = job["name"]
 	if job["kind"] == "evolve":
@@ -285,7 +287,11 @@ func _finish() -> void:
 		_state["learned"][job["id"]] = true
 		_effects(item["effects"])
 	_rebalance()
-	_log("research_finished", job["id"], description)
+	_log("research_finished", job["id"], description, {
+		"action": job["kind"], "job_name": job["name"], "iq_before": previous_iq, "iq_after": _iq(),
+		"released_capacity": job["capacity"], "model": _stage()["name"],
+		"meaning": _stage().get("meaning", {}).get("gloss", ""),
+	})
 
 
 func _effects(operations: Array) -> void:
@@ -317,7 +323,7 @@ func _recover() -> void:
 	if policy["step"] >= policy["steps"]:
 		_state["fee"] *= float(policy["fee"])
 		_state["policy"] = {}
-		_log("recovery_finished", "", "一粒蛋 CEO · 订阅恢复")
+		_log("recovery_finished", "", "一粒蛋 CEO · 订阅恢复", {"fee_multiplier": policy["fee"]})
 	_rebalance()
 
 
@@ -483,8 +489,10 @@ func _debit(amount: float) -> void:
 	_state["cash"] = maxf(0.0, float(_state["cash"]) - amount)
 
 
-func _log(kind: String, id: String, label: String) -> void:
-	_events.append({"kind": kind, "id": id, "label": label, "at": _state["time"]})
+func _log(kind: String, id: String, label: String, details: Dictionary = {}) -> void:
+	_event_sequence += 1
+	_events.append({"kind": kind, "id": id, "label": label, "at": _state["time"],
+		"sequence": _event_sequence, "details": details})
 	if _events.size() > EVENTS_MAX:
 		_events.pop_front()
 

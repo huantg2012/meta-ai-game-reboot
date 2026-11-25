@@ -15,6 +15,8 @@ const Release = preload("res://preview/model_release.gd")
 const ReleaseFilter = preload("res://preview/model_release.gdshader")
 const ReleaseSound = preload("res://preview/model_release_sound.gd")
 const OrderSheet = preload("res://preview/order_sheet.gd")
+const EventFeed = preload("res://preview/event_feed.gd")
+const EventStrip = preload("res://preview/event_strip.gd")
 
 const DESIGN := Vector2i(1152,648)
 const COMPACT_DESK := Vector2i(944,560)
@@ -121,6 +123,8 @@ var release_layer := Control.new()
 var release_filter := ShaderMaterial.new()
 var release_sound := AudioStreamPlayer.new()
 var release_source := Vector2.ZERO
+var event_feed := EventFeed.new()
+var event_strip := EventStrip.new()
 var payout_age := 0.0
 var payout := 0.0
 var payout_source: Variant
@@ -227,6 +231,8 @@ func _ready() -> void:
 	release_filter.shader = ReleaseFilter
 	release_sound.volume_db = -12.0
 	add_child(release_sound)
+	add_child(event_strip)
+	event_strip.build(main_font,heavy)
 	_controls()
 	resized.connect(_layout)
 	_layout()
@@ -388,6 +394,7 @@ func _layout() -> void:
 	var scene_top := BODY_TOP+playtest_inset
 	scene_frame = Rect2(UI_MARGIN,scene_top,shop_x-COLUMN_GAP-UI_MARGIN,status_y-4.0-scene_top)
 	scene_area = scene_frame
+	event_strip.layout(scene_area,52.0)
 	shop_area = Rect2(shop_x,BODY_TOP,SHOP_WIDTH,utility_y-4.0-BODY_TOP)
 	status_area = Rect2(UI_MARGIN,status_y,scene_frame.size.x,UTILITY_HEIGHT)
 	order_scroll.position = shop_area.position+ORDER_INSET
@@ -506,6 +513,7 @@ func _load_playtest_level(level: int, preset: String) -> void:
 	_refresh()
 
 func _reset_view() -> void:
+	event_feed.clear()
 	world.salute.clear()
 	dialogue.clear()
 	last_murmur_speaker = -1
@@ -662,17 +670,6 @@ func _tick(elapsed:float) -> void:
 	_refresh()
 	next_payout+=elapsed
 	pending_income+=maxf(0,live.cash-before.cash)
-	if before.level == live.level and not before.job.is_empty() and live.job.is_empty():
-		event_kind="research"
-		visual_event+=1
-		visual_item=""
-		spending=false
-		popup="研究完成  ·  智力 "+_n(live.iq)
-		receipt="%s完成   ·   智力 %s → %s   ·   释放算力 %s" % [before.job.name,_n(before.iq),_n(live.iq),_n(before.locked)]
-		effect=1
-		receipt_life=5
-		_refresh()
-
 	if next_payout>=PAYOUT_INTERVAL and not release.active():
 		next_payout=0.0
 		_launch_payout()
@@ -776,6 +773,7 @@ func _murmur_fits(bounds: Rect2) -> bool:
 	if not bounds.position.is_finite() or not Rect2(Vector2.ZERO,overlay.size).grow(-4).encloses(bounds):
 		return false
 	var screen := Rect2(overlay.position+bounds.position*overlay.scale,bounds.size*overlay.scale)
+	if event_strip.visible and screen.intersects(event_strip.get_rect()): return false
 	if scene_actions.visible and (screen.intersects(research_marker) or screen.intersects(evolve_marker)): return false
 	return not camera_hint.visible or not screen.intersects(camera_hint.get_rect())
 
@@ -793,6 +791,8 @@ func _murmur_bounds(source: Variant, width: float, progress: float, offset := 0.
 func _refresh() -> void:
 	var previous := live
 	live=game_query.call() if game_query.is_valid() else session.query()
+	var completions := event_feed.sync(live,_n)
+	event_strip.sync(event_feed,float(live.time))
 	# A command or resize can be the first query to observe a completed evolution.
 	# Loading a profile or a test preset clears world.view before refreshing.
 	var released: bool = not world.view.is_empty() and int(live.level) == int(previous.level)+1
@@ -810,9 +810,18 @@ func _refresh() -> void:
 		_begin_release()
 		popup=""
 		order_scroll.scroll_vertical=0
-		receipt="发布成功    "+live.model.name+" · "+live.model.meaning.gloss
-		receipt_life=5
+		receipt_life=0
 		effect=1
+	elif not world.view.is_empty() and previous.level == live.level:
+		for completion: Dictionary in completions:
+			if completion.details.action != "research": continue
+			event_kind="research"
+			visual_event+=1
+			visual_item=""
+			spending=false
+			popup="研究完成  ·  智力 "+_n(completion.details.iq_after)
+			receipt_life=0
+			effect=1
 	if live.has("playtest_speed"):
 		speed = SPEEDS.find(live.playtest_speed)
 	var source:Array=live.research if research_tab else live.purchases
@@ -1037,9 +1046,11 @@ func _position_scene_actions() -> void:
 	var lab_offset := Vector2(-39,22) if rank < 7 else Vector2(-160,25)
 	var next_lab := _scene_marker(image.position+lab_point*scale_to_image,field,lab_offset,lab_dock)
 	var next_evolve := _scene_marker(image.position+model_point*scale_to_image,field,Vector2(-32,-ACTION_MARKER_SIZE.y-7),evolve_dock)
-	if camera_hint.visible and next_evolve.intersects(camera_hint.get_rect()):
+	if (camera_hint.visible and next_evolve.intersects(camera_hint.get_rect())) \
+			or (event_strip.visible and next_evolve.intersects(event_strip.get_rect())):
 		next_evolve.position = evolve_dock
-	if next_lab.grow(5).intersects(next_evolve) or (camera_hint.visible and next_lab.intersects(camera_hint.get_rect())):
+	if next_lab.grow(5).intersects(next_evolve) or (camera_hint.visible and next_lab.intersects(camera_hint.get_rect())) \
+			or (event_strip.visible and next_lab.intersects(event_strip.get_rect())):
 		next_lab.position = lab_dock
 	if next_lab.grow(5).intersects(next_evolve):
 		next_evolve.position = evolve_dock
@@ -1488,7 +1499,8 @@ func _draw_release() -> void:
 	var title := release.title_strength()
 	if title > 0.0:
 		var label := str(live.model.name)+" · "+str(live.model.meaning.gloss)
-		var start := Vector2(24.0,42.0)
+		var left := event_strip.get_rect().end.x-scene_area.position.x+12.0 if event_strip.visible else 24.0
+		var start := Vector2(left,42.0)
 		release_layer.draw_string_outline(heavy,start,label,HORIZONTAL_ALIGNMENT_LEFT,-1,26,6,Color(BG,title))
 		release_layer.draw_string(heavy,start,label,HORIZONTAL_ALIGNMENT_LEFT,-1,26,Color(PALE,title))
 
