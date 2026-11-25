@@ -90,6 +90,7 @@ var current_order_count := 0
 var research_tab := false
 var order_scroll := ScrollContainer.new()
 var order_content := OrderSheet.new()
+var crowd_speed_scale := Argus.DEFAULT_CROWD_SPEED_SCALE
 var speed := 0
 var clock := 0.0
 var since_draw := 0.0
@@ -992,7 +993,7 @@ func _advance_argus(delta: float) -> void:
 	_advance_release(delta)
 	var power_changed := world.compute_load.advance(delta)
 	if argus != null and argus.visible:
-		argus.advance(delta,world.salute.age,world.salute.variation)
+		argus.advance(delta,world.salute.age,world.salute.variation,crowd_speed_scale)
 		_position_scene_actions()
 		overlay.queue_redraw()
 	elif was_saluting or power_changed:

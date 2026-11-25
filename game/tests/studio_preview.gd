@@ -47,6 +47,7 @@ func _run() -> void:
 	_dialogue_rotation()
 	_purchase_layout()
 	_system_notice()
+	_crowd_speed()
 	studio.free()
 	if not failures.is_empty():
 		for problem in failures:
@@ -55,6 +56,22 @@ func _run() -> void:
 		return
 	print("Studio preview verified: admission, visible equipment expansion, research and single slot, A2/A5 payment, retained visits and natural publication.")
 	quit(0)
+
+
+func _crowd_speed() -> void:
+	studio._jump(0)
+	var crowd: Crowd = studio.argus.crowd
+	var phase := crowd.travel_time
+	var scene_time: float = studio.argus.time
+	studio._advance_argus(0.5)
+	_check(is_equal_approx(crowd.travel_time, phase + 0.30), "crowd motion runs at 60% by default")
+	studio.crowd_speed_scale = 0.25
+	studio._advance_argus(0.5)
+	_check(is_equal_approx(crowd.travel_time, phase + 0.425), "live speed changes preserve accumulated motion")
+	_check(is_equal_approx(studio.argus.time, scene_time + 1.0), "crowd speed leaves the workshop clock unchanged")
+	for material in crowd.distant_materials:
+		_check(is_equal_approx(float(material.get_shader_parameter("travel_time")), crowd.travel_time),
+			"the far ring shader shares the updated motion phase")
 
 
 func _purchase_layout() -> void:

@@ -14,6 +14,7 @@ const Release = preload("res://preview/model_release.gd")
 const CAMERA_HOME := OrbitCamera.HOME
 const CAMERA_REFERENCE := Vector2(400,230)
 const PAYER_VIEW := Rect2(27,24,346,180)
+const DEFAULT_CROWD_SPEED_SCALE := 0.60
 const RACK_COLUMNS := 4
 const RACK_PITCH_Y := 1.64
 const RACK_ROWS := 4
@@ -567,7 +568,7 @@ func _payer_in_view(head: Vector3) -> bool:
 	return Vector2(head.x-center.x,head.z-center.z).dot(view_side) >= 0.0 \
 		and not camera.is_position_behind(head) and PAYER_VIEW.has_point(project(head))
 
-func advance(dt: float, salute_age := -1.0, salute_variation := 0.0) -> void:
+func advance(dt: float, salute_age := -1.0, salute_variation := 0.0, crowd_speed_scale := DEFAULT_CROWD_SPEED_SCALE) -> void:
 	if state.is_empty(): return
 	time += dt
 	if release_age < 0.0 or release_age >= Release.WORKSHOP_SWAP:
@@ -577,7 +578,7 @@ func advance(dt: float, salute_age := -1.0, salute_variation := 0.0) -> void:
 	cash_heat = move_toward(cash_heat,0.,dt*0.85)
 	archive_reveal = move_toward(archive_reveal,0.0,dt*1.15)
 	var model_center := rack_bounds.get_center()
-	crowd.animate(time,dt,salute_age,salute_variation,Vector2(model_center.x,model_center.z))
+	crowd.animate(time,dt,salute_age,salute_variation,Vector2(model_center.x,model_center.z),crowd_speed_scale)
 	_equipment(dt)
 	if release_pose_applied: _apply_release_pose()
 	_tickets()

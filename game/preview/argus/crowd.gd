@@ -194,10 +194,11 @@ func update_count(level: int, actual_paid: int, a1: int, a2: int, actual_waiting
 		outer_width = target_outer_width
 
 
-func animate(time: float, dt: float, salute_age: float, variation: float, target: Vector2) -> void:
+func animate(time: float, dt: float, salute_age: float, variation: float, target: Vector2, speed_scale: float) -> void:
 	last_time = time
 	var slow := smoothstep(0.0,0.42,salute_age)*(1.0-smoothstep(1.08,1.68,salute_age))
-	travel_time += dt*(1.0-0.88*slow)
+	# Accumulate the motion phase so a live speed change never repositions the ring.
+	travel_time += dt*maxf(0.0,speed_scale)*(1.0-0.88*slow)
 	radius = radius.lerp(target_radius,1.0-exp(-dt*2.7))
 	outer_width = outer_width.lerp(target_outer_width,1.0-exp(-dt*2.7))
 	if live_sample.is_empty(): return
