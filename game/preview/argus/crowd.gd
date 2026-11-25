@@ -55,6 +55,7 @@ var offsets := PackedVector2Array()
 var centers := PackedVector2Array()
 var grid: Dictionary = {}
 var near_paths := PackedVector3Array()
+var near_payer_feet := PackedVector3Array()
 
 func build(material: Material) -> void:
 	multimesh = MultiMesh.new()
@@ -64,12 +65,14 @@ func build(material: Material) -> void:
 	multimesh.mesh = Units.human(2)
 	multimesh.instance_count = MAX_PAID + MAX_WAITING
 	multimesh.visible_instance_count = 0
+	near_payer_feet.resize(MAX_PAID)
 	multimesh.custom_aabb = AABB(Vector3(-60,-4,-60),Vector3(120,16,120))
 	var human_material := ShaderMaterial.new()
 	human_material.shader = HumanShader
 	material_override = human_material
 	for i in multimesh.instance_count:
-		multimesh.set_instance_custom_data(i,Color(fposmod((i+1)*0.754877666,1.0),fposmod(i*PHI,1.0),0,0))
+		var seeds := _near_seeds(i)
+		multimesh.set_instance_custom_data(i,Color(seeds.x,seeds.y,0,0))
 	var random := RandomNumberGenerator.new()
 	random.seed = 51721
 	for i in MAX_PAID:
@@ -236,10 +239,11 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 		var key := _cell(spot)
 		if not grid.has(key): grid[key] = []
 		grid[key].append(index)
-		var scale := lerpf(NEAR_MIN_SCALE,NEAR_MAX_SCALE,fposmod(index*PHI,1))
+		var scale := _near_scale(index)
 		var facing := Basis(Vector3.UP,motion[1]).scaled(Vector3.ONE*scale)
 		var bob := absf(sin(travel_time*8+index*0.77))*0.050 if index < onscreen else 0.009
 		var pose := Transform3D(facing,Vector3(spot.x,FLOOR+bob+height,spot.y))
+		if subscribed: near_payer_feet[index] = pose.origin
 		multimesh.set_instance_transform(index,pose)
 		var tint: Color = PALETTE[(index*7+index/19)%PALETTE.size()]
 		if index >= onscreen: tint = STOPPED if stopped else WAITING
@@ -261,26 +265,43 @@ func payer_count() -> int:
 func near_payer_count() -> int:
 	return mini(paid,roundi(displayed_paid))
 
+static func _near_scale(index: int) -> float:
+	return lerpf(NEAR_MIN_SCALE,NEAR_MAX_SCALE,fposmod(index*PHI,1))
+
+static func _near_seeds(index: int) -> Vector2:
+	return Vector2(fposmod((index+1)*0.754877666,1.0),fposmod(index*PHI,1.0))
+
 func payer(ordinal: int) -> Dictionary:
 	var near := near_payer_count()
 	if ordinal < near:
-		var pose := multimesh.get_instance_transform(ordinal)
-		var seeds := multimesh.get_instance_custom_data(ordinal)
+		var seeds := _near_seeds(ordinal)
 		var material := material_override as ShaderMaterial
-		var head := Salute.head_offset(1.0,seeds.r,seeds.g,material)
-		return {"id":ordinal,"head":pose*Vector3(0,head,0)}
+		var head := Salute.head_offset(1.0,seeds.x,seeds.y,material)*_near_scale(ordinal)
+		return {"id":ordinal,"head":near_payer_feet[ordinal]+Vector3.UP*head,"human":true,"seeds":seeds}
 	ordinal -= near
 	for kind in distant.size():
 		var count := distant[kind].multimesh.visible_instance_count
 		if ordinal < count:
-			return {"id":MAX_PAID+kind*MAX_DISTANT+ordinal,"head":_distant_head(kind,ordinal)}
+			var seeds := distant[kind].multimesh.get_instance_custom_data(ordinal)
+			return {"id":MAX_PAID+kind*MAX_DISTANT+ordinal,"head":_distant_head(kind,ordinal,seeds),
+				"human":kind==0,"seeds":Vector2(seeds.r,seeds.b)}
 		ordinal -= count
 	return {}
 
+func payer_by_id(id: int) -> Dictionary:
+	var near := near_payer_count()
+	if id < MAX_PAID:
+		return payer(id) if id >= 0 and id < near else {}
+	var kind := (id-MAX_PAID)/MAX_DISTANT
+	var index := (id-MAX_PAID)%MAX_DISTANT
+	if kind >= distant.size() or index >= distant[kind].multimesh.visible_instance_count: return {}
+	for band in kind:
+		near += distant[band].multimesh.visible_instance_count
+	return payer(near+index)
+
 # Resolve a handful of sampled GPU instances at payout time. Match the
 # distant crowd shader's orbit, rain and head scale without a GPU readback.
-func _distant_head(kind: int, index: int) -> Vector3:
-	var data := distant[kind].multimesh.get_instance_custom_data(index)
+func _distant_head(kind: int, index: int, data: Color) -> Vector3:
 	var lane := data.g
 	var direction := 1.0 if data.b < 0.54 else -1.0
 	var angle := TAU*data.r + travel_time*(0.12+data.b*0.105)*direction

@@ -465,21 +465,36 @@ func funds_point() -> Vector3:
 
 func pick_payer(previous: int) -> Dictionary:
 	var count := crowd.payer_count()
-	var model_center := rack_bounds.get_center()
-	var view_side := Vector2(camera.position.x-model_center.x,camera.position.z-model_center.z)
 	var fallback := {}
 	if count == 0: return fallback
 	var start := randi_range(0,count-1)
 	for offset in mini(count,48):
 		var candidate: Dictionary = crowd.payer((start+offset)%count)
-		var head: Vector3 = candidate.head
-		# The near half of the customer ring stays legible in front of the machinery.
-		if Vector2(head.x-model_center.x,head.z-model_center.z).dot(view_side) < 0.0:
-			continue
-		if camera.is_position_behind(head) or not PAYER_VIEW.has_point(project(head)): continue
+		if not _payer_in_view(candidate.head): continue
 		if candidate.id != previous: return candidate
 		fallback = candidate
 	return fallback
+
+func speech_payers(actor: int) -> Array[Dictionary]:
+	var candidates: Array[Dictionary] = []
+	if actor >= 0:
+		var speaker := crowd.payer_by_id(actor)
+		if not speaker.is_empty() and _payer_in_view(speaker.head): candidates.append(speaker)
+		return candidates
+	var count := crowd.payer_count()
+	if count == 0: return candidates
+	var start := randi_range(0,count-1)
+	for offset in mini(count,48):
+		var speaker := crowd.payer((start+offset)%count)
+		if _payer_in_view(speaker.head): candidates.append(speaker)
+	return candidates
+
+func _payer_in_view(head: Vector3) -> bool:
+	# The near half of the customer ring stays legible in front of the machinery.
+	var center := rack_bounds.get_center()
+	var view_side := Vector2(camera.position.x-center.x,camera.position.z-center.z)
+	return Vector2(head.x-center.x,head.z-center.z).dot(view_side) >= 0.0 \
+		and not camera.is_position_behind(head) and PAYER_VIEW.has_point(project(head))
 
 func advance(dt: float, salute_age := -1.0, salute_variation := 0.0) -> void:
 	if state.is_empty(): return

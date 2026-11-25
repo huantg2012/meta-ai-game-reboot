@@ -405,15 +405,24 @@ func _crowd_salute_flow(studio) -> void:
 	studio.buttons.row1.pressed.emit() # Human recruitment
 	studio.buttons.row0.pressed.emit() # Compute
 	_check(cues.is_empty(), "pure recruitment and compute orders have no salute cue")
+	_check(not studio.dialogue.busy(), "plain recruitment and compute orders enqueue no dialogue")
 	studio.buttons.row2.pressed.emit()
 	studio.buttons.row2.pressed.emit()
 	_check(cues == ["L1/BUY/fee:1"], "the sound hook fires when the first purchased salute starts")
-	studio._advance_argus(0.5)
-	_check(studio.argus.crowd.material_override.get_shader_parameter("salute_age") > 0.0, "the workshop renders the active salute")
-	studio._advance_argus(1.3)
+	var words: Array[String] = []
+	var animated := false
+	for i in 100:
+		studio._advance_argus(0.04)
+		animated = animated or studio.argus.crowd.material_override.get_shader_parameter("salute_age") > 0.0
+		for line: Dictionary in studio.dialogue.lines:
+			if not words.has(line.text): words.append(line.text)
+	_check(animated, "the workshop renders the active salute")
 	_check(cues == ["L1/BUY/fee:1","L1/BUY/fee:1"], "a rapid second purchase earns its own performance")
+	_check(words.size() == 2 and words.all(func(line): return line.trim_prefix("“").trim_suffix("”") in studio.Dialogue.Corpus.data[0].purchase),
+		"back-to-back purchases show two different voices from the current model's pool")
 	studio.buttons.playtest_level_9.pressed.emit()
-	_check(studio.world.salute.age < 0.0, "jumping model clears the previous crowd performance")
+	_check(studio.world.salute.age < 0.0 and not studio.dialogue.busy(),
+		"jumping model clears the previous crowd performance")
 
 func _payout_flow(studio, session: PlaytestSession) -> void:
 	studio.buttons.playtest_level_0.pressed.emit()

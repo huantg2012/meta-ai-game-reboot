@@ -376,7 +376,7 @@ static func _people(p, at: Vector2,v: Dictionary,t: float) -> void:
 			var motion: Transform2D = p.salute.pose(pos,MIMIR_FOCUS,i,13.0)
 			p.draw_set_transform_matrix(motion)
 			_person(p,pos,i,true,t)
-			p.record_payer(motion*(pos+Vector2(0,-10)))
+			p.record_payer(motion*(pos+Vector2(0,-10)),i,true,100)
 			p.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func _agent(p, pos: Vector2, generation: int, active: bool,t: float,flash: float=0.0) -> void:
@@ -431,13 +431,13 @@ static func _cohort(p, at: Vector2, gen: int,v: Dictionary,t: float,pulse: float
 	var motion: Transform2D = p.salute.pose(at,focus,gen+11,18.0)
 	p.draw_set_transform_matrix(motion)
 	_agent(p,at,gen,true,t,flash)
-	p.record_payer(motion*(at+AGENT_HEADS[gen]))
+	p.record_payer(motion*(at+AGENT_HEADS[gen]),gen+11,false,200)
 	if many>=1.0e8:
 		var other := at+Vector2(11,3)
 		motion = p.salute.pose(other,focus,gen+24,16.0)
 		p.draw_set_transform_matrix(motion)
 		_agent(p,other,gen,true,t+1.9,flash)
-		p.record_payer(motion*(other+AGENT_HEADS[gen]))
+		p.record_payer(motion*(other+AGENT_HEADS[gen]),gen+24,false,200)
 	p.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func _payoffice(p, at: Vector2, v: Dictionary, t: float, pulse: float) -> void:
@@ -802,7 +802,7 @@ static func _world_accounts(p,v:Dictionary,t:float) -> void:
 static func _salute_uplink(p, at: Vector2, focus: Vector2, index: int, height: float) -> void:
 	var motion: Transform2D = p.salute.pose(at,focus,index,height)
 	var raised := motion*at
-	p.record_payer(raised)
+	p.record_payer(raised,index)
 	var rise := raised.distance_to(at)
 	if rise < 1.0: return
 	var forward := raised.direction_to(focus)
@@ -859,7 +859,7 @@ static func _stellar_customers(p,at:Vector2,g:int,v:Dictionary,t:float,pulse:flo
 		return
 	var motion: Transform2D = p.salute.pose(at,ALEPH_FOCUS,g+17,20.0)
 	p.draw_set_transform_matrix(motion)
-	p.record_payer(motion*(at+STELLAR_HEADS[g]))
+	p.record_payer(motion*(at+STELLAR_HEADS[g]),g+17,false,200)
 	match g:
 		0: # An ambulant A1 buys service after unloading its cargo basket.
 			_block(p,x-9,y-15,13,7,4,LILAC,VIOLET,BLUE)

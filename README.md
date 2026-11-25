@@ -41,6 +41,7 @@ macOS 应用安装版可用 `/Applications/Godot.app/Contents/MacOS/Godot --path
 ```sh
 node design/round-02/verify.mjs
 node tools/export-game-data.mjs --check
+node tools/export-crowd-dialogue.mjs --check
 node tools/verify-game.mjs
 node --no-warnings design/round-02/build.mjs --check
 ```

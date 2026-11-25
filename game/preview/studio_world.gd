@@ -12,7 +12,7 @@ var view: Dictionary = {}:
 		compute_load.retarget(ComputeLoad.fractions(next),refit)
 var t := 0.0
 var pulse := 0.0
-var payer_heads := PackedVector2Array()
+var payer_heads: Array[Dictionary] = []
 var funds_at := Vector2.ZERO
 var payment_level := -1
 
@@ -25,17 +25,19 @@ func _draw() -> void:
 	payment_level = level
 	Orbit.paint(self, level, view, t, pulse)
 
-func record_payer(head: Vector2) -> void:
+func record_payer(head: Vector2, pose_index := 0, human := true, district := 0) -> void:
 	if Rect2(24,23,352,193).has_point(head):
-		payer_heads.append(head)
+		payer_heads.append({
+			"id":district+pose_index, "head":head, "human":human, "seeds":CrowdSalute.pose_seeds(pose_index),
+		})
 
 func pick_payer(previous: int) -> Dictionary:
 	var count := payer_heads.size()
 	if count == 0: return {}
 	var index := randi_range(0,count-1)
-	if count > 1 and index == previous:
+	if count > 1 and payer_heads[index].id == previous:
 		index = (index+randi_range(1,count-1))%count
-	return {"id":index,"head":payer_heads[index]}
+	return payer_heads[index]
 
 func rect(x:float,y:float,w:float,h:float,c:Variant) -> void:
 	if w > 0 and h > 0:

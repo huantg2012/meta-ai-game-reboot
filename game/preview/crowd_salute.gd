@@ -55,10 +55,29 @@ func clear() -> void:
 	paused = false
 
 
+static func pose_seeds(index: int) -> Vector2:
+	return Vector2(fposmod(index*0.618034,1.0),fposmod(index*0.438447,1.0))
+
+
+static func _jumps_twice(seeds: Vector2, variation_seed: float) -> bool:
+	return fposmod(seeds.dot(Vector2(1.37,0.73))+variation_seed*1.81,1.0)<0.43
+
+
+static func cue_time(phase: String, seeds := Vector2.INF, variation_seed := 0.0) -> float:
+	var has_actor := seeds.is_finite()
+	var delay := fposmod(seeds.x+variation_seed,1.0)*0.24 if has_actor else 0.0
+	match phase:
+		"jump": return 0.30+delay
+		"land": return 0.74+delay
+		"bow": return (1.21 if has_actor and _jumps_twice(seeds,variation_seed) else 0.84)+delay
+		"return": return 1.43+delay
+	return 0.0
+
+
 # Keep the lift and bow in sync with crowd_salute.gdshaderinc for projected heads.
 static func _jump_and_bow(progress: float, seeds: Vector2, variation_seed: float) -> Vector2:
 	var strength := fposmod(seeds.y+variation_seed,1.0)
-	var double_jump := fposmod(seeds.dot(Vector2(1.37,0.73))+variation_seed*1.81,1.0)<0.43
+	var double_jump := _jumps_twice(seeds,variation_seed)
 	var second_strength := fposmod(seeds.dot(Vector2(0.73,1.91))+variation_seed*1.41,1.0)
 	var lift := sin(PI*clampf((progress-0.30)/0.44,0.0,1.0))*lerpf(0.74,1.30,strength)
 	if double_jump:
@@ -84,7 +103,7 @@ static func head_offset(height: float, delay_seed: float, strength_seed: float, 
 # The pixel scenes draw around the feet so landings meet the same ground point.
 func pose(screen_position: Vector2, focus: Vector2, index: int, height: float) -> Transform2D:
 	if age < 0.0: return Transform2D.IDENTITY
-	var seeds := Vector2(fposmod(index*0.618034,1.0),fposmod(index*0.438447,1.0))
+	var seeds := pose_seeds(index)
 	var delay := fposmod(seeds.x+variation,1.0)*0.24
 	var progress := age-delay
 	var strength := fposmod(seeds.y+variation,1.0)

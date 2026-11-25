@@ -8,6 +8,7 @@ const CrystalGlass := preload("res://preview/objects/crystal_glass.gdshader")
 const ComputeLoad := preload("res://preview/compute_load.gd")
 const Salute := preload("res://preview/crowd_salute.gd")
 const Murmurs := preload("res://preview/crowd_murmurs.gd")
+const Dialogue := preload("res://preview/crowd_dialogue.gd")
 
 var studio
 var failures: Array[String] = []
@@ -43,6 +44,7 @@ func _run() -> void:
 	_murmur_pool()
 	_idle_murmur()
 	_salute_variation()
+	_dialogue_rotation()
 	studio.free()
 	if not failures.is_empty():
 		for problem in failures:
@@ -97,6 +99,24 @@ func _salute_variation() -> void:
 	var landing := Salute._jump_and_bow(0.76,Vector2.ZERO,0.0)
 	_check(is_zero_approx(single.x) and double.x > 0.0 and taller.x > double.x and is_zero_approx(landing.x),
 		"salute seeds select one or two jumps with independent heights and a landing between them")
+
+
+func _dialogue_rotation() -> void:
+	var lines := Dialogue.new()
+	for level in 10:
+		for release in [false,true]:
+			if level == 0 and release: continue
+			var count := 4 if release else 6
+			var draws: Array[int] = []
+			for i in count*3:
+				draws.append(lines._take(level,release,count))
+			if release: _check(draws[0] == 0, "first publication uses the main reading")
+			for i in range(1,draws.size()):
+				_check(draws[i] != draws[i-1], "dialogue never repeats at the shuffle boundary")
+			for first in range(0,count*3,count):
+				var cycle := draws.slice(first,first+count)
+				cycle.sort()
+				_check(cycle == range(count), "every dialogue variant appears once per cycle")
 
 
 func _shared_voxel_view() -> void:
@@ -419,6 +439,16 @@ func _publish() -> void:
 	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication refits the shared facility")
 	_check(studio.shutter == 0 and not studio.world.visible and studio.argus.hardware_level == 1,
 		"early evolution preserves the open view and installs HERMES hardware immediately")
+	var words: Array[String] = []
+	var speakers: Array[int] = []
+	for i in 68:
+		studio._advance_argus(0.025)
+		for line: Dictionary in studio.dialogue.lines:
+			if words.has(line.text): continue
+			words.append(line.text)
+			speakers.append(line.id)
+	_check(words == ["“好！”","“再来一句！”"] and speakers[0] != speakers[1],
+		"natural HERMES release plays the main exchange with two different actors")
 	studio._process(2)
 	_check(studio.world.view.level == 1 and studio.shutter == 0, "the new scene remains visible after its transition")
 
@@ -432,7 +462,8 @@ func _late_publication_cue() -> void:
 	# A live query can first observe the new model outside the regular tick.
 	studio.session.visit(7)
 	studio._refresh()
-	_check(cues.is_empty() and studio.shutter > 0, "late publication waits for the destination scene")
+	_check(cues.is_empty() and studio.shutter > 0 and not studio.dialogue.busy(),
+		"late publication waits for the destination scene")
 	studio.world.salute.enqueue("purchase during transition")
 	studio._process(0.8)
 	_check(cues.is_empty(), "a purchase during the cut waits behind the release")
