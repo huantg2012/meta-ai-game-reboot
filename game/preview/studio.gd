@@ -11,6 +11,8 @@ const Sampler = preload("res://preview/studio_sampling.gd")
 const Type = preload("res://preview/studio_type.gd")
 
 const DESIGN := Vector2i(1152,648)
+const COMPACT_DESK := Vector2i(944,560)
+const DETAIL_PT := 16
 const PIXEL_SCENE := Vector2i(400,230)
 const ARGUS_RENDER_WIDTH := 2560.0
 const BG := Color("#16242b")
@@ -126,11 +128,16 @@ func _ready() -> void:
 	get_window().min_size = Vector2i(800, 500)
 	var args := OS.get_cmdline_user_args()
 	shared_voxel = game_query.is_valid() or "--shared-voxel" in args
-	if get_window().size == Vector2i(980,760) or DisplayServer.get_name() == "headless" or "--capture-studio" in args or "--capture-shift" in args or "--capture-workplaces" in args or "--capture-argus" in args:
+	if DisplayServer.get_name() == "headless" or "--capture-studio" in args or "--capture-layouts" in args or "--capture-shift" in args or "--capture-workplaces" in args or "--capture-argus" in args:
 		get_window().size = DESIGN
+	elif get_window().size == Vector2i(980,760):
+		var desired := Vector2i((Vector2(DESIGN)*_display_ui_scale()).round())
+		var available := DisplayServer.screen_get_usable_rect(get_window().current_screen).size-Vector2i(64,96)
+		get_window().size = desired.min(available.max(get_window().min_size))
 	_sync_window_scale()
 	host_window = get_window()
 	host_window.size_changed.connect(_sync_window_scale)
+	host_window.dpi_changed.connect(_sync_window_scale)
 	main_font.font_names = PackedStringArray(["PingFang SC","Noto Sans CJK SC","Microsoft YaHei","sans-serif"])
 	heavy.font_names = main_font.font_names
 	heavy.font_weight = 720
@@ -183,6 +190,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(host_window) and host_window.size_changed.is_connected(_sync_window_scale):
 		host_window.size_changed.disconnect(_sync_window_scale)
+		host_window.dpi_changed.disconnect(_sync_window_scale)
 
 func _controls() -> void:
 	_hit("model",Rect2(12,5,176,66),_select_model,"代际、模型说明、Agent 明细和重开" if game_query.is_valid() else "选择观测代际（← →），返回时保留本次操作。")
@@ -193,19 +201,19 @@ func _controls() -> void:
 		if not playtest_stages.is_empty():
 			_hit("speed",Rect2(835,548,145,33),_change_speed,"切换独立试玩存档的速度")
 			for level in playtest_stages.size():
-				_hit("playtest_level_%d" % level,Rect2(16+level*49,86,44,26),_jump.bind(level),
+				_hit("playtest_level_%d" % level,Rect2(),_jump.bind(level),
 					"载入 %s 的所选预设，覆盖当前试玩进度" % playtest_stages[level].name)
 			for index in playtest_presets.size():
 				var preset: Dictionary = playtest_presets[index]
-				_hit("playtest_preset_"+str(preset.id),Rect2(559+index*77,86,72,26),_select_playtest_preset.bind(preset.id),
+				_hit("playtest_preset_"+str(preset.id),Rect2(),_select_playtest_preset.bind(preset.id),
 					"载入当前模型的「%s」预设，覆盖当前试玩进度" % preset.label)
 		var mode_x := 985 if not playtest_stages.is_empty() else 835
 		_hit("mode",Rect2(mode_x,548,1134-mode_x,33),toggle_mode,"在正常存档和独立试玩存档间切换")
 	else:
 		_hit("speed",Rect2(842,548,287,32),_change_speed,"切换本次试演的时间倍率")
 	_hit("admission",Rect2(692,552,124,29),_admission,"暂停或恢复新用户接入")
-	_hit("research",Rect2(491,597,176,41),_quick_research,"开始当前课题；其余课题在研究页")
-	_hit("evolve",Rect2(684,591,451,49),_evolve,"提交当前代进化研究")
+	_hit("research",Rect2(),_quick_research,"开始当前课题；其余课题在研究页")
+	_hit("evolve",Rect2(),_evolve,"提交当前代进化研究")
 	add_child(model_menu)
 	for i in models.size():
 		var model:Dictionary = models[i]
@@ -267,10 +275,14 @@ func _hit(id:String, area:Rect2, fn:Callable, tip:String, parent: Control=null) 
 	buttons[id]=b
 	return b
 
-# In larger windows a HUD pixel stays a pixel. Small windows fit the entire desk.
+func _display_ui_scale() -> float:
+	# Use screen density in high-DPI mode while leaving space for the miniature.
+	return maxf(1.0,DisplayServer.screen_get_scale(get_window().current_screen)*0.8)
+
+# The desk reflows down to its compact layout before uniformly fitting smaller windows.
 func _sync_window_scale() -> void:
 	var client := Vector2(get_window().size)
-	var fit := minf(1.0, minf(client.x / DESIGN.x, client.y / DESIGN.y))
+	var fit := minf(_display_ui_scale(),minf(client.x/COMPACT_DESK.x,client.y/COMPACT_DESK.y))
 	if fit > 0:
 		var target := Vector2i((client / fit).ceil())
 		if get_window().content_scale_size != target:
@@ -288,19 +300,38 @@ func _layout() -> void:
 	overlay.scale = image.size / overlay.size
 	order_scroll.position = ORDER_AREA.position+Vector2(extra.x,0)
 	order_scroll.size = ORDER_AREA.size+Vector2(0,extra.y)
+	var evolve_width := clampf(roundf(size.x*0.36),312.0,437.0)
+	var evolve_x := size.x-20.0-evolve_width
+	var research_width := clampf(roundf(size.x*0.135),132.0,176.0)
+	var research_x := minf(491.0+roundf(maxf(0.0,extra.x)*0.55),evolve_x-research_width-18.0)
+	button_areas.evolve = Rect2(evolve_x,597,evolve_width,41)
+	button_areas.research = Rect2(research_x,597,research_width,41)
+	_layout_playtest_row()
 	for id: String in button_areas:
 		var area: Rect2 = button_areas[id]
 		var offset := Vector2.ZERO
-		if id in ["admission","speed","mode","evolve"]:
+		if id in ["admission","speed","mode"]:
 			offset = extra
-		elif id == "research":
-			offset = Vector2(roundf(extra.x * 0.55), extra.y)
+		elif id in ["research","evolve"]:
+			offset.y = extra.y
 		elif id != "model" and not id.begins_with("playtest_"):
 			offset.x = extra.x
 		var button: Button = buttons[id]
 		button.position = area.position + offset
 		button.size = area.size
 	if not live.is_empty(): _refresh()
+
+func _layout_playtest_row() -> void:
+	if playtest_stages.is_empty(): return
+	var left := scene_area.position.x
+	var preset_space := 48.0+playtest_presets.size()*78.0
+	var step := minf(49.0,floorf((scene_area.size.x-preset_space)/playtest_stages.size()))
+	for level in playtest_stages.size():
+		button_areas["playtest_level_%d" % level] = Rect2(left+level*step,86,step-4.0,26)
+	var presets_left := left+playtest_stages.size()*step+48.0
+	for index in playtest_presets.size():
+		var id := "playtest_preset_"+str(playtest_presets[index].id)
+		button_areas[id] = Rect2(presets_left+index*78.0,86,74,26)
 
 func _hover(id:String) -> void:
 	pointer=id
@@ -748,7 +779,7 @@ func _header() -> void:
 	_p(15,15,4,50,MINT)
 	var type_scale:=4 if Type.width(live.model.name,4)<159 else 2
 	Type.paint(self,28,16,live.model.name,type_scale,PALE)
-	_text(28,66,"%02d / 10    %s  ▾" % [rank+1,live.model.meaning.gloss],13,MINT,158)
+	_text(28,69,"%02d/10  %s ▾" % [rank+1,live.model.meaning.gloss],15,MINT,158)
 	var columns: Array = [
 		[199,173,"账户余额",live.cash,PALE],
 		[382,177,"订阅收入 / 分",live.revenue,GOLD],
@@ -762,7 +793,7 @@ func _header() -> void:
 		var x := 199 + roundi((col[0]-199)*stretch)
 		var width := roundi(col[1]*stretch)
 		_p(x-8,17,1,49,EDGE.darkened(0.2))
-		_text(x+4,31,col[2],13,SOFT,width)
+		_text(x+4,33,col[2],17,SOFT,width)
 		var value:=_n(floorf(col[3]) if i==0 else col[3])
 		if i==1: value="+"+value
 		if i==4: value=_n(live.free)+" / "+_n(live.capacity)
@@ -773,14 +804,15 @@ func _header() -> void:
 func _draw_playtest_row() -> void:
 	for level in playtest_stages.size():
 		_playtest_plate("playtest_level_%d" % level,"L%02d" % (level+1),level == int(live.level))
-	_p(513,89,1,20,EDGE)
-	_text(526,104,"预设",13,SOFT,32)
+	var last_level: Rect2 = button_areas["playtest_level_%d" % (playtest_stages.size()-1)]
+	_p(last_level.end.x+8,89,1,20,EDGE)
+	_text(last_level.end.x+16,105,"预设",DETAIL_PT,SOFT,34)
 	for preset: Dictionary in playtest_presets:
 		_playtest_plate("playtest_preset_"+str(preset.id),preset.label,preset.id == playtest_preset)
 
 func _playtest_plate(id: String, label: String, selected: bool) -> void:
 	var area: Rect2 = button_areas[id]
-	_plate(id,area,label,13,DECK.lightened(0.12) if selected else DECK,MINT if selected else SOFT)
+	_plate(id,area,label,15,DECK.lightened(0.12) if selected else DECK,MINT if selected else SOFT)
 	if selected:
 		_p(area.position.x,area.end.y-2,area.size.x,2,MINT)
 
@@ -797,10 +829,10 @@ func _status() -> void:
 	else: detail="营业中   ·   候补 0"
 	_p(16,551,scene_area.size.x,31,DECK)
 	_p(17,552,3,29,GOLD if receipt_life>0 else MINT)
-	_text(25,572,message,14,PALE,110,heavy)
+	_text(25,573,message,15,PALE,110,heavy)
 	_p(137,556,1,20,EDGE)
-	_text(149,572,detail,14,GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT),536+size.x-DESIGN.x)
-	_plate("admission",Rect2(692+size.x-DESIGN.x,554,124,26),"恢复接入" if live.paused else "暂停新接入",13,DECK.lightened(0.06),SOFT)
+	_text(149,573,detail,DETAIL_PT,GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT),536+size.x-DESIGN.x)
+	_plate("admission",Rect2(692+size.x-DESIGN.x,554,124,26),"恢复接入" if live.paused else "暂停新接入",15,DECK.lightened(0.06),SOFT)
 
 func _shop() -> void:
 	var extra := size.y - DESIGN.y
@@ -821,12 +853,12 @@ func _shop() -> void:
 	_p(844,141,278,2,DIM_INK)
 	if game_query.is_valid():
 		if not playtest_stages.is_empty():
-			_plate("speed",Rect2(835,548+extra,145,33),"试玩速度 ×%d ▸" % SPEEDS[speed],14,DECK,SOFT)
-			_plate("mode",Rect2(985,548+extra,149,33),"返回正常玩法",14,DECK,SOFT)
+			_plate("speed",Rect2(835,548+extra,145,33),"试玩速度 ×%d ▸" % SPEEDS[speed],15,DECK,SOFT)
+			_plate("mode",Rect2(985,548+extra,149,33),"返回正常玩法",15,DECK,SOFT)
 		else:
-			_plate("mode",Rect2(835,548+extra,299,33),"试玩测试",14,DECK,SOFT)
+			_plate("mode",Rect2(835,548+extra,299,33),"试玩测试",15,DECK,SOFT)
 	else:
-		_plate("speed",Rect2(835,548+extra,299,33),"试演速度     ×%d     ▸" % SPEEDS[speed],14,DECK,SOFT)
+		_plate("speed",Rect2(835,548+extra,299,33),"试演速度     ×%d     ▸" % SPEEDS[speed],15,DECK,SOFT)
 
 func _draw_orders() -> void:
 	var first := floori(float(order_scroll.scroll_vertical)/ROW_H)
@@ -847,11 +879,11 @@ func _draw_locked_order(item: Dictionary) -> void:
 	order_content.draw_rect(Rect2(3,8,40,39),Color("#b4aa93"))
 	Icons.stamp(order_content,Vector2(7,18),"lock",2,DIM_INK,Color("#87816e"),PAPER)
 	_text(49,26,item.name,19,DIM_INK,226,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
-	_text(49,47,str(item.description).get_slice("。",0),13,DIM_INK,226,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(49,48,str(item.description).get_slice("。",0),15,DIM_INK,226,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	order_content.draw_rect(Rect2(49,58,226,32),Color("#bdaf94"))
-	_text(57,79,"未解锁",14,DIM_INK,65,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(57,80,"未解锁",15,DIM_INK,50,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	var requirement := "需 L%02d %s" % [item.required_level,item.required_model]
-	_text(126,79,requirement,14,DIM_INK,139,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
+	_text(111,80,requirement,DETAIL_PT,DIM_INK,156,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
 
 func _draw_current_order(index: int, item: Dictionary) -> void:
 	var active:bool=item.available
@@ -865,10 +897,10 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	Icons.stamp(order_content,Vector2(7,14),kind,2,PRINT,Color("#667770"),Color("#efe0bd"))
 	_text(49,26,item.name,19,PRINT,229,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	var info:=_item_info(item)
-	_text(49,47,info,13,DIM_INK,226,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(49,48,info,15,DIM_INK,226,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	var shortcut := _order_shortcut(index)
 	if shortcut>0:
-		_text(4,79,"[%d]" % shortcut,13,DIM_INK,35,mono,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+		_text(4,80,"[%d]" % shortcut,15,DIM_INK,35,mono,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	var amount:="¥ "+_n(item.cash)
 	var fill:=PRINT if active else Color("#bdaf94")
 	var recommended:bool=active and not research_tab and ((kind=="rack" and live.pending>0 and not live.paused and live.pending_reason=="capacity") or (kind=="agent" and item.count==0))
@@ -876,7 +908,7 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	order_content.draw_rect(Rect2(49,58,226,32),fill)
 	order_content.draw_rect(Rect2(49,89,226,2),Color("#867c66"))
 	_text(57,80,amount,18,PRINT if recommended else (PALE if active else DIM_INK),126,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
-	_text(178,79,("开工" if research_tab else "购入") if active else _reason(item),14,
+	_text(178,80,("开工" if research_tab else "购入") if active else _reason(item),DETAIL_PT,
 		PRINT if recommended else (MINT if active else DIM_INK),89,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
 	if active and over: order_content.draw_rect(Rect2(49,58,3,31),GOLD)
 
@@ -892,31 +924,34 @@ func _item_info(item:Dictionary) -> String:
 	return str(item.description).get_slice("。",0)
 
 func _lab() -> void:
-	var extra := size.x - DESIGN.x
+	var research_area: Rect2 = button_areas.research
+	var evolve_area: Rect2 = button_areas.evolve
+	const LAB_LEFT := 165.0
+	var lab_width := minf(420.0,research_area.position.x-LAB_LEFT-12.0)
 	_p(0,588,size.x,60,Color("#1c2c32"))
 	_p(16,590,size.x-33,1,EDGE)
 	Icons.stamp(self,Vector2(21,604),"research",2,LILAC,Color("#776581"),PALE)
-	_text(54,612,"智力",12,SOFT,98)
-	_text(54,634,_n(live.iq),21,LILAC,117,heavy)
-	_p(177,600,1,36,EDGE)
+	_text(54,612,"智力",DETAIL_PT,SOFT,91)
+	_text(54,634,_n(live.iq),21,LILAC,91,heavy)
+	_p(152,600,1,36,EDGE)
 	var item:=_quick_item()
 	var busy:bool=not live.job.is_empty()
 	var name:=str(live.job.name) if busy else str(item.get("name","本代研究已完成"))
-	var terms:="研究席  空闲"
-	if busy: terms="研究席  运行中   ·   锁定 "+_n(live.locked)+" 算力"
-	elif not item.is_empty(): terms+="   ·   ¥"+_n(item.cash)+"   ·   需 "+_n(item.capacity)+" 算力"
-	_text(190,611,terms,12,LILAC,292)
-	_text(190,634,name,20,PALE,294,heavy)
+	var terms:="研究席空闲"
+	if busy: terms="运行中 · 锁定 %s 算力" % _n(live.locked)
+	elif not item.is_empty(): terms="¥%s · 需 %s 算力" % [_n(item.cash),_n(item.capacity)]
+	_text(LAB_LEFT,613,terms,DETAIL_PT,LILAC,lab_width,heavy)
+	_text(LAB_LEFT,635,name,20,PALE,lab_width,heavy)
 	var lab_state:="已完成"
 	if busy:
 		lab_state="剩余  "+_duration(live.job.ends-live.time)
 		var progress:float=(live.time-live.job.started)/(live.job.ends-live.job.started)
-		_p(191,640,292,3,EDGE)
-		_p(191,640,292*clampf(progress,0,1),3,LILAC)
+		_p(LAB_LEFT,640,lab_width,3,EDGE)
+		_p(LAB_LEFT,640,lab_width*clampf(progress,0,1),3,LILAC)
 	elif not item.is_empty():
-		lab_state="开工  ¥"+_n(item.cash) if item.available else _reason(item)
-	_plate("research",Rect2(491+roundf(extra*0.55),599,176,37),lab_state,15,Color("#5e5367") if not buttons.research.disabled else DECK,LILAC)
-	_p(682+extra,599,1,39,EDGE)
+		lab_state="开工" if item.available else _reason(item)
+	_plate("research",research_area,lab_state,18,Color("#5e5367") if not buttons.research.disabled else DECK,LILAC)
+	_p(evolve_area.position.x-9.0,599,1,39,EDGE)
 	var evo:Dictionary=live.evolution
 	var label:="终代 · 持续经营" if evo.is_empty() else "进化   "+str(evo.next.name)
 	var gate:=""
@@ -926,9 +961,18 @@ func _lab() -> void:
 		if evo.reason=="cash": gate="需 ¥"+_n(evo.cash)
 		if evo.reason=="capacity": gate="需总算力 "+_n(evo.required_capacity)
 	var end_color:=GOLD if not evo.is_empty() and evo.available else SOFT
-	_plate("evolve",Rect2(695+extra,599,437,37),"",15,DECK,end_color)
-	_text(706+extra,624,label,17,end_color,228,heavy)
-	_text_right(937+extra,623,gate,13,SOFT,181)
+	_plate("evolve",evolve_area,"",18,DECK,end_color)
+	var left := evolve_area.position.x+12.0
+	var right := evolve_area.end.x-12.0
+	var width := right-left
+	if evolve_area.size.x >= 380.0 or gate.is_empty():
+		var label_width := width if gate.is_empty() else floorf(width*0.51)
+		_text(left,624,label,18,end_color,label_width,heavy)
+		if not gate.is_empty():
+			_text_right(left+label_width+10.0,624,gate,DETAIL_PT,PALE,width-label_width-10.0,heavy)
+	else:
+		_text(left,614,label,18,end_color,width,heavy)
+		_text_right(left,633,gate,DETAIL_PT,PALE,width,heavy)
 
 func _plate(id:String, area:Rect2, text:String, pt:int, fill:Color, ink:Color) -> void:
 	var hover:bool=(pointer==id or buttons[id].has_focus()) and not buttons[id].disabled
@@ -942,7 +986,7 @@ func _p(x:float,y:float,w:float,h:float,col:Color) -> void:
 
 func _text(x:float, baseline:float, value:String, pt:int, col:Color, w:float, font:Font=null, align:HorizontalAlignment=HORIZONTAL_ALIGNMENT_LEFT, canvas:CanvasItem=null) -> void:
 	var f:=font if font else main_font
-	while pt>12 and f.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>w:
+	while pt>14 and f.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>w:
 		pt-=1
 	var rendered:=value
 	if f.get_string_size(rendered,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>w:
@@ -1065,10 +1109,13 @@ func _payout_position(from: Vector2, to: Vector2, elapsed: float) -> Vector2:
 	return launch.lerp(to,travel)-Vector2(0,sin(PI*travel)*arc)
 
 func _on_argus_hud() -> void:
-	overlay.draw_rect(Rect2(12,426,212,23),Color("#15242dea"))
-	overlay.draw_rect(Rect2(12,426,2,23),MINT)
-	overlay.draw_string(main_font,Vector2(21,442),"拖动旋转     ·     滚轮缩放     ·     中键复位",
-		HORIZONTAL_ALIGNMENT_LEFT,-1,12,SOFT)
+	var top := image.size.y-42.0
+	overlay.draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE/overlay.scale)
+	overlay.draw_rect(Rect2(12,top,258,28),Color("#15242dea"))
+	overlay.draw_rect(Rect2(12,top,2,28),MINT)
+	overlay.draw_string(main_font,Vector2(22,top+20.0),"拖动旋转  ·  滚轮缩放  ·  中键复位",
+		HORIZONTAL_ALIGNMENT_LEFT,-1,15,SOFT)
+	overlay.draw_set_transform(Vector2.ZERO)
 
 func _feedback_anchor(rank: int, kind: String) -> Vector2:
 	if argus != null and argus.visible:

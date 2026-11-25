@@ -212,15 +212,19 @@ func capture_layouts(studio: Control, path: String) -> bool:
 	desk = studio
 	if DirAccess.make_dir_recursive_absolute(path) != OK: return false
 	# Resize the same window and exercise wheel input, clipped rows and mouse targets.
-	for target: Vector2i in [Vector2i(1152,648), Vector2i(1440,900), Vector2i(1920,1080), Vector2i(900,600)]:
+	for target: Vector2i in [Vector2i(1152,648), Vector2i(1440,900), Vector2i(1920,1080), Vector2i(900,600), Vector2i(800,500)]:
 		desk.get_window().size = target
 		for i in 5: await desk.get_tree().process_frame
 		var window: Window = desk.get_window()
 		var canvas_size: Vector2 = desk.size
 		var expected_height: float = desk.ORDER_AREA.size.y + canvas_size.y - 648.0
 		if window.size != target or not is_equal_approx(desk.order_scroll.size.y,expected_height): return false
-		if target.x >= 1152 and not canvas_size.is_equal_approx(Vector2(target)): return false
+		var compact: Vector2i = desk.COMPACT_DESK
+		if canvas_size.x < compact.x-1.0 or canvas_size.y < compact.y-1.0: return false
 		if not desk.get_rect().encloses(desk.scene_area): return false
+		var research: Rect2 = desk.buttons.research.get_rect()
+		var evolve: Rect2 = desk.buttons.evolve.get_rect()
+		if research.intersects(evolve) or not desk.get_rect().encloses(evolve): return false
 		if not await _click("admission") or not desk.live.paused: return false
 		if not await _click("admission") or desk.live.paused: return false
 		print("Desk %s, logical %s, camera %s, scroll height %d" % [target, canvas_size, desk.image.size, desk.order_scroll.size.y])
