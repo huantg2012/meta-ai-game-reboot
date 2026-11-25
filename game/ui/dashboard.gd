@@ -1,6 +1,9 @@
 extends Control
 ## Renders snapshots and sends commands. Rules and validation live in the session.
 
+const CompanyMenu = preload("res://ui/company_menu.gd")
+const MenuKey = preload("res://ui/menu_key.gd")
+
 const REASONS := {
 	"cash": "余额不足",
 	"capacity": "可用算力不足",
@@ -26,10 +29,15 @@ var _stage_id: String
 var _model: Label
 var _restart: Button
 var _mode_button: Button
-var _speed_select: OptionButton
-var _stage_select: OptionButton
+var _speed_select: Button
+var _stage_select: Button
+var _stages: Array
+var _stage_index := 0
 var _jump_button: Button
-var _restart_dialog: ConfirmationDialog
+var _menu := CompanyMenu.new()
+var _choice: Callable
+var _previous_focus: Control
+var _menu_font := SystemFont.new()
 var _meaning: Label
 var _cash: Label
 var _market: Label
@@ -55,6 +63,7 @@ var _last_notice: String
 func start(query: Callable, send: Callable, opened: Dictionary, toggle_mode: Callable = Callable()) -> void:
 	_query = query
 	_send = send
+	_menu_font.font_names = PackedStringArray(["PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "sans-serif"])
 	var root := _root_box()
 	var header := HBoxContainer.new()
 	root.add_child(header)
@@ -62,23 +71,12 @@ func start(query: Callable, send: Callable, opened: Dictionary, toggle_mode: Cal
 	_model.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var playtest: Dictionary = opened.get("playtest", {})
 	if toggle_mode.is_valid():
-		_mode_button = Button.new()
-		_mode_button.text = "返回正常玩法" if not playtest.is_empty() else "试玩测试"
+		_mode_button = _add_menu_key(header, "back", "返回正常玩法" if not playtest.is_empty() else "试玩测试", 164)
 		_mode_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_mode_button.pressed.connect(toggle_mode)
-		header.add_child(_mode_button)
-	_restart = Button.new()
-	_restart.text = "重开"
+	_restart = _add_menu_key(header, "new", "重开", 112)
 	_restart.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_restart.pressed.connect(_confirm_restart)
-	header.add_child(_restart)
-	_restart_dialog = ConfirmationDialog.new()
-	_restart_dialog.title = "重开游戏"
-	_restart_dialog.dialog_text = "当前进度将被清除，游戏将从 ECHO 重新开始。"
-	_restart_dialog.ok_button_text = "确认重开"
-	_restart_dialog.cancel_button_text = "取消"
-	_restart_dialog.confirmed.connect(_submit.bind({"type": "restart"}))
-	add_child(_restart_dialog)
 	_model.add_theme_font_size_override("font_size", 24)
 	if not playtest.is_empty():
 		_add_playtest_controls(root, playtest)
@@ -95,6 +93,11 @@ func start(query: Callable, send: Callable, opened: Dictionary, toggle_mode: Cal
 
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_tabs.add_theme_stylebox_override("panel", _tab_surface(Color("#172a30"), Color("#49625e")))
+	_tabs.add_theme_stylebox_override("tab_unselected", _tab_surface(Color("#253b40"), Color("#536f65")))
+	_tabs.add_theme_stylebox_override("tab_hovered", _tab_surface(Color("#35494a"), Color("#93ae98")))
+	_tabs.add_theme_stylebox_override("tab_selected", _tab_surface(Color("#a18253"), Color("#eac98a")))
+	_tabs.add_theme_stylebox_override("tab_focus", _tab_surface(Color.TRANSPARENT, Color("#f6d89c")))
 	root.add_child(_tabs)
 	_purchase_list = _list_tab("购买")
 	_research_list = _list_tab("研究与进化")
@@ -103,6 +106,22 @@ func start(query: Callable, send: Callable, opened: Dictionary, toggle_mode: Cal
 	_status = _label(root, "", true)
 	_save_warning = _label(root, "", true)
 	_save_warning.hide()
+	add_child(_menu)
+	_menu.hide()
+	_menu.action.connect(func(id: String) -> void:
+		if id == "back":
+			_close_menu()
+	)
+	_menu.confirmed.connect(func() -> void:
+		_close_menu()
+		_submit({"type": "restart"})
+	)
+	_menu.slot_chosen.connect(func(id: String) -> void:
+		var selected := _choice
+		_close_menu()
+		if selected.is_valid():
+			selected.call(id)
+	)
 	if opened.get("recovered", false):
 		_return_notice = "已从有效的本地备份恢复。"
 	if float(opened.get("offline_seconds", 0)) >= 1:
@@ -131,26 +150,72 @@ func _add_playtest_controls(root: VBoxContainer, playtest: Dictionary) -> void:
 	toolbar.add_theme_constant_override("h_separation", 9)
 	root.add_child(toolbar)
 	_label(toolbar, "试玩测试 · 独立存档   速度")
-	_speed_select = OptionButton.new()
+	_speed_select = _add_menu_key(toolbar, "resume", "", 120)
+	var speeds: Array[Dictionary] = []
 	for speed: int in playtest["speeds"]:
-		_speed_select.add_item("×%d" % speed, speed)
-	_speed_select.item_selected.connect(func(index: int) -> void:
-		_submit({"type": "playtest_set_speed", "speed": _speed_select.get_item_id(index)})
+		speeds.append({"id": str(speed), "title": "×%d" % speed, "glyph": "playtest"})
+	_speed_select.pressed.connect(func() -> void:
+		_pick("试玩速度", speeds, func(id: String) -> void:
+			_submit({"type": "playtest_set_speed", "speed": int(id)})
+		)
 	)
-	toolbar.add_child(_speed_select)
 	_label(toolbar, "代际")
-	_stage_select = OptionButton.new()
-	for stage: Dictionary in playtest["stages"]:
-		_stage_select.add_item("%s %s" % [stage["id"], stage["name"]])
-		_stage_select.set_item_metadata(_stage_select.item_count - 1, stage["id"])
-	toolbar.add_child(_stage_select)
-	_jump_button = Button.new()
-	_jump_button.text = "跳转"
-	_jump_button.pressed.connect(func() -> void:
-		_submit({"type": "playtest_jump", "id": _stage_select.get_selected_metadata()})
+	_stages = playtest["stages"]
+	_stage_select = _add_menu_key(toolbar, "load", "", 175)
+	var stages: Array[Dictionary] = []
+	for index in _stages.size():
+		var stage: Dictionary = _stages[index]
+		stages.append({"id": str(index), "title": "%s %s" % [stage.id, stage.name], "glyph": "model"})
+	_stage_select.pressed.connect(func() -> void:
+		_pick("选择代际", stages, func(id: String) -> void: _select_stage(int(id)))
 	)
-	toolbar.add_child(_jump_button)
+	_jump_button = _add_menu_key(toolbar, "confirm", "跳转", 112)
+	_jump_button.pressed.connect(func() -> void:
+		_submit({"type": "playtest_jump", "id": _stages[_stage_index].id})
+	)
 	_label(root, "跳转会以该代刚发布时的参考进度覆盖当前试玩存档。")
+
+
+func _add_menu_key(parent: Control, icon: String, caption: String, width: float) -> Button:
+	var button := MenuKey.new()
+	parent.add_child(button)
+	button.setup(icon, caption, _menu_font)
+	button.compact = true
+	button.custom_minimum_size = Vector2(width, 36)
+	return button
+
+
+func _tab_surface(fill: Color, edge: Color) -> StyleBoxFlat:
+	var surface := StyleBoxFlat.new()
+	surface.bg_color = fill
+	surface.border_color = edge
+	surface.border_width_top = 2
+	surface.border_width_left = 1
+	surface.content_margin_left = 12
+	surface.content_margin_right = 12
+	surface.content_margin_top = 6
+	surface.content_margin_bottom = 6
+	return surface
+
+
+func _select_stage(index: int) -> void:
+	_stage_index = index
+	var stage: Dictionary = _stages[index]
+	_stage_select.text = "%s %s" % [stage.id, stage.name]
+
+
+func _pick(heading: String, items: Array[Dictionary], selected: Callable) -> void:
+	_previous_focus = get_viewport().gui_get_focus_owner()
+	_choice = selected
+	_menu.show_choices(heading, items)
+
+
+func _close_menu() -> void:
+	_menu.hide()
+	_choice = Callable()
+	if is_instance_valid(_previous_focus):
+		_previous_focus.grab_focus()
+	_previous_focus = null
 
 
 func show_save_error(error: Error) -> void:
@@ -193,7 +258,7 @@ func _refresh() -> void:
 		_stage_id = stage["id"]
 		_build_rows(data)
 		if _stage_select != null:
-			_stage_select.select(int(data["level"]))
+			_select_stage(int(data["level"]))
 	var meaning: Dictionary = stage["meaning"]
 	_model.text = "%s  %s · %s" % [stage["id"], stage["name"], meaning.get("gloss", "")]
 	_meaning.text = "%s\n%s %s" % [stage["capability"], meaning.get("connection", ""), stage["power"]]
@@ -233,7 +298,7 @@ func _refresh() -> void:
 		_speed_select.disabled = _submitting
 		_stage_select.disabled = _submitting
 		_jump_button.disabled = _submitting
-		_speed_select.select(_speed_select.get_item_index(data["playtest_speed"]))
+		_speed_select.text = "×%d" % data["playtest_speed"]
 	for quote: Dictionary in data["purchases"]:
 		var row: Dictionary = _purchase_rows[quote["id"]]
 		var cap: Variant = quote["cap"]
@@ -323,8 +388,8 @@ func _show_job(row: Dictionary, quote: Dictionary) -> void:
 
 
 func _confirm_restart() -> void:
-	_restart_dialog.popup_centered()
-	_restart_dialog.get_cancel_button().grab_focus()
+	_previous_focus = get_viewport().gui_get_focus_owner()
+	_menu.show_overlay_confirm("重开游戏", "当前进度将被清除，游戏将从 ECHO 重新开始。", "确认重开")
 
 
 func _submit(request: Dictionary) -> void:

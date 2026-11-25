@@ -110,8 +110,8 @@ function liveSession() {
 }
 
 const waitingPage = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
-  '<meta http-equiv="refresh" content="2"><title>AI 模型公司｜游戏评审</title>'+
-  '<main style="margin:3rem auto;max-width:42rem;padding:0 1rem;font:16px system-ui"><h1>AI 模型公司｜游戏评审</h1><p>';
+  '<meta http-equiv="refresh" content="2"><title>Model or Die｜游戏评审</title>'+
+  '<main style="margin:3rem auto;max-width:42rem;padding:0 1rem;font:16px system-ui"><h1>Model or Die｜游戏评审</h1><p>';
 const escapeHtml = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 const server = createServer((request, response) => {

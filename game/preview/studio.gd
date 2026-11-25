@@ -5,6 +5,7 @@ signal crowd_salute_started(action_id: String, model_level: int)
 
 const Session = preload("res://preview/studio_session.gd")
 const Opening = preload("res://opening/opening.gd")
+const StudioMenu = preload("res://ui/studio_menu.gd")
 const Argus = preload("res://preview/argus/exchange.gd")
 const ArgusCapture = preload("res://preview/argus/replay.gd")
 const World = preload("res://preview/studio_world.gd")
@@ -103,8 +104,7 @@ var receipt_life := 0.0
 var is_capturing := false
 var pointer := ""
 var buttons: Dictionary = {}
-var model_menu := PopupMenu.new()
-var _popup_escape_frame := -1
+var model_menu := StudioMenu.new()
 var main_font := SystemFont.new()
 var heavy := SystemFont.new()
 var mono := SystemFont.new()
@@ -148,8 +148,6 @@ var opened_game: Dictionary
 var playtest_stages: Array = []
 var playtest_presets: Array = []
 var playtest_preset := ""
-var restart_dialog: ConfirmationDialog
-var details_dialog: AcceptDialog
 var host_window: Window
 # Anchors for the three late-generation scenes, in their native 400 × 230 camera.
 const TILLS := [Vector2(144,188),Vector2(124,186),Vector2(123,184)]
@@ -294,21 +292,10 @@ func _controls() -> void:
 	for id in ["research","evolve"]:
 		buttons[id].focus_entered.connect(scene_actions.queue_redraw)
 		buttons[id].focus_exited.connect(scene_actions.queue_redraw)
-	_add_menu_window(model_menu)
-	for i in models.size():
-		var model:Dictionary = models[i]
-		var gloss: String = model.get("gloss","")
-		model_menu.add_item("%02d   %s" % [i+1,model.name] if gloss.is_empty() else "%02d   %s  ·  %s" % [i+1,model.name,gloss],i)
-	if game_query.is_valid():
-		if not playtest_stages.is_empty():
-			model_menu.add_separator("跳代将覆盖独立试玩存档")
-		model_menu.add_item("模型说明",100)
-		model_menu.add_item("付费 Agent 明细",101)
-	if play_opening.is_valid():
-		model_menu.add_item("重看开场",103)
-	if game_query.is_valid():
-		model_menu.add_item("重开游戏…",102)
-	model_menu.id_pressed.connect(_select_menu_item)
+	add_child(model_menu)
+	model_menu.setup(main_font, heavy)
+	model_menu.selected.connect(_select_menu_item)
+	model_menu.restart_confirmed.connect(_restart)
 
 func _build_order_scroll() -> void:
 	order_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -361,13 +348,8 @@ func _scroll_style(color: Color) -> StyleBoxFlat:
 	return style
 
 func _hit(id:String, area:Rect2, fn:Callable, tip:String, parent: Control=null) -> Button:
-	var b: Button
-	if parent == order_content:
-		var order_button := OrderSheet.OrderButton.new()
-		order_button.make_tooltip = order_content._make_custom_tooltip
-		b = order_button
-	else:
-		b = Button.new()
+	var b := OrderSheet.TooltipButton.new()
+	b.make_tooltip = order_content._make_custom_tooltip
 	b.flat = true
 	b.modulate = Color(1,1,1,0)
 	b.position = area.position
@@ -453,9 +435,7 @@ func _hover(id:String) -> void:
 	order_content.queue_redraw()
 
 func _select_model() -> void:
-	var factor := get_screen_transform()
-	model_menu.position = Vector2i(factor * Vector2(14,68))
-	model_menu.popup()
+	model_menu.show_models(live.model.name, int(live.level), models, game_query.is_valid(), play_opening.is_valid())
 
 func _replay_preview(replay: bool) -> void:
 	if is_visible_in_tree():
@@ -472,36 +452,13 @@ func _select_menu_item(id: int) -> void:
 		_: _jump(id)
 
 func _show_details(title: String, text: String) -> void:
-	if details_dialog == null:
-		details_dialog = AcceptDialog.new()
-		details_dialog.ok_button_text = "返回"
-		details_dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_add_menu_window(details_dialog)
-	details_dialog.title = title
-	details_dialog.dialog_text = text
-	details_dialog.reset_size()
-	details_dialog.popup_centered(Vector2i(560,180))
+	model_menu.show_record(title, text, "%02d / %s" % [int(live.level) + 1, live.model.name])
 
 func _show_agents() -> void:
-	var lines := PackedStringArray()
-	for agent: Dictionary in live.agents:
-		if not agent.unlocked: continue
-		lines.append("A%d · %s   |   付费 %s   |   派生比 %s\n单席算力 %s   |   任务收入 %s − 成本 %s − 会费 %s = 留存 %s 钱/分" % [
-			agent.generation,agent.work,_n(agent.count),_n(agent.ratio),_n(agent.load),
-			_n(agent.earnings),_n(agent.operating),_n(agent.subscription),_n(agent.retained)])
-	_show_details("付费 Agent 明细","TALOS 开放第一代派生协议。" if lines.is_empty() else "\n\n".join(lines))
+	model_menu.show_agents(live.agents, _n, "%02d / %s" % [int(live.level) + 1, live.model.name])
 
 func _confirm_restart() -> void:
-	if restart_dialog == null:
-		restart_dialog = ConfirmationDialog.new()
-		restart_dialog.title = "重开游戏"
-		restart_dialog.dialog_text = "当前存档将清除进度，从 ECHO 重新开始。"
-		restart_dialog.ok_button_text = "确认重开"
-		restart_dialog.cancel_button_text = "取消"
-		restart_dialog.confirmed.connect(_restart)
-		_add_menu_window(restart_dialog)
-	restart_dialog.popup_centered()
-	restart_dialog.get_cancel_button().grab_focus()
+	model_menu.show_restart()
 
 func _restart() -> void:
 	var result := _submit({"type":"restart"})
@@ -1123,25 +1080,10 @@ func _item_kind(item:Dictionary) -> String:
 func _reason(q:Dictionary) -> String:
 	return str(REASONS.get(q.get("reason",""),""))
 
-func _add_menu_window(popup: Window) -> void:
-	add_child(popup)
-	popup.visibility_changed.connect(func() -> void:
-		# A subwindow can close before the parent finishes dispatching its Esc.
-		if not popup.visible and Input.is_key_pressed(KEY_ESCAPE):
-			_popup_escape_frame = Engine.get_process_frames()
-	)
-
 func handles_menu_escape() -> bool:
-	return (
-		model_menu.visible
-		or (details_dialog != null and details_dialog.visible)
-		or (restart_dialog != null and restart_dialog.visible)
-		or _popup_escape_frame == Engine.get_process_frames()
-	)
+	return model_menu.is_visible_in_tree()
 
 func _input(event:InputEvent) -> void:
-	if event is InputEventKey and event.keycode == KEY_ESCAPE and not event.pressed:
-		_popup_escape_frame = -1
 	if not event is InputEventKey or not event.pressed or event.echo or live.is_empty() or handles_menu_escape(): return
 	match event.keycode:
 		KEY_LEFT: _jump(int(live.level)-1)

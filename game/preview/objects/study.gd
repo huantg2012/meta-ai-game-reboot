@@ -50,7 +50,7 @@ var moved := false
 
 
 func _ready() -> void:
-	get_window().title = "模型公司 · 体素对象样板"
+	get_window().title = "%s · 体素对象样板" % ProjectSettings.get_setting("application/config/name")
 	get_window().content_scale_size = BOARD
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP

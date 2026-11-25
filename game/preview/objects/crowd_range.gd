@@ -42,7 +42,7 @@ func _ready() -> void:
 		for level in STAGES.size():
 			cases.append({"title":"L%02d %s" % [level+1,STAGES[level]],"level":level,
 				"humans":Crowd.SEATS_PER_UNIT[level]*650,"a1":0,"a2":0,"waiting":0})
-	get_window().title = "模型公司 · 工场尺度验证"
+	get_window().title = "%s · 工场尺度验证" % ProjectSettings.get_setting("application/config/name")
 	get_window().content_scale_size = _board_size()
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP

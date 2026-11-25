@@ -1,4 +1,4 @@
-# AI 模型公司增量游戏
+# Model or Die
 
 [0.1 交互设计页](design/round-01/review.html)保留第一次推演。
 

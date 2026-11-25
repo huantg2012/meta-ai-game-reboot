@@ -12,7 +12,13 @@ func _get_tooltip(at_position: Vector2) -> String:
 func _make_custom_tooltip(for_text: String) -> Control:
 	var panel := PanelContainer.new()
 	var paper := StyleBoxFlat.new()
-	paper.bg_color = Color("#24363b")
+	paper.bg_color = Color("#20343a")
+	paper.border_color = Color("#6b8b80")
+	paper.border_width_left = 2
+	paper.border_width_top = 1
+	paper.shadow_color = Color("#09181bab")
+	paper.shadow_size = 3
+	paper.shadow_offset = Vector2(2, 3)
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
 		paper.set_content_margin(side,10.0)
 	panel.add_theme_stylebox_override("panel",paper)
@@ -27,7 +33,7 @@ func _make_custom_tooltip(for_text: String) -> Control:
 	return panel
 
 
-class OrderButton extends Button:
+class TooltipButton extends Button:
 	var make_tooltip: Callable
 
 	func _make_custom_tooltip(for_text: String) -> Control:

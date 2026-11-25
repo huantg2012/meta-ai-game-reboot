@@ -433,7 +433,8 @@ func _agents_and_return() -> void:
 	for pair in [[5, 1], [9, 4]]:
 		var level: int = pair[0]
 		var generation: int = pair[1]
-		studio.model_menu.id_pressed.emit(level)
+		studio.buttons.model.pressed.emit()
+		studio.model_menu.find_child("Model%d" % level, true, false).pressed.emit()
 		_check(studio.live.level == level and studio.world_view.level == level, "menu switches to the chosen scale")
 		_check(studio.rows[1].id.ends_with("/agent" + str(generation + 1)), "the current generation's agent affordance is near the top")
 		var previous_count := int(studio.live.agents[generation].count)
@@ -445,9 +446,11 @@ func _agents_and_return() -> void:
 		_check(studio.world_view.agent_counts[generation] == studio.live.agents[generation].count and studio.event_kind == "agent", "published world receives actual paying population")
 		if generation == 4:
 			_check(studio.live.humans > 8_000_000_000 and studio.buttons.evolve.disabled, "terminal model supports human growth past the former global limit")
-	studio.model_menu.id_pressed.emit(5)
+	studio.buttons.model.pressed.emit()
+	studio.model_menu.find_child("Model5", true, false).pressed.emit()
 	_check(studio.live.agents[1].count > 0, "purchased A2 contract survives revisiting HYDRA")
-	studio.model_menu.id_pressed.emit(0)
+	studio.buttons.model.pressed.emit()
+	studio.model_menu.find_child("Model0", true, false).pressed.emit()
 	_check(studio.live.cash == echo_cash and studio.live.iq == 13 and studio.live.pending == 12, "ECHO resumes its last transaction")
 
 

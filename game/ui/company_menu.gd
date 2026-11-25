@@ -6,7 +6,6 @@ signal slot_chosen(slot_id: String)
 signal confirmed
 
 const Key = preload("res://ui/menu_key.gd")
-const Engraving = preload("res://preview/studio_type.gd")
 const BACKDROP := "res://ui/art/title-observatory.webp"
 const PAPER := Color("#f0e5c8")
 const BRASS := Color("#deb878")
@@ -25,7 +24,7 @@ var _notice := Label.new()
 var _heading := ""
 var _panel := Rect2()
 var _wordmark := Vector2.ZERO
-var _point_size := 64
+var _letter_unit := 5.0
 var _keys: Array[Button] = []
 var _preferred: Button
 
@@ -49,14 +48,7 @@ func _ready() -> void:
 	_scroll.add_child(_archives)
 	_archives.size_flags_horizontal = SIZE_EXPAND_FILL
 	_archives.add_theme_constant_override("separation",5)
-	var rail := StyleBoxFlat.new()
-	rail.bg_color = Color("#233b3f")
-	rail.content_margin_left = 2
-	_scroll.get_v_scroll_bar().add_theme_stylebox_override("scroll",rail)
-	var thumb := StyleBoxFlat.new()
-	thumb.bg_color = Color("#7d9a8b")
-	thumb.content_margin_left = 3
-	_scroll.get_v_scroll_bar().add_theme_stylebox_override("grabber",thumb)
+	Key.style_scrollbar(_scroll.get_v_scroll_bar())
 	for caption in [_message,_notice]:
 		add_child(caption)
 		caption.mouse_filter = MOUSE_FILTER_IGNORE
@@ -92,7 +84,7 @@ func _load_cover() -> Texture2D:
 
 func show_title(can_continue: bool, can_load := true) -> void:
 	_title_background = true
-	_begin("title","模型公司")
+	_begin("title","Model or Die")
 	if can_continue:
 		_add_action("continue","继续游戏")
 	_add_action("new","新游戏")
@@ -114,15 +106,24 @@ func show_pause(can_save := true, can_load := true) -> void:
 	_finish_layout()
 
 
+func show_choices(title: String, slots: Array) -> void:
+	_title_background = false
+	show_slots(title, slots)
+
+
+func show_overlay_confirm(title: String, message: String, confirm_label: String) -> void:
+	_title_background = false
+	show_confirm(title, message, confirm_label)
+
+
 func show_slots(title: String, slots: Array) -> void:
 	_begin("slots",title)
 	for item: Dictionary in slots:
 		var slot_id := str(item.id)
-		var row := _key(_archives, "slot", str(item.title), not bool(item.get("disabled",false)), str(item.get("detail","")))
+		var row := _key(_archives, str(item.get("glyph","slot")), str(item.title), not bool(item.get("disabled",false)), str(item.get("detail","")))
 		row.name = "Slot_" + slot_id
 		row.pressed.connect(func() -> void: slot_chosen.emit(slot_id))
 		row.custom_minimum_size.y = 65
-		row.tooltip_text = str(item.get("detail",""))
 	if slots.is_empty():
 		_message.text = "还没有存档"
 		_message.show()
@@ -223,8 +224,8 @@ func _layout() -> void:
 	if _page == "title":
 		var left := roundf(clampf(w*0.071,30.0,140.0))
 		var key_width := roundf(clampf(w*0.222,208.0,294.0))
-		_point_size = roundi(clampf(minf(w*0.067,h*0.122),43.0,83.0))
-		var heading_h := 28.0 + _point_size*1.18 + (24.0 if compact else 39.0)
+		_letter_unit = clampf(minf(w*0.00455,h*0.008),3.4,6.0)
+		var heading_h := 26.0*_letter_unit + (21.0 if compact else 33.0)
 		var top := roundf((h-heading_h-stack_h)*0.48)
 		_wordmark = Vector2(left,top)
 		_stack.position = Vector2(left,roundf(top+heading_h))
@@ -282,33 +283,68 @@ func _draw_cover() -> void:
 	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(edge,0),Vector2(edge,size.y),Vector2(0,size.y)]),PackedColorArray([wash,clear,clear,wash]))
 
 
+# Broad faces and a few stepped shoulders keep the lockup legible even before
+# the eye picks up the copper depth. Each mask is a single cast letter.
+const LETTERS := {
+	"M": ["##.........##","###.......###","####.....####","#####...#####","######.######","###.#####.###","###..###..###","###...#...###","###.......###","###.......###","###.......###","###.......###"],
+	"O": ["..#######..",".#########.","###########","###.....###","###.....###","###.....###","###.....###","###.....###","###.....###","###########",".#########.","..#######.."],
+	"D": ["########...","#########..","##########.","###....####","###.....###","###.....###","###.....###","###.....###","###....####","##########.","#########..","########..."],
+	"E": ["##########","##########","###.......","###.......","###.......","########..","########..","###.......","###.......","###.......","##########","##########"],
+	"L": ["###.....","###.....","###.....","###.....","###.....","###.....","###.....","###.....","###.....","###.....","########","########"],
+	"I": ["#######","#######","..###..","..###..","..###..","..###..","..###..","..###..","..###..","..###..","#######","#######"],
+}
+
+
 func _wordmark_draw() -> void:
-	var pos := _wordmark
-	var baseline := roundf(pos.y+21+_display.get_ascent(_point_size))
-	# The small copper core and its stepped letters share the model plate's grid.
-	_core_mark(pos+Vector2(11,9))
-	Engraving.paint(self,roundi(pos.x)+32,roundi(pos.y)+3,"MODEL CO.",2,Color("#e2bf86"))
-	draw_string(_display,Vector2(pos.x,baseline+2),_heading,HORIZONTAL_ALIGNMENT_LEFT,-1,_point_size,Color("#101b20a8"))
-	draw_string(_display,Vector2(pos.x,baseline),_heading,HORIZONTAL_ALIGNMENT_LEFT,-1,_point_size,PAPER)
+	draw_set_transform(_wordmark,0,Vector2.ONE*_letter_unit)
+	_cast_word("MODEL",Vector2.ZERO)
+	_cast_word("DIE",Vector2(17.0,14.2))
+	# The conjunction sits on a small copper package between the two outcomes.
+	var package := Rect2(0,16.8,13.4,7.6)
+	for column in 4:
+		var pin_x := 1.7+column*2.8
+		draw_rect(Rect2(pin_x,package.position.y-0.7,1.4,9.0),Color("#c2aa82"))
+	draw_rect(Rect2(package.position+Vector2(0.4,0.5),package.size),Color("#574836"))
+	draw_rect(package,Color("#b58250"))
+	draw_rect(Rect2(package.position+Vector2(0.35,0.35),package.size-Vector2(0.7,0.7)),Color("#d6ac71"))
+	var origin := package.position+Vector2(2.2,2.0)
+	var mask := [".##..#.##","#..#.##..","#..#.#...","#..#.#...",".##..#..."]
+	for y in mask.size():
+		for x in mask[y].length():
+			if mask[y][x] == "#":
+				draw_rect(Rect2(origin+Vector2(x*0.96,y*0.82),Vector2(1.0,0.85)),ENAMEL)
+	draw_set_transform(Vector2.ZERO)
 
 
-func _core_mark(p: Vector2) -> void:
-	var outline := PackedVector2Array([p+Vector2(-10,-4),p+Vector2(0,-9),p+Vector2(10,-4),p+Vector2(10,4),p+Vector2(0,9),p+Vector2(-10,4),p+Vector2(-10,-4)])
-	draw_polyline(outline,BRASS,1.5,true)
-	draw_polyline(PackedVector2Array([p+Vector2(-10,-4),p+Vector2(0,1),p+Vector2(10,-4)]),BRASS,1.5,true)
-	draw_line(p+Vector2(0,1),p+Vector2(0,8),BRASS,1.5,true)
+func _cast_word(word: String, origin: Vector2) -> void:
+	var depth := Vector2(0.5,0.78)
+	for offset in [depth, depth*0.48, Vector2.ZERO]:
+		var offset_v: Vector2 = offset
+		var ink := Color("#806951") if offset_v == depth else Color("#b89e75")
+		if offset_v == Vector2.ZERO:
+			ink = PAPER
+		var x := origin.x+offset_v.x
+		for letter in word:
+			var rows: Array = LETTERS[letter]
+			for y in rows.size():
+				var row: String = rows[y]
+				var col := 0
+				while col < row.length():
+					var a := row.find("#",col)
+					if a < 0:
+						break
+					var b := row.find(".",a)
+					if b < 0:
+						b = row.length()
+					draw_rect(Rect2(x+a,origin.y+offset_v.y+y,b-a,1.01),ink)
+					col = b
+			x += rows[0].length()+1.55
 
 
 func _draw_panel() -> void:
 	var a := _panel.position
 	var b := _panel.end
-	var outline := PackedVector2Array([a,Vector2(b.x-18,a.y),Vector2(b.x,a.y+18),Vector2(b.x,b.y),Vector2(a.x+9,b.y),Vector2(a.x,b.y-9),a])
-	draw_set_transform(Vector2(0,5))
-	draw_colored_polygon(outline,Color("#09181d80"))
-	draw_set_transform(Vector2.ZERO)
-	draw_colored_polygon(outline,ENAMEL)
-	draw_polyline(outline,Color("#6d8279"),1.0,true)
-	draw_line(a+Vector2(1,1),Vector2(a.x+58,a.y+1),BRASS,2.0)
+	Key.draw_plate(self,_panel)
 	var inset := _stack.position.x-a.x
 	var pt := 29 if size.y < 580 else 32
 	draw_string(_display,Vector2(a.x+inset,a.y+17+_display.get_ascent(pt)),_heading,HORIZONTAL_ALIGNMENT_LEFT,_panel.size.x-2*inset,pt,PAPER)

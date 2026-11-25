@@ -85,7 +85,7 @@ const css=readFileSync(new URL('style.css',import.meta.url),'utf8');
 const script=stripTypeScriptTypes(view).replace(/[ \t]+$/gm,'').trim();
 const liveRevision=process.argv[2]==='--live' ? process.argv[3] : undefined;
 const html='<!doctype html>\n<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
-  '<title>AI 模型公司｜游戏评审</title><style>'+css+'</style><body><main id="design"></main><script>\n'+script+
+  '<title>Model or Die｜游戏评审</title><style>'+css+'</style><body><main id="design"></main><script>\n'+script+
   '\nconst data='+dataset+';\nmount(document.querySelector("#design"),data,'+JSON.stringify(liveRevision)+');\n</script></body></html>\n';
 if(liveRevision) {
   process.stdout.write(html);

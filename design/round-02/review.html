@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AI 模型公司｜游戏评审</title><style>:root{color-scheme:light dark;--page:#f4f5f0;--paper:#fff;--text:#212721;--muted:#546258;--line:#d2dad2;--soft:#edf1ea;--accent:#216b49;--accent-soft:#dcece0;--purchase:#7a5018;--purchase-soft:#f3e7d3;--agent:#3f548f;--agent-soft:#e4e9f7;--warning:#934721}
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Model or Die｜游戏评审</title><style>:root{color-scheme:light dark;--page:#f4f5f0;--paper:#fff;--text:#212721;--muted:#546258;--line:#d2dad2;--soft:#edf1ea;--accent:#216b49;--accent-soft:#dcece0;--purchase:#7a5018;--purchase-soft:#f3e7d3;--agent:#3f548f;--agent-soft:#e4e9f7;--warning:#934721}
 @media(prefers-color-scheme:dark){:root{--page:#171b18;--paper:#202722;--text:#ecf2ec;--muted:#b4c4b8;--line:#3d4d42;--soft:#29362e;--accent:#96d7ad;--accent-soft:#263d31;--purchase:#e0b479;--purchase-soft:#423421;--agent:#aabdfa;--agent-soft:#303a59;--warning:#f1b18f}}
 *{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text)}#design{max-width:1600px;margin:auto;padding:24px clamp(12px,3vw,46px) 60px;font:14px/1.55 system-ui,sans-serif;color:var(--text);background:var(--page)}
 #design h1,#design h2,#design h3,#design p{margin:0}#design h1{font-size:clamp(22px,3.4vw,34px);letter-spacing:-.04em;line-height:1.2}#design h2{font-size:22px;letter-spacing:-.028em}#design h3{font-size:16px}#design a{color:var(--accent)}#design header{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}#design .muted,#design small{color:var(--muted);font-size:12px}#design header .muted{margin-top:7px}#design .kicker{color:var(--accent);font-size:12px;font-weight:700}#design nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:19px;border-bottom:1px solid var(--line);padding-bottom:12px}
@@ -144,7 +144,7 @@ function stat(title       ,value       ,context       ) {
 }
 function currentGame(data       ) {
   const count=(kind       )=>data.directory.filter(row=>row.kind===kind).length;
-  return '<h2>游戏现状</h2><p class="muted">Godot 主场景「模型公司」 · '+esc(data.game.ruleset)+'</p>'+
+  return '<h2>游戏现状</h2><p class="muted">Godot 主场景「Model or Die」 · '+esc(data.game.ruleset)+'</p>'+
     '<section class="live-panel"><h3>正在运行的游戏</h3><p data-session-message class="muted"></p><div data-session></div></section>'+
     '<section><h3>当前规则目录</h3><div class="stats">'+
     stat('模型',num(data.stages.length),'从 ECHO 至 ALEPH')+
@@ -342,7 +342,7 @@ function mount(root            ,data       ,liveRevision        ) {
     else pane().innerHTML=rules(data);
   }
   root.id='design';
-  root.innerHTML='<header><div><h1>AI 模型公司｜游戏评审</h1>'+
+  root.innerHTML='<header><div><h1>Model or Die｜游戏评审</h1>'+
     '<p class="muted" data-review-status role="status">'+(liveRevision?'正在检查同步状态…':'离线评审快照 · '+esc(data.game.ruleset))+'</p></div></header><nav aria-label="设计页签">'+
     tabNames.map((name,i)=>'<button data-tab="'+i+'">'+name+'</button>').join('')+'</nav><div class="pane"></div>';
   draw();
