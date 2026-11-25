@@ -26,6 +26,16 @@ static func slice(load: Vector2, index: int, volume: float) -> Vector2:
 	return ((load*volume-Vector2.ONE*index)/width).clamp(Vector2.ZERO,Vector2.ONE)
 
 
+# Round-robin across the installed banks so light reaches each layer of the scene.
+static func bank_index(counts: Vector3i, bank: int, slot: int) -> int:
+	var index := 0
+	for other in 3:
+		index += mini(slot,counts[other])
+		if other < bank and slot < counts[other]:
+			index += 1
+	return index
+
+
 func retarget(next: Vector2, immediate := false, delay := 0.0) -> bool:
 	if not immediate and target.is_equal_approx(next): return false
 	from = next if immediate else from.lerp(target,smoothstep(0.0,1.0,progress()))

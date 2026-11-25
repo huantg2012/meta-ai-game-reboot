@@ -2,6 +2,7 @@ extends RefCounted
 ## Open-air coastal archive, orbital computer and stellar collector. The model is a projected field.
 ## Fixed plates are generated at the same texel size as the animated machinery.
 
+const ComputeLoad = preload("res://preview/compute_load.gd")
 const INK := Color("#141d2b")
 const DEEP := Color("#263242")
 const BLUE := Color("#405767")
@@ -266,8 +267,10 @@ static func _apparition(p,level: int, bounds: Rect2,v: Dictionary,t: float,pulse
 static func _module_count(v: Dictionary, base: int, limit: int) -> int:
 	return mini(limit,base+maxi(0,int(v.get("racks",0))))
 
-static func _server(p, at: Vector2, size: float, index: int, slots: int, v: Dictionary, t: float, pulse: float) -> void:
+static func _server(p, at: Vector2, size: float, index: int, banks: Vector3i, bank: int, v: Dictionary, t: float, pulse: float) -> void:
 	# Unshrouded, upright backplane. Each blade casts its own shadow against the rail.
+	var slots := banks[bank]/3
+	var total := banks.x+banks.y+banks.z
 	var x := roundi(at.x)
 	var y := roundi(at.y)
 	var w := maxi(5,roundi(13*size))
@@ -282,10 +285,10 @@ static func _server(p, at: Vector2, size: float, index: int, slots: int, v: Dict
 	for blade in 3:
 		var sx := x+blade*maxi(2,roundi(w/3.0))
 		var sy := y-blade-lift
-		var channel := index*3+blade
-		var foot: Color = p.compute_load.pixel_light(channel,slots*3,0.0)
-		var core: Color = p.compute_load.pixel_light(channel,slots*3,0.48)
-		var crown: Color = p.compute_load.pixel_light(channel,slots*3,0.92)
+		var channel := ComputeLoad.bank_index(banks,bank,index*3+blade)
+		var foot: Color = p.compute_load.pixel_light(channel,total,0.0)
+		var core: Color = p.compute_load.pixel_light(channel,total,0.48)
+		var crown: Color = p.compute_load.pixel_light(channel,total,0.92)
 		var face := DEEP.lerp(core,0.36)
 		_form(p,[sx,sy,sx,sy-h,sx+d,sy-h-d,sx+d,sy-d],face)
 		p.line(sx,sy-h,sx+d,sy-h-d,crown)
@@ -554,10 +557,11 @@ static func _well(p, v: Dictionary, t: float, pulse: float) -> void:
 	_deck(p,[0,175,66,159,123,172,148,192,170,188,203,163,237,152,265,157,307,151,349,145,400,153])
 	# Rows run across the continent at three scales, each row leaves empty installation sockets.
 	var modules := _module_count(v,2,7)
+	var banks := Vector3i.ONE*modules*3
 	for i in 7:
-		_server(p,Vector2(21+i*9,95-i*2),0.46,i,modules,v,t,pulse)
-		_server(p,Vector2(297+i*9,83+i),0.40,i,modules,v,t,pulse)
-		_server(p,Vector2(7+i*15,170-i*3),0.94,i,modules,v,t,pulse)
+		_server(p,Vector2(21+i*9,95-i*2),0.46,i,banks,1,v,t,pulse)
+		_server(p,Vector2(297+i*9,83+i),0.40,i,banks,2,v,t,pulse)
+		_server(p,Vector2(7+i*15,170-i*3),0.94,i,banks,0,v,t,pulse)
 	# The viewing platform has no walls: humans and machine customers can both be counted.
 	_form(p,[22,210,88,198,112,202,45,216],BLUE)
 	_people(p,Vector2(42,206),v,t)
@@ -576,14 +580,15 @@ static func _well(p, v: Dictionary, t: float, pulse: float) -> void:
 static func _orbit_pos(center: Vector2, axes: Vector2, a: float, tilt: float) -> Vector2:
 	return center+Vector2(axes.x*cos(a),axes.y*sin(a)).rotated(tilt)
 
-static func _ring(p,center:Vector2,axes:Vector2,tilt:float,start:float,end:float,v:Dictionary,t:float,pulse:float,front:bool) -> void:
+static func _ring(p,center:Vector2,axes:Vector2,tilt:float,start:float,end:float,banks:Vector3i,v:Dictionary,t:float,pulse:float,front:bool) -> void:
 	var n := 32 if front else 23
 	var width := 5 if front else 2
 	_arc(p,center+Vector2(0,width),axes,start,end,tilt,DEEP,width+2)
 	_arc(p,center,axes,start,end,tilt,STEEL,width)
 	_arc(p,center-Vector2(0,2),axes,start,end,tilt,Color("#b4b6a4") if front else BLUE)
-	var slots := _module_count(v,15,29)
-	var installed := mini(n,slots)
+	var bank := 0 if front else 1
+	var installed := banks[bank]
+	var total := banks.x+banks.y+banks.z
 	for k in n:
 		var a := start+(end-start)*(k+0.45)/n
 		var at := _orbit_pos(center,axes,a,tilt)
@@ -597,9 +602,10 @@ static func _ring(p,center:Vector2,axes:Vector2,tilt:float,start:float,end:float
 			p.line(at.x,at.y,at.x+outside.x*3,at.y+outside.y*3,BLUE,2)
 			continue
 		# Pair of exposed cooling wings and central register. Rails visibly recede behind the globe.
-		var foot: Color = p.compute_load.pixel_light(slot,installed,0.06)
-		var body: Color = p.compute_load.pixel_light(slot,installed,0.48)
-		var edge: Color = p.compute_load.pixel_light(slot,installed,0.96)
+		var channel := ComputeLoad.bank_index(banks,bank,slot)
+		var foot: Color = p.compute_load.pixel_light(channel,total,0.06)
+		var body: Color = p.compute_load.pixel_light(channel,total,0.48)
+		var edge: Color = p.compute_load.pixel_light(channel,total,0.96)
 		if not front:
 			body = body.darkened(0.32)
 			edge = edge.darkened(0.28)
@@ -614,29 +620,30 @@ static func _ring(p,center:Vector2,axes:Vector2,tilt:float,start:float,end:float
 				p.line(rib.x,rib.y,rib.x+forward.x*side*w,rib.y+forward.y*side*w,body)
 		if front:
 			p.rect(at.x,at.y,2,1,foot.lightened(0.22) if foot.v>0.60 and (int(t*5)+k)%10==1 else foot)
-		if front and v.get("pulse_kind","")=="rack" and pulse>0.10 and slot==slots-1:
+		if front and v.get("pulse_kind","")=="rack" and pulse>0.10 and slot==installed-1:
 			_arc(p,at+outside*reach,Vector2(9,5),PI,TAU,0,Color(MINT,pulse),2)
 
 static func _atlas(p,v:Dictionary,t:float,pulse:float) -> void:
 	var center := Vector2(193,93)
 	var rails := Vector2(184,50)
 	var tilt := -0.26
-	_ring(p,center,rails,tilt,PI,TAU,v,t,pulse,false)
+	var orbit := _module_count(v,15,29)
+	var banks := Vector3i(orbit,mini(23,orbit),_module_count(v,3,7)*3)
+	_ring(p,center,rails,tilt,PI,TAU,banks,v,t,pulse,false)
 	_arc(p,center,Vector2(168,48),PI,TAU,tilt,Color("#536176"))
 	p.draw_texture(_globe(77),center-Vector2(79,79))
 	# The human is an intermittent wavefront larger than the Earth's night side.
 	# Its transparent rendering lets the terminator cut straight through its cheeks.
 	_surface_customers(p,center,77,v,t)
 	_apparition(p,8,Rect2(147,-9,230,167),v,t,pulse)
-	_ring(p,center,rails,tilt,0,PI,v,t,pulse,true)
+	_ring(p,center,rails,tilt,0,PI,banks,v,t,pulse,true)
 	_arc(p,center+Vector2(0,7),Vector2(182,51),0.10,3.04,tilt,Color("#718b83"))
 	_deck(p,[0,211,42,208,87,199,124,190,151,188,184,191,221,180,263,164,281,169,316,155,348,151,400,143])
 	# Additional packs build a bank of larger blades facing the populated side of the ring.
-	var modules := _module_count(v,3,7)
 	for i in 7:
 		var x := 94+i*14
 		var y := 144-roundi(sin(i*0.43)*8)
-		_server(p,Vector2(x,y),0.66,i,modules,v,t,pulse)
+		_server(p,Vector2(x,y),0.66,i,banks,2,v,t,pulse)
 	_ground_uplink(p,v,t)
 	for g in 4:
 		var berth := Vector2(214+g*21,177-g*4)
@@ -678,13 +685,14 @@ static func _sun() -> Texture2D:
 	globes["sun"]=ImageTexture.create_from_image(img)
 	return globes["sun"]
 
-static func _stellar_blades(p,v:Dictionary,t:float,pulse:float) -> void:
+static func _stellar_blades(p,banks:Vector3i,v:Dictionary,t:float,pulse:float) -> void:
 	# Each open black-violet tile is a stellar photovoltaic collector connected to a compute blade.
 	# The rails overlap the star and the apparent orbital distance collapses toward the far rim.
 	var center := Vector2(6,57)
 	var tilt := -0.33
-	var cells := _module_count(v,4,14)
+	var total := banks.x+banks.y+banks.z
 	for track in 2:
+		var cells := banks[track]
 		var axes := Vector2(157+track*17,68+track*17)
 		_arc(p,center,axes,-0.8,2.4,tilt,BLUE,3)
 		_arc(p,center+Vector2(0,2),axes,-0.8,2.4,tilt,STEEL)
@@ -699,10 +707,10 @@ static func _stellar_blades(p,v:Dictionary,t:float,pulse:float) -> void:
 				continue
 			var w := 3.5+track
 			var h := 7+track*3
-			var channel := track*cells+socket
-			var foot: Color = p.compute_load.pixel_light(channel,cells*2,0.05)
-			var body: Color = p.compute_load.pixel_light(channel,cells*2,0.52)
-			var edge: Color = p.compute_load.pixel_light(channel,cells*2,0.98)
+			var channel := ComputeLoad.bank_index(banks,track,socket)
+			var foot: Color = p.compute_load.pixel_light(channel,total,0.05)
+			var body: Color = p.compute_load.pixel_light(channel,total,0.52)
+			var edge: Color = p.compute_load.pixel_light(channel,total,0.98)
 			for side: int in [-1,1]:
 				var tip := loc+normal*h*side
 				var panel := PackedVector2Array([loc-f*w,loc+f*w,tip+f*(w+1),tip-f*(w+1)])
@@ -727,12 +735,13 @@ static func _lens(p,v:Dictionary,t:float,pulse:float) -> void:
 		var axes := Vector2(83+i*4,49+i*4)
 		_arc(p,center,axes,3.52+i*0.04,5.18+i*0.035,-0.22,Color("#534657") if i%3 else Color("#776276"))
 	_cosmic_gaze(p,v,t,pulse)
-	_stellar_blades(p,v,t,pulse)
+	var orbital_cells := _module_count(v,4,14)
+	var banks := Vector3i(orbital_cells,orbital_cells,_module_count(v,2,8)*3)
+	_stellar_blades(p,banks,v,t,pulse)
 	# Open collectors banking into the foreground make the nested system one continuous place.
 	_deck(p,[0,188,48,172,72,158,106,162,127,181,157,177,191,162,214,156,246,160,282,155,318,144,347,145,375,140,400,140])
-	var cells := _module_count(v,2,8)
 	for i in 8:
-		_server(p,Vector2(11+i*12,151-i*2),0.83,i,cells,v,t,pulse)
+		_server(p,Vector2(11+i*12,151-i*2),0.83,i,banks,2,v,t,pulse)
 	# A1 through A5 each have their own exposed operating berth on the same settlement rail.
 	# The cutaway near lip is close enough to follow the human payment without magnifying Earth.
 	_world_accounts(p,v,t)

@@ -5,6 +5,7 @@ const Crowd := preload("res://preview/argus/crowd.gd")
 const OrbitCamera := preload("res://preview/argus/orbit_camera.gd")
 const Models := preload("res://preview/objects/models.gd")
 const CrystalGlass := preload("res://preview/objects/crystal_glass.gdshader")
+const ComputeLoad := preload("res://preview/compute_load.gd")
 
 var studio
 var failures: Array[String] = []
@@ -38,6 +39,7 @@ func _run() -> void:
 		_publish()
 	if failures.is_empty():
 		_shared_voxel_view()
+	_compute_banks()
 	studio.free()
 	if not failures.is_empty():
 		for problem in failures:
@@ -56,6 +58,18 @@ func _shared_voxel_view() -> void:
 			failures.append("The shared facility is missing at level "+str(level+1))
 			return
 		_check(studio.argus.hardware_level == level, "a stage installs its own hardware")
+		var rack: MeshInstance3D = studio.argus.towers[0]
+		var faces := rack.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = faces[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = faces[Mesh.ARRAY_COLOR]
+		var indices := PackedInt32Array(range(vertices.size())) if faces[Mesh.ARRAY_INDEX] == null else faces[Mesh.ARRAY_INDEX] as PackedInt32Array
+		var ports := Vector2.ZERO
+		for i in range(0,indices.size(),3):
+			var a := indices[i]
+			if colors[a].a < 0.94:
+				var cross := (vertices[indices[i+1]]-vertices[a]).cross(vertices[indices[i+2]]-vertices[a])
+				ports += Vector2(maxf(0,cross.z),maxf(0,-cross.z))*0.5
+		_check(ports.x > 0.015 and ports.y > 0.015, "L%02d has power surfaces on both sides" % (level+1))
 		_check_knowledge_installation(level + 1)
 		_check(Models.cash_unit(level + 1).get_aabb().size.length() > 0, "each generation has visible funds")
 		_check(studio.argus.camera.projection == Camera3D.PROJECTION_PERSPECTIVE and studio.argus.camera.fov == OrbitCamera.FOV,
@@ -69,6 +83,25 @@ func _shared_voxel_view() -> void:
 	var large := Crowd.sample(6,30_000_000_000,3_200_000_000,2_000_000_000,680_000_000)
 	_check(large.near == 900 and large.paid == 3500 and large.waiting == 132, "full logical scale stays within the instance budget")
 	_check(large.far[0] > large.far[1] and large.far[1] > large.far[2] and large.far[2] > 0, "GPU budget represents each paying kind in proportion")
+
+
+func _compute_banks() -> void:
+	# L08's three grounds, L09's uneven ring and L10's two stellar tracks.
+	for counts in [Vector3i(21,21,21),Vector3i(29,23,21),Vector3i(14,14,24)]:
+		var total: int = counts.x+counts.y+counts.z
+		var load := ComputeLoad.new()
+		load.retarget(Vector2(1.0,2.0)/total,true)
+		var channels := {}
+		var first_colors: Array[Color] = []
+		for bank in 3:
+			for slot in counts[bank]:
+				var index := ComputeLoad.bank_index(counts,bank,slot)
+				channels[index] = true
+				if slot == 0: first_colors.append(load.pixel_light(index,total,0.5))
+		_check(channels.size() == total and channels.has(total-1), "each installed blade has a distinct slot in the shared load")
+		_check(first_colors[0].is_equal_approx(ComputeLoad.SERVICE)
+			and first_colors[1].is_equal_approx(ComputeLoad.RESEARCH)
+			and first_colors[2].is_equal_approx(ComputeLoad.IDLE), "small loads are counted once across the three banks")
 
 
 func _check_knowledge_installation(generation: int) -> void:

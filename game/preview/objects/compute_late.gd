@@ -61,9 +61,10 @@ static func _talos(v: Sculpt) -> void:
 			v.fill(x,y,-7,outer-inner,1,12,METAL)
 		# Top return on the back edge, visibly connected to the wing.
 		v.fill(8 if side>0 else -16,24,-10,8,3,3,BRASS)
-	# The front ice-blue aperture is one wide surface, not a circuit diagram.
-	v.fill(-5,11,7,11,12,1,CYAN)
-	v.fill(-3,14,8,7,6,1,LIGHT)
+	# The broad coolant aperture stays visible on both ends of the central body.
+	for side: int in [-1,1]:
+		v.fill(-5,11,side*8,11,12,1,CYAN)
+		v.fill(-3,14,side*8,7,6,1,LIGHT)
 	_oval(v,0,0,27,3,9,9,PORCELAIN,1)
 	for x in [-9,6]:
 		v.fill(x,29,-7,3,3,3,GUNMETAL)

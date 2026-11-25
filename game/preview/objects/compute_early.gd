@@ -62,6 +62,8 @@ static func _old_computer(v: Part) -> void:
 	v.fill(-13,9,-8,14,9,8,FRAME)
 	for x in [-12,-9,-6,-3,0]:
 		v.fill(x,9,-8,1,9,8,STEEL)
+	# The reverse side of the fan uses the heat sink's own exposed face.
+	v.fill(-12,10,-8,12,6,1,Color(STEEL,0.58))
 	_fan(v,-6,18,2,7,Color(CREAM,0.48),Color(COPPER,0.72))
 	v.fill(-12,10,-2,12,1,3,FRAME)
 	# Independent, aged power transformer and a small disc on the motherboard.
@@ -71,7 +73,8 @@ static func _old_computer(v: Part) -> void:
 	v.fill(7,6,4,4,3,4,CREAM)
 	v.fill(8,9,5,2,2,2,COPPER)
 	# A feed window and two exposed contacts lead back to the processor.
-	v.fill(-7,2,14,19,2,1,CONTACT)
+	for z in [-15,14]:
+		v.fill(-7,2,z,19,2,1,CONTACT)
 	v.fill(-4,5,-3,2,1,16,CONTACT)
 	v.fill(-14,2,14,3,2,1,COPPER)
 
@@ -91,6 +94,7 @@ static func _card_bay(v: Part) -> void:
 	v.fill(-12,8,-8,24,3,15,COPPER)
 	for x in [-11,-3,5]:
 		v.fill(x,11,-8,5,15,15,PCB)
+		v.fill(x,14,-8,5,9,1,Color(PCB_LIGHT,0.56))
 		v.fill(x,23,-8,5,3,15,Color(PCB_LIGHT,0.56))
 		v.fill(x,13,6,5,10,1,DARK)
 		v.fill(x+1,15,7,3,5,1,Color(COPPER,0.63))
@@ -102,4 +106,5 @@ static func _card_bay(v: Part) -> void:
 	v.erase(-9,26,-5,20,2,8)
 	v.fill(-13,27,-9,4,1,16,FRAME)
 	v.fill(11,27,-9,4,1,16,FRAME)
-	v.fill(-7,2,15,19,2,1,CONTACT)
+	for z in [-16,15]:
+		v.fill(-7,2,z,19,2,1,CONTACT)

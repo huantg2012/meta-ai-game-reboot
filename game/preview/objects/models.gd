@@ -86,12 +86,14 @@ static func compute(generation: int) -> ArrayMesh:
 		return LateCompute.build(generation)
 	var v := Vox.new()
 	v.fill(-0.75,0,-0.625,1.5,0.125,1.25,STEEL)
-	v.fill(-0.5,0.0,0.50,1.0,0.125,0.125,Color(MINT,0.55))
+	for z: float in [-0.625,0.50]:
+		v.fill(-0.5,0,z,1.0,0.125,0.125,Color(MINT,0.55))
 	# Open cold plate in front of a tall fin stack; two coolant elbows
 	# stay visibly separated from the inference surface.
 	v.fill(-0.75,0.125,-0.375,1.5,0.25,0.75,CORE)
 	for z: float in [-0.375,-0.125,0.125]:
 		v.fill(-0.625,0.375,z,1.25,0.875,0.125,EDGE)
+	v.fill(-0.5,0.5,-0.375,1.0,0.625,0.125,Color(TEAL,0.48))
 	v.fill(-0.625,0.375,0.375,1.25,0.75,0.125,Color(TEAL,0.44))
 	v.fill(-0.5,0.5,0.5,1.0,0.5,0.125,Color(MINT,0.62))
 	v.fill(-0.375,0.625,0.625,0.75,0.25,0.125,Color(ICE,0.77))
