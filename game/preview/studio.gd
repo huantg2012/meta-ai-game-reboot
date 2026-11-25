@@ -36,8 +36,6 @@ const DIM_INK := Color("#475556")
 const RESEARCH_ACTION := Color("#c7aac9")
 const EVOLVE_ACTION := Color("#dfb77e")
 const SPEEDS := [1,10,60,600,3600]
-const FACILITY_NAME := "共享推理工场"
-const LATE_PLACES := ["大陆档案井","地球轨道","恒星透镜"]
 const FOCUS_BUYS := ["market","egg","strike","meter","agent1","agent2","charter","audit","census","agent5"]
 const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智力不足","learned":"已完成","slot_busy":"实验席占用","purchase_cap":"事件次数用尽","policy_active":"恢复中"}
 const UI_MARGIN := 14.0
@@ -1133,9 +1131,6 @@ func _playtest_plate(id: String, label: String, selected: bool) -> void:
 	_plate(id,area,label,15,MINT.darkened(0.05) if selected else DECK,PRINT if selected else SOFT)
 
 func _status() -> void:
-	var rank := int(live.level)
-	var message: String = FACILITY_NAME if rank < 7 else LATE_PLACES[rank-7]
-	if rank == 2: message = "百眼校证所"
 	var detail: String
 	if live.get("save_error",OK) != OK: detail="存档失败 · 游戏会定期重试"
 	elif receipt_life>0 and receipt.begins_with("存档失败"): detail=receipt
@@ -1145,12 +1140,11 @@ func _status() -> void:
 	else: detail="营业中   ·   候补 0"
 	var admission: Rect2 = button_areas.admission
 	var baseline := _center_baseline(status_area,DETAIL_PT,main_font)
-	_text(status_area.position.x+9,baseline,message,15,PALE,110,heavy)
 	var status_color := MINT
 	if live.get("save_error",OK) != OK or live.paused: status_color = CLAY
 	elif live.pending>0 or receipt_life>0: status_color = GOLD
-	_p(status_area.position.x+124,floorf(status_area.get_center().y)-2,5,5,status_color)
-	var detail_x := status_area.position.x+136
+	_p(status_area.position.x+9,floorf(status_area.get_center().y)-2,5,5,status_color)
+	var detail_x := status_area.position.x+21
 	_text(detail_x,baseline,detail,DETAIL_PT,GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT),admission.position.x-detail_x-9)
 	_plate("admission",admission,"恢复接入" if live.paused else "暂停新接入",15,
 		Color("#50443b") if live.paused else Color("#37494a"),Color("#ecd0a6") if live.paused else Color("#d6dfd7"))
