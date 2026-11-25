@@ -49,7 +49,7 @@ for(const [index,row] of catalog.research.entries()) {
   const stage=models[level];
   const demand=row.effects.find(effect=>effect.op==='demand_fraction').value;
   directory.push({id:row.id,name:row.name,level,kind:'能力研究',group:row.group,
-    effect:row.description+' 智力 +'+n(row.points*100)+'% 基准。该研究的招募基数为 '+n(stage.recruitmentBase*demand)+' 人，结算时乘获客倍率与完工后的智力增益。',
+    effect:row.description+' 智能 +'+n(row.points*100)+'% 基准。该研究的招募基数为 '+n(stage.recruitmentBase*demand)+' 人，结算时乘获客倍率与完工后的智能增益。',
     values:n(row.cash)+' 钱 · '+n(row.capacity)+' 算力 · '+n(row.seconds)+' 秒 · 本代一次',targets:[...new Set([target,'RES','IQ','WAIT','LOCK'])]});
 }
 for(const [level,stage] of models.entries()) {
@@ -57,8 +57,8 @@ for(const [level,stage] of models.entries()) {
   if(!evo)continue;
   const next=models[level+1];
   directory.push({id:evo.id,name:stage.name+' → '+next.name,level,kind:'进化',group:'主线进化',
-    effect:'解锁 '+next.id+' '+next.name+'（'+next.meaning.gloss+'）。'+next.meaning.connection+' 获客基数 '+n(next.recruitmentBase)+'，智力基准 '+n(next.iq)+'，单客基础订阅费 '+n(next.fee)+' 钱/分。到账 '+n(Math.ceil(next.pack*catalog.tuning.release_capacity))+' 算力和 '+n(Math.floor(next.recruitmentBase*catalog.tuning.release_demand*next.acquisition+1e-7))+' 名候补，再按算力接入。',
-    values:'基础门槛 '+n(evo.cash)+' 钱 · '+n(evo.capacity)+' 研究算力 · '+n(stage.iq*(1+evo.iqBonus))+' 智力 · '+n(evo.seconds)+' 秒。进化准备影响实际报价，存量迁移量随负载计算。',
+    effect:'解锁 '+next.id+' '+next.name+'（'+next.meaning.gloss+'）。'+next.meaning.connection+' 获客基数 '+n(next.recruitmentBase)+'，智能基准 '+n(next.iq)+'，单客基础订阅费 '+n(next.fee)+' 钱/分。到账 '+n(Math.ceil(next.pack*catalog.tuning.release_capacity))+' 算力和 '+n(Math.floor(next.recruitmentBase*catalog.tuning.release_demand*next.acquisition+1e-7))+' 名候补，再按算力接入。',
+    values:'基础门槛 '+n(evo.cash)+' 钱 · '+n(evo.capacity)+' 研究算力 · '+n(stage.iq*(1+evo.iqBonus))+' 智能 · '+n(evo.seconds)+' 秒。进化准备影响实际报价，存量迁移量随负载计算。',
     targets:['EVO','LV','IQ','MKT','CAP','FEE','LOAD','WAIT','LOCK'],
   });
 }

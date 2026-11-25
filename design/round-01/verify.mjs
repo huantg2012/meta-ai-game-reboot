@@ -7,7 +7,7 @@ assert(fresh.purchase('market'));
 assert.equal(fresh.snapshot().users, 32);
 assert.equal(fresh.snapshot().pending, 10);
 assert(!fresh.start('quick'), '满载时研究不能启动');
-assert(!fresh.start('evolve'), '未达到智力门槛不能进化');
+assert(!fresh.start('evolve'), '未达到智能门槛不能进化');
 fresh.setAdmissionsPaused(true);
 assert(fresh.purchase('rack'));
 assert.equal(fresh.snapshot().users, 32, '为研究扩容不会被候补占满');
@@ -67,4 +67,4 @@ for (const scenario of scenarios) for (const route of data.routes) {
   }
   assert(result.events.every((event, index) => !index || event.time >= result.events[index - 1].time));
 }
-console.log('通过：12 套场景、60 次进化，以及满载、智力门槛、并发、购买资金、迁移与研究跨时结算回归。');
+console.log('通过：12 套场景、60 次进化，以及满载、智能门槛、并发、购买资金、迁移与研究跨时结算回归。');

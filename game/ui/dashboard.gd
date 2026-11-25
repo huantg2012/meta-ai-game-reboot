@@ -8,7 +8,7 @@ const MenuPixels = preload("res://ui/menu_pixels.gd")
 const REASONS := {
 	"cash": "余额不足",
 	"capacity": "可用算力不足",
-	"intelligence": "智力点不足",
+	"intelligence": "智能点不足",
 	"slot_busy": "研究槽已占用",
 	"evolution_started": "进化已启动",
 	"permit_floor": "已达本代减免上限",
@@ -263,7 +263,7 @@ func _refresh() -> void:
 	var meaning: Dictionary = stage["meaning"]
 	_model.text = "%s  %s · %s" % [stage["id"], stage["name"], meaning.get("gloss", "")]
 	_meaning.text = "%s\n%s %s" % [stage["capability"], meaning.get("connection", ""), stage["power"]]
-	_cash.text = "余额 %s  |  %s 钱/分  |  人类单客 %s 钱/分  |  智力 %s" % [
+	_cash.text = "余额 %s  |  %s 钱/分  |  人类单客 %s 钱/分  |  智能 %s" % [
 		_number(data["cash"]), _number(data["revenue"]), _number(data["fee"]), _number(data["iq"]),
 	]
 	var pending := _number(data["pending"])
@@ -380,11 +380,11 @@ func _show_job(row: Dictionary, quote: Dictionary) -> void:
 	]
 	details += "\n启动所需总算力 %s（含完工迁移）" % _number(quote["required_capacity"])
 	if quote["kind"] == "evolve":
-		details += " · 智力门槛 %s\n%s · %s" % [
+		details += " · 智能门槛 %s\n%s · %s" % [
 			_number(quote["min_iq"]), quote["next"]["name"], quote["next"]["meaning"].get("gloss", ""),
 		]
 	else:
-		details += " · 本代智力基准 +%s%%\n%s" % [_number(quote["points"] * 100), quote["description"]]
+		details += " · 本代智能基准 +%s%%\n%s" % [_number(quote["points"] * 100), quote["description"]]
 	row["details"].text = details
 
 

@@ -12,7 +12,7 @@ const TOP := 150.0
 const BOTTOM := 984.0
 const PIXELS_PER_UNIT := 54.0
 const STAGES := ["ECHO", "HERMES", "ARGUS", "PROMETHEUS", "TALOS", "HYDRA", "THEMIS"]
-const FAMILIES := ["算力设备", "智力设备", "资金设备", "用户"]
+const FAMILIES := ["算力设备", "智能设备", "资金设备", "用户"]
 const FEES := ["薄票", "袖口终端", "亮起结算片"]
 const FEE_LABELS := [["薄票"], ["袖口终端"], ["结算片"]]
 const SWATCHES := [Color("#96d9bd"), Color("#d9b7e6"), Color("#edb875"), Color("#bdcbbe")]
@@ -196,7 +196,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,Vector2(BOARD)),BG)
 	if crystal_sheet:
 		draw_rect(Rect2(28,30,4,53),SWATCHES[Models.INTELLIGENCE])
-		draw_string(heading,Vector2(47,55),"智力晶管 · 七代存储设备",HORIZONTAL_ALIGNMENT_LEFT,-1,33,TEXT)
+		draw_string(heading,Vector2(47,55),"智能晶管 · 七代存储设备",HORIZONTAL_ALIGNMENT_LEFT,-1,33,TEXT)
 		draw_string(body,Vector2(48,82),"ARGUS 34° 透视 · 每组管内均存有七个知识载体",HORIZONTAL_ALIGNMENT_LEFT,-1,17,MUTED)
 		for stage in STAGES.size():
 			var tile := _crystal_tile(stage)

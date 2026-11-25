@@ -288,7 +288,7 @@
       "price": 104,
       "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -306,7 +306,7 @@
       "price": 60,
       "growth": 1.52,
       "cap": null,
-      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
+      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -362,7 +362,7 @@
       "price": 197,
       "growth": 2.1,
       "cap": null,
-      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
+      "description": "本代进化费用、临时算力和智能增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -399,7 +399,7 @@
       "price": 6930,
       "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -417,7 +417,7 @@
       "price": 3960,
       "growth": 1.52,
       "cap": null,
-      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
+      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -473,7 +473,7 @@
       "price": 13200,
       "growth": 2.1,
       "cap": null,
-      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
+      "description": "本代进化费用、临时算力和智能增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -549,7 +549,7 @@
       "price": 368550,
       "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -567,7 +567,7 @@
       "price": 210600,
       "growth": 1.52,
       "cap": null,
-      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
+      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -623,7 +623,7 @@
       "price": 702000,
       "growth": 2.1,
       "cap": null,
-      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
+      "description": "本代进化费用、临时算力和智能增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -720,7 +720,7 @@
       "price": 16128000,
       "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -738,7 +738,7 @@
       "price": 9216000,
       "growth": 1.52,
       "cap": null,
-      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
+      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -794,7 +794,7 @@
       "price": 30720000,
       "growth": 2.1,
       "cap": null,
-      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
+      "description": "本代进化费用、临时算力和智能增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -892,7 +892,7 @@
       "price": 428400000,
       "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -910,7 +910,7 @@
       "price": 244800000,
       "growth": 1.52,
       "cap": null,
-      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
+      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -966,7 +966,7 @@
       "price": 816000000,
       "growth": 2.1,
       "cap": null,
-      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
+      "description": "本代进化费用、临时算力和智能增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -1105,7 +1105,7 @@
       "price": 6426000000,
       "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -1123,7 +1123,7 @@
       "price": 3672000000,
       "growth": 1.52,
       "cap": null,
-      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
+      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -1179,7 +1179,7 @@
       "price": 12240000000,
       "growth": 2.1,
       "cap": null,
-      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
+      "description": "本代进化费用、临时算力和智能增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -1338,7 +1338,7 @@
       "price": 49770000000,
       "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -1356,7 +1356,7 @@
       "price": 28440000000,
       "growth": 1.52,
       "cap": null,
-      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
+      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -1412,7 +1412,7 @@
       "price": 94800000000,
       "growth": 2.1,
       "cap": null,
-      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
+      "description": "本代进化费用、临时算力和智能增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -1468,7 +1468,7 @@
       "price": 94800000000,
       "growth": 1,
       "cap": 1,
-      "description": "本代进化钱、算力和智力增幅门槛额外 ×0.92，并按本代获客基数的 23% 招募候补。",
+      "description": "本代进化钱、算力和智能增幅门槛额外 ×0.92，并按本代获客基数的 23% 招募候补。",
       "generation": 0,
       "effects": [
         {
@@ -1547,7 +1547,7 @@
       "price": 229950000000,
       "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -1565,7 +1565,7 @@
       "price": 131400000000,
       "growth": 1.52,
       "cap": null,
-      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
+      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -1621,7 +1621,7 @@
       "price": 438000000000,
       "growth": 2.1,
       "cap": null,
-      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
+      "description": "本代进化费用、临时算力和智能增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -1798,7 +1798,7 @@
       "price": 856800000000,
       "growth": 1.67,
       "cap": null,
-      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智力增益。",
+      "description": "招募本代获客基数的 24%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -1816,7 +1816,7 @@
       "price": 489600000000,
       "growth": 1.52,
       "cap": null,
-      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
+      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -1872,7 +1872,7 @@
       "price": 1632000000000,
       "growth": 2.1,
       "cap": null,
-      "description": "本代进化费用、临时算力和智力增幅门槛最多各减免 24%。",
+      "description": "本代进化费用、临时算力和智能增幅门槛最多各减免 24%。",
       "generation": 0,
       "effects": [
         {
@@ -2064,7 +2064,7 @@
       "price": 864000000000,
       "growth": 1.52,
       "cap": null,
-      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智力增益。",
+      "description": "可重复招募本代获客基数的 14%，结算时乘获客倍率与智能增益。",
       "generation": 0,
       "effects": [
         {
@@ -2295,7 +2295,7 @@
       "cash": 74,
       "seconds": 16,
       "capacity": 29,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2312,7 +2312,7 @@
       "cash": 133,
       "seconds": 26,
       "capacity": 45,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2329,7 +2329,7 @@
       "cash": 178,
       "seconds": 37,
       "capacity": 61,
-      "description": "大幅提高智力和候补需求。",
+      "description": "大幅提高智能和候补需求。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2346,7 +2346,7 @@
       "cash": 111,
       "seconds": 21,
       "capacity": 38,
-      "description": "提高智力，单客算力永久 ×0.92。",
+      "description": "提高智能，单客算力永久 ×0.92。",
       "effects": [
         {
           "op": "multiply",
@@ -2368,7 +2368,7 @@
       "cash": 115,
       "seconds": 23,
       "capacity": 42,
-      "description": "提高智力，全体单客订阅费永久 ×1.04。",
+      "description": "提高智能，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
@@ -2390,7 +2390,7 @@
       "cash": 120,
       "seconds": 25,
       "capacity": 47,
-      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
           "op": "capacity_packs",
@@ -2411,7 +2411,7 @@
       "cash": 152,
       "seconds": 30,
       "capacity": 50,
-      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2428,7 +2428,7 @@
       "cash": 4901,
       "seconds": 72,
       "capacity": 1025,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2445,7 +2445,7 @@
       "cash": 8910,
       "seconds": 119,
       "capacity": 1558,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2462,7 +2462,7 @@
       "cash": 11940,
       "seconds": 168,
       "capacity": 2132,
-      "description": "大幅提高智力和候补需求。",
+      "description": "大幅提高智能和候补需求。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2479,7 +2479,7 @@
       "cash": 7396,
       "seconds": 96,
       "capacity": 1312,
-      "description": "提高智力，单客算力永久 ×0.92。",
+      "description": "提高智能，单客算力永久 ×0.92。",
       "effects": [
         {
           "op": "multiply",
@@ -2501,7 +2501,7 @@
       "cash": 7663,
       "seconds": 101,
       "capacity": 1476,
-      "description": "提高智力，全体单客订阅费永久 ×1.04。",
+      "description": "提高智能，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
@@ -2523,7 +2523,7 @@
       "cash": 8019,
       "seconds": 111,
       "capacity": 1640,
-      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
           "op": "capacity_packs",
@@ -2544,7 +2544,7 @@
       "cash": 10158,
       "seconds": 133,
       "capacity": 1763,
-      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2561,7 +2561,7 @@
       "cash": 260618,
       "seconds": 297,
       "capacity": 30250,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2578,7 +2578,7 @@
       "cash": 473850,
       "seconds": 489,
       "capacity": 45980,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2595,7 +2595,7 @@
       "cash": 634959,
       "seconds": 693,
       "capacity": 62920,
-      "description": "大幅提高智力和候补需求。",
+      "description": "大幅提高智能和候补需求。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2612,7 +2612,7 @@
       "cash": 393296,
       "seconds": 396,
       "capacity": 38720,
-      "description": "提高智力，单客算力永久 ×0.92。",
+      "description": "提高智能，单客算力永久 ×0.92。",
       "effects": [
         {
           "op": "multiply",
@@ -2634,7 +2634,7 @@
       "cash": 407511,
       "seconds": 416,
       "capacity": 43560,
-      "description": "提高智力，全体单客订阅费永久 ×1.04。",
+      "description": "提高智能，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
@@ -2656,7 +2656,7 @@
       "cash": 426465,
       "seconds": 456,
       "capacity": 48400,
-      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
           "op": "capacity_packs",
@@ -2677,7 +2677,7 @@
       "cash": 540189,
       "seconds": 548,
       "capacity": 52030,
-      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2694,7 +2694,7 @@
       "cash": 11404800,
       "seconds": 945,
       "capacity": 820000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2711,7 +2711,7 @@
       "cash": 20736000,
       "seconds": 1554,
       "capacity": 1246400,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2728,7 +2728,7 @@
       "cash": 27786240,
       "seconds": 2205,
       "capacity": 1705600,
-      "description": "大幅提高智力和候补需求。",
+      "description": "大幅提高智能和候补需求。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2745,7 +2745,7 @@
       "cash": 17210880,
       "seconds": 1260,
       "capacity": 1049600,
-      "description": "提高智力，单客算力永久 ×0.92。",
+      "description": "提高智能，单客算力永久 ×0.92。",
       "effects": [
         {
           "op": "multiply",
@@ -2767,7 +2767,7 @@
       "cash": 17832960,
       "seconds": 1323,
       "capacity": 1180800,
-      "description": "提高智力，全体单客订阅费永久 ×1.04。",
+      "description": "提高智能，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
@@ -2789,7 +2789,7 @@
       "cash": 18662400,
       "seconds": 1449,
       "capacity": 1312000,
-      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
           "op": "capacity_packs",
@@ -2810,7 +2810,7 @@
       "cash": 23639040,
       "seconds": 1743,
       "capacity": 1410400,
-      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2827,7 +2827,7 @@
       "cash": 302940000,
       "seconds": 2430,
       "capacity": 21000000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2844,7 +2844,7 @@
       "cash": 550800000,
       "seconds": 3996,
       "capacity": 31920000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2861,7 +2861,7 @@
       "cash": 738072000,
       "seconds": 5670,
       "capacity": 43680000,
-      "description": "大幅提高智力和候补需求。",
+      "description": "大幅提高智能和候补需求。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2878,7 +2878,7 @@
       "cash": 457164000,
       "seconds": 3240,
       "capacity": 26880000,
-      "description": "提高智力，单客算力永久 ×0.92。",
+      "description": "提高智能，单客算力永久 ×0.92。",
       "effects": [
         {
           "op": "multiply",
@@ -2900,7 +2900,7 @@
       "cash": 473688000,
       "seconds": 3402,
       "capacity": 30240000,
-      "description": "提高智力，全体单客订阅费永久 ×1.04。",
+      "description": "提高智能，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
@@ -2922,7 +2922,7 @@
       "cash": 495720000,
       "seconds": 3726,
       "capacity": 33600000,
-      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
           "op": "capacity_packs",
@@ -2943,7 +2943,7 @@
       "cash": 627912000,
       "seconds": 4482,
       "capacity": 36120000,
-      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2960,7 +2960,7 @@
       "cash": 4544100000,
       "seconds": 4860,
       "capacity": 222500000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2977,7 +2977,7 @@
       "cash": 8262000000,
       "seconds": 7992,
       "capacity": 338200000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -2994,7 +2994,7 @@
       "cash": 11071080000,
       "seconds": 11340,
       "capacity": 462800000,
-      "description": "大幅提高智力和候补需求。",
+      "description": "大幅提高智能和候补需求。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3011,7 +3011,7 @@
       "cash": 6857460000,
       "seconds": 6480,
       "capacity": 284800000,
-      "description": "提高智力，单客算力永久 ×0.92。",
+      "description": "提高智能，单客算力永久 ×0.92。",
       "effects": [
         {
           "op": "multiply",
@@ -3033,7 +3033,7 @@
       "cash": 7105320000,
       "seconds": 6804,
       "capacity": 320400000,
-      "description": "提高智力，全体单客订阅费永久 ×1.04。",
+      "description": "提高智能，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
@@ -3055,7 +3055,7 @@
       "cash": 7435800000,
       "seconds": 7452,
       "capacity": 356000000,
-      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
           "op": "capacity_packs",
@@ -3076,7 +3076,7 @@
       "cash": 9418680000,
       "seconds": 8964,
       "capacity": 382700000,
-      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3093,7 +3093,7 @@
       "cash": 35194500000,
       "seconds": 9720,
       "capacity": 1600000000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3110,7 +3110,7 @@
       "cash": 63990000000,
       "seconds": 15984,
       "capacity": 2432000000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3127,7 +3127,7 @@
       "cash": 85746600000,
       "seconds": 22680,
       "capacity": 3328000000,
-      "description": "大幅提高智力和候补需求。",
+      "description": "大幅提高智能和候补需求。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3144,7 +3144,7 @@
       "cash": 53111700000,
       "seconds": 12960,
       "capacity": 2048000000,
-      "description": "提高智力，单客算力永久 ×0.92。",
+      "description": "提高智能，单客算力永久 ×0.92。",
       "effects": [
         {
           "op": "multiply",
@@ -3166,7 +3166,7 @@
       "cash": 55031400000,
       "seconds": 13608,
       "capacity": 2304000000,
-      "description": "提高智力，全体单客订阅费永久 ×1.04。",
+      "description": "提高智能，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
@@ -3188,7 +3188,7 @@
       "cash": 57591000000,
       "seconds": 14904,
       "capacity": 2560000000,
-      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
           "op": "capacity_packs",
@@ -3209,7 +3209,7 @@
       "cash": 72948600000,
       "seconds": 17928,
       "capacity": 2752000000,
-      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3226,7 +3226,7 @@
       "cash": 162607500000,
       "seconds": 16200,
       "capacity": 6250000000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3243,7 +3243,7 @@
       "cash": 295650000000,
       "seconds": 26640,
       "capacity": 9500000000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3260,7 +3260,7 @@
       "cash": 396171000000,
       "seconds": 37800,
       "capacity": 13000000000,
-      "description": "大幅提高智力和候补需求。",
+      "description": "大幅提高智能和候补需求。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3277,7 +3277,7 @@
       "cash": 245389500000,
       "seconds": 21600,
       "capacity": 8000000000,
-      "description": "提高智力，单客算力永久 ×0.92。",
+      "description": "提高智能，单客算力永久 ×0.92。",
       "effects": [
         {
           "op": "multiply",
@@ -3299,7 +3299,7 @@
       "cash": 254259000000,
       "seconds": 22680,
       "capacity": 9000000000,
-      "description": "提高智力，全体单客订阅费永久 ×1.04。",
+      "description": "提高智能，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
@@ -3321,7 +3321,7 @@
       "cash": 266085000000,
       "seconds": 24840,
       "capacity": 10000000000,
-      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
           "op": "capacity_packs",
@@ -3342,7 +3342,7 @@
       "cash": 337041000000,
       "seconds": 29880,
       "capacity": 10750000000,
-      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3359,7 +3359,7 @@
       "cash": 605880000000,
       "seconds": 25920,
       "capacity": 18000000000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3376,7 +3376,7 @@
       "cash": 1101600000000,
       "seconds": 42624,
       "capacity": 27360000000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3393,7 +3393,7 @@
       "cash": 1476144000000,
       "seconds": 60480,
       "capacity": 37440000000,
-      "description": "大幅提高智力和候补需求。",
+      "description": "大幅提高智能和候补需求。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3410,7 +3410,7 @@
       "cash": 914328000000,
       "seconds": 34560,
       "capacity": 23040000000,
-      "description": "提高智力，单客算力永久 ×0.92。",
+      "description": "提高智能，单客算力永久 ×0.92。",
       "effects": [
         {
           "op": "multiply",
@@ -3432,7 +3432,7 @@
       "cash": 947376000000,
       "seconds": 36288,
       "capacity": 25920000000,
-      "description": "提高智力，全体单客订阅费永久 ×1.04。",
+      "description": "提高智能，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
@@ -3454,7 +3454,7 @@
       "cash": 991440000000,
       "seconds": 39744,
       "capacity": 28800000000,
-      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
           "op": "capacity_packs",
@@ -3475,7 +3475,7 @@
       "cash": 1255824000000,
       "seconds": 47808,
       "capacity": 30960000000,
-      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3492,7 +3492,7 @@
       "cash": 1069200000001,
       "seconds": 43200,
       "capacity": 31250000000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3509,7 +3509,7 @@
       "cash": 1944000000000,
       "seconds": 71040,
       "capacity": 47500000000,
-      "description": "提高智力并招募一批候补。",
+      "description": "提高智能并招募一批候补。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3526,7 +3526,7 @@
       "cash": 2604960000000,
       "seconds": 100800,
       "capacity": 65000000000,
-      "description": "大幅提高智力和候补需求。",
+      "description": "大幅提高智能和候补需求。",
       "effects": [
         {
           "op": "demand_fraction",
@@ -3543,7 +3543,7 @@
       "cash": 1613520000000,
       "seconds": 57600,
       "capacity": 40000000000,
-      "description": "提高智力，单客算力永久 ×0.92。",
+      "description": "提高智能，单客算力永久 ×0.92。",
       "effects": [
         {
           "op": "multiply",
@@ -3565,7 +3565,7 @@
       "cash": 1671840000000,
       "seconds": 60480,
       "capacity": 45000000000,
-      "description": "提高智力，全体单客订阅费永久 ×1.04。",
+      "description": "提高智能，全体单客订阅费永久 ×1.04。",
       "effects": [
         {
           "op": "multiply",
@@ -3587,7 +3587,7 @@
       "cash": 1749600000000,
       "seconds": 66240,
       "capacity": 50000000000,
-      "description": "提高智力，完成时新增本代扩容量的 25%。",
+      "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
           "op": "capacity_packs",
@@ -3608,7 +3608,7 @@
       "cash": 2216160000000,
       "seconds": 79680,
       "capacity": 53750000000,
-      "description": "提高智力，并触发本代最大的研究招募批次。",
+      "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
           "op": "demand_fraction",

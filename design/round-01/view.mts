@@ -98,8 +98,8 @@ function renderProgress(data: ReportData, filter: Filters) {
         + '<b>收入 ×' + n(after.revenue / before.revenue, 2) + ' · 付费用户 ' + signed(after.users - before.users) + '</b></summary>'
         + '<div class="detail"><p>' + from.beat + '</p><p class="muted">本次启动门槛为 ' + n(gate.cash) + ' 钱、'
         + n(gate.capacity) + ' 研究算力、' + n(gate.minIQ, 2)
-        + ' 智力点，耗时 ' + duration(gate.seconds) + '。本次为研究补扩容 ' + row.extraRacks + ' 次。</p>'
-        + table(['采样点', '累计时间', '余额（钱）', '智力点', '付费用户', '候补', '钱/分', '总算力', '服务占用', '研究锁定', '空闲', '单客算力'], rows)
+        + ' 智能点，耗时 ' + duration(gate.seconds) + '。本次为研究补扩容 ' + row.extraRacks + ' 次。</p>'
+        + table(['采样点', '累计时间', '余额（钱）', '智能点', '付费用户', '候补', '钱/分', '总算力', '服务占用', '研究锁定', '空闲', '单客算力'], rows)
         + '<p class="muted">发布后快照沿所选路线继续推演；本次采样前最后一项事件为「' + esc(late.title) + '」。</p>'
         + '<details><summary>展开逐笔记录 · ' + events.length + ' 个事件</summary>'
         + table(['累计时间', '动作', '余额（钱）', '付费用户', '候补', '钱/分', '空闲算力'], events) + '</details></div></details>';
@@ -138,8 +138,8 @@ function renderCatalog(data: ReportData, filter: Filters) {
 function renderRules(data: ReportData) {
   const p = data.parameters, initial = data.initial;
   const bullets = [
-    ['IQ · 智力点与获客', '智力点 = 本代基准 × (1 + 本代已完成研究增幅之和)。每次候补数 = ⌊需求基数 × 本代获客系数 × (智力点 / 本代基准)^' + p.acquisitionExponent
-      + '⌋。能力研究按完成后的智力点计算，进化按新代系数计算。候补保留，付费用户不流失。'],
+    ['IQ · 智能点与获客', '智能点 = 本代基准 × (1 + 本代已完成研究增幅之和)。每次候补数 = ⌊需求基数 × 本代获客系数 × (智能点 / 本代基准)^' + p.acquisitionExponent
+      + '⌋。能力研究按完成后的智能点计算，进化按新代系数计算。候补保留，付费用户不流失。'],
     ['CAP · 单客负载与承载', '单客算力 = 代际负载系数^(等级序号 − 1) × (1 + ' + p.intelligenceLoad + ' × 本代研究增幅之和) × '
       + p.compression + '^累计降耗购买次数 × ' + p.efficientResearch + '^已完成的历代效率研究数。标准单代基准乘 '
       + p.defaultLoadStep + '。研究开始时同时检查训练算力和完工后迁移存量所需容量。'],
@@ -148,13 +148,13 @@ function renderRules(data: ReportData) {
       + n(initial.cash) + ' 钱、' + n(initial.users) + ' 位付费用户、' + n(initial.capacity) + ' 算力。'],
     ['CASH · 直接购买', '第 n 次本代购买价 = ⌈本代首购价 × 涨价系数^(n − 1)⌉。购买只付钱，可在研究期间购买。代际切换重置本代购买计数，保留实付用户、候补、总算力、现金、累计费率与降耗。没有自动购买。'],
     ['RES · 能力研究', '每代三项，每项一次。启动扣钱，锁定算力至完成，一次只能运行一项。完成时先释放研究占用，再结算能力和候补。效率能力额外永久降低单客算力。已经运行的研究跨离线完成。'],
-    ['EVO · 进化与迁移', '现金与训练算力乘 ' + p.permitDiscount + '^本代进化准备次数后向上取整。智力门槛 = 本代基准 × (1 + '
-      + p.evolutionIntelligenceBonus + ' × 同一折扣因子)。训练结束后换代，智力改用新代基准，研究增幅归零，保留效率研究的全局效果。发布同时获得 ⌈下代扩容包 × '
+    ['EVO · 进化与迁移', '现金与训练算力乘 ' + p.permitDiscount + '^本代进化准备次数后向上取整。智能门槛 = 本代基准 × (1 + '
+      + p.evolutionIntelligenceBonus + ' × 同一折扣因子)。训练结束后换代，智能改用新代基准，研究增幅归零，保留效率研究的全局效果。发布同时获得 ⌈下代扩容包 × '
       + p.releaseRackFraction + '⌉ 算力，释放研究占用，用新代负载接纳候补。进入 L6 即完成主线。'],
   ];
   const nodes = [
-    ['研究与进化', '提高智力或升级 →', '智力点与模型等级'],
-    ['智力点与模型等级', '提高获客倍率 →', '候补需求'],
+    ['研究与进化', '提高智能或升级 →', '智能点与模型等级'],
+    ['智能点与模型等级', '提高获客倍率 →', '候补需求'],
     ['购买获客', '增加一批 →', '候补需求'],
     ['候补需求', '空闲算力够时转入 →', '订阅用户'],
     ['订阅用户 × 单客订阅费', '每分钟计入 →', '现金'],
@@ -162,7 +162,7 @@ function renderRules(data: ReportData) {
     ['购买算力与降耗', '扩容或释放 →', '可用算力'],
     ['订阅用户 × 单客算力', '长期锁定 →', '可用算力'],
     ['研究与进化', '运行期临时锁定 →', '可用算力'],
-    ['智力点与模型等级', '增加 →', '单客算力'],
+    ['智能点与模型等级', '增加 →', '单客算力'],
     ['模型发布', '增加配额与收入，重算存量 →', '算力、候补、订阅'],
   ];
   return '<section><h2>核心经济循环与算力回路</h2><div class="cycle">'
@@ -172,7 +172,7 @@ function renderRules(data: ReportData) {
     + '</div></section><section><h2>结算顺序与公式</h2><dl class="formulas">'
     + bullets.map(([a, b]) => '<dt>' + a + '</dt><dd>' + b + '</dd>').join('')
     + '</dl></section><section><h2>每代基础参数</h2>'
-    + table(['代际', '智力基准', '获客系数', '订阅费 / 人 / 分', '扩容算力 / 包', '获客需求 / 批'], data.stages.map(s =>
+    + table(['代际', '智能基准', '获客系数', '订阅费 / 人 / 分', '扩容算力 / 包', '获客需求 / 批'], data.stages.map(s =>
       [s.id + ' ' + s.name, n(s.baseIQ), n(s.acquisition, 2), n(s.fee), n(s.rack), n(s.market)]))
     + '</section><section><h2>推演口径</h2><p>三条固定购买和研究路线各跑四种情景。补扩容由路线在研究前按需购买。每次发布都检查存量上线、研究释放、用户数和现金。回访情景按全局时钟离散操作；模拟期间费率与能力按实际发生时点更新。</p>'
     + '<p>这组结果用于验证经济闭环和节奏。仍需真人试玩确认：扩容重复感、能力名称传达的跨越感，以及慢回访开局是否值得单独调参。</p></section>';

@@ -18,7 +18,7 @@
     {"id":"market","name":"付费获客","effect":"一次性带来候补需求，算力允许时转为付费用户","growth":1.55,"cap":8,"connects":["IQ","ACC","USERS"],"labels":["种子用户招募","企业团购","工作流渠道","公共采购名录","默认政务入口","人类接入普查"]},
     {"id":"fee","name":"单客增收","effect":"每级使全量付费用户费率 ×1.18，历代累积","growth":1.85,"cap":3,"connects":["USERS","REV","CASH"],"labels":["试用转专业版","团队订阅","工作流按席计费","公共服务维护费","行政连续性附加费","现实访问费"]},
     {"id":"compress","name":"推理降耗","effect":"每级使单客算力 ×0.90，历代累积，立即尝试接纳候补","growth":1.70,"cap":3,"connects":["IQ","CAP","ACC"],"labels":["批处理","缓存复用","路由分层","事务合批","统一调度","全局推理压缩"]},
-    {"id":"permit","name":"进化准备","effect":"每级使本代进化资金、临时算力与超出基准的智力门槛各 ×0.90","growth":1.85,"cap":2,"connects":["CASH","CAP","IQ","EVO"],"labels":["预审备案","能力评测豁免","代理职责认定","跨部门互认","宪章解释权",null]}
+    {"id":"permit","name":"进化准备","effect":"每级使本代进化资金、临时算力与超出基准的智能门槛各 ×0.90","growth":1.85,"cap":2,"connects":["CASH","CAP","IQ","EVO"],"labels":["预审备案","能力评测豁免","代理职责认定","跨部门互认","宪章解释权",null]}
   ],
   "researchTracks": [
     {"id":"quick","name":"通用能力","points":0.13,"cost":1,"rackShare":0.22,"time":1,"demand":0.38,"connects":["RES","IQ","ACC"]},
@@ -35,7 +35,7 @@
   ],
   "routes": [
     {"id":"standard","name":"常规路线","note":"买两次获客和一次增收，完成通用与高影响研究。","actions":["market","rack","market","fee","quick","impact","evolve"]},
-    {"id":"lean","name":"降耗路线","note":"用降耗、效率研究和进化准备降低算力与智力门槛。","actions":["market","compress","quick","efficiency","compress","fee","permit","evolve"]},
+    {"id":"lean","name":"降耗路线","note":"用降耗、效率研究和进化准备降低算力与智能门槛。","actions":["market","compress","quick","efficiency","compress","fee","permit","evolve"]},
     {"id":"growth","name":"扩张路线","note":"先加倍投资单客收入，再买第三次获客。","actions":["market","rack","market","fee","fee","market","quick","impact","evolve"]}
   ]
 }

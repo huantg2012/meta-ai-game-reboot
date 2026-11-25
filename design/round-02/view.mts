@@ -58,8 +58,8 @@ const capacity = new Set(['CAP','FREE','USED','LOCK','LOAD','RES','EVO','BUY','H
 const agents = new Set(['HUM','AGT','LIC','RATIO','WORK','SUB','REV','FREE','CAP','LOAD','CASH','FEE']);
 function formulas({initial,tuning,recovery}:GameRules) {
   return [
-    ['LV / IQ · 等级与智力','智力 = 本代基准 ×（1 + 本代已研项目增幅之和）。各代基础进化门槛见目录。进化准备可降低智力增幅门槛、资金和临时算力。'],
-    ['MKT / WAIT · 招募与接入',`单批招募量 = ⌊本代获客基数 × 项目比例 × 本代获客倍率 × (智力 ÷ 智力基准)^${tuning.acquisition_power}⌋。各批完整追加到候补。商业获客可重复购买，ATLAS 的「全体当事人已默认同意」按固定人数追加。开放接入时，人类优先，其次按 Agent 代际分配。暂停时暂停新增人类和 Agent 席位。`],
+    ['LV / IQ · 等级与智能','智能 = 本代基准 ×（1 + 本代已研项目增幅之和）。各代基础进化门槛见目录。进化准备可降低智能增幅门槛、资金和临时算力。'],
+    ['MKT / WAIT · 招募与接入',`单批招募量 = ⌊本代获客基数 × 项目比例 × 本代获客倍率 × (智能 ÷ 智能基准)^${tuning.acquisition_power}⌋。各批完整追加到候补。商业获客可重复购买，ATLAS 的「全体当事人已默认同意」按固定人数追加。开放接入时，人类优先，其次按 Agent 代际分配。暂停时暂停新增人类和 Agent 席位。`],
     ['AGT / LIC · 自费派生',`A1 的父节点是活跃付费人类，后代父节点是上一代活跃付费 Agent。可派生人数为 ⌊付费父节点数 × 累积派生比⌋，实际接入受剩余算力约束。任务收入和成本均以本代统一费率乘该代费率折扣为基准，分别再乘任务收入系数和 ${num(tuning.agent_operating_share*100,2)}%。任务收入须覆盖任务成本和实际会费。`],
     ['FEE / REV / CASH · 订阅经济',`每分钟收入 = 活跃人类 × 人类费率 + Σ(各代活跃 Agent × 对应费率)。从 ${num(initial.cash)} 钱、${num(initial.humans)} 人、${num(initial.capacity)} 算力开局。现金按经过的时间结算，跨研究完工或政策恢复点分段。第 n 次购买价 = ⌈首购价 × 涨价系数^(n−1)⌉。换代重置购买计数和本代进化减免。`],
     ['BUY / POL · 购买次数',`扩容、获客、订阅加价、降耗和派生协议可持续购买。进化准备达到本代 ${num((1-tuning.permit_floor)*100,2)}% 减免后停售。限次事件的次数见目录。`],
@@ -168,7 +168,7 @@ function drawSession(root:HTMLElement,status:ReviewStatus|null,online:boolean) {
     stat('付费订阅',num(session.subscribers),num(session.humans)+' 人类 · '+num(session.subscribers-session.humans)+' Agent')+
     stat('候补',num(session.pending),'等待接入的人类')+
     stat('总算力',num(session.capacity,2),'空闲 '+num(session.free,2)+' · 服务 '+num(session.used,2)+' · 研究 '+num(session.locked,2))+'</div>'+
-    '<p>智力 '+num(session.iq,2)+' · '+(session.activity?esc(session.activity)+' · 剩余 '+timeText(session.remaining):'研究槽空闲')+'</p>' : '';
+    '<p>智能 '+num(session.iq,2)+' · '+(session.activity?esc(session.activity)+' · 剩余 '+timeText(session.remaining):'研究槽空闲')+'</p>' : '';
 }
 function progression(data:Report,run:Run) {
   const {ending,endgame,chapters,events}=run;
@@ -197,8 +197,8 @@ function progression(data:Report,run:Run) {
     return '<details class="phase" id="phase-'+a.id+'"'+(x.level===0?' open':'')+'><summary>'+a.id+' '+a.name+' → '+b.name+
       ' <span>即时收入 ×'+num(m,2)+' · 时长 '+timeText(x.after.time-x.entry.time)+'</span></summary>'+
       '<p><b>'+esc(b.name+' · '+b.meaning.gloss)+'</b>。'+esc(b.meaning.connection)+'</p><p>'+esc(b.capability)+' '+esc(b.power)+'</p><p class="muted">连续操作目标 '+timeText(lo*3600)+'–'+timeText(hi*3600)+
-      '。本次门槛：'+num(x.gate.cash)+' 钱，'+num(x.gate.capacity)+' 研究算力，'+num(x.gate.iq,2)+' 智力，训练 '+timeText(x.gate.duration)+'。</p>'+
-      table(['采样点','累计时间','付费人类','付费 Agent','订阅合计','钱 / 分','智力点','持有钱','总算力','服务占用','研究锁定','空闲算力','单客算力'],[
+      '。本次门槛：'+num(x.gate.cash)+' 钱，'+num(x.gate.capacity)+' 研究算力，'+num(x.gate.iq,2)+' 智能，训练 '+timeText(x.gate.duration)+'。</p>'+
+      table(['采样点','累计时间','付费人类','付费 Agent','订阅合计','钱 / 分','智能点','持有钱','总算力','服务占用','研究锁定','空闲算力','单客算力'],[
         formatShot('进入本代',x.entry),formatShot('进化启动 · 扣款后',x.launch),formatShot('发布前一刻',x.before),formatShot('发布即刻',x.after),formatShot('发布后 +10 分钟',x.followup)])+
       '<p class="muted">发布后快照沿所选路线继续；最后事件为「'+esc(x.followup.name)+'」。</p>'+
       '<details><summary>展开逐笔记录 · '+(x.last-x.first)+' 个事件</summary>'+
@@ -272,7 +272,7 @@ function rules(data:Report) {
   return '<h2>公式、边界和事件样本</h2><dl class="rules">'+formulas(data.game).map(([name,body])=>'<dt>'+name+'</dt><dd>'+esc(body)+'</dd>').join('')+'</dl>'+
     '<section><h3>一粒蛋 CEO · 真正减少付费人口的三分钟</h3><p class="muted">取事故公关派连续操作样本。恢复期玩家可以继续买其他项目，因此新招募和加价也会反映在当时收入里。模型只恢复购买时被冻结的那一批人。</p>'+
     table(['事件','累计时间','活跃付费人类','钱 / 分'],samples.map(e=>[e[0],timeText(e[2]),num(e[3]),num(e[5],2)]))+'</section>'+
-    '<section><h3>每代基础值</h3>'+table(['代际','智力基准','获客基数（人）','人类基础费 / 分','默认代际负载基准','标准扩容包','获客倍率'],
+    '<section><h3>每代基础值</h3>'+table(['代际','智能基准','获客基数（人）','人类基础费 / 分','默认代际负载基准','标准扩容包','获客倍率'],
       data.stages.map(s=>[s.id+' '+s.name,num(s.iq),num(s.recruitmentBase),num(s.fee,2),num(s.unit,3),num(s.pack),num(s.acquisition,2)]))+'</section>'+
     '<section><h3>Agent 合约系数</h3>'+table(['代际','开放代际','人类负载折扣','统一费率折扣','任务收入系数','工作'],
       data.agentRules.map(r=>['A'+r.generation,data.stages[r.unlock].id,num(r.load,2),num(r.fee,2),num(r.jobYield,2),r.work]))+'</section>';

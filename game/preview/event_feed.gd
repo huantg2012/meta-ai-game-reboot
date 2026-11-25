@@ -21,7 +21,7 @@ func sync(view: Dictionary, number: Callable) -> Array[Dictionary]:
 		match event.kind:
 			"research_finished":
 				var evolved: bool = data.action == "evolve"
-				var detail := "智力 %s → %s · 释放算力 %s" % [
+				var detail := "智能 %s → %s · 释放算力 %s" % [
 					number.call(data.iq_before), number.call(data.iq_after), number.call(data.released_capacity),
 				]
 				var title: String = data.job_name

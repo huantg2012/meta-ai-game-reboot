@@ -10,7 +10,7 @@ assert(purchases.every(item=>item.cap===null || item.event));
 const startup=createEconomy();
 assert.equal(startup.snapshot().humans,initial.humans);
 assert(!startup.buy('agent1')&&!startup.buy('egg'),'阶段提前购买');
-assert(!startup.start('evolve'),'未满足智力门槛');
+assert(!startup.start('evolve'),'未满足智能门槛');
 assert(startup.buy('market'));
 assert(startup.snapshot().pending>0);
 assert(!startup.start('signal'),'服务挤占研究余量');

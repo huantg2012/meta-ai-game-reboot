@@ -283,7 +283,7 @@ export function run(route,scenario,{onLevelEntered,onLevelExpanded}={}) {
     while (snapshot().iq+epsilon(jobQuote('evolve').minIQ)<jobQuote('evolve').minIQ) {
       const available=research.filter(item=>item.level===s.level&&!s.learned.has(item.key));
       const best=available.sort((a,b)=>b.points/b.duration-a.points/a.duration)[0];
-      assert(best,'智力门槛超过当代全部研究');
+      assert(best,'智能门槛超过当代全部研究');
       doJob(best.key);
     }
     racksUntil(()=>s.waiting===0,'兑现人类候补');

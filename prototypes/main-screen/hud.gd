@@ -10,7 +10,7 @@ const RUST := Color("#f0937f")
 
 const ROUTES := ["信号入世", "十相机神", "控制权易手"]
 const ROUTE_COLORS := [BLUE, VIOLET, RUST]
-const LABELS := ["余额", "收入 / 分钟", "付费人类", "付费 Agent", "智力", "总算力"]
+const LABELS := ["余额", "收入 / 分钟", "付费人类", "付费 Agent", "智能", "总算力"]
 const KEYS := ["cash", "revenue", "humans", "agents", "iq", "capacity"]
 const POSITIONS := [251, 430, 612, 765, 914, 1069]
 const ACTIONS := ["扩容", "接入", "增收", "研究", "进化"]
@@ -125,7 +125,7 @@ func _receipt() -> void:
 	_text(x+13,y+20,text,17,LIGHT)
 	var details := PackedStringArray()
 	if settled:
-		for entry in [["capacity","算力"],["humans","人类"],["agents","Agent"],["pending","候补"],["revenue","收入/分"],["iq","智力"]]:
+		for entry in [["capacity","算力"],["humans","人类"],["agents","Agent"],["pending","候补"],["revenue","收入/分"],["iq","智能"]]:
 			var delta := _delta(entry[0])
 			if absf(delta)>0.01 and details.size()<3:
 				details.append("%s %s%s" % [entry[1],"+" if delta>0 else "−",compact(absf(delta))])
@@ -150,7 +150,7 @@ func _dossier() -> void:
 	_text(278,340,model["power"],16,RUST)
 	_box(278,358,722,1,Color("#444e63"))
 	var entries := [["cash","余额"],["revenue","收入 / 分钟"],["humans","付费人类"],["agents","付费 Agent"],["pending","候补"],
-		["capacity","总算力"],["used","服务占用"],["free","空闲算力"],["locked","研究锁定"],["iq","智力"]]
+		["capacity","总算力"],["used","服务占用"],["free","空闲算力"],["locked","研究锁定"],["iq","智能"]]
 	for i in range(entries.size()):
 		var x := 278 + (i%2)*373
 		var y := 389+floori(i/2.0)*34

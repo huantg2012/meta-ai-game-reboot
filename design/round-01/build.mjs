@@ -23,7 +23,7 @@ for (const [level, stage] of data.stages.entries()) {
   for (const track of data.researchTracks) {
     const s = researchSpec(level, track.id);
     add(stage.id + '/RES/' + track.id, stage.id, '能力研究', s.name + ' · ' + track.name,
-      '智力增加本代基准的 ' + num(s.points * 100) + '%，增加基础候补需求 ' + num(s.baseDemand)
+      '智能增加本代基准的 ' + num(s.points * 100) + '%，增加基础候补需求 ' + num(s.baseDemand)
       + '。' + (s.id === 'efficiency' ? '单客负载永久 ×' + parameters.efficientResearch + '。' : ''),
       num(s.cash) + ' 钱 · ' + num(s.capacity) + ' 研究算力 · ' + num(s.seconds) + ' 秒 · 本代一次', s.connects);
   }
@@ -33,10 +33,10 @@ for (const [level, stage] of data.stages.entries()) {
   const quotes = [0, 1, 2].map(count => {
     const discount = parameters.permitDiscount ** count;
     return '准备 ' + count + ' 次：' + num(Math.ceil(e.cash * discount)) + ' 钱 / ' + num(Math.ceil(e.capacity * discount))
-      + ' 研究算力 / ' + num(stage.baseIQ * (1 + parameters.evolutionIntelligenceBonus * discount)) + ' 智力';
+      + ' 研究算力 / ' + num(stage.baseIQ * (1 + parameters.evolutionIntelligenceBonus * discount)) + ' 智能';
   });
   add(stage.id + '/EVO/' + next.id, stage.id, '进化', stage.name + ' → ' + next.name,
-    '进入 ' + next.id + '，智力基准 ×' + num(next.baseIQ / stage.baseIQ) + '，单客基础费率切到 ' + next.fee
+    '进入 ' + next.id + '，智能基准 ×' + num(next.baseIQ / stage.baseIQ) + '，单客基础费率切到 ' + next.fee
     + ' 钱/分，原始单客算力按情景代际倍率上升。基础候补 +' + e.demand + '，发布算力 +'
     + num(Math.ceil(next.rack * parameters.releaseRackFraction)) + '。',
     quotes.join('；') + '。训练 ' + e.seconds + ' 秒，还须满足存量迁移算力。', ['CASH','CAP','IQ','ACC','REV']);

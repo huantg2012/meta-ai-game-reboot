@@ -192,8 +192,8 @@ func _draw() -> void:
 	var args := OS.get_cmdline_user_args()
 	if hardware_only and "--sparse" in args: subtitle = "少量算力设备 · 8,000 算力 · 同等用户模型数量"
 	if hardware_only and "--dense" in args: subtitle = "密集扩容 · 8,000,000 算力 · 同等用户模型数量"
-	if hardware_only and "--resource-low" in args: subtitle = "智力 1,300 / 基础智力 1,300 · 资金 20,000 · 相同算力和用户模型数量"
-	if hardware_only and "--resource-high" in args: subtitle = "智力 2,700 / 基础智力 1,300 · 资金 10 亿 · 相同算力和用户模型数量"
+	if hardware_only and "--resource-low" in args: subtitle = "智能 1,300 / 基础智能 1,300 · 资金 20,000 · 相同算力和用户模型数量"
+	if hardware_only and "--resource-high" in args: subtitle = "智能 2,700 / 基础智能 1,300 · 资金 10 亿 · 相同算力和用户模型数量"
 	draw_string(body,Vector2(58,84),subtitle,HORIZONTAL_ALIGNMENT_LEFT,-1,17,SOFT)
 	for i in cases.size():
 		var row: Dictionary = cases[i]
@@ -214,7 +214,7 @@ func _draw() -> void:
 
 
 func _draw_silhouettes() -> void:
-	draw_string(heavy,Vector2(28,47),"智力设备 · 七代工场对照",HORIZONTAL_ALIGNMENT_LEFT,-1,30,PAPER)
+	draw_string(heavy,Vector2(28,47),"智能设备 · 七代工场对照",HORIZONTAL_ALIGNMENT_LEFT,-1,30,PAPER)
 	draw_string(body,Vector2(28,77),"固定 ARGUS 工场与玩家机位　·　每代共装入 %d 个知识载体　·　同位置实机裁切，原图像素放大 2 倍" % sample_carriers,HORIZONTAL_ALIGNMENT_LEFT,-1,17,SOFT)
 	if not context_texture:
 		return

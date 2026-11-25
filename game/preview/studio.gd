@@ -45,7 +45,7 @@ const RESEARCH_ACTION := Color("#c7aac9")
 const EVOLVE_ACTION := Color("#dfb77e")
 const SPEEDS := [1,10,60,600,3600]
 const FOCUS_BUYS := ["market","egg","strike","meter","agent1","agent2","charter","audit","census","agent5"]
-const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智力不足","learned":"已完成","slot_busy":"实验席占用","purchase_cap":"事件次数用尽","policy_active":"恢复中","evolution_started":"进化已启动","permit_floor":"已达本代减免上限"}
+const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智能不足","learned":"已完成","slot_busy":"实验席占用","purchase_cap":"事件次数用尽","policy_active":"恢复中","evolution_started":"进化已启动","permit_floor":"已达本代减免上限"}
 const UI_MARGIN := 14.0
 const COLUMN_GAP := 12.0
 const BODY_TOP := 76.0
@@ -65,7 +65,7 @@ const PURCHASE_ACTION := Rect2(42,61,ORDER_CONTENT_WIDTH-46,25)
 const RATE_LABELS := {
 	"fee":"全体单客订阅费","human_fee":"人类单客订阅费","agent_fee":"Agent 单客订阅费",
 	"audit_fee":"A3 单客订阅费","audit_load":"A3 单客算力","efficiency":"全体单客算力",
-	"permit":"进化费/锁算力/智力增量",
+	"permit":"进化费/锁算力/智能增量",
 }
 const ORDER_SHORTCUTS := 9
 const PLAYTEST_ROW_HEIGHT := 29.0
@@ -1128,7 +1128,7 @@ func _header() -> void:
 		[100,"付费人类",_n(live.humans),PALE,"market",PALE],
 		[103,"付费 Agent",_n(live.subscribers-live.humans),LILAC,"agent",LILAC],
 		[177,"空闲 / 总算力",_n(live.free)+" / "+_n(live.capacity),MINT,"rack",MINT],
-		[79,"智力",_n(live.iq),LILAC,"research",LILAC],
+		[79,"智能",_n(live.iq),LILAC,"research",LILAC],
 	]
 	var stretch := (size.x-192.0-UI_MARGIN)/720.0
 	var start := 192.0
@@ -1318,7 +1318,7 @@ func _sync_scene_button(id: String, quote: Dictionary) -> void:
 	if button.disabled: return
 	button.tooltip_text = "耗时 %s · 需总算力 %s" % [_duration(quote.duration),_n(quote.required_capacity)]
 	if id == "evolve":
-		button.tooltip_text += " · 需智力 %s" % _n(quote.min_iq)
+		button.tooltip_text += " · 需智能 %s" % _n(quote.min_iq)
 
 func _draw_scene_action(id: String, quote: Dictionary, job: Dictionary, accent: Color) -> void:
 	var research := id == "research"
@@ -1352,7 +1352,7 @@ func _draw_scene_action(id: String, quote: Dictionary, job: Dictionary, accent: 
 
 func _scene_action_blocker(quote: Dictionary) -> String:
 	match quote.reason:
-		"intelligence": return "智力不足 · 需 %s" % _n(quote.min_iq)
+		"intelligence": return "智能不足 · 需 %s" % _n(quote.min_iq)
 		"capacity": return "总算力不足 · 需 %s" % _n(quote.required_capacity)
 	return _reason(quote)
 

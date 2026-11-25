@@ -1,13 +1,13 @@
 # 推理工场 · L01～L07 设备与用户
 
-[玩家镜头 · 七代智力外形](intelligence-silhouettes.png)　**[设备近看 · L01～L07 单体模型](seven-generations.png)**　[七代智力设备近看](intelligence-valves.png) · [实机同机位](hardware-in-context.png) · [转镜对照](hardware-angled.png)
+[玩家镜头 · 七代智能外形](intelligence-silhouettes.png)　**[设备近看 · L01～L07 单体模型](seven-generations.png)**　[七代智能设备近看](intelligence-valves.png) · [实机同机位](hardware-in-context.png) · [转镜对照](hardware-angled.png)
 
 ## 模型资产索引
 
 这里收录 ECHO、HERMES、ARGUS、PROMETHEUS、TALOS、HYDRA、THEMIS 使用的体素设备和订户模型。模型由 Godot 源码生成网格。设备近看器和可操作工场从同一套模型源码加载，可在近看器中放大和旋转单件，再到工场检查安装效果。[模型入口](../../../../game/preview/objects/models.gd) · [单体近看场景](../../../../game/preview/objects/study.tscn) · [工场模型安装](../../../../game/preview/argus/exchange.gd)
 
 - **算力设备**　L01～L02 使用早期机柜，L03 开放冷板直接在模型入口定义，L04 使用独立的冷却芯，L05～L07 使用后期机柜和阵列耦合装置。[L01～L02](../../../../game/preview/objects/compute_early.gd) · [L03](../../../../game/preview/objects/models.gd) · [L04](../../../../game/preview/objects/prometheus_compute.gd) · [L05～L07](../../../../game/preview/objects/compute_late.gd) · [阵列](../../../../game/preview/argus/array_structure.gd)
-- **智力设备**　七代各有一套设备外壳和可逐段增加的知识载体。工场负责安装设备并播放研究和读写反馈。[模型入口](../../../../game/preview/objects/intelligence_growth.gd) · [工场安装与动效](../../../../game/preview/argus/knowledge_bay.gd)
+- **智能设备**　七代各有一套设备外壳和可逐段增加的知识载体。工场负责安装设备并播放研究和读写反馈。[模型入口](../../../../game/preview/objects/intelligence_growth.gd) · [工场安装与动效](../../../../game/preview/argus/knowledge_bay.gd)
 - **研究设施**　同一套研究夹具位置随代升级，工场负责开工和完工反馈。[研究夹具](../../../../game/preview/objects/research_growth.gd)
 - **资金储存**　七代库体与各自的资金存储单元。[资金库和存储单元](../../../../game/preview/objects/funds_growth.gd)
 - **订户代表**　近景和远景人类、费率外观、Agent A1／A2，以及工场按实际用户数选取代表的逻辑。[模型](../../../../game/preview/argus/crowd_units.gd) · [群流](../../../../game/preview/argus/crowd.gd)
@@ -22,13 +22,13 @@
 
 算力设备依次采用旧机风冷、开放插卡、开放冷板、镂空冷却芯、翼式冷却、双核耦合和三极场核。L05～L07 还在阵列顶部安装共用的单、双、三组光场耦合器。紫色标记知识载体，外形随记录介质变化。资金储备从现金托盘、票砖和金属压缩块演进到储备芯、磁约束金库、双核财富库与场约束库。 [设备少量状态](hardware-sparse.png) · [密集扩容状态](hardware-dense.png) · [模型近看](seven-generations.png)
 
-此前的设备围绕固定宽高的长方体设计，游戏再把它们压进同一个安装尺寸并重复排列，结构细节和颜色变化被密集队列吞没。现在模型先定义裸露的工作部件、空腔和连接方式，再使用体素构造。后期算力的耦合器跨设备放置，并随实际阵列位置移动。智力设备随代际更换读写装置和存储介质。共用安装面、工场布局和操作反馈继续沿用。
+此前的设备围绕固定宽高的长方体设计，游戏再把它们压进同一个安装尺寸并重复排列，结构细节和颜色变化被密集队列吞没。现在模型先定义裸露的工作部件、空腔和连接方式，再使用体素构造。后期算力的耦合器跨设备放置，并随实际阵列位置移动。智能设备随代际更换读写装置和存储介质。共用安装面、工场布局和操作反馈继续沿用。
 
 ## 资源识别色
 
-算力使用青绿、智力使用紫色、资金使用金色。机械构件保留中性金属与早期材料色，三种资源的活跃区域使用各自的识别色。THEMIS 的算力发光从紫色调整为青蓝色，研究开工反馈使用紫色。
+算力使用青绿、智能使用紫色、资金使用金色。机械构件保留中性金属与早期材料色，三种资源的活跃区域使用各自的识别色。THEMIS 的算力发光从紫色调整为青蓝色，研究开工反馈使用紫色。
 
-## 七代智力设备装进工场后怎样升级
+## 七代智能设备装进工场后怎样升级
 
 ![三段载体在七代安装装置上的分配，玩家镜头](intelligence-silhouettes.png)
 
@@ -38,14 +38,14 @@
 - **L03 ARGUS**　图像与文字底片并排放在倾斜灯台上，伸出的镜头对准片窗。研究时读光扫过双窗，台下片匣中露出的紫色片边显示已存底片。
 - **L04 PROMETHEUS**　偏置的动力背架托住上下钳口，写入脉冲沿绝缘馈线进入夹具。
 - **L05 TALOS**　光信号经过存储环，再沿回程送回研究端。玩家能看到一次完整的回读。
-- **L06 HYDRA**　一个入口接入光信号，分光器将光送往两条读写支路。同一台设备可以同时读写两支，知识载体随智力增加装入机内。
+- **L06 HYDRA**　一个入口接入光信号，分光器将光送往两条读写支路。同一台设备可以同时读写两支，知识载体随智能增加装入机内。
 - **L07 THEMIS**　参考光与数据光从两个方向照进同一块透明全息存储体。两束光在介质中相交，知识增加时，存储体内逐层出现可见记录。
 
 七代每台设备都容纳七段可见载体。第八段启用第二台，第十五段启用第三台，第二十一段填满三台。机组数表示存量扩张，单台内的读写部件解释这一代如何使用它的介质。[三代单体近看](intelligence-revision.png) · [七代单体满载](intelligence-valves.png)
 
 运行动图把三台设备放回同一工场机位，均显示三段存量。ARGUS 在研究中扫描片窗，HYDRA 与 THEMIS 在营业中分别展示分光和双束会聚。[三代运行动图](intelligence-operation.webp)
 
-在四类近看板点击智力设备，可单独放大、旋转单台设备。也可以直接打开指定代际，例如 L03。
+在四类近看板点击智能设备，可单独放大、旋转单台设备。也可以直接打开指定代际，例如 L03。
 
 ```sh
 /Applications/Godot.app/Contents/MacOS/Godot --path game --resolution 1440x900 res://preview/objects/study.tscn -- --inspect-intelligence 3
@@ -55,13 +55,13 @@
 
 在仓库根目录运行 `python3 tools/intelligence-operation.py` 可从 Godot 重新录制 L03、L06、L07 的同机位循环动图。脚本使用 Pillow 编码 WebP。
 
-## 智力和资金的存量变化
+## 智能和资金的存量变化
 
 [少量存储状态](storage-low.png) · [高存储状态](storage-high.png)
 
-两张图使用相同算力和用户模型数量。少量状态的智力为 1,300、基础智力为 1,300、余额为 20,000；高存量状态的智力为 2,700、基础智力为 1,300、余额为 10 亿。单体查看板的智力行包含研究夹具和一组完整知识载体，资金行展示储备库及其内容。单体和实机共用各代模型和载体位置。
+两张图使用相同算力和用户模型数量。少量状态的智能为 1,300、基础智能为 1,300、余额为 20,000；高存量状态的智能为 2,700、基础智能为 1,300、余额为 10 亿。单体查看板的智能行包含研究夹具和一组完整知识载体，资金行展示储备库及其内容。单体和实机共用各代模型和载体位置。
 
-当前表现层最多显示 3 组各 7 个知识载体，以及 8 个各容纳 10 个资金单元的库位。智力载体的显示数由智力与基础智力的比值决定，资金单元的显示数按余额的对数映射。数值继续增长时，显示数量会达到这些预算；本轮保留原有映射和游戏数值。[智力模型](../../../../game/preview/objects/intelligence_growth.gd) · [资金模型](../../../../game/preview/objects/funds_growth.gd)
+当前表现层最多显示 3 组各 7 个知识载体，以及 8 个各容纳 10 个资金单元的库位。智能载体的显示数由智能与基础智能的比值决定，资金单元的显示数按余额的对数映射。数值继续增长时，显示数量会达到这些预算；本轮保留原有映射和游戏数值。[智能模型](../../../../game/preview/objects/intelligence_growth.gd) · [资金模型](../../../../game/preview/objects/funds_growth.gd)
 
 ## L04 PROMETHEUS · 镂空冷却芯
 

@@ -201,7 +201,7 @@ export function run(route, scenario) {
         continue;
       }
       const quote = jobQuote(id);
-      assert(snapshot().iq + 1e-8 >= quote.minIQ, '路线未满足智力门槛');
+      assert(snapshot().iq + 1e-8 >= quote.minIQ, '路线未满足智能门槛');
       if (state.capacity + 1e-8 < capacityRequired(quote)) {
         setAdmissionsPaused(true);
         log('暂停候补接入 · 为研究扩容', 'reserve');

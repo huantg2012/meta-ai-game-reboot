@@ -49,7 +49,7 @@ static func build(kind: int, generation: int, fee_grade: int, material: Material
 				var fixture_mesh := fit_socket(fixture(generation), Vector3(1.9, 1.4, 1.8))
 				_part(model, "研究夹具", fixture_mesh, material, fixture_position)
 			var archive_position := Vector3(1.1, 0, 0)
-			_part(model, "智力晶管", archive(generation, false), null, archive_position)
+			_part(model, "智能晶管", archive(generation, false), null, archive_position)
 			for index in 7:
 				var offset := archive_offset(generation, index)
 				_part(model, "晶管芯体", archive_plate(generation, index), null, archive_position + offset)

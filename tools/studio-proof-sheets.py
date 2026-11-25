@@ -62,7 +62,7 @@ def trade_metrics(level, r):
         parent = humans if gen == 1 else f"实付 A{gen-1} {number(r['agent_counts'][gen-2])}"
         return f"{parent}    ·    实付 A{gen} {number(r['agent_counts'][gen-1])}"
     if level == 7:
-        return f"{humans}    ·    进化所需智力 {number(r['min_iq'])}"
+        return f"{humans}    ·    进化所需智能 {number(r['min_iq'])}"
     if level == 8:
         return f"A3 单席占用 {number(r['a3_load'], 3)}    ·    A3 会费 {number(r['a3_fee'], 3)}／席／分"
     return f"候补 {number(r['pending'])}    ·    {humans}"
@@ -93,8 +93,8 @@ def caption(kind, level, r):
     if kind in ("trade", "policy"):
         return trade_metrics(level, r)
     if kind == "study":
-        return f"智力 {number(r['iq'])}    ·    科研锁定 {number(r['locked'])}    ·    实收 {number(r['revenue'])}／分"
-    return f"{r['model']}    ·    智力 {number(r['iq'])}    ·    科研锁定 {number(r['locked'])}"
+        return f"智能 {number(r['iq'])}    ·    科研锁定 {number(r['locked'])}    ·    实收 {number(r['revenue'])}／分"
+    return f"{r['model']}    ·    智能 {number(r['iq'])}    ·    科研锁定 {number(r['locked'])}"
 
 
 def write_stage(source, output, level, stage, records, items, fonts):
@@ -138,7 +138,7 @@ def write_operating_scenes(source, output, stages, fonts):
         (1, "after", "第一组扩容机柜插入轨道"),
         (2, "recovery", "停付席恢复付费，收银票据继续入柜"),
         (3, "trade", "校勘席扩张，收银台加装封签"),
-        (4, "learned", "风冷机柜上架，智力核心保留研究增量"),
+        (4, "learned", "风冷机柜上架，智能核心保留研究增量"),
         (5, "trade", "第一批双轮 A1 自付"),
         (6, "trade", "三足 A2 在相邻工位自付"),
         (7, "trade", "双风扇液冷柜与多组实付终端"),
