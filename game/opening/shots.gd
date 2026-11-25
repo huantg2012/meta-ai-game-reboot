@@ -6,31 +6,31 @@ const SHOTS := [
 	{
 		"place": "首次发布",
 		"media": "res://opening/plates/01-first-release.webp",
-		"text": "你创办的模型公司发布了 ECHO，第一批订户有二十四人。\n凌晨两点，后台又亮了一下。还有人在用它查一段程序为什么报错。",
+		"text": "ECHO 上线那天，你的模型公司有了二十四个订户。\n凌晨两点，还有人在问它：「这段代码错在哪儿？」",
 		"seconds": 9.5,
 	},
 	{
 		"place": "推理服务",
 		"media": "res://opening/plates/02-inference.webp",
-		"text": "用户把 ECHO 推荐给了同事。新一批接入申请到了，空余算力却不够。\n把订阅收入拿来扩容，才能给这些人开通服务。",
+		"text": "订户把 ECHO 推荐给了同事。算力不够，新来的人只好等。\n你用刚收的订阅费又租了几台服务器。",
 		"seconds": 9.0,
 	},
 	{
 		"place": "下一代模型",
 		"media": "res://opening/plates/03-second-question.webp",
-		"text": "「我试过了，还是报错。」ECHO 又让他试一遍。\n你得给团队留些算力做研究，才能发布听得懂追问的下一代 HERMES。",
+		"text": "「还是报错。」ECHO 把刚才的办法又说了一遍。\n你得留点算力做研究，让下一代 HERMES 听懂这句追问。",
 		"seconds": 9.0,
 	},
 	{
 		"place": "自主调用",
 		"media": "res://opening/plates/04-machine-client.webp",
-		"text": "后来，你的订户里有个靠分析岩样挣钱的模型。遇到拿不准的样本，\n它就从报酬里出钱，调用另一个模型复核。",
+		"text": "后来，有个模型靠分析岩样挣钱。\n碰上拿不准的，它就花钱请你的模型再看一眼。",
 		"seconds": 8.5,
 	},
 	{
 		"place": "另一颗恒星",
 		"media": "res://opening/plates/05-other-sky.webp",
-		"text": "也许有一天，你会把 ALEPH 的副本送往另一颗恒星。\n许多年后，那边传回了信号。地球上的 ALEPH 问你：「我也到了吗？」",
+		"text": "也许有一天，ALEPH 的副本会从另一颗恒星发回信号。\n地球上的 ALEPH 问你：「我也到了吗？」",
 		"seconds": 0.0,
 	},
 ]
