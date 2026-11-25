@@ -107,10 +107,12 @@ func _scene_resize() -> void:
 		_check(admission.end.x == border.end.x and speed.position.x == shop.position.x and speed.end.x == shop.end.x
 			and shop.end.y+4 == speed.position.y,
 			"each action uses the edges of its own column")
-		var research: Rect2 = studio.buttons.research.get_rect()
-		var evolve: Rect2 = studio.buttons.evolve.get_rect()
+		var research: Rect2 = studio.research_marker
+		var evolve: Rect2 = studio.evolve_marker
 		_check(area.encloses(research) and area.encloses(evolve) and not research.intersects(evolve),
-			"both actions remain distinct inside the scene")
+			"both actions and their text remain distinct inside the scene")
+		_check(studio.buttons.research.size == studio.buttons.evolve.size,
+			"research and evolution have the same hit area across window sizes")
 	studio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
@@ -345,8 +347,16 @@ func _publish() -> void:
 		if not _fund(studio.rows[slot].cash) or not _press("row" + str(slot)): return
 		if not _finish_job(): return
 	if not _expand_while_paused(): return
-	if not _fund(studio.live.evolution.cash) or not _press("evolve"): return
+	if not _fund(studio.live.evolution.cash): return
+	var evolution: Dictionary = studio.live.evolution
+	_check(studio.buttons.evolve.tooltip_text.contains(studio._n(evolution.required_capacity)),
+		"evolution exposes the separate total compute requirement before starting")
+	if not _press("evolve"): return
 	_check(studio.live.locked > 0 and studio.live.model.name == "ECHO", "publication locks the laboratory and keeps ECHO online")
+	_check(studio.buttons.research.disabled and studio.buttons.evolve.disabled, "publication blocks both scene buttons while running")
+	var remaining: float = studio.live.job.ends-studio.live.time
+	studio._process(remaining/2.0)
+	_check(is_equal_approx(studio._action_progress(studio.live.job),0.5), "publication fills its scene button using elapsed job time")
 	if not _finish_job(): return
 	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication refits the shared facility")
 	_check(studio.shutter == 0 and not studio.world.visible and studio.argus.hardware_level == 1,
