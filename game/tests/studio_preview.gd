@@ -107,6 +107,11 @@ func _scene_resize() -> void:
 		_check(admission.position.y == speed.position.y and admission.end.y == speed.end.y
 			and admission.end.x == border.end.x and speed.position.x == shop.position.x and speed.end.x == shop.end.x,
 			"status and sidebar actions use the same edges as their visible panels")
+		var research_panel: Rect2 = studio.research_panel
+		var evolve: Rect2 = studio.buttons.evolve.get_rect()
+		_check(research_panel.encloses(studio.buttons.research.get_rect()) and research_panel.end.x < evolve.position.x
+			and research_panel.position.y == evolve.position.y and research_panel.end.y == evolve.end.y,
+			"the research control stays inside its panel and both footer groups align")
 	studio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
