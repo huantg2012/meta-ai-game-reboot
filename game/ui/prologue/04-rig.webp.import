@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3oi35q2vg7l4"
-path="res://.godot/imported/02-print.webp-ac2c76fd828e95293c35c361b0d6fc13.ctex"
+uid="uid://xpkaya3rdc7"
+path="res://.godot/imported/04-rig.webp-7c218b93cf5c830336cde76b9ae4f649.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/prologue/02-print.webp"
-dest_files=["res://.godot/imported/02-print.webp-ac2c76fd828e95293c35c361b0d6fc13.ctex"]
+source_file="res://ui/prologue/04-rig.webp"
+dest_files=["res://.godot/imported/04-rig.webp-7c218b93cf5c830336cde76b9ae4f649.ctex"]
 
 [params]
 

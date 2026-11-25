@@ -4,20 +4,20 @@ signal finished
 
 const PAGES := [
 	{
-		"image": preload("res://ui/prologue/01-clay.webp"),
-		"text": "五千多年前，羊群进了圈。有人用一截芦苇把数目记在湿泥上。\n羊圈早塌了。泥板还记得那晚有几只羊。",
+		"image": preload("res://ui/prologue/01-cave.webp"),
+		"text": "三万多年前，洞壁上添了一群马。洞口封住以后，里面黑了很久。\n后来，光又照进去，马还没落地。",
 	},
 	{
-		"image": preload("res://ui/prologue/02-print.webp"),
-		"text": "入夜，铅字排进铁框。天一亮，同一句话就印在几千份报纸上。\n后来，那些字进了电脑。有人故意把一句话留了半截，等它往下写。",
+		"image": preload("res://ui/prologue/02-plates.webp"),
+		"text": "两张底片轮流亮起，一个光点跳了一下。那是一个世界。\n后来，整柜底片进了电脑。还有什么在动，交给它找。",
 	},
 	{
 		"image": preload("res://ui/prologue/03-orbit.webp"),
 		"text": "也许只差几年，模型就能训练出比自己更聪明的下一代。\n那晚，有人会在屏上看到他找了一辈子的答案。\n他叫来同事时，第三代已经出了新题。满屋子的人只认得等号。",
 	},
 	{
-		"image": preload("res://ui/prologue/04-echo.webp"),
-		"text": "今晚，你的 AI 公司开张了。ECHO 只会续写几句。\n账上已有二十四份订阅。拿会费添机器，再多接几个人。\n下一代还得你来训练。开关还在你手边。",
+		"image": preload("res://ui/prologue/04-rig.webp"),
+		"text": "你的 AI 公司刚开张。ECHO 还只会接着半句话往下写。\n肯付订阅费的已有二十四个人。拿这笔钱添算力，多接些人。\n让它挣出训练下一代的钱。离天亮还早。",
 	},
 ]
 
@@ -166,7 +166,7 @@ func _fit_picture() -> void:
 		return
 	var ratio := _picture_frame.size / _art.texture.get_size()
 	var fit := minf(ratio.x, ratio.y)
-	# Preserve the switch, cooling fan and face of the print worker in wide windows.
+	# Keep the important parts of each illustration inside the wide-window crop.
 	var scale_to_fill := minf(maxf(ratio.x, ratio.y), fit * 1.14)
 	_art.size = _art.texture.get_size() * scale_to_fill
 	var y_anchor := 0.72 if _page == PAGES.size() - 1 and _art.size.y > _picture_frame.size.y else 0.5
