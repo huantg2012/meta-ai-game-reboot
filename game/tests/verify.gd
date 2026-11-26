@@ -525,9 +525,9 @@ func _live_studio_flow(path: String) -> void:
 	studio.model_menu.find_child("Model9", true, false).pressed.emit()
 	studio.buttons.speed.pressed.emit()
 	_check(test_session.query()["playtest_speed"] == 10, "pixel game changes the real test session's speed")
-	studio.restart_playtest()
+	studio.buttons.playtest_level_0.pressed.emit()
 	_check(studio.live.level == 0 and studio.argus.knowledge.generation == 1 and studio.argus.pulses.is_empty(),
-		"confirmed restart restores the ECHO workshop and clears feedback")
+		"jumping back to ECHO restores its workshop and clears feedback")
 	_check(normal.query()["capacity"] == 156, "test profile changes leave the normal profile intact")
 	_crowd_salute_flow(studio)
 	_payout_flow(studio,test_session)
@@ -633,7 +633,9 @@ func _title_flow(path: String) -> void:
 	escape.pressed = true
 	root.push_input(escape, true)
 	_check(menu.visible and not desk.can_process(), "Escape pauses the company during assembly")
-	_button(menu, "继续游戏").pressed.emit()
+	_check(menu._stack.get_children().map(func(button: Button) -> String: return button.text)
+		== ["继续", "保存", "返回", "退出"], "the pause menu contains exactly four actions in order")
+	_button(menu, "继续").pressed.emit()
 	_check(main._session._clock_paused, "resuming the presentation leaves the economy paused")
 	_advance_setup(desk, Startup.RACK+Startup.DROP+0.04)
 	_check(desk.argus.towers[0].visible and desk.argus.rack_flashes[0] > 0.0 and desk.argus.crowd.payer_count() == 0,
@@ -665,10 +667,10 @@ func _title_flow(path: String) -> void:
 	_check(main._session.query().cash > initial.cash, "ordinary income kicks in after the handoff")
 	root.push_input(escape, true)
 	_check(menu.visible and not main._desk.can_process(), "Escape pauses the playable company")
-	_button(menu, "保存游戏").pressed.emit()
+	_button(menu, "保存").pressed.emit()
 	menu.find_child("Slot_2", true, false).pressed.emit()
 	_check(main._session.slot_id == 2, "save-as moves subsequent saves to the selected slot")
-	_button(menu, "返回标题").pressed.emit()
+	_button(menu, "返回").pressed.emit()
 	_button(menu, "继续游戏").pressed.emit()
 	_check(main._opening == null and main._desk != null and main._session.slot_id == 2, "continue goes straight to the last saved company")
 	var resumed_desk = main._desk
@@ -676,33 +678,11 @@ func _title_flow(path: String) -> void:
 	_check(resumed_desk.company_starting() and main._session._clock_paused, "title continue assembles the saved workshop")
 	_advance_setup(resumed_desk, Startup.READY)
 	root.push_input(escape,true)
-	_check(menu.visible and _button(menu,"模型说明") == null and _button(menu,"试玩测试") == null,
-		"the pause menu contains session actions instead of model tools")
-	_button(menu,"重看开场").pressed.emit()
-	await process_frame
-	_check(main._opening != null, "a saved company can replay the prologue")
-	for shot in preload("res://opening/shots.gd").SHOTS: main._opening._advance()
-	await process_frame
-	await process_frame
-	_check(main._desk == resumed_desk and not main._desk.company_starting(), "replaying returns directly to the existing workshop")
 	root.push_input(escape,true)
-	_button(menu,"重开游戏").pressed.emit()
-	_check(menu._page == "confirm" and main._opening == null, "restart asks before entering the opening")
-	_button(menu,"取消").pressed.emit()
-	_check(menu._page == "pause" and main._session.query().cash > initial.cash, "cancel keeps the current save and pause")
-	_button(menu,"重开游戏").pressed.emit()
-	_button(menu,"确认重开").pressed.emit()
-	await process_frame
-	_check(main._opening != null and main._session.query().cash > initial.cash, "restarting shows the prologue before replacing the save")
-	for shot in preload("res://opening/shots.gd").SHOTS: main._opening._advance()
-	await process_frame
-	await process_frame
-	_check(main._desk == resumed_desk and main._desk.company_starting() and main._session.slot_id == 2
-		and main._session.query().cash == initial.cash, "confirmed restart assembles a fresh company in the same slot")
-	_check(main._session._clock_paused and not resumed_desk.argus.towers[0].visible and resumed_desk.argus.crowd.payer_count() == 0,
-		"the reused workshop renders empty and holds the fresh clock")
+	_check(not menu.visible and main._desk == resumed_desk and not main._session._clock_paused,
+		"pressing Escape in the pause menu resumes the loaded workshop")
 	root.push_input(escape, true)
-	_button(menu, "返回标题").pressed.emit()
+	_button(menu, "返回").pressed.emit()
 	_button(menu, "新游戏").pressed.emit()
 	_check(main._opening != null and main._desk == null, "a second new game also shows the prologue")
 	main._opening._finish()

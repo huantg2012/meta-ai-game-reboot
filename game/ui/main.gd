@@ -71,8 +71,6 @@ func _menu_action(id: String) -> void:
 			else:
 				_show_slots("save")
 		"load": _show_slots("load")
-		"opening": _show_opening(true)
-		"restart": _confirm_restart()
 		"title": _leave_game(false)
 		"quit": _leave_game(true)
 		"back":
@@ -148,7 +146,7 @@ func _confirm() -> void:
 
 
 func _begin_new(row: Dictionary) -> void:
-	_show_opening(false, _load_slot.bind(int(row.id), true, int(row.revision)))
+	_show_opening(_load_slot.bind(int(row.id), true, int(row.revision)))
 	if not is_instance_valid(_prepared_desk) and DisplayServer.get_name() != "headless":
 		_prepare_workshop.call_deferred()
 
@@ -274,29 +272,6 @@ func _toggle_mode() -> void:
 			_report_error(result)
 
 
-func _confirm_restart() -> void:
-	_on_back = _show_pause
-	_on_confirm = _restart_from_pause
-	var title := "重开试玩" if _playtest else "重开游戏"
-	var target := "当前试玩进度" if _playtest else "当前存档的进度"
-	_menu.show_confirm(title, "%s将被替换。你将从 ECHO 重新开始。" % target, "确认重开")
-
-
-func _restart_from_pause() -> void:
-	if _playtest:
-		_desk.restart_playtest()
-		_resume()
-	else:
-		_show_opening(false,_restart_after_opening)
-
-
-func _restart_after_opening() -> void:
-	var result := _session.submit({"type":"restart"})
-	if result.ok:
-		_assemble_company()
-	else:
-		_desk.show_notice("重开失败 · 无法保存新的游戏进度")
-
 func _assemble_company() -> void:
 	_session.set_paused(true)
 	var resume_clock := _session.set_paused.bind(false)
@@ -305,29 +280,20 @@ func _assemble_company() -> void:
 	_desk.begin_company_setup()
 
 
-func _show_opening(replay: bool, after := Callable()) -> void:
+func _show_opening(after: Callable) -> void:
 	if _opening != null:
 		return
-	if _desk != null:
-		_session.set_paused(true)
-		_desk.process_mode = Node.PROCESS_MODE_INHERIT
-		_desk.set_process(false)
 	_menu.hide()
 	_opening = Opening.new()
-	_opening.mount(self, _desk, replay)
+	_opening.mount(self, null, false)
 	_opening.finished.connect(_finish_opening.bind(after), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 func _finish_opening(after: Callable) -> void:
 	if _opening == null:
 		return
-	var previous := _desk
 	_opening = null
-	if after.is_valid(): after.call()
-	if _desk != null and _desk == previous:
-		_session.set_paused(_desk.company_starting())
-		_desk.set_process(true)
-		_restore_desk_focus()
+	after.call()
 	if _desk != null and not _menu.visible:
 		_desk.modulate.a = 0.0
 		_desk.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(_desk, "modulate:a", 1.0, 0.38)
@@ -346,7 +312,7 @@ func _show_pause() -> void:
 		_desk.process_mode = Node.PROCESS_MODE_DISABLED
 	_on_back = _resume
 	_on_confirm = Callable()
-	_menu.show_pause(_has_saves(Session.list_slots(save_path)),not _desk.company_starting(),_playtest)
+	_menu.show_pause()
 	_menu.show()
 
 
@@ -354,10 +320,6 @@ func _resume() -> void:
 	_menu.hide()
 	_desk.process_mode = Node.PROCESS_MODE_INHERIT
 	_session.set_paused(_desk.company_starting())
-	_restore_desk_focus()
-
-
-func _restore_desk_focus() -> void:
 	if is_instance_valid(_prior_focus) and _prior_focus.is_visible_in_tree():
 		_prior_focus.grab_focus()
 	_prior_focus = null
@@ -375,14 +337,6 @@ func _input(event: InputEvent) -> void:
 
 func _leave_game(quit: bool) -> void:
 	if _session != null and not _flush_current():
-		# A replay consumes all input. Return to the desk before offering a save retry.
-		if _opening != null:
-			remove_child(_opening)
-			_opening.queue_free()
-			_opening = null
-			_desk.show()
-			_desk.set_process(true)
-			_desk.set_process_input(true)
 		if not _menu.visible:
 			_show_pause()
 		_on_back = _show_pause

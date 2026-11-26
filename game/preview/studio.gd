@@ -504,17 +504,6 @@ func _show_details(title: String, text: String) -> void:
 func _show_agents() -> void:
 	model_menu.show_agents(live.agents, _n, "%02d / %s" % [int(live.level) + 1, live.model.name])
 
-func restart_playtest() -> void:
-	var result := _submit({"type":"restart"})
-	if result.ok:
-		if not playtest_presets.is_empty():
-			playtest_preset = playtest_presets[0].id
-		_reset_view()
-		_refresh()
-		show_notice("已重开，从 ECHO 开始")
-	else:
-		show_notice("重开失败 · 无法保存新的游戏进度")
-
 func _jump(level:int) -> void:
 	if level<0 or level>=models.size(): return
 	if game_query.is_valid():
