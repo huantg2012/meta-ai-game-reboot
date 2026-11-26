@@ -6,8 +6,8 @@ ECHO 发布的第一晚，一位远端用户还在用它查错。玩家经营这
 
 1. [首次发布](../../game/opening/plates/01-first-release.webp)。深夜的研发室里，工程师看见 ECHO 收到一次请求。青色信号亮起，外面还有零星几扇窗亮着灯。
 2. [推理服务](../../game/opening/plates/02-inference.webp)。切近服务器阵列，工程师把新增的推理模块接入。镜头沿连接线移动，下一幕跟着线头来到实验台。
-3. [下一代模型](../../game/opening/plates/03-second-question.webp)。同一段报错，ECHO 给了两次同样的建议。研究员把算力接到测试设备上，隔窗还能看见正在运行的推理服务。
-4. [自主调用](../../game/opening/plates/04-machine-client.webp)。多年后，一个自动实验室靠分析岩样挣钱。它买得起模型服务，也会主动为一项复核工作发起调用。
-5. [另一颗恒星](../../game/opening/plates/05-other-sky.webp)。未来的想象里，远方的 ALEPH 发回信号。让星光落进观测阵列，最后的问句停在画面上，玩家点击后进入公司。
+3. [下一代模型](../../game/opening/plates/03-second-question.webp)。用户知道哪一行报错，想知道程序为什么崩溃。研究员把算力接到测试设备上，隔窗还能看见正在运行的推理服务。
+4. [自主调用](../../game/opening/plates/04-machine-client.webp)。多年后，一个模型靠分析岩样挣钱。它付费使用玩家的模型核对实验结果。
+5. [另一颗恒星](../../game/opening/plates/05-other-sky.webp)。设想 ALEPH 在另一颗恒星旁建了观测站。玩家问那里有没有生命，收到一条订阅链接。
 
 玩家在标题画面选择新游戏后进入序章。每一幕都等玩家点击或轻触后再切换，右下角提示可长按空格跳过。字幕单独排版。后续可以在[镜头清单](../../game/opening/shots.gd)中用 Ogg Theora 片段替换单幕插画，保留同样的操作方式。

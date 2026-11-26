@@ -6,26 +6,26 @@ const SHOTS := [
 	{
 		"place": "首次发布",
 		"media": "res://opening/plates/01-first-release.webp",
-		"text": "ECHO 上线那天，你的模型公司有了二十四个订户。\n凌晨两点，还有人在问它：「这段代码错在哪儿？」",
+		"text": "ECHO 上线那天，有二十四个人付了订阅费。\n凌晨两点，还有人在问它：「这段代码错在哪儿？」",
 	},
 	{
 		"place": "推理服务",
 		"media": "res://opening/plates/02-inference.webp",
-		"text": "订户把 ECHO 推荐给了同事。算力不够，新来的人只好等。\n你用刚收的订阅费又租了几台服务器。",
+		"text": "有人把 ECHO 推荐给同事。算力不够，新来的用户还在排队。\n你用刚收的订阅费租了几台服务器。",
 	},
 	{
 		"place": "下一代模型",
 		"media": "res://opening/plates/03-second-question.webp",
-		"text": "「还是报错。」ECHO 把刚才的办法又说了一遍。\n你得留点算力做研究，让下一代 HERMES 听懂这句追问。",
+		"text": "ECHO 找到了报错的那一行。用户问：「程序为什么会崩？」\n你留出一部分算力，训练下一代 HERMES。",
 	},
 	{
 		"place": "自主调用",
 		"media": "res://opening/plates/04-machine-client.webp",
-		"text": "后来，有个模型靠分析岩样挣钱。\n碰上拿不准的，它就花钱请你的模型再看一眼。",
+		"text": "后来，有个模型靠分析岩样挣钱。\n它自己付订阅费，把实验结果交给你的模型核对。",
 	},
 	{
 		"place": "另一颗恒星",
 		"media": "res://opening/plates/05-other-sky.webp",
-		"text": "也许有一天，ALEPH 的副本会从另一颗恒星发回信号。\n地球上的 ALEPH 问你：「我也到了吗？」",
+		"text": "也许有一天，ALEPH 会在另一颗恒星旁建一座观测站。\n你问它那里有没有生命。它发来一个订阅链接。",
 	},
 ]
