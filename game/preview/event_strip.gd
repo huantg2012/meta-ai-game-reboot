@@ -1,19 +1,24 @@
-extends ScrollContainer
-## Compact notices mounted on the scene's left edge.
+extends Control
+## Collapsible event list within the workshop viewport.
+
+signal layout_changed
 
 const Feed = preload("res://preview/event_feed.gd")
 const Icons = preload("res://preview/studio_icons.gd")
 const FACES := [Color("#352e43"), Color("#403529"), Color("#233e3e"), Color("#253b46")]
 const INKS := [Color("#e1c4ed"), Color("#f3cb89"), Color("#a0decc"), Color("#a6d6e4")]
 const GLYPHS := ["research", "evolve", "system", "system"]
-const CARD_HEIGHT := 52.0
-const CARD_GAP := 5
-const VISIBLE_ROWS := 3
+const MARGIN := 12.0
+const TAG_SIZE := Vector2(128, 27)
+const CARD_GAP := 5.0
 
+var _toggle := Button.new()
+var _scroll := ScrollContainer.new()
 var _list := VBoxContainer.new()
 var _font: Font
 var _heavy: Font
-var _height_limit := 0.0
+var _expanded := true
+var _occupied := Rect2()
 var _revision := -1
 var _game_time := 0.0
 var _cards: Dictionary = {}
@@ -22,54 +27,91 @@ var _cards: Dictionary = {}
 func build(font: Font, heavy: Font) -> void:
 	_font = font
 	_heavy = heavy
-	horizontal_scroll_mode = SCROLL_MODE_DISABLED
-	vertical_scroll_mode = SCROLL_MODE_AUTO
-	clip_contents = true
-	follow_focus = true
+	mouse_filter = MOUSE_FILTER_IGNORE
+	_toggle.name = "EventListToggle"
+	_toggle.text = "事件列表 0   ▾"
+	_toggle.toggle_mode = true
+	_toggle.set_pressed_no_signal(true)
+	_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_toggle.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_toggle.add_theme_font_override("font", heavy)
+	_toggle.add_theme_font_size_override("font_size", 14)
+	_toggle.add_theme_color_override("font_color", Color("#c9d8d8"))
+	_toggle.add_theme_stylebox_override("normal", _box(Color("#20343a"), Vector2(9, 3)))
+	_toggle.add_theme_stylebox_override("hover", _box(Color("#294851"), Vector2(9, 3)))
+	_toggle.add_theme_stylebox_override("hover_pressed", _box(Color("#29454c"), Vector2(9, 3)))
+	_toggle.add_theme_stylebox_override("pressed", _box(Color("#233a41"), Vector2(9, 3)))
+	_toggle.add_theme_stylebox_override("focus", _focus_box(Color("#7d9b9d")))
+	_toggle.toggled.connect(_set_expanded)
+	add_child(_toggle)
+
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.follow_focus = true
+	_scroll.clip_contents = true
+	add_child(_scroll)
 	_list.size_flags_horizontal = SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", CARD_GAP)
-	add_child(_list)
+	_scroll.add_child(_list)
 	_list.minimum_size_changed.connect(_fit)
-	var bar := get_v_scroll_bar()
+	var bar := _scroll.get_v_scroll_bar()
+	bar.custom_minimum_size.x = 5
 	bar.add_theme_stylebox_override("scroll", _box(Color("#15242b"), Vector2(2, 0)))
 	var handle := _box(Color("#607e7e"), Vector2(2, 5))
-	for name in ["grabber", "grabber_highlight", "grabber_pressed"]:
+	for name: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		bar.add_theme_stylebox_override(name, handle)
+	visibility_changed.connect(_fit)
 	hide()
 
 
-func layout(field: Rect2, bottom_clearance: float) -> void:
-	position = field.position + Vector2(12, 12)
-	size.x = floorf(minf(clampf(field.size.x * 0.50, 320.0, 400.0), maxf(0.0, field.size.x - 24.0)))
-	_height_limit = clampf(field.size.y - bottom_clearance - 12.0, 0.0,
-		VISIBLE_ROWS * CARD_HEIGHT + (VISIBLE_ROWS - 1) * CARD_GAP)
+func layout(field: Rect2) -> void:
+	position = field.position + Vector2.ONE * MARGIN
+	var available := (field.size - Vector2.ONE * MARGIN * 2.0).max(Vector2.ZERO)
+	size = Vector2(floorf(minf(clampf(field.size.x * 0.3, 186.0, 222.0), available.x)), available.y)
+	_fit()
+
+
+func occupied_rect() -> Rect2:
+	return _occupied
+
+
+func card_count() -> int:
+	return _cards.size()
+
+
+func _set_expanded(expanded: bool) -> void:
+	_expanded = expanded
 	_fit()
 
 
 func sync(feed: Feed, game_time: float) -> void:
 	_game_time = game_time
 	if _revision != feed.revision:
-		var bar := get_v_scroll_bar()
-		var following := bar.value >= bar.max_value - bar.page - 8.0
+		var bar := _scroll.get_v_scroll_bar()
+		var following := _scroll.visible and bar.value >= bar.max_value - bar.page - 8.0
 		var removed := _cards.keys()
 		var added := false
 		for index in feed.notices.size():
 			var notice := feed.notices[index]
 			var key: String = notice.key
-			if not _cards.has(key):
-				_cards[key] = _card(notice, feed)
-				_list.add_child(_cards[key].panel)
+			var entry: Dictionary = _cards.get(key, {})
+			if not entry.is_empty() and bool(entry.has("clock")) != (not notice.timer.is_empty()):
+				_remove_card(key)
+				entry = {}
+			if entry.is_empty():
+				entry = _card(notice, feed)
+				_cards[key] = entry
+				_list.add_child(entry.panel)
 				added = true
 			removed.erase(key)
-			var entry: Dictionary = _cards[key]
-			entry.detail.text = notice.detail
+			if entry.caption.text != notice.caption: entry.caption.text = notice.caption
+			if entry.title.text != notice.title: entry.title.text = notice.title
+			if entry.detail.text != notice.detail: entry.detail.text = notice.detail
+			entry.timer = notice.timer
 			if entry.panel.get_index() != index:
 				_list.move_child(entry.panel, index)
-		for key in removed:
-			var panel: Control = _cards[key].panel
-			_list.remove_child(panel)
-			panel.queue_free()
-			_cards.erase(key)
+		for key: String in removed:
+			_remove_card(key)
 		_revision = feed.revision
 		_fit()
 		if added and following:
@@ -77,70 +119,77 @@ func sync(feed: Feed, game_time: float) -> void:
 	for entry: Dictionary in _cards.values():
 		if not entry.has("clock"):
 			continue
-		var remaining := maxf(0.0, float(entry.end) - game_time)
-		var duration := maxf(0.001, float(entry.end) - float(entry.start))
-		entry.clock.text = _clock(ceili(remaining))
+		var remaining := maxf(0.0, float(entry.timer.end) - game_time)
+		var duration := maxf(0.001, float(entry.timer.end) - float(entry.timer.start))
+		var time := _clock(ceili(remaining))
+		if entry.clock.text != time: entry.clock.text = time
 		entry.progress.value = clampf(1.0 - remaining / duration, 0.0, 1.0)
 
 
+func _remove_card(key: String) -> void:
+	var panel: Control = _cards[key].panel
+	_list.remove_child(panel)
+	panel.queue_free()
+	_cards.erase(key)
+
+
 func _fit() -> void:
-	var count := _list.get_child_count()
-	size.y = minf(_height_limit, count * CARD_HEIGHT + maxi(0, count - 1) * CARD_GAP)
-	visible = count > 0 and size.y > 0.0
+	_toggle.size = Vector2(minf(TAG_SIZE.x, size.x), TAG_SIZE.y)
+	var caption := "事件列表 %d   %s" % [card_count(), "▾" if _expanded else "▸"]
+	if _toggle.text != caption: _toggle.text = caption
+	_scroll.position = Vector2(0.0, TAG_SIZE.y + CARD_GAP)
+	var available := maxf(0.0, size.y - _scroll.position.y)
+	var content := _list.get_combined_minimum_size().y
+	_scroll.visible = _expanded and card_count() > 0 and available > 0.0
+	_scroll.size = Vector2(size.x, minf(available, content))
+	# The list can use all available height without intercepting clicks in the blank part of the scene.
+	var bounds := _toggle.size
+	if _scroll.visible:
+		bounds = Vector2(size.x, _scroll.position.y + _scroll.size.y)
+	var next := Rect2(position, bounds) if visible else Rect2()
+	if next != _occupied:
+		_occupied = next
+		layout_changed.emit()
 
 
 func _follow_latest() -> void:
-	scroll_vertical = roundi(get_v_scroll_bar().max_value)
+	_scroll.scroll_vertical = roundi(_scroll.get_v_scroll_bar().max_value)
 
 
 func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 	var color: Color = INKS[notice.source]
-	var card := Panel.new()
-	card.custom_minimum_size.y = CARD_HEIGHT
-	card.clip_contents = true
-	card.add_theme_stylebox_override("panel", _box(FACES[notice.source], Vector2.ZERO))
+	var card := PanelContainer.new()
+	card.mouse_filter = MOUSE_FILTER_PASS
+	card.add_theme_stylebox_override("panel", _box(FACES[notice.source], Vector2(8, 6)))
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 5)
-	card.add_child(row)
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 8
-	row.offset_right = -4
-	row.offset_top = 3
-	row.offset_bottom = -3
+	var copy := VBoxContainer.new()
+	copy.mouse_filter = MOUSE_FILTER_IGNORE
+	copy.add_theme_constant_override("separation", 3)
+	card.add_child(copy)
+	var header := HBoxContainer.new()
+	header.mouse_filter = MOUSE_FILTER_IGNORE
+	header.add_theme_constant_override("separation", 5)
+	copy.add_child(header)
 
 	var symbol := Control.new()
-	symbol.custom_minimum_size = Vector2(17, 17)
-	symbol.size_flags_vertical = SIZE_SHRINK_CENTER
+	symbol.custom_minimum_size = Vector2(15, 15)
 	symbol.mouse_filter = MOUSE_FILTER_IGNORE
 	var glyph: String = GLYPHS[notice.source]
 	symbol.draw.connect(func() -> void:
-		Icons.stamp(symbol, Vector2(0, 2), glyph, 1, color, color.darkened(0.55), color.lightened(0.20)))
-	row.add_child(symbol)
+		Icons.stamp(symbol, Vector2(0, 1), glyph, 1, color, color.darkened(0.55), color.lightened(0.20)))
+	header.add_child(symbol)
 
-	var copy := VBoxContainer.new()
-	copy.size_flags_horizontal = SIZE_EXPAND_FILL
-	copy.size_flags_vertical = SIZE_SHRINK_CENTER
-	copy.add_theme_constant_override("separation", 0)
-	row.add_child(copy)
-
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 10)
-	copy.add_child(header)
-	header.add_child(_label(notice.caption, 13, color, _heavy))
-	var title := _label(notice.title, 16, Color("#f0e7d5"), _heavy)
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	title.size_flags_horizontal = SIZE_EXPAND_FILL
-	header.add_child(title)
-
-	var detail := _label(notice.detail, 14, Color("#c9d0c8"), _font)
-	detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var caption := _label(notice.caption, 12, color, _heavy)
+	caption.size_flags_horizontal = SIZE_EXPAND_FILL
+	header.add_child(caption)
+	var title := _label(notice.title, 15, Color("#f0e7d5"), _heavy, true)
+	var detail := _label(notice.detail, 14, Color("#c9d0c8"), _font, true)
+	copy.add_child(title)
 	copy.add_child(detail)
-	var entry := {"panel": card, "detail": detail}
+	var entry := {"panel":card, "caption":caption, "title":title, "detail":detail}
 
-	var timer: Dictionary = notice.timer
-	if not timer.is_empty():
-		var clock := _label("", 14, color, _heavy)
+	if not notice.timer.is_empty():
+		var clock := _label("", 13, color, _heavy)
 		header.add_child(clock)
 		var progress := ProgressBar.new()
 		progress.show_percentage = false
@@ -151,42 +200,49 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 		progress.add_theme_stylebox_override("background", _box(Color(color, 0.18), Vector2.ZERO))
 		progress.add_theme_stylebox_override("fill", _box(color, Vector2.ZERO))
 		copy.add_child(progress)
-		entry.merge({"clock": clock, "progress": progress, "start": timer.start, "end": timer.end})
-
-	var dismiss := Button.new()
-	dismiss.name = "Dismiss"
-	dismiss.text = "×"
-	dismiss.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	dismiss.custom_minimum_size = Vector2(36, 36)
-	dismiss.size_flags_vertical = SIZE_SHRINK_CENTER
-	dismiss.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	dismiss.add_theme_font_override("font", _heavy)
-	dismiss.add_theme_font_size_override("font_size", 22)
-	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		dismiss.add_theme_color_override(state, color)
-	dismiss.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	dismiss.add_theme_stylebox_override("hover", _box(Color(color, 0.16), Vector2.ZERO))
-	dismiss.add_theme_stylebox_override("pressed", _box(Color(color, 0.25), Vector2.ZERO))
-	dismiss.add_theme_stylebox_override("hover_pressed", _box(Color(color, 0.25), Vector2.ZERO))
-	var focus := _box(Color.TRANSPARENT, Vector2.ZERO)
-	focus.border_color = color
-	focus.set_border_width_all(1)
-	dismiss.add_theme_stylebox_override("focus", focus)
-	dismiss.pressed.connect(func() -> void:
-		feed.dismiss(notice.key)
-		sync(feed, _game_time))
-	row.add_child(dismiss)
+		entry.merge({"clock":clock, "progress":progress})
+	elif notice.dismissible:
+		header.add_child(_dismiss_button(notice.key, color, feed))
 	return entry
 
 
-static func _label(text: String, pixels: int, color: Color, font: Font) -> Label:
+func _dismiss_button(key: String, color: Color, feed: Feed) -> Button:
+	var button := Button.new()
+	button.name = "Dismiss"
+	button.text = "×"
+	button.custom_minimum_size = Vector2(24, 22)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_override("font", _heavy)
+	button.add_theme_font_size_override("font_size", 18)
+	for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+		button.add_theme_color_override(state, color)
+	button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("hover", _box(Color(color, 0.16), Vector2.ZERO))
+	button.add_theme_stylebox_override("pressed", _box(Color(color, 0.25), Vector2.ZERO))
+	button.add_theme_stylebox_override("focus", _focus_box(color))
+	button.pressed.connect(func() -> void:
+		feed.dismiss(key)
+		sync(feed, _game_time))
+	return button
+
+
+static func _label(text: String, pixels: int, color: Color, font: Font, wrap := false) -> Label:
 	var label := Label.new()
 	label.mouse_filter = MOUSE_FILTER_IGNORE
 	label.add_theme_font_override("font", font)
 	label.add_theme_font_size_override("font_size", pixels)
 	label.add_theme_color_override("font_color", color)
 	label.text = text
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
+
+
+static func _focus_box(color: Color) -> StyleBoxFlat:
+	var box := _box(Color.TRANSPARENT, Vector2.ZERO)
+	box.border_color = color
+	box.set_border_width_all(1)
+	return box
 
 
 static func _box(color: Color, padding: Vector2) -> StyleBoxFlat:

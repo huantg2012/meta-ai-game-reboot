@@ -7,9 +7,8 @@ const HISTORY_LIMIT := 40
 var notices: Array[Dictionary] = []
 var revision := 0
 var _last_sequence := 0
-var _dismissed_recovery_start := -INF
 var _world_seen := -1
-var _world_timers := {}
+var _active_world := {}
 
 
 func sync(view: Dictionary, number: Callable) -> Array[Dictionary]:
@@ -46,42 +45,38 @@ func clear() -> void:
 	notices.clear()
 	_last_sequence = 0
 	_world_seen = -1
-	_world_timers.clear()
-	_dismissed_recovery_start = -INF
+	_active_world.clear()
 	revision += 1
 
 
 func _sync_world(world: Dictionary, time: float) -> void:
-	if world.is_empty(): return
-	var latest := _world_seen
-	var active := {}
-	for entry: Dictionary in world.active:
-		active[entry.key] = entry
-	for key: String in _world_timers.keys():
-		if not active.has(_world_timers[key]):
+	var ongoing := {}
+	for event: Dictionary in world.get("active", []):
+		if not event.ongoing: continue
+		ongoing[event.key] = true
+		var caption := "预告" if event.phase == "warning" else ("待履约" if event.contract_pending else "行业")
+		var end := snappedf(time + float(event.remaining), 0.001)
+		_post(event.key, Source.WORLD, caption, event.title, event.summary, {"start":end-float(event.duration), "end":end})
+	for key: String in _active_world:
+		if not ongoing.has(key):
 			_remove(key)
-			_world_timers.erase(key)
-	for index in range(world.history.size()-1,-1,-1):
-		var news: Dictionary = world.history[index]
+	_active_world = ongoing
+	var latest := _world_seen
+	var history: Array = world.get("history", [])
+	for index in range(history.size()-1,-1,-1):
+		var news: Dictionary = history[index]
 		var sequence := int(str(news.key).get_slice(":",1))
 		latest = maxi(latest, sequence)
-		if (sequence <= _world_seen or _world_seen < 0) or not bool(news.get("notify", false)): continue
-		var item: Dictionary = active.get(news.source, {})
-		var timer := {}
-		if not item.is_empty() and float(item.remaining) > 0:
-			timer = {"start": time, "end": time + float(item.remaining)}
-			_world_timers[news.key] = item.key
-		_post(news.key, Source.WORLD, "预告" if item.get("phase") == "warning" else "行业", news.title, news.summary, timer)
-	_world_seen = maxi(0,latest)
+		if _world_seen < 0 or sequence <= _world_seen or not news.get("notify", false) or news.get("ongoing", false):
+			continue
+		_post(news.key, Source.WORLD, "行业", news.title, news.summary, {})
+	if not world.is_empty(): _world_seen = maxi(0,latest)
 
 
 func dismiss(key: String) -> void:
 	var index := _find(key)
-	if index < 0:
+	if index < 0 or not notices[index].dismissible:
 		return
-	if key == "recovery":
-		_dismissed_recovery_start = float(notices[index].timer.start)
-	_world_timers.erase(key)
 	notices.remove_at(index)
 	revision += 1
 
@@ -89,9 +84,6 @@ func dismiss(key: String) -> void:
 func _sync_recovery(policy: Dictionary, number: Callable) -> void:
 	if policy.is_empty():
 		_remove("recovery")
-		_dismissed_recovery_start = -INF
-		return
-	if float(policy.started) == _dismissed_recovery_start:
 		return
 	_post("recovery", Source.SYSTEM, "订阅恢复中", "一粒蛋 CEO",
 		"仍有 %s 人暂时停付" % number.call(policy.out),
@@ -100,7 +92,8 @@ func _sync_recovery(policy: Dictionary, number: Callable) -> void:
 
 func _post(key: String, source: Source, caption: String, title: String, detail: String,
 		timer: Dictionary, replaces := "") -> void:
-	var notice := {"key":key, "source":source, "caption":caption, "title":title, "detail":detail, "timer":timer}
+	var notice := {"key":key, "source":source, "caption":caption, "title":title, "detail":detail,
+		"timer":timer, "dismissible":timer.is_empty()}
 	var index := _find(key if replaces.is_empty() else replaces)
 	if index >= 0:
 		if notices[index] == notice: return
@@ -108,7 +101,7 @@ func _post(key: String, source: Source, caption: String, title: String, detail: 
 	else:
 		notices.append(notice)
 	while notices.size() > HISTORY_LIMIT:
-		var oldest_finished := notices.find_custom(func(row: Dictionary) -> bool: return row.timer.is_empty())
+		var oldest_finished := notices.find_custom(func(row: Dictionary) -> bool: return row.dismissible)
 		if oldest_finished < 0: break
 		notices.remove_at(oldest_finished)
 	revision += 1

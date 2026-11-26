@@ -280,6 +280,7 @@ func _ready() -> void:
 	add_child(event_strip)
 	move_child(event_strip,model_menu.get_index())
 	event_strip.build(main_font,heavy)
+	event_strip.layout_changed.connect(_notice_geometry_changed)
 	resized.connect(_layout)
 	visibility_changed.connect(_sync_viewport_activity)
 	_layout()
@@ -443,7 +444,7 @@ func _layout() -> void:
 	var scene_width := shop_x-PANEL_GAP-UI_MARGIN
 	scene_panel = Rect2(UI_MARGIN,scene_top,scene_width,status_top-PANEL_GAP-scene_top)
 	scene_area = scene_panel.grow(-PANEL_RIM)
-	event_strip.layout(scene_area,52.0)
+	event_strip.layout(scene_area)
 	var shop_bottom := status_top-PANEL_GAP if preview_only else bottom
 	shop_area = Rect2(shop_x,scene_top,SHOP_WIDTH,shop_bottom-scene_top)
 	status_panel = Rect2(UI_MARGIN,status_top,scene_width,bottom-status_top)
@@ -826,7 +827,7 @@ func _murmur_fits(bounds: Rect2) -> bool:
 	if not bounds.position.is_finite() or not Rect2(Vector2.ZERO,overlay.size).grow(-4).encloses(bounds):
 		return false
 	var screen := Rect2(overlay.position+bounds.position*overlay.scale,bounds.size*overlay.scale)
-	if event_strip.visible and screen.intersects(event_strip.get_rect()): return false
+	if screen.intersects(event_strip.occupied_rect()): return false
 	if scene_actions.visible and (screen.intersects(research_marker) or screen.intersects(evolve_marker)): return false
 	return not camera_hint.visible or not screen.intersects(camera_hint.get_rect())
 
@@ -851,6 +852,7 @@ func _refresh() -> void:
 			model_menu.update_world(live.world, world_tab, float(live.time))
 	buttons.admission.tooltip_text = AdmissionText.hint(live.paused)
 	var completions: Array[Dictionary] = []
+	event_strip.visible = not company_starting()
 	if not company_starting():
 		completions = event_feed.sync(live,_n)
 		event_strip.sync(event_feed,float(live.time))
@@ -1053,7 +1055,7 @@ func _refresh_argus() -> void:
 	if company_starting(): _position_setup_view()
 	camera_hint.visible = active and not company_starting()
 	if active:
-		camera_hint.position = Vector2(scene_area.position.x+12,scene_area.end.y-14-camera_hint.get_combined_minimum_size().y)
+		_position_camera_hint()
 	overlay.position = image.position
 	overlay.scale = Vector2.ONE*zoom
 	overlay.size = image.size/zoom
@@ -1154,6 +1156,22 @@ func _advance_argus(delta: float) -> void:
 	if was_speaking or dialogue.busy(): overlay.queue_redraw()
 	if not publishing and not was_saluting and not was_speaking and not dialogue.busy(): _advance_murmur(delta)
 
+func _notice_geometry_changed() -> void:
+	if not is_node_ready() or live.is_empty() or image.size.x <= 0.0: return
+	_position_camera_hint()
+	_position_scene_actions()
+	overlay.queue_redraw()
+	release_layer.queue_redraw()
+
+func _position_camera_hint() -> void:
+	if not camera_hint.visible: return
+	var hint_size := camera_hint.size.max(camera_hint.get_combined_minimum_size())
+	var corner := Vector2(scene_area.position.x+12,scene_area.end.y-14-hint_size.y)
+	var notice_area := event_strip.occupied_rect()
+	if Rect2(corner,hint_size).intersects(notice_area):
+		corner.x = minf(notice_area.end.x+8,scene_area.end.x-hint_size.x-12)
+	camera_hint.position = corner
+
 func _position_scene_actions() -> void:
 	var field := image.get_rect().grow(-12)
 	if release.active() and release.title_strength() > 0.0:
@@ -1176,18 +1194,21 @@ func _position_scene_actions() -> void:
 		lab_point = LABS[rank-7]
 		model_point = LATE_MODEL_MARKERS[rank-7]-Vector2(0,31)
 	var scale_to_image := image.size/Vector2(PIXEL_SCENE)
+	var notice_area := event_strip.occupied_rect()
 	var lab_dock := field.end-ACTION_MARKER_SIZE
+	if camera_hint.visible and Rect2(lab_dock,ACTION_MARKER_SIZE).intersects(camera_hint.get_rect()):
+		lab_dock.y = maxf(field.position.y,camera_hint.position.y-ACTION_MARKER_SIZE.y-6)
 	var evolve_dock := Vector2(lab_dock.x,field.position.y)
-	if event_strip.visible and Rect2(evolve_dock,ACTION_MARKER_SIZE).grow(6).intersects(event_strip.get_rect()):
-		evolve_dock.y = minf(event_strip.get_rect().end.y+10,lab_dock.y-ACTION_MARKER_SIZE.y-6)
+	if Rect2(evolve_dock,ACTION_MARKER_SIZE).grow(6).intersects(notice_area):
+		evolve_dock.y = minf(notice_area.end.y+10,lab_dock.y-ACTION_MARKER_SIZE.y-6)
 	var lab_offset := Vector2(-39,22) if rank < 7 else Vector2(-160,25)
 	var next_lab := _scene_marker(image.position+lab_point*scale_to_image,field,lab_offset,lab_dock)
 	var next_evolve := _scene_marker(image.position+model_point*scale_to_image,field,Vector2(-32,-ACTION_MARKER_SIZE.y-7),evolve_dock)
 	if (camera_hint.visible and next_evolve.intersects(camera_hint.get_rect())) \
-			or (event_strip.visible and next_evolve.intersects(event_strip.get_rect())):
+			or next_evolve.intersects(notice_area):
 		next_evolve.position = evolve_dock
 	if next_lab.grow(5).intersects(next_evolve) or (camera_hint.visible and next_lab.intersects(camera_hint.get_rect())) \
-			or (event_strip.visible and next_lab.intersects(event_strip.get_rect())):
+			or next_lab.intersects(notice_area):
 		next_lab.position = lab_dock
 	if next_lab.grow(5).intersects(next_evolve):
 		next_evolve.position = evolve_dock
@@ -1696,10 +1717,14 @@ func _on_overlay_draw() -> void:
 		# Keep the miniature's equipment visible while reporting the result of an action.
 		height = 28 - drift * 10
 	var corner:=Vector2(clampf(place.x-width/2,4,overlay.size.x-5-width),clampf(height,5,overlay.size.y-36)).round()
-	var notice_area := event_strip.get_rect()
+	var notice_area := event_strip.occupied_rect()
 	var popup_area := Rect2(overlay.position+corner*overlay.scale,Vector2(width,FONT_SIZE+6)*overlay.scale)
-	if event_strip.visible and popup_area.intersects(notice_area):
-		corner.y = minf(overlay.size.y-36,(notice_area.end.y-overlay.position.y)/overlay.scale.y+6)
+	if popup_area.intersects(notice_area):
+		var right := (notice_area.end.x-overlay.position.x)/overlay.scale.x+6
+		if right+width <= overlay.size.x-4:
+			corner.x = right
+		else:
+			corner.y = minf(overlay.size.y-36,(notice_area.end.y-overlay.position.y)/overlay.scale.y+6)
 	var alpha := smoothstep(0.0,0.24,effect)
 	Icons.stamp(overlay,corner+Vector2(0,8),event_kind,1,Color(PALE,alpha),Color(BG,alpha),Color(ink,alpha))
 	_float_text(popup,corner+Vector2(22,FONT_SIZE+2),FONT_SIZE,Color(ink,alpha))
@@ -1719,7 +1744,7 @@ func _draw_release() -> void:
 		var label := str(live.model.name)+" · "+str(live.model.meaning.gloss)
 		var start := Vector2(24.0,42.0)
 		if event_strip.visible:
-			var right := event_strip.get_rect().end-scene_area.position
+			var right := event_strip.occupied_rect().end-scene_area.position
 			var label_width := heavy.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x
 			if right.x+24.0+label_width <= scene_area.size.x:
 				start.x = right.x+12.0

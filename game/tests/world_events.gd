@@ -6,6 +6,7 @@ const Economy = preload("res://core/economy.gd")
 const WorldEvents = preload("res://core/world_events.gd")
 const Session = preload("res://local/session.gd")
 const Playtest = preload("res://local/playtest_session.gd")
+const EventFeed = preload("res://preview/event_feed.gd")
 
 var catalog: Catalog
 var definitions: Dictionary
@@ -31,6 +32,7 @@ func _run() -> void:
 	_deliveries_and_contracts()
 	_scope_and_timing()
 	_passive_rearming()
+	_notice_rules()
 	_natural_distribution()
 	_finish()
 
@@ -188,6 +190,31 @@ func _passive_rearming() -> void:
 	_check(not world._eligible(definition, operating, 1200.0), "new pressure starts its own timer")
 	world.state.online = 1500.0
 	_check(world._eligible(definition, operating, 1500.0), "the same condition can trigger after rearming")
+
+
+func _notice_rules() -> void:
+	var company := _company(2)
+	company._world.start(definitions.customs,0.0)
+	var feed := EventFeed.new()
+	var number := func(value: float) -> String: return str(value)
+	feed.sync(company.view(),number)
+	_check(feed.notices.size() == 1 and not feed.notices[0].dismissible,
+		"an ongoing world adjustment is shown when the event list is first populated")
+	if feed.notices.is_empty(): return
+	feed.dismiss(feed.notices[0].key)
+	_check(feed.notices.size() == 1, "an active adjustment cannot be dismissed through the feed")
+	company._world.start(definitions.trial_day,0.0)
+	feed.sync(company.view(),number)
+	_check(feed.notices.size() == 2 and feed.notices[1].dismissible,
+		"an immediate recruitment announcement can be dismissed")
+	if feed.notices.size() < 2: return
+	feed.dismiss(feed.notices[1].key)
+	feed.sync(company.view(),number)
+	_check(feed.notices.size() == 1, "a dismissed announcement stays out of the list")
+	company.advance(1200,false)
+	feed.sync(company.view(),number)
+	_check(feed.notices.all(func(row: Dictionary) -> bool: return row.title != "海关收紧"),
+		"the adjustment leaves the list when its effect expires")
 
 
 func _company(level: int, seed := 4321) -> Economy:

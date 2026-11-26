@@ -48,6 +48,7 @@ func _run() -> void:
 	_purchase_layout()
 	_system_notice()
 	_crowd_speed()
+	await _notice_layout()
 	studio.free()
 	if not failures.is_empty():
 		for problem in failures:
@@ -415,7 +416,7 @@ func _echo() -> void:
 	_check(studio.live.job.get("id") == first.id and studio.live.locked == 61 and studio.world_view.running, "research button opens the one lab")
 	_check(studio._order_level(studio.rows[0]) == 0, "starting research keeps its current level")
 	var notes: Array = studio.event_feed.notices
-	_check(notes.is_empty() and not studio.event_strip.visible and studio.popup.is_empty(),
+	_check(notes.is_empty() and studio.event_strip.card_count() == 0 and studio.popup.is_empty(),
 		"starting research leaves its progress on the action control")
 	_check(studio.buttons.research.disabled and studio.buttons.evolve.disabled, "busy slot blocks a second action and publication")
 	if not failures.is_empty(): return
@@ -434,13 +435,12 @@ func _echo() -> void:
 		and notes[0].timer.is_empty() and notes[0].detail == "智能 10 → 13 · 释放算力 61",
 		"research posts one result at completion")
 	var dismiss: Button = studio.event_strip.find_child("Dismiss", true, false)
-	_check(dismiss != null and studio.event_strip.size.y == 52 and studio.event_strip.size.x >= 320
-		and studio.event_strip.size.x <= 400,
-		"a result uses one wide, fixed-height row with a close button")
+	_check(dismiss != null and studio.event_strip.size.x <= 222 and studio.event_strip.size.y == studio.scene_area.size.y-24,
+		"a completed result can be dismissed from the narrow full-height list")
 	if dismiss != null:
 		dismiss.pressed.emit()
 	studio._refresh()
-	_check(notes.is_empty() and not studio.event_strip.visible, "closing the last result keeps it dismissed")
+	_check(notes.is_empty() and studio.event_strip.card_count() == 0, "closing the last result keeps it dismissed")
 
 
 func _system_notice() -> void:
@@ -460,21 +460,48 @@ func _system_notice() -> void:
 	var notes: Array = studio.event_feed.notices
 	_check(notes.size() == 1 and notes[0].caption == "订阅恢复中"
 		and notes[0].timer.end-notes[0].timer.start == 180.0, "the system recovery has its own countdown")
-	var dismiss: Button = studio.event_strip.find_child("Dismiss", true, false)
+	_check(studio.event_strip.find_child("Dismiss", true, false) == null, "a live recovery cannot be closed")
+	studio.event_feed.dismiss("recovery")
 	studio._process(60.0)
-	_check(dismiss != null and dismiss == studio.event_strip.find_child("Dismiss", true, false),
-		"recovery updates preserve the close button")
-	if dismiss != null:
-		dismiss.pressed.emit()
+	_check(notes.size() == 1 and studio.event_strip.find_child("Dismiss", true, false) == null,
+		"recovery stays non-dismissible as the timer advances")
 	studio._process(30.0)
-	_check(notes.is_empty() and not studio.event_strip.visible and not studio.live.policy.is_empty(),
-		"closing the timer hides the current recovery without interrupting it")
+	_check(studio.event_strip.card_count() == 1 and not studio.live.policy.is_empty(), "closing the recovery cannot bypass the UI rule")
 	studio._process(90.0)
 	studio._refresh()
 	_check(notes.size() == 1 and notes[0].caption == "订阅已恢复" and notes[0].timer.is_empty()
-		and notes[0].detail == "全体单客订阅费提高 5%", "the system settles the timer as a lasting text notice")
+		and notes[0].detail == "全体单客订阅费提高 5%" and studio.event_strip.find_child("Dismiss",true,false) != null,
+		"the system settles the timer as a dismissible text notice")
 	studio._jump(2)
-	_check(notes.is_empty() and not studio.event_strip.visible, "a trial jump starts a fresh notice stack")
+	_check(notes.is_empty() and studio.event_strip.card_count() == 0, "a trial jump starts a fresh notice stack")
+
+
+func _notice_layout() -> void:
+	var feed = studio.event_feed
+	var strip = studio.event_strip
+	var toggle: Button = strip.find_child("EventListToggle",true,false)
+	feed.clear()
+	feed._post("brief",0,"研究完成","短标题","智能 10 → 13",{})
+	feed._post("long",3,"行业","某个很长很长的世界事件标题需要显示完整",
+		"这条事件通知包含一段很长的正文，换行后仍然可以阅读最后一句，采购报价也会在当前条件得到更新。",{"start":0.0,"end":300.0})
+	strip.sync(feed,0.0)
+	for frame in 4: await process_frame
+	_check(strip._cards.long.panel.size.y > strip._cards.brief.panel.size.y,
+		"long text wraps and increases the height of its own card")
+	_check(toggle.text.contains("2") and strip.occupied_rect().size.y > toggle.size.y, "expanded label counts both cards")
+	toggle.button_pressed = false
+	_check(toggle.text.contains("2") and strip.occupied_rect().size == toggle.size, "collapse keeps the count and just the label")
+	feed.dismiss("brief")
+	strip.sync(feed,0.0)
+	_check(toggle.text.contains("1") and strip.card_count() == 1, "closed notices leave the count even while collapsed")
+	toggle.button_pressed = true
+	for index in 12:
+		feed._post("stack:%d" % index,0,"研究完成","研究结果","智能 1300 → 1690 · 释放算力 8.12万",{})
+	strip.sync(feed,0.0)
+	for frame in 4: await process_frame
+	_check(is_equal_approx(strip.occupied_rect().end.y,studio.scene_area.end.y-12),
+		"long event lists extend to the bottom of the workshop")
+	_check(strip._scroll.get_v_scroll_bar().visible, "overflow is scrollable")
 
 
 func _combined_expansion() -> void:

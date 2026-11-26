@@ -411,7 +411,7 @@ func start(event: Dictionary, time: float) -> void:
 		var results := _run(event.get("actions", []), event.title, time, item.baseline)
 		if not results.is_empty():
 			detail = " · ".join(results)
-	_record(event.title, detail, time, true, key)
+	_record(event.title, detail, time, true, key, _has_ongoing_effect(item))
 
 
 func _select_variant(event: Dictionary, context: Dictionary, time: float) -> Dictionary:
@@ -446,9 +446,9 @@ func _close(item: Dictionary, time: float, detail: String, notify := false) -> v
 	_record(item.definition.title, detail, time, notify, item.key)
 
 
-func _record(title: String, summary: String, time: float, notify: bool, source := "") -> void:
+func _record(title: String, summary: String, time: float, notify: bool, source := "", ongoing := false) -> void:
 	var row := {"key": "news:%d" % int(state.next_id), "title": title, "summary": summary,
-		"at": time, "source": source, "notify": notify}
+		"at": time, "source": source, "notify": notify, "ongoing": ongoing}
 	state.next_id += 1
 	state.revision += 1
 	state.history.push_front(row)
@@ -581,6 +581,7 @@ func view(time: float, context: Dictionary) -> Dictionary:
 			"summary": event.get("warning_text", event.summary) if item.phase == "warning" else event.summary,
 			"response": event.response, "kind": event.kind, "group": event.group, "phase": item.phase,
 			"remaining": maxf(0.0, float(item.end) - clock), "choices": choices,
+			"duration": float(item.end) - float(item.start), "ongoing": _has_ongoing_effect(item),
 			"claimed":item.claimed,"contract_pending":item.armed})
 	for event: Dictionary in catalog.values():
 		if event.kind != "periodic" or context.level < event.first or context.level > event.last:
@@ -599,6 +600,15 @@ func view(time: float, context: Dictionary) -> Dictionary:
 		markets.append({"group":group,"phase":_market_phase(group,time),"last":state.memory.get(group, {}).get("title", "")})
 	return {"revision": state.revision, "active": active, "history": state.history.duplicate(true), "calendar": calendar,
 		"deliveries": state.scheduled.duplicate(true),"markets":markets,"calendar_key":";".join(calendar_key)}
+
+
+func _has_ongoing_effect(item: Dictionary) -> bool:
+	if item.phase == "warning" or item.armed or not item.claimed and not item.definition.get("choices", []).is_empty():
+		return true
+	for term: Dictionary in item.terms:
+		if not term.has("uses") or int(term.remaining) > 0:
+			return true
+	return false
 
 
 func has_conflict(group: String) -> bool:
