@@ -276,10 +276,7 @@ func _ready() -> void:
 	_layout()
 	_refresh()
 	if game_query.is_valid():
-		if float(opened_game.get("offline_seconds",0.0)) >= 1.0:
-			show_notice("离线 %s，订阅到账 ¥%s" % [_duration(opened_game.offline_seconds),_n(opened_game.offline_income)])
-		elif opened_game.get("recovered",false):
-			show_notice("已从有效的本地备份恢复")
+		show_load_notice()
 		return
 	if "--argus" in args:
 		_open_argus_shift()
@@ -289,6 +286,12 @@ func _ready() -> void:
 			is_capturing = true
 			_capture.call_deferred(mode, args[index + 1])
 			break
+
+func show_load_notice() -> void:
+	if float(opened_game.get("offline_seconds",0.0)) >= 1.0:
+		show_notice("离线 %s，订阅到账 ¥%s" % [_duration(opened_game.offline_seconds),_n(opened_game.offline_income)])
+	elif opened_game.get("recovered",false):
+		show_notice("已从有效的本地备份恢复")
 
 func _exit_tree() -> void:
 	if is_instance_valid(host_window) and host_window.size_changed.is_connected(_sync_window_scale):
@@ -808,8 +811,10 @@ func _refresh() -> void:
 	var previous := live
 	live=game_query.call() if game_query.is_valid() else session.query()
 	buttons.admission.tooltip_text = AdmissionText.hint(live.paused)
-	var completions := event_feed.sync(live,_n)
-	event_strip.sync(event_feed,float(live.time))
+	var completions: Array[Dictionary] = []
+	if not company_starting():
+		completions = event_feed.sync(live,_n)
+		event_strip.sync(event_feed,float(live.time))
 	# A command or resize can be the first query to observe a completed evolution.
 	# Loading a profile or a test preset clears world.view before refreshing.
 	var released: bool = not world.view.is_empty() and int(live.level) == int(previous.level)+1
@@ -981,7 +986,7 @@ func _order_tooltip(at_position: Vector2) -> String:
 
 func _refresh_argus() -> void:
 	var displayed_level := int(world.view.level)
-	var active := displayed_level < 7
+	var active := Startup.supports_level(displayed_level)
 	var zoom := minf(scene_area.size.x/SCENE_REFERENCE.x,scene_area.size.y/SCENE_REFERENCE.y)
 	if zoom <= 0.0: return
 	image.size = scene_area.size if active else (SCENE_REFERENCE*zoom).floor()
@@ -1009,14 +1014,9 @@ func _refresh_argus() -> void:
 			argus = Argus.new()
 			argus.use_live_resource_scale = game_query.is_valid()
 			frame.add_child(argus)
-		var scene_state := world.view
-		if company_starting() and startup_age < Startup.CUSTOMERS:
-			scene_state = world.view.duplicate()
-			scene_state.humans = 0
-			scene_state.revenue = 0.0
-		argus.apply(scene_state)
-		if company_starting(): argus.present_company_setup(startup_age,startup_age)
+		argus.apply(world.view)
 		argus.resize_view(render_size)
+		if company_starting(): argus.present_company_setup(startup_age,startup_age)
 		argus.show_view(true)
 	elif argus != null and argus.visible:
 		argus.show_view(false)
@@ -1048,7 +1048,7 @@ func _advance_company_setup(delta: float) -> void:
 	var previous := startup_age
 	startup_age = minf(Startup.READY,startup_age+delta)
 	if previous < Startup.CUSTOMERS and startup_age >= Startup.CUSTOMERS:
-		_refresh_argus()
+		argus.crowd.start_entrance(argus.time)
 	argus.advance(delta,-1.0,0.0,crowd_speed_scale)
 	argus.present_company_setup(previous,startup_age)
 	_position_setup_view()

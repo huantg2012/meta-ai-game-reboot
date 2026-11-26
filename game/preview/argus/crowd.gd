@@ -32,6 +32,8 @@ const ARRIVAL_VARIATION := 0.58
 const ARRIVAL_STAGGER := 0.30
 const ARRIVAL_BOUNCE := 0.20
 const NEAR_ARRIVAL_DURATION := ARRIVAL_FLIGHT + ARRIVAL_VARIATION + ARRIVAL_STAGGER + ARRIVAL_BOUNCE
+# Longest fall in distant_crowd.gdshader, including the outer lane's delay.
+const DISTANT_ARRIVAL_DURATION := 0.42 + 0.92 + 0.61
 
 var paid := 0
 var waiting := 0
@@ -199,6 +201,30 @@ func update_count(level: int, actual_paid: int, a1: int, a2: int, actual_waiting
 		outer_width = target_outer_width
 
 
+func stage_entrance() -> void:
+	hide()
+	displayed_paid = 0.0
+	displayed_waiting = 0.0
+	airborne = 0
+	multimesh.visible_instance_count = 0
+	for band in distant:
+		band.multimesh.visible_instance_count = 0
+
+
+func start_entrance(time: float) -> void:
+	# Start every sample in the same arrival window, including a full near pool.
+	displayed_paid = paid
+	displayed_waiting = waiting
+	joining_from = 0
+	waiting_from = 0
+	admission_start = time
+	waiting_start = time
+	for shader in distant_materials:
+		shader.set_shader_parameter("falling_from",0)
+		shader.set_shader_parameter("falling_since",time)
+	show()
+
+
 func animate(time: float, dt: float, salute_age: float, variation: float, target: Vector2, speed_scale: float) -> void:
 	last_time = time
 	var slow := smoothstep(0.0,0.42,salute_age)*(1.0-smoothstep(1.08,1.68,salute_age))
@@ -206,7 +232,7 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 	travel_time += dt*maxf(0.0,speed_scale)*(1.0-0.88*slow)
 	radius = radius.lerp(target_radius,1.0-exp(-dt*2.7))
 	outer_width = outer_width.lerp(target_outer_width,1.0-exp(-dt*2.7))
-	if live_sample.is_empty(): return
+	if live_sample.is_empty() or not visible: return
 	_update_salute(material_override, salute_age, variation, target)
 	for kind in distant.size():
 		distant[kind].multimesh.visible_instance_count = live_sample.far[kind]

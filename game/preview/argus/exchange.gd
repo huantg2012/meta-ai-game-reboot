@@ -426,6 +426,12 @@ func _burst(at: Vector3, color: Color, particles: int, duration: float) -> void:
 	pulses.append({"at":at,"color":color,"n":particles,"until":time+duration,"length":duration})
 
 func clear() -> void:
+	for group in startup_installation:
+		for part: Node3D in group.rest:
+			part.position = group.rest[part]
+			part.visible = true
+	startup_installation.clear()
+	crowd.show()
 	state = {}
 	pulses.clear()
 	spark_pool.multimesh.visible_instance_count = 0
@@ -548,11 +554,15 @@ func present_company_setup(previous: float, age: float) -> void:
 	if startup_installation.is_empty():
 		_install_group([service_deck],Startup.DECK,3.0,Vector3(0,-1.4,1.4),Art.STEEL)
 		_install_group(rack_footings+towers,Startup.RACK,5.2,_rack_position(0),Art.ICE)
+		if array_structure.visible:
+			_install_group([array_structure],Startup.ARRAY,5.2,array_structure.position,Art.ICE)
 		_install_group([knowledge],Startup.ARCHIVE,4.4,INTELLIGENCE,Art.LILAC)
 		_install_group([well_body],Startup.LAB,4.8,well_body.position,Art.LILAC)
 		_install_group(vaults,Startup.VAULT,4.1,VAULT,Art.GOLD)
 		_install_group([cashier_body],Startup.TILL,4.6,cashier_body.position,Art.GOLD)
 		_install_group([gate_lane,gate_arm,gate_lamp],Startup.GATE,3.8,GATE,Art.JADE)
+		crowd.stage_entrance()
+		_update_camera(1.0)
 	for group in startup_installation:
 		var start: float = group.start
 		var height := Startup.lift(age,start,group.height)
@@ -567,13 +577,20 @@ func present_company_setup(previous: float, age: float) -> void:
 	var power := smoothstep(Startup.CUSTOMERS-0.24,Startup.CUSTOMERS,age)
 	for i in active_slots:
 		towers[i].material_override.set_shader_parameter("release_power",power)
+	array_structure.material_override.set_shader_parameter("release_power",power)
+	var research_ready: bool = state.running and age >= Startup.LAB+Startup.DROP
+	research_progress.visible = research_ready
+	clamp_head.visible = research_ready
+	for bead in research_trace: bead.visible = research_ready
+	contract.visible = age >= Startup.TILL+Startup.DROP and (_bought("strike") or _bought("permit"))
 	var stock := ceili(visible_stock*Startup.count_fraction(age))
 	for i in visible_stock: inventory[i].visible = i < stock
 	var impact := age-(Startup.RACK+Startup.DROP)
 	var kick := 0.0
 	if impact >= 0.0 and impact < 0.24:
 		kick = sin(impact*45.0)*exp(-impact*16.0)*0.42
-	var framing := lerpf(0.80,1.0,smoothstep(Startup.LAB,Startup.CUSTOMERS+0.19,age))
+	var intro_zoom := lerpf(0.80,1.0,smoothstep(2.0,9.0,rack_bounds.size.y))
+	var framing := lerpf(intro_zoom,1.0,smoothstep(Startup.LAB,Startup.CUSTOMERS+0.19,age))
 	OrbitCamera.place(camera,camera_focus+Vector3.UP*kick,orbit,distance*framing)
 	if age >= Startup.READY:
 		startup_installation.clear()

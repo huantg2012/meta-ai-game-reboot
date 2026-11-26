@@ -44,6 +44,7 @@ func _verify() -> void:
 	_live_studio_flow(args[1])
 	_playtest_flow(args[1])
 	await _title_flow(args[1].path_join("title"))
+	_verify_saved_startup(args[1], catalog)
 	if not _errors.is_empty():
 		for issue in _errors.slice(0, 12):
 			printerr(issue)
@@ -636,8 +637,10 @@ func _title_flow(path: String) -> void:
 	_button(menu, "返回标题").pressed.emit()
 	_button(menu, "继续游戏").pressed.emit()
 	_check(main._opening == null and main._desk != null and main._session.slot_id == 2, "continue goes straight to the last saved company")
-	_check(not main._desk.company_starting(), "loading skips the one-time installation")
 	var resumed_desk = main._desk
+	resumed_desk.set_process(false)
+	_check(resumed_desk.company_starting() and main._session._clock_paused, "title continue assembles the saved workshop")
+	_advance_setup(resumed_desk, Startup.READY)
 	resumed_desk._select_menu_item(103)
 	await process_frame
 	_check(main._opening != null, "a saved company can replay the prologue")
@@ -664,6 +667,69 @@ func _title_flow(path: String) -> void:
 	await process_frame
 	_check(main._desk.company_starting(), "skipping the prologue still assembles the fresh workshop")
 	main.free()
+
+func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
+	var checkpoints: Dictionary = _json(PlaytestSession.CHECKPOINTS_PATH).presets
+	for level in range(1,9):
+		var model := "L%d" % level
+		var preset := "release" if level == 7 else "expanded"
+		var start: Dictionary = checkpoints[preset][model].duplicate(true)
+		if level == 7:
+			start.state.capacity += 2_000_000_000
+		var economy := Economy.new(catalog)
+		_check(economy.restore(start), "%s saved workshop fixture restores" % model)
+		if level == 7:
+			_check(economy.command({"type":"research","id":"L7/RES/signal"}).ok, "L07 can save a running job")
+			economy.command({"type":"set_admission_paused","paused":true})
+			_check(economy.command({"type":"purchase","id":"L7/BUY/market"}).ok, "L07 can save a waiting queue")
+		var base := directory.path_join("startup-" + model)
+		var wall := Time.get_unix_time_from_system() - 2.0
+		_check(SaveStore.new(base).save(economy.export_state(),wall) == OK, "%s saved workshop fixture writes" % model)
+		var main = preload("res://ui/main.tscn").instantiate()
+		main.save_path = base
+		root.add_child(main)
+		if level % 2 == 0:
+			_button(main._menu,"读取存档").pressed.emit()
+			main._menu.find_child("Slot_1",true,false).pressed.emit()
+		else:
+			_button(main._menu,"继续游戏").pressed.emit()
+		var desk = main._desk
+		_check(desk != null and main._opening == null, "%s title loads without a prologue" % model)
+		if desk == null:
+			main.free()
+			continue
+		if level == 8:
+			_check(not desk.company_starting() and not main._session._clock_paused, "L08 opens its orbital scene with its clock running")
+			main.free()
+			continue
+		desk.set_process(false)
+		var yard = desk.argus
+		var saved: Dictionary = main._session.query()
+		_check(saved.level == level-1 and saved.time > start.state.time and saved.cash > economy.snapshot().cash,
+			"%s assembly uses the saved generation and credited offline income" % model)
+		_check(desk.company_starting() and main._session._clock_paused and not desk.order_scroll.visible,
+			"%s starts with the simulation and controls paused" % model)
+		_check(yard.hardware_level == level-1 and yard.active_slots > 0 and not yard.service_deck.visible
+			and not yard.towers[0].visible and not yard.array_structure.visible and not yard.research_progress.visible
+			and not yard.crowd.visible and yard.crowd.payer_count() == 0,
+			"%s selects its equipment but starts visually empty" % model)
+		_advance_setup(desk,Startup.ARRAY+Startup.DROP+0.05)
+		_check(yard.towers[0].visible and yard.array_structure.visible == (level >= 5) and yard.crowd.payer_count() == 0,
+			"%s lands the actual racks and optional array before arrivals" % model)
+		_advance_setup(desk,Startup.CUSTOMERS+0.22)
+		_check(yard.crowd.airborne > 0 and yard.crowd.payer_count() == yard.crowd.live_sample.paid,
+			"%s drops all sampled arrivals including distant users and Agents" % model)
+		if level == 7:
+			_check(not saved.job.is_empty() and yard.research_progress.visible and yard.crowd.displayed_waiting > 0
+				and yard.crowd.live_sample.far[2] > 0, "L07 presents running research, waiting users and both Agent cohorts")
+		_advance_setup(desk,Startup.COUNTERS+0.30)
+		_check(yard.crowd.airborne == 0 and main._session.query().time == saved.time,
+			"%s visitors are down before the counters rise, with the economy still paused" % model)
+		_advance_setup(desk,Startup.READY)
+		_check(not desk.company_starting() and not main._session._clock_paused and desk.order_scroll.visible
+			and desk.live.cash == saved.cash and desk.live.job == saved.job,
+			"%s hands the exact loaded state to a running workshop" % model)
+		main.free()
 
 func _advance_setup(desk, to: float) -> void:
 	while desk.company_starting() and desk.startup_age < to:

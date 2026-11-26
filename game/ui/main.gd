@@ -34,8 +34,6 @@ func _ready() -> void:
 	_menu.slot_chosen.connect(_slot_chosen)
 	_menu.confirmed.connect(_confirm)
 	_show_title()
-	if DisplayServer.get_name() != "headless":
-		_prepare_after_title_frame()
 	var review_timer := Timer.new()
 	review_timer.wait_time = 0.4
 	review_timer.timeout.connect(_publish_review)
@@ -48,6 +46,8 @@ func _show_title() -> void:
 	_on_back = Callable()
 	_menu.show_title(Session.latest_slot(_rows) > 0, _has_saves(_rows))
 	_menu.show()
+	if DisplayServer.get_name() != "headless" and not is_instance_valid(_prepared_desk):
+		_prepare_after_title_frame()
 
 
 func _has_saves(rows: Array) -> bool:
@@ -152,10 +152,12 @@ func _begin_new(row: Dictionary) -> void:
 
 
 func _load_slot(id: int, fresh := false, revision := Session.ANY_REVISION) -> void:
+	var from_title := _desk == null
 	if _desk != null and not _flush_current():
 		return
 	var candidate := Session.new()
-	var result := candidate.open_slot(id, fresh, revision, save_path, fresh)
+	var request_setup := from_title or fresh
+	var result := candidate.open_slot(id, fresh, revision, save_path, request_setup)
 	if not result.ok:
 		if _desk == null:
 			_show_title()
@@ -166,7 +168,7 @@ func _load_slot(id: int, fresh := false, revision := Session.ANY_REVISION) -> vo
 		_report_error(result)
 		return
 	_normal_slot = id
-	_start_game(candidate, result, false, fresh)
+	_start_game(candidate, result, false, request_setup)
 
 
 func _save_to(row: Dictionary) -> void:
@@ -203,25 +205,30 @@ func _flush_current() -> bool:
 	return false
 
 
-func _start_game(session: Session, result: Dictionary, playtest: bool, fresh := false) -> void:
+func _start_game(session: Session, result: Dictionary, playtest: bool, request_setup := false) -> void:
 	_clear_desk()
 	_session = session
 	_playtest = playtest
 	_menu.hide()
-	_desk = _prepared_desk if fresh and is_instance_valid(_prepared_desk) else Studio.new()
+	var assemble := request_setup and Studio.Startup.supports_level(int(session.query().level))
+	var prewarmed := assemble and is_instance_valid(_prepared_desk)
+	_desk = _prepared_desk if prewarmed else Studio.new()
 	if _desk != _prepared_desk and is_instance_valid(_prepared_desk):
 		remove_child(_prepared_desk)
 		_prepared_desk.queue_free()
 	_prepared_desk = null
 	_desk.configure_game(_session.query, _session.submit, result, _toggle_mode, _request_opening)
-	if fresh:
+	if assemble:
 		_assemble_company()
+	else:
+		_session.set_paused(false)
 	if _desk.get_parent() == null:
 		add_child(_desk)
 	else:
 		_desk.set_process(true)
 		_desk.set_process_input(true)
 		_desk.show()
+		_desk.show_load_notice()
 	move_child(_menu, -1)
 	_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_review.rules_hash = result.rules_hash
@@ -277,8 +284,11 @@ func _restart_after_opening() -> void:
 		_desk.show_notice("重开失败 · 无法保存新的游戏进度")
 
 func _assemble_company() -> void:
+	_session.set_paused(true)
+	var resume_clock := _session.set_paused.bind(false)
+	if not _desk.company_setup_finished.is_connected(resume_clock):
+		_desk.company_setup_finished.connect(resume_clock, CONNECT_ONE_SHOT)
 	_desk.begin_company_setup()
-	_desk.company_setup_finished.connect(_session.set_paused.bind(false), CONNECT_ONE_SHOT)
 
 
 func _show_opening(replay: bool, after := Callable()) -> void:
