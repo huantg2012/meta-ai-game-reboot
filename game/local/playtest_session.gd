@@ -37,6 +37,12 @@ func open_playtest(save_path: String = TEST_SAVE_PATH) -> Dictionary:
 func query() -> Dictionary:
 	var view := super.query()
 	view["playtest_speed"] = _speed
+	if view.has("world"):
+		var events := []
+		for event: Dictionary in _world_events.values():
+			if int(view.level)+1 >= event.first and int(view.level)+1 <= event.last:
+				events.append({"id":event.id, "title":event.title, "summary":event.summary})
+		view.world.test_events = events
 	return view
 
 
@@ -57,11 +63,22 @@ func submit(request: Dictionary) -> Dictionary:
 			var group: Dictionary = _checkpoints[preset]
 			if not group.has(id):
 				return {"ok": false, "reason": "invalid_command"}
-			var fresh := Economy.new(_catalog)
+			var fresh := Economy.new(_catalog, 0.0, _world_events, ("%s/%s" % [id, preset]).hash())
 			if not fresh.restore(group[id]) or fresh.view()["model"]["id"] != id:
 				return {"ok": false, "reason": "playtest_checkpoints"}
 			var error := _replace_game(fresh, _sync())
 			return {"ok": true} if error == OK else {"ok": false, "reason": "playtest_save_failed"}
+		"playtest_world_event":
+			if _economy._world == null or not request.get("id") is String or not _world_events.has(request.id):
+				return {"ok": false, "reason": "world_unavailable"}
+			var ticks := _sync()
+			var event: Dictionary = _world_events[request.id]
+			var level := int(_economy.snapshot().level) + 1
+			if level < event.first or level > event.last:
+				return {"ok": false, "reason": "world_condition"}
+			_economy._world.start(event, float(_economy.snapshot().time))
+			_persist(ticks)
+			return {"ok": true}
 	return super.submit(request)
 
 

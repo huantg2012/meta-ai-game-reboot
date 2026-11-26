@@ -1,0 +1,208 @@
+extends SceneTree
+## Verifies the catalog and the state changes through the same economy and session used by the game.
+
+const Catalog = preload("res://core/catalog.gd")
+const Economy = preload("res://core/economy.gd")
+const WorldEvents = preload("res://core/world_events.gd")
+const Session = preload("res://local/session.gd")
+const Playtest = preload("res://local/playtest_session.gd")
+
+var catalog: Catalog
+var definitions: Dictionary
+var checkpoints: Dictionary
+var problems := PackedStringArray()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string(Session.DATA_PATH)))
+	definitions = WorldEvents.load_data()
+	checkpoints = JSON.parse_string(FileAccess.get_file_as_string(Playtest.CHECKPOINTS_PATH)).presets
+	_check(definitions.size() == 72, "all proposed events are available")
+	if definitions.size() != 72:
+		_finish()
+		return
+	_catalog_coverage()
+	_quotes_and_restoration()
+	_churn_and_offline()
+	_deliveries_and_contracts()
+	_scope_and_timing()
+	_passive_rearming()
+	_natural_distribution()
+	_finish()
+
+
+func _catalog_coverage() -> void:
+	var kinds := {"random":0,"periodic":0,"passive":0}
+	var domains := {}
+	for definition: Dictionary in definitions.values():
+		kinds[definition.kind] += 1
+		domains[definition.group] = int(domains.get(definition.group, 0)) + 1
+		var company := _company(int(definition.first))
+		var world: WorldEvents = company._world
+		world.start(definition, 0.0)
+		var ledger: Dictionary = company.view().world
+		_check(ledger.active.size() == 1 and ledger.history.size() == 1, "start and project "+definition.id)
+		for choice: Dictionary in ledger.active[0].choices:
+			if not choice.available: continue
+			_check(company.command({"type":"world_choice","id":ledger.active[0].key,"choice":choice.id}).ok,
+				"apply a valid choice for "+definition.id)
+			break
+		var checkpoint: Variant = JSON.parse_string(JSON.stringify(company.export_state()))
+		var restored := _company(int(definition.first))
+		_check(restored.restore(checkpoint), "JSON save round trip "+definition.id)
+		restored.advance(27*3600, false)
+		_check(restored.snapshot().used+restored.snapshot().locked <= restored.snapshot().capacity+1.0,
+			"offline capacity is valid after "+definition.id)
+		for variant: Dictionary in definition.get("variants", []):
+			var branch := definition.duplicate(true)
+			branch.erase("variants")
+			branch.merge(variant.override, true)
+			var test := _company(int(branch.first))
+			test._world.start(branch, 0.0)
+			_check(test.view().world.active[0].summary == branch.get("warning_text", branch.summary),
+				"project alternate terms for "+definition.id)
+	_check(kinds == {"random":30,"periodic":18,"passive":24} and domains.size() == 6, "all trigger types and domains are covered")
+
+
+func _quotes_and_restoration() -> void:
+	var company := _company(2)
+	var id := "L2/BUY/rack"
+	var ordinary: Dictionary = company._purchase_quote(id)
+	company._world.start(definitions.customs, 0.0)
+	var expensive: Dictionary = company._purchase_quote(id)
+	_check(expensive.cash == ceilf(ordinary.cash*1.30) and expensive.world_terms[0].title == "海关收紧", "customs quotes are real")
+	var cash: float = company.snapshot().cash
+	var stale := company.command({"type":"purchase","id":id,"quote":ordinary.world_quote})
+	_check(not stale.ok and stale.reason == "world_quote_changed" and company.snapshot().cash == cash, "a stale quote cannot charge")
+	var restored := _company(2)
+	_check(restored.restore(company.export_state()), "a live customs event saves")
+	_check(restored._purchase_quote(id).world_quote == expensive.world_quote, "load freezes the active price and quote")
+	restored.advance(1200, false)
+	_check(restored._purchase_quote(id).cash == ordinary.cash, "expiry restores the original purchase price")
+	restored._world.start(definitions.low_grid, 1200.0)
+	var discount: Dictionary = restored._purchase_quote(id)
+	_check(discount.cash < ordinary.cash and restored.command({"type":"purchase","id":id,"quote":discount.world_quote}).ok,
+		"the one-use grid discount buys at the real quoted cost")
+	_check(not restored._purchase_quote(id).has("world_terms"), "a successful purchase consumes the discount")
+
+
+func _churn_and_offline() -> void:
+	var company := _company(2)
+	company._state.pending = 0
+	company._world.start(definitions.hakimi, 0.0)
+	var first: int = company.snapshot().humans
+	company.advance(5000, false)
+	_check(company.snapshot().humans == first and company.view().world.active[0].remaining == 120, "competitive warning waits for the player")
+	company.advance(120)
+	_check(company.snapshot().humans == first - floori(first*.05), "competitive churn permanently removes the advertised number of seats")
+	_check(str(company.view().world.history[0].summary).contains("候补补位"), "competitive churn records replacement separately")
+	var improved := _company(2)
+	improved._state.pending = 0
+	improved._world.start(definitions.hakimi, 0.0)
+	improved._state.learned["L2/RES/new_fixture_result"] = true
+	var humans: int = improved.snapshot().humans
+	improved.advance(120)
+	_check(improved.snapshot().humans == humans - floori(humans*.02), "finishing research limits the churn")
+
+
+func _deliveries_and_contracts() -> void:
+	var company := _company(2)
+	company._world.start(definitions.coolant, 0.0)
+	var rack := "L2/BUY/rack"
+	var capacity: float = company.snapshot().capacity
+	var amount: float = company._purchase_quote(rack).effects[0].amount
+	_check(company.command({"type":"purchase","id":rack}).ok and company.snapshot().capacity == capacity, "hardware is paid now and delivered later")
+	company.advance(120, false)
+	_check(company.snapshot().capacity == capacity+amount and company.view().world.deliveries.is_empty(), "offline delivery arrives exactly once")
+	var late := _company(8)
+	late._world.start(definitions.sun_auction, 0.0)
+	var event: Dictionary = late.view().world.active[0]
+	_check(late.command({"type":"world_choice","id":event.key,"choice":"2"}).ok, "reserve an auction order")
+	_check(late.view().world.deliveries.is_empty() and late.view().world.active[0].choices[0].id == "complete", "deposit waits for the remainder")
+	_check(late.command({"type":"world_choice","id":event.key,"choice":"complete"}).ok and late.view().world.deliveries.size() == 1,
+		"paying the remainder creates one delivery")
+	_check(not late.command({"type":"world_choice","id":event.key,"choice":"complete"}).ok, "tail payment cannot be duplicated")
+
+
+func _scope_and_timing() -> void:
+	var late := _company(6)
+	var q := late._job_quote("evolve","L6/EVO/L7")
+	late._world.start(definitions.release_check, 0.0)
+	var changed := late._job_quote("evolve","L6/EVO/L7")
+	_check(changed.duration == q.duration+900 and changed.capacity == q.capacity, "release delay is bounded and does not change compute")
+	var company := _company(2)
+	company._world.start(definitions.dumbed_down, 0.0)
+	company._world.start(definitions.hakimi, 0.0)
+	company._world.change_level(1.0)
+	_check(company.view().world.active.is_empty(), "a generation launch ends the matching pressure and churn warning")
+	var locked := _company(1)
+	locked._state.capacity += 10000.0
+	locked._state.learned.erase("L1/RES/engine")
+	locked._world.start(definitions.double_ticket, 0.0)
+	var item := "L1/RES/engine"
+	var research := locked._job_quote("research",item)
+	var result := locked.command({"type":"research","id":item,"quote":research.world_quote})
+	_check(result.ok, "an affected project can start "+str(result))
+	if locked.snapshot().job.is_empty(): return
+	var finish: float = locked.snapshot().job.ends
+	locked.advance(1, false)
+	_check(locked.snapshot().job.ends == finish, "the signed job keeps its duration")
+
+
+func _natural_distribution() -> void:
+	var seen := {}
+	for model in range(1,11):
+		for seed in range(1, 9):
+			var company := _company(model,seed)
+			var other := _company(model,seed)
+			for economy in [company,other]:
+				economy._world.signal_change("purchase")
+				economy._world.signal_change("research_finished","product")
+			company.advance(1800)
+			for step in 30: other.advance(60)
+			_check(company._world.state.rng == other._world.state.rng and company.view().world.history == other.view().world.history,
+				"single and multiple ticks draw the same events")
+			for row: Dictionary in company.view().world.history:
+				for definition: Dictionary in definitions.values():
+					if row.title == definition.title: seen[definition.kind] = true
+			_check(not company.view().world.history.is_empty(), "the company receives a natural event")
+	_check(seen.size() == 3, "natural play exercises all three trigger types")
+
+
+func _passive_rearming() -> void:
+	var company := _company(5)
+	var world: WorldEvents = company._world
+	var definition: Dictionary = definitions.cooling_budget
+	world.start(definition, 0.0)
+	world.state.online = 1200.0
+	world.settle(1200.0, false)
+	var operating := {"level":5,"recovery":false,"load_ratio":0.93,"pending":300}
+	_check(not world._eligible(definition, operating, 1200.0), "continuing pressure cannot repeat the passive offer")
+	operating.load_ratio = 0.70
+	_check(not world._eligible(definition, operating, 1200.0), "pressure has subsided and rearms the passive offer")
+	operating.load_ratio = 0.93
+	_check(not world._eligible(definition, operating, 1200.0), "new pressure starts its own timer")
+	world.state.online = 1500.0
+	_check(world._eligible(definition, operating, 1500.0), "the same condition can trigger after rearming")
+
+
+func _company(level: int, seed := 4321) -> Economy:
+	var company := Economy.new(catalog, 0.0, definitions, seed)
+	var preset: Dictionary = checkpoints.expanded["L%d" % level].duplicate(true)
+	preset.state.cash *= 50
+	_check(company.restore(preset), "use original checkpoint L%d" % level)
+	return company
+
+
+func _check(ok: bool, message: String) -> void:
+	if not ok: problems.append(message)
+
+
+func _finish() -> void:
+	for problem in problems: printerr(problem)
+	if problems.is_empty(): print("World events verified: 72 definitions, three dispatch modes, real effects, JSON saves, offline boundaries and deterministic timelines.")
+	quit(0 if problems.is_empty() else 1)

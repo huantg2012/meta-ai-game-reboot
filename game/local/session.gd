@@ -4,6 +4,7 @@ extends RefCounted
 const Catalog = preload("res://core/catalog.gd")
 const Economy = preload("res://core/economy.gd")
 const SaveStore = preload("res://local/save_store.gd")
+const WorldEvents = preload("res://core/world_events.gd")
 const AUTOSAVE_SECONDS := 15.0
 const DATA_PATH := "res://data/round-02.json"
 const SAVE_PATH := "user://company"
@@ -23,6 +24,7 @@ var _last_save_ticks: int
 var _save_error: Error = OK
 var _opened := false
 var _clock_paused := false
+var _world_events: Dictionary = {}
 
 
 func open(data_path: String = DATA_PATH, save_path: String = SAVE_PATH) -> Dictionary:
@@ -41,12 +43,13 @@ static func initial_view() -> Dictionary:
 static func list_slots(base: String = SAVE_PATH) -> Array[Dictionary]:
 	var slots: Array[Dictionary] = []
 	var catalog: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH)))
+	var events := WorldEvents.load_data()
 	for id in range(1, SLOT_COUNT + 1):
 		var store := SaveStore.new(_slot_path(id, base))
 		var row := {"id": id, "occupied": false, "valid": false, "wall": 0.0, "level": 0,
 			"model": "", "reason": "", "revision": -1}
 		if catalog != null:
-			var snapshot := Economy.new(catalog)
+			var snapshot := Economy.new(catalog, 0.0, events, base.hash())
 			# Inspect the same recoverable copy as load, without starting its clock or writing.
 			var result := store.load_into(snapshot)
 			row.revision = store.observed_revision
@@ -93,14 +96,17 @@ func _open_profile(data_path: String, path: String, mode: OpenMode, expected_rev
 	var catalog: Catalog = Catalog.from_document(JSON.parse_string(rules))
 	if catalog == null:
 		return {"ok": false, "reason": "content_invalid"}
-	var economy := Economy.new(catalog)
+	_world_events = WorldEvents.load_data() if data_path == DATA_PATH else {}
+	if data_path == DATA_PATH and _world_events.is_empty():
+		return {"ok": false, "reason": "content_invalid"}
+	var economy := Economy.new(catalog, 0.0, _world_events, path.hash())
 	var store := SaveStore.new(path)
 	var loaded := store.load_into(economy)
 	var wall := Time.get_unix_time_from_system()
 	if expected_revision != ANY_REVISION and expected_revision != store.observed_revision:
 		return {"ok": false, "reason": "save_changed"}
 	if mode == OpenMode.NEW_GAME:
-		economy = Economy.new(catalog)
+		economy = Economy.new(catalog, 0.0, _world_events, randi())
 		var error := _write_replacement(store, economy.export_state(), wall)
 		if error != OK:
 			return {"ok": false, "reason": "save_changed" if error == ERR_ALREADY_IN_USE else "restart_save_failed"}
@@ -117,7 +123,13 @@ func _open_profile(data_path: String, path: String, mode: OpenMode, expected_rev
 	var saved: float = loaded.get("wall", wall)
 	var elapsed := maxf(0.0, wall - saved)
 	var prior := float(_economy.snapshot()["cash"])
-	_economy.advance(elapsed)
+	var history_cursor := int(_economy._world.state.next_id) if _economy._world != null else 0
+	_economy.advance(elapsed, false)
+	var offline_results := 0
+	if _economy._world != null:
+		for event: Dictionary in _economy._world.state.history:
+			if int(str(event.key).get_slice(":",1)) >= history_cursor:
+				offline_results += 1
 	_clock_anchor = maxf(wall, saved)
 	_begin_ticks = Time.get_ticks_usec()
 	_last_ticks = _begin_ticks
@@ -128,6 +140,7 @@ func _open_profile(data_path: String, path: String, mode: OpenMode, expected_rev
 	return {
 		"ok": true, "is_new": not loaded.has("wall"), "offline_seconds": elapsed,
 		"offline_income": float(_economy.snapshot()["cash"]) - prior, "recovered": loaded.get("recovered", false),
+		"offline_world_results": offline_results,
 		"rules_hash": rules.sha256_text(),
 	}
 
@@ -152,7 +165,7 @@ func submit(request: Dictionary) -> Dictionary:
 
 
 func _restart(ticks: int) -> Dictionary:
-	var error := _replace_game(Economy.new(_catalog), ticks)
+	var error := _replace_game(Economy.new(_catalog, 0.0, _world_events, randi()), ticks)
 	return {"ok": true} if error == OK else {"ok": false, "reason": "restart_save_failed"}
 
 
@@ -182,7 +195,7 @@ func save_to_slot(id: int, expected_revision := ANY_REVISION) -> Error:
 	if id == slot_id:
 		return flush()
 	var target := SaveStore.new(_slot_path(id, _slot_base))
-	target.load_into(Economy.new(_catalog))
+	target.load_into(Economy.new(_catalog, 0.0, _world_events, _slot_base.hash()))
 	if expected_revision != ANY_REVISION and expected_revision != target.observed_revision:
 		return ERR_ALREADY_IN_USE
 	var ticks := _sync()

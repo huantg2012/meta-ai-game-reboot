@@ -53,7 +53,7 @@ const RESEARCH_ACTION := Color("#c7aac9")
 const EVOLVE_ACTION := Color("#dfb77e")
 const SPEEDS := [1,10,60,600,3600]
 const FOCUS_BUYS := ["market","egg","strike","meter","agent1","agent2","charter","audit","census","agent5"]
-const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智能不足","learned":"已完成","slot_busy":"实验席占用","purchase_cap":"事件次数用尽","policy_active":"恢复中","evolution_started":"进化已启动","permit_floor":"已达本代减免上限"}
+const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智能不足","learned":"已完成","slot_busy":"实验席占用","purchase_cap":"事件次数用尽","policy_active":"恢复或退订处理中","evolution_started":"进化已启动","permit_floor":"已达本代减免上限","world_quote_changed":"条款刚刚更新，请核对报价后再操作","world_unavailable":"窗口已结束","world_condition":"条件尚未满足"}
 const UI_MARGIN := 14.0
 const PANEL_GAP := 8.0
 const PANEL_RIM := 3.0
@@ -144,6 +144,10 @@ var startup_age := -1.0
 var startup_filter := ShaderMaterial.new()
 var event_feed := EventFeed.new()
 var event_strip := EventStrip.new()
+var world_tab := "active"
+var world_revision := -1
+var world_calendar_key := ""
+var world_badge: Control
 var payout_age := 0.0
 var payout := 0.0
 var payout_source: Variant
@@ -295,7 +299,11 @@ func _ready() -> void:
 
 func show_load_notice() -> void:
 	if float(opened_game.get("offline_seconds",0.0)) >= 1.0:
-		show_notice("离线 %s，订阅到账 ¥%s" % [_duration(opened_game.offline_seconds),_n(opened_game.offline_income)])
+		var world_results := int(opened_game.get("offline_world_results",0))
+		var notice := "离线 %s，%s ¥%s" % [_duration(opened_game.offline_seconds),
+			"合计到账" if world_results > 0 else "订阅到账",_n(opened_game.offline_income)]
+		if world_results > 0: notice += " · 行业结算 %d 条" % world_results
+		show_notice(notice)
 	elif opened_game.get("recovered",false):
 		show_notice("已从有效的本地备份恢复")
 
@@ -331,6 +339,13 @@ func _controls() -> void:
 	_hit("admission",Rect2(),_admission,"")
 	_hit("research",Rect2(),_quick_research,"")
 	_hit("evolve",Rect2(),_evolve,"")
+	if game_query.is_valid():
+		world_badge = Control.new()
+		world_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		world_badge.draw.connect(_draw_world_badge)
+		add_child(world_badge)
+		_hit("world_events",Rect2(),_show_world.bind("active"),"查看世界事件、日历和历史")
+		buttons.world_events.hide()
 	for id in ["research","evolve"]:
 		buttons[id].focus_entered.connect(scene_actions.queue_redraw)
 		buttons[id].focus_exited.connect(scene_actions.queue_redraw)
@@ -436,7 +451,14 @@ func _layout() -> void:
 	var scene_width := shop_x-PANEL_GAP-UI_MARGIN
 	scene_panel = Rect2(UI_MARGIN,scene_top,scene_width,status_top-PANEL_GAP-scene_top)
 	scene_area = scene_panel.grow(-PANEL_RIM)
-	event_strip.layout(scene_area,52.0)
+	var notice_area := scene_area
+	if buttons.has("world_events"):
+		button_areas.world_events = Rect2(scene_area.position+Vector2(12,10),Vector2(90,23))
+		world_badge.position = button_areas.world_events.position
+		world_badge.size = button_areas.world_events.size
+		notice_area.position.y += 29
+		notice_area.size.y -= 29
+	event_strip.layout(notice_area,52.0)
 	var shop_bottom := status_top-PANEL_GAP if preview_only else bottom
 	shop_area = Rect2(shop_x,scene_top,SHOP_WIDTH,shop_bottom-scene_top)
 	status_panel = Rect2(UI_MARGIN,status_top,scene_width,bottom-status_top)
@@ -473,6 +495,7 @@ func _redraw_controls() -> void:
 	queue_redraw()
 	scene_actions.queue_redraw()
 	order_content.queue_redraw()
+	if world_badge != null: world_badge.queue_redraw()
 
 func _button_highlighted(button: Button) -> bool:
 	return button.is_visible_in_tree() and not button.disabled \
@@ -484,6 +507,33 @@ func _select_model() -> void:
 		mode_caption = "试玩测试" if playtest_stages.is_empty() else "返回正常玩法"
 	var origin := Vector2(header_panel.position.x,header_panel.end.y+PANEL_GAP)
 	model_menu.show_models(live.model.name,int(live.level),models,origin,game_query.is_valid(),mode_caption)
+
+func _show_world(tab: String) -> void:
+	if company_starting() or not live.has("world"): return
+	world_tab = tab
+	world_revision = int(live.world.revision)
+	world_calendar_key = live.world.calendar_key
+	model_menu.show_world(live.world,tab,float(live.time),_show_world,_world_choice,_n)
+
+func _draw_world_badge() -> void:
+	if not buttons.has("world_events") or not buttons.world_events.visible: return
+	var area := Rect2(Vector2.ZERO,world_badge.size)
+	var count: int = live.world.active.size()
+	var title := "事件" if count == 0 else "事件 %d" % count
+	_step_panel(world_badge,area,EDGE if _button_highlighted(buttons.world_events) else CONSOLE_FACE)
+	Icons.stamp(world_badge,Vector2(5,3),"system",1,SOFT,BG,MINT)
+	_text(27,_center_baseline(area,14,heavy),title,14,PALE,59,heavy,HORIZONTAL_ALIGNMENT_LEFT,world_badge)
+
+func _world_choice(event: String, option: String) -> void:
+	var request := {"type":"world_choice","id":event,"choice":option}
+	if event.is_empty():
+		request = {"type":"playtest_world_event","id":option}
+	var result := _submit(request)
+	_refresh()
+	if result.ok:
+		_show_world("active")
+	else:
+		show_notice("事件操作未执行 · "+REASONS.get(result.reason,"条件尚未满足"))
 
 func _replay_preview() -> void:
 	if is_visible_in_tree():
@@ -624,7 +674,7 @@ func _order_shortcut(index: int) -> int:
 
 func _act(item:Dictionary,kind:String) -> void:
 	var before:=live
-	var result:=_submit({"type":kind,"id":item.id})
+	var result:=_submit({"type":kind,"id":item.id,"quote":item.get("world_quote")})
 	if not result.ok:
 		_refresh()
 		if game_query.is_valid():
@@ -817,6 +867,15 @@ func _murmur_bounds(source: Variant, width: float, progress: float, offset := 0.
 func _refresh() -> void:
 	var previous := live
 	live=game_query.call() if game_query.is_valid() else session.query()
+	if buttons.has("world_events"):
+		buttons.world_events.visible = live.has("world") and not company_starting()
+		world_badge.visible = buttons.world_events.visible
+		world_badge.queue_redraw()
+		if model_menu.page == "world":
+			if int(live.world.revision) != world_revision or world_tab == "calendar" and live.world.calendar_key != world_calendar_key:
+				_show_world(world_tab)
+			else:
+				model_menu.update_world(live.world, world_tab, float(live.time))
 	buttons.admission.tooltip_text = AdmissionText.hint(live.paused)
 	var completions: Array[Dictionary] = []
 	if not company_starting():
@@ -995,8 +1054,20 @@ func _order_tooltip(at_position: Vector2) -> String:
 		for effect: Dictionary in item.effects:
 			if effect.op == "capacity_packs": capacity_gain += float(effect.amount)
 		if capacity_gain > 0.0:
-			lines.append("购入后总算力 %s → %s" % [_n(live.capacity),_n(live.capacity+capacity_gain)])
+			var has_delivery: bool = item.get("world_terms", []).any(func(offer: Dictionary) -> bool: return offer.op == "delay")
+			lines.append("%s总算力 %s → %s" % ["到货后" if has_delivery else "购入后",_n(live.capacity),_n(live.capacity+capacity_gain)])
 	if not note.is_empty(): lines.append(note)
+	if item.has("world_terms"): lines.append(_world_quote_note(item))
+	return "\n".join(lines)
+
+func _world_quote_note(item: Dictionary) -> String:
+	var lines := PackedStringArray()
+	for term: Dictionary in item.get("world_terms", []):
+		var detail := "剩余 "+_duration(maxf(0.0,float(term.until)-float(live.time)))
+		if term.op == "delay": detail += " · 交付等待 "+_duration(term.value)
+		lines.append("受「%s」影响 · %s" % [term.title,detail])
+	if not lines.is_empty() and float(item.base_cash) != float(item.cash):
+		lines.append("原价 ¥%s · 当前 ¥%s" % [_n(item.base_cash),_n(item.cash)])
 	return "\n".join(lines)
 
 func _refresh_argus() -> void:
@@ -1424,6 +1495,7 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	_text(1,baseline,level_text,14,PRINT if level>0 else DIM_INK,action.position.x-6,
 		heavy,HORIZONTAL_ALIGNMENT_CENTER,order_content)
 	var amount:="¥ "+_n(item.cash)
+	if item.has("world_terms"): amount += "  ·  临时"
 	var fill:=PRINT if active else Color("#bdaf94")
 	var recommended:bool=active and not research_tab and ((kind=="rack" and live.pending>0 and not live.paused and live.pending_reason=="capacity") or (kind=="agent" and item.count==0))
 	if recommended: fill=Color("#f0bb72")
@@ -1490,6 +1562,7 @@ func _sync_scene_button(id: String, quote: Dictionary) -> void:
 	button.tooltip_text = "耗时 %s · 需总算力 %s" % [_duration(quote.duration),_n(quote.required_capacity)]
 	if id == "evolve":
 		button.tooltip_text += " · 需智能 %s" % _n(quote.min_iq)
+	if quote.has("world_terms"): button.tooltip_text += "\n"+_world_quote_note(quote)
 
 func _draw_scene_action(id: String, quote: Dictionary, job: Dictionary, accent: Color) -> void:
 	var research := id == "research"
@@ -1511,6 +1584,7 @@ func _draw_scene_action(id: String, quote: Dictionary, job: Dictionary, accent: 
 		label = "已完成" if research else "终代"
 	else:
 		terms = "¥%s · 需锁定 %s 算力" % [_n(quote.cash),_n(quote.capacity)]
+		if quote.has("world_terms"): label += " · 临时条款"
 		if not quote.available: blocker = _scene_action_blocker(quote)
 	_draw_scene_button(id,label,accent,progress)
 	var area: Rect2 = button_areas[id]

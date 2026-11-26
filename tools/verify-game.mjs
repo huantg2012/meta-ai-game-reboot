@@ -45,7 +45,13 @@ try {
   writeFileSync(file,JSON.stringify(fixture));
   const result=spawnSync(godot,['--headless','--path',game,'--script','res://tests/verify.gd','--',file,temp],{stdio:'inherit',timeout:30000});
   if(result.error) throw result.error;
-  process.exitCode=result.status??1;
+  if (result.status !== 0) {
+    process.exitCode=result.status??1;
+  } else {
+    const events=spawnSync(godot,['--headless','--path',game,'--script','res://tests/world_events.gd'],{stdio:'inherit',timeout:30000});
+    if(events.error) throw events.error;
+    process.exitCode=events.status??1;
+  }
 } finally {
   rmSync(temp,{recursive:true,force:true});
 }

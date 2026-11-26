@@ -26,6 +26,8 @@ var _text := Label.new()
 var _warning := Label.new()
 var _keys: Array[Button] = []
 var _return_focus: Control
+var _world_rows: Array[Label] = []
+var _world_choices: Dictionary = {}
 
 func setup(typeface: Font, heading_font: Font) -> void:
 	_font = typeface
@@ -67,6 +69,8 @@ func _begin(next_page: String, title: String, code: String = "") -> void:
 	_heading = title
 	_code = code
 	_keys.clear()
+	_world_rows.clear()
+	_world_choices.clear()
 	for box in [_models, _actions, _foot, _ledger]:
 		for child in box.get_children():
 			box.remove_child(child)
@@ -169,6 +173,93 @@ func _ledger_label(parent: Container, caption: String, points: int, color: Color
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_font_size_override("font_size", points)
 	parent.add_child(label)
+
+
+func show_world(world: Dictionary, tab: String, now: float, view_tab: Callable, submit: Callable, number: Callable) -> void:
+	var previous_scroll := _scroll.scroll_vertical if page == "world" else 0
+	_begin("world", "世界事件")
+	_text.hide()
+	_ledger.show()
+	_scroll.show()
+	_foot.show()
+	var tabs := {"active":"当前", "calendar":"日历", "history":"历史"}
+	if world.has("test_events"): tabs["test_events"] = "试玩"
+	for key: String in tabs:
+		_key(_foot, "World_"+key, "ledger", tabs[key], view_tab.bind(key))
+	var close := _key(_foot, "Close", "back", "关闭", dismiss)
+	var entries: Array = world.get(tab, [])
+	if entries.is_empty():
+		_world_label(_ledger, "目前没有生效的世界事件" if tab == "active" else "暂无记录", 16, KeyCap.PAPER)
+	if tab == "calendar":
+		var markets := PackedStringArray()
+		var names := {"supply":"供应","rival":"竞品","users":"口碑","research":"研发","contracts":"采购","agents":"任务"}
+		for market: Dictionary in world.get("markets", []):
+			if not str(market.last).is_empty(): markets.append("%s · %s" % [names[market.group],market.last])
+		if not markets.is_empty():
+			_world_label(_ledger, "最近动向  "+ " / ".join(markets), 14, Color("#a7bab6"))
+	for row: Dictionary in entries:
+		var entry := VBoxContainer.new()
+		entry.add_theme_constant_override("separation", 6)
+		_ledger.add_child(entry)
+		_world_rows.append(_world_label(entry, _world_title(row,tab,now), 17, KeyCap.LIGHT))
+		if row.has("story"): _world_label(entry, row.story, 15, KeyCap.PAPER)
+		if row.has("summary"): _world_label(entry, row.summary, 15, KeyCap.PAPER)
+		if row.has("response"): _world_label(entry, row.response, 14, Color("#a7bab6"))
+		for option: Dictionary in row.get("choices", []):
+			var detail := "支出 ¥%s" % number.call(option.cost) if float(option.cost) > 0.0 else ""
+			var button := _key(entry, "Choose_"+str(option.id), "confirm", option.title, submit.bind(row.key, option.id), detail)
+			button.disabled = not option.available
+			_world_choices[str(row.key)+"/"+str(option.id)] = button
+		if tab == "test_events":
+			_key(entry, "Fire", "playtest", "触发试玩事件", submit.bind("", row.id))
+		var rule := ColorRect.new()
+		rule.color = Color("#415758")
+		rule.custom_minimum_size.y = 1
+		entry.add_child(rule)
+	if tab == "active":
+		for delivery: Dictionary in world.get("deliveries", []):
+			_world_label(_ledger, "%s · %s后交付" % [delivery.title, _world_duration(float(delivery.due)-now)], 15, KeyCap.PAPER)
+	_finish(close if entries.is_empty() else _foot.get_node("World_"+tab))
+	_scroll.set_deferred("scroll_vertical", previous_scroll)
+
+
+func update_world(world: Dictionary, tab: String, now: float) -> void:
+	if tab != "active" and tab != "calendar": return
+	var entries: Array = world.get(tab, [])
+	for index in mini(entries.size(),_world_rows.size()):
+		var row: Dictionary = entries[index]
+		var label := _world_rows[index]
+		var title := _world_title(row,tab,now)
+		if label.text != title: label.text = title
+		for option: Dictionary in row.get("choices", []):
+			var button: Button = _world_choices.get(str(row.key)+"/"+str(option.id))
+			if button != null: button.disabled = not option.available
+
+
+func _world_title(row: Dictionary, tab: String, now: float) -> String:
+	var title: String = row.title
+	if row.has("remaining"):
+		title += "  ·  预告" if row.phase == "warning" else ""
+		if row.get("claimed",false):
+			title += "  ·  待履约" if row.get("contract_pending",false) else "  ·  已接受"
+		title += "  ·  剩余 " + _world_duration(float(row.remaining))
+	elif row.has("at") and tab == "calendar":
+		title += "  ·  " + _world_duration(float(row.at)-now) + "后"
+	elif row.has("at") and tab == "history":
+		title += "  ·  " + _world_duration(float(row.at))
+	return title
+
+
+func _world_label(parent: Container, caption: String, points: int, ink: Color) -> Label:
+	_ledger_label(parent, caption, points, ink)
+	var label := parent.get_child(parent.get_child_count()-1) as Label
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
+static func _world_duration(seconds: float) -> String:
+	var total := maxi(0, ceili(seconds))
+	return "%02d:%02d:%02d" % [total/3600,total/60%60,total%60] if total >= 3600 else "%02d:%02d" % [total/60,total%60]
 
 
 func _pick(id: int) -> void:

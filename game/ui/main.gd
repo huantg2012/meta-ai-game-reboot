@@ -10,6 +10,7 @@ const Opening = preload("res://opening/opening.gd")
 const CompanyMenu = preload("res://ui/company_menu.gd")
 
 var save_path := Session.SAVE_PATH
+var playtest_save_path := PlaytestSession.TEST_SAVE_PATH
 var _menu := CompanyMenu.new()
 var _session: Session
 var _desk: Studio
@@ -265,7 +266,7 @@ func _toggle_mode() -> void:
 		_load_slot(_normal_slot)
 	elif _flush_current():
 		var test := PlaytestSession.new()
-		var result := test.open_playtest()
+		var result := test.open_playtest(playtest_save_path)
 		if result.ok:
 			_start_game(test, result, true)
 		else:

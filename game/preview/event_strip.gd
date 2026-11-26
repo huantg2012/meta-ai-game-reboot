@@ -3,9 +3,9 @@ extends ScrollContainer
 
 const Feed = preload("res://preview/event_feed.gd")
 const Icons = preload("res://preview/studio_icons.gd")
-const FACES := [Color("#352e43"), Color("#403529"), Color("#233e3e")]
-const INKS := [Color("#e1c4ed"), Color("#f3cb89"), Color("#a0decc")]
-const GLYPHS := ["research", "evolve", "system"]
+const FACES := [Color("#352e43"), Color("#403529"), Color("#233e3e"), Color("#253b46")]
+const INKS := [Color("#e1c4ed"), Color("#f3cb89"), Color("#a0decc"), Color("#a6d6e4")]
+const GLYPHS := ["research", "evolve", "system", "system"]
 const CARD_HEIGHT := 52.0
 const CARD_GAP := 5
 const VISIBLE_ROWS := 3

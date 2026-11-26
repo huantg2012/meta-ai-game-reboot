@@ -1,0 +1,3535 @@
+{
+  "schema": 1,
+  "events": [
+    {
+      "id": "customs",
+      "title": "海关收紧",
+      "story": "机柜已经装好。报关员说，现在要按显存重新填表。",
+      "summary": "扩容采购涨价 30%，持续 20 分钟",
+      "response": "先做降耗研究或用余量待机。短期唯一进化路径会触发涨价保护。",
+      "group": "supply",
+      "kind": "random",
+      "first": 2,
+      "last": 3,
+      "duration": 1200,
+      "when": [
+        [
+          "cash_packs",
+          "gte",
+          2
+        ]
+      ],
+      "terms": [
+        {
+          "op": "price",
+          "target": "hardware",
+          "value": 1.3
+        }
+      ],
+      "conflict": "hardware_price",
+      "severity": 2
+    },
+    {
+      "id": "coolant",
+      "title": "水冷管接错了",
+      "story": "机房停机半夜，停机公告第二天才发。",
+      "summary": "常规扩容原价出售，交付延后 2 分钟",
+      "response": "还能等就按原价下单，也可改买即时交付的备用算力。",
+      "group": "supply",
+      "kind": "random",
+      "first": 2,
+      "last": 3,
+      "duration": 360,
+      "when": [],
+      "terms": [
+        {
+          "op": "delay",
+          "target": "rack",
+          "value": 120
+        }
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "购买即时备用算力",
+          "cost": 1.12,
+          "actions": [
+            {
+              "op": "capacity",
+              "value": 1
+            }
+          ],
+          "when": []
+        }
+      ],
+      "conflict": "hardware_delay",
+      "severity": 1
+    },
+    {
+      "id": "low_grid",
+      "title": "电网的便宜时段",
+      "story": "电力公司降了夜间电价，经销商手上恰好还有一排机柜。",
+      "summary": "首笔扩容便宜 15%，开放 8 分钟",
+      "response": "提前留现金。想等更贵的一单就把名额留着。",
+      "group": "supply",
+      "kind": "periodic",
+      "first": 1,
+      "last": 3,
+      "duration": 480,
+      "when": [],
+      "terms": [
+        {
+          "op": "price",
+          "target": "hardware",
+          "value": 0.85,
+          "uses": 1
+        }
+      ],
+      "period": 1500,
+      "conflict": "hardware_price",
+      "welcome": true,
+      "variants": [
+        {
+          "when": [
+            [
+              "cash_packs",
+              "lte",
+              2
+            ]
+          ],
+          "override": {
+            "summary": "低谷容量紧张，首笔小单扩容便宜 15%",
+            "terms": [
+              {
+                "op": "price",
+                "target": "rack",
+                "value": 0.85,
+                "uses": 1
+              }
+            ]
+          }
+        },
+        {
+          "when": [
+            [
+              "cash_packs",
+              "gte",
+              2
+            ]
+          ],
+          "override": {
+            "summary": "夜间清仓，首笔扩容便宜 18%",
+            "terms": [
+              {
+                "op": "price",
+                "target": "hardware",
+                "value": 0.82,
+                "uses": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "bonded_release",
+      "title": "保税仓出货",
+      "story": "仓库按托盘收费。放行通知还没热，经销商已经报价。",
+      "summary": "首笔扩容便宜 15%，放行后限时供应",
+      "response": "按更便宜的一条渠道扩容。此单与电网窗口不叠加。",
+      "group": "supply",
+      "kind": "passive",
+      "first": 2,
+      "last": 3,
+      "duration": 480,
+      "when": [],
+      "terms": [
+        {
+          "op": "price",
+          "target": "hardware",
+          "value": 0.85,
+          "uses": 1
+        }
+      ],
+      "conflict": "hardware_price",
+      "after": "customs"
+    },
+    {
+      "id": "memory_futures",
+      "title": "显存期货改成现货",
+      "story": "预付款叫作订金，现货叫作另议。",
+      "summary": "替代订单先交一半，余量 3 分钟后到",
+      "response": "用先到的一半开研究，或留足预算等整批常规采购。",
+      "group": "supply",
+      "kind": "random",
+      "first": 4,
+      "last": 7,
+      "duration": 480,
+      "when": [
+        [
+          "signal/event:supply",
+          "gte",
+          2
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "分批交货的算力包",
+          "cost": 1.1,
+          "actions": [
+            {
+              "op": "capacity",
+              "value": 0.5
+            },
+            {
+              "op": "capacity",
+              "value": 0.5,
+              "delay": 180
+            }
+          ],
+          "when": []
+        }
+      ],
+      "conflict": "hardware_offer"
+    },
+    {
+      "id": "server_liquidation",
+      "title": "隔壁机房散伙",
+      "story": "隔壁机房散伙。有人收桌椅，也有人来拆服务器。",
+      "summary": "二手包交付标准算力的 75%，附一份降耗研究券",
+      "response": "比较单纯扩容的单位成本，与附带研究的整体收益。",
+      "group": "supply",
+      "kind": "random",
+      "first": 4,
+      "last": 7,
+      "duration": 480,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "购买二手算力和研究赠款",
+          "cost": 0.9,
+          "actions": [
+            {
+              "op": "capacity",
+              "value": 0.75
+            }
+          ],
+          "when": [],
+          "terms": [
+            {
+              "op": "price",
+              "target": "engine",
+              "value": 0.8,
+              "uses": 1
+            }
+          ]
+        }
+      ],
+      "conflict": "hardware_offer"
+    },
+    {
+      "id": "grid_shift",
+      "title": "电网换班",
+      "story": "电网低谷的几分钟，比机房可用了一个上午还珍贵。",
+      "summary": "短研究少锁定 25% 算力，须在窗口内完成",
+      "response": "把短研究挪进低谷，或者照常使用自有算力做长研究。",
+      "group": "supply",
+      "kind": "periodic",
+      "first": 4,
+      "last": 7,
+      "duration": 600,
+      "when": [],
+      "terms": [
+        {
+          "op": "lock",
+          "target": "research",
+          "value": 0.75,
+          "within_window": true
+        }
+      ],
+      "period": 2700,
+      "conflict": "research_lock",
+      "variants": [
+        {
+          "when": [
+            [
+              "free_ratio",
+              "lte",
+              0.18
+            ]
+          ],
+          "override": {
+            "summary": "本轮开放宽松低谷，短研究少锁定 30% 算力",
+            "terms": [
+              {
+                "op": "lock",
+                "target": "research",
+                "value": 0.7,
+                "within_window": true
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "cooling_budget",
+      "title": "本月冷却预算见底",
+      "story": "供应商看着一直亮红灯的机柜，又带来一张报价。",
+      "summary": "高负载时开放一笔优先交付扩容，溢价 8%",
+      "response": "缺算力现在就接单，或者暂停接入、通过降耗把机器腾出来。",
+      "group": "supply",
+      "kind": "passive",
+      "first": 4,
+      "last": 7,
+      "duration": 480,
+      "when": [
+        [
+          "load_ratio",
+          "gte",
+          0.9
+        ],
+        [
+          "pending",
+          "gte",
+          1
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "购买优先交付的备用算力",
+          "cost": 1.08,
+          "actions": [
+            {
+              "op": "capacity",
+              "value": 1
+            }
+          ],
+          "when": []
+        }
+      ],
+      "hold": 300,
+      "conflict": "hardware_offer",
+      "rearm": [
+        [
+          "load_ratio",
+          "lte",
+          0.8
+        ]
+      ]
+    },
+    {
+      "id": "orbital_owner",
+      "title": "轨道中继换了业主",
+      "story": "缴交轨道过站费的人换了。付款期限没换。",
+      "summary": "轨道算力包便宜 18%，下单后 15 分钟到货",
+      "response": "用时间换单价，给眼下的研究或用户预留另外一笔算力。",
+      "group": "supply",
+      "kind": "random",
+      "first": 8,
+      "last": 10,
+      "duration": 1200,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "预购轨道算力",
+          "cost": 0.82,
+          "actions": [
+            {
+              "op": "capacity",
+              "value": 1,
+              "delay": 900
+            }
+          ],
+          "when": []
+        }
+      ],
+      "conflict": "hardware_offer",
+      "variants": [
+        {
+          "when": [
+            [
+              "load_ratio",
+              "gte",
+              0.87
+            ]
+          ],
+          "override": {
+            "summary": "可分批购买轨道算力，首批 5 分钟后到",
+            "choices": [
+              {
+                "id": "分批预购轨道算力",
+                "title": "分批预购轨道算力",
+                "cost": 0.9,
+                "actions": [
+                  {
+                    "op": "capacity",
+                    "value": 0.5,
+                    "delay": 300
+                  },
+                  {
+                    "op": "capacity",
+                    "value": 0.5,
+                    "delay": 900
+                  }
+                ],
+                "when": []
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {
+            "summary": "轨道算力包便宜 18%，15 分钟后交付"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sun_auction",
+      "title": "日照拍卖",
+      "story": "阳照时间按秒拍卖，阴影免费。",
+      "summary": "日照竞标开放 25 分钟，可全款或分期",
+      "response": "用全款确保交付，或接受保留现金的同时可能错过窗口。",
+      "group": "supply",
+      "kind": "periodic",
+      "first": 8,
+      "last": 10,
+      "duration": 1500,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "全款锁定能源算力",
+          "cost": 0.9,
+          "actions": [
+            {
+              "op": "capacity",
+              "value": 1,
+              "delay": 600
+            }
+          ],
+          "when": []
+        },
+        {
+          "id": "2",
+          "title": "付定金，补齐尾款后发货",
+          "cost": 0.25,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "cash_packs",
+                "gte",
+                0.7
+              ]
+            ],
+            "actions": [
+              {
+                "op": "capacity",
+                "value": 1,
+                "delay": 720
+              }
+            ],
+            "confirm": "补齐尾款并发货",
+            "cost": 0.7
+          }
+        }
+      ],
+      "period": 10800,
+      "conflict": "hardware_offer",
+      "variants": [
+        {
+          "when": [
+            [
+              "cash_packs",
+              "lte",
+              1.5
+            ]
+          ],
+          "override": {
+            "summary": "本轮优先配给分期订单，可用五分之一定金锁定算力",
+            "choices": [
+              {
+                "id": "2",
+                "title": "付两成定金",
+                "cost": 0.2,
+                "actions": [],
+                "when": [],
+                "contract": {
+                  "when": [
+                    [
+                      "cash_packs",
+                      "gte",
+                      0.7
+                    ]
+                  ],
+                  "actions": [
+                    {
+                      "op": "capacity",
+                      "value": 1,
+                      "delay": 720
+                    }
+                  ],
+                  "confirm": "补齐尾款并发货",
+                  "cost": 0.74
+                }
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "secondary_quote",
+      "title": "第二来源报价",
+      "story": "头一份大单到站以后，备用供应商才发现你的电话。",
+      "summary": "新增替代算力单，分两批到货",
+      "response": "比较渠道，把大扩容拆到不同时间。",
+      "group": "supply",
+      "kind": "passive",
+      "first": 8,
+      "last": 10,
+      "duration": 900,
+      "when": [
+        [
+          "signal/purchase:hardware",
+          "gte",
+          1
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "拿备用供应商的报价",
+          "cost": 0.94,
+          "actions": [
+            {
+              "op": "capacity",
+              "value": 0.5
+            },
+            {
+              "op": "capacity",
+              "value": 0.5,
+              "delay": 300
+            }
+          ],
+          "when": []
+        }
+      ],
+      "once": true,
+      "conflict": "hardware_offer"
+    },
+    {
+      "id": "wafer_monuments",
+      "title": "晶圆改行做纪念碑",
+      "story": "没卖出去的晶圆差点被切去做纪念章。",
+      "summary": "清理未成交库存，开放较小的算力包",
+      "response": "现金不足的大公司也可以只买能吃下的一份。每个供应阶段只重分一次。",
+      "group": "supply",
+      "kind": "passive",
+      "first": 8,
+      "last": 10,
+      "duration": 900,
+      "when": [
+        [
+          "residence",
+          "gte",
+          3600
+        ],
+        [
+          "cash_packs",
+          "lte",
+          1
+        ],
+        [
+          "signal/purchase:hardware",
+          "lte",
+          2
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "买半包现货",
+          "cost": 0.5,
+          "actions": [
+            {
+              "op": "capacity",
+              "value": 0.5
+            }
+          ],
+          "when": []
+        },
+        {
+          "id": "2",
+          "title": "买半包远期算力",
+          "cost": 0.44,
+          "actions": [
+            {
+              "op": "capacity",
+              "value": 0.5,
+              "delay": 600
+            }
+          ],
+          "when": []
+        }
+      ],
+      "hold": 300,
+      "once": true,
+      "conflict": "hardware_offer"
+    },
+    {
+      "id": "hakimi",
+      "title": "哈基咪爆发",
+      "story": "竞品的旗舰今天开卖。退订理由一栏全填着同一个名字。",
+      "summary": "竞品发布在即，最多 5% 人类用户退订",
+      "response": "赶研究、发新模型，或准备候补补位。退订与净变化分别记账。L01 只使用轻量竞争事件。",
+      "group": "rival",
+      "kind": "random",
+      "first": 2,
+      "last": 3,
+      "duration": 300,
+      "when": [
+        [
+          "humans",
+          "gte",
+          20
+        ]
+      ],
+      "actions": [
+        {
+          "op": "churn",
+          "value": 0.05,
+          "mitigated": 0.02
+        }
+      ],
+      "conflict": "churn",
+      "severity": 2,
+      "warning": 120,
+      "warning_text": "竞品发布在即，最多 5% 人类用户退订",
+      "cancel_on_evolution": true
+    },
+    {
+      "id": "leader_free",
+      "title": "榜首今天免费",
+      "story": "竞品把基础功能全免费了。发票上只有一行字。",
+      "summary": "商业获客每批少招 15%，持续 6 分钟",
+      "response": "切到机构渠道，或优先服务已经排队的用户。",
+      "group": "rival",
+      "kind": "random",
+      "first": 2,
+      "last": 3,
+      "duration": 360,
+      "when": [],
+      "terms": [
+        {
+          "op": "acquisition",
+          "target": "market",
+          "value": 0.85
+        }
+      ],
+      "conflict": "market_demand",
+      "severity": 1
+    },
+    {
+      "id": "weekly_leaderboard",
+      "title": "榜单周报",
+      "story": "本周第一名争着请客，第二名在发招聘启事。",
+      "summary": "完成能力研究，可获四分之一批商业候补",
+      "response": "在榜单刷新前完成一项能力研究，也可以把资源用在产品本身。",
+      "group": "rival",
+      "kind": "periodic",
+      "first": 1,
+      "last": 3,
+      "duration": 360,
+      "when": [
+        [
+          "research_done",
+          "gte",
+          1
+        ]
+      ],
+      "actions": [
+        {
+          "op": "recruit",
+          "value": 0.035
+        }
+      ],
+      "period": 1320,
+      "variants": [
+        {
+          "when": [
+            [
+              "research_done",
+              "gte",
+              2
+            ]
+          ],
+          "override": {
+            "summary": "本周实测成绩带来半批商业候补",
+            "actions": [
+              {
+                "op": "recruit",
+                "value": 0.07
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {
+            "summary": "榜单公开，招募四分之一批商业候补",
+            "actions": [
+              {
+                "op": "recruit",
+                "value": 0.035
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "rival_rollback",
+      "title": "对手下架了昨天的冠军",
+      "story": "竞品连夜撤下旗舰。续费通知倒是按时发了。",
+      "summary": "竞品回滚，半批商业候补回流",
+      "response": "有算力就接住回流，算力不足就让候补排队。",
+      "group": "rival",
+      "kind": "passive",
+      "first": 2,
+      "last": 3,
+      "duration": 360,
+      "when": [],
+      "actions": [
+        {
+          "op": "recruit",
+          "value": 0.07
+        }
+      ],
+      "after": "hakimi",
+      "after_outcome": "published"
+    },
+    {
+      "id": "open_weights",
+      "title": "开放权重免登记",
+      "story": "开放权重揭晓时，经销商的老价目表还没来得及收走。",
+      "summary": "人类到账暂降 6%，首项工程研究便宜 12%",
+      "response": "用研究优惠换降耗，或者维持当前路线吃短期营收压力。",
+      "group": "rival",
+      "kind": "random",
+      "first": 4,
+      "last": 7,
+      "duration": 600,
+      "when": [],
+      "terms": [
+        {
+          "op": "human_revenue",
+          "target": "revenue",
+          "value": 0.94
+        },
+        {
+          "op": "price",
+          "target": "engine",
+          "value": 0.88,
+          "uses": 1
+        }
+      ],
+      "conflict": "revenue",
+      "severity": 1
+    },
+    {
+      "id": "default_assistant",
+      "title": "默认助手换了人",
+      "story": "原本在首页的按钮挪到了最下面。",
+      "summary": "商业获客少招 20%，开放一笔机构迁移单",
+      "response": "已有足够推理能力可以做大单，预算紧则等默认入口促销期过去。",
+      "group": "rival",
+      "kind": "random",
+      "first": 4,
+      "last": 7,
+      "duration": 480,
+      "when": [],
+      "terms": [
+        {
+          "op": "acquisition",
+          "target": "market",
+          "value": 0.8
+        }
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "接机构迁移单",
+          "cost": 0.7,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.38
+            }
+          ],
+          "when": [
+            [
+              "research_done",
+              "gte",
+              2
+            ]
+          ]
+        }
+      ],
+      "conflict": "market_demand",
+      "severity": 1
+    },
+    {
+      "id": "dev_conference",
+      "title": "开发者大会",
+      "story": "门票附了一张展位图。空位在做模型的那一排。",
+      "summary": "可用本代成果换客源或 Agent 任务款",
+      "response": "把展示机会给擅长的业务。未达到展示条件可以放弃这一轮。",
+      "group": "rival",
+      "kind": "periodic",
+      "first": 4,
+      "last": 7,
+      "duration": 720,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "参展并招募企业客户",
+          "cost": 0,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.2
+            }
+          ],
+          "when": [
+            [
+              "research_done",
+              "gte",
+              1
+            ]
+          ]
+        },
+        {
+          "id": "2",
+          "title": "演示 Agent 并结任务款",
+          "cost": 0,
+          "actions": [
+            {
+              "op": "cash",
+              "value": 0.8
+            }
+          ],
+          "when": [
+            [
+              "agents",
+              "gte",
+              1
+            ]
+          ]
+        }
+      ],
+      "period": 3000,
+      "variants": [
+        {
+          "when": [
+            [
+              "agents",
+              "lte",
+              0
+            ]
+          ],
+          "override": {
+            "summary": "这一轮的展台优先开放给未接入 Agent 的公司",
+            "choices": [
+              {
+                "id": "1",
+                "title": "分享研究成果并招募客户",
+                "cost": 0,
+                "actions": [
+                  {
+                    "op": "recruit",
+                    "value": 0.24
+                  }
+                ],
+                "when": [
+                  [
+                    "research_done",
+                    "gte",
+                    1
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "wrong_number",
+      "title": "挖角电话打错了",
+      "story": "竞品的销售把迁移客户名单发给了你。",
+      "summary": "符合迁移条件可领取一批延迟到达的候补",
+      "response": "趁窗口配好算力。和普通招募相比，奖励在同价下多一批迟到的迁移客户。",
+      "group": "rival",
+      "kind": "passive",
+      "first": 4,
+      "last": 7,
+      "duration": 480,
+      "when": [
+        [
+          "signal/research_finished:bridge",
+          "gte",
+          1
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "提供一次迁移支持",
+          "cost": 0.12,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.05,
+              "delay": 180
+            }
+          ],
+          "when": []
+        }
+      ],
+      "after": "default_assistant"
+    },
+    {
+      "id": "offline_country",
+      "title": "第一个离线国家",
+      "story": "一片市场打算断网。退订前发来了本地接入的合同。",
+      "summary": "可用低价接入承接客流，否则会遇到退订",
+      "response": "判断低价用户是否值得占用现有容量。费率、期限、受影响的人数在接受前可见。",
+      "group": "rival",
+      "kind": "random",
+      "first": 8,
+      "last": 10,
+      "duration": 480,
+      "when": [
+        [
+          "humans",
+          "gte",
+          20
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "承接本地市场合同",
+          "cost": 0.2,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.26,
+              "delay": 120
+            }
+          ],
+          "when": [],
+          "terms": [
+            {
+              "op": "human_revenue",
+              "target": "revenue",
+              "value": 0.96
+            }
+          ]
+        }
+      ],
+      "conflict": "churn",
+      "severity": 2,
+      "default_actions": [
+        {
+          "op": "churn",
+          "value": 0.03
+        }
+      ]
+    },
+    {
+      "id": "standards_vote",
+      "title": "标准重新投票",
+      "story": "标准委员会每人一票。代收委托可以打包。",
+      "summary": "开放公共采购或较小的接口订单",
+      "response": "继续攻通用能力，或为公共市场补研究。",
+      "group": "rival",
+      "kind": "periodic",
+      "first": 8,
+      "last": 10,
+      "duration": 960,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "投公共采购标",
+          "cost": 0.5,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.35
+            }
+          ],
+          "when": [
+            [
+              "signal/research_finished:mandate",
+              "gte",
+              1
+            ]
+          ]
+        },
+        {
+          "id": "2",
+          "title": "开放标准接口",
+          "cost": 0.22,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.12
+            }
+          ],
+          "when": []
+        }
+      ],
+      "period": 14400,
+      "variants": [
+        {
+          "when": [
+            [
+              "research_done",
+              "lte",
+              1
+            ]
+          ],
+          "override": {
+            "summary": "本轮采购方更换了接口，小标允许先交付再补齐",
+            "choices": [
+              {
+                "id": "2",
+                "title": "先承接较小的标准接口订单",
+                "cost": 0.2,
+                "actions": [
+                  {
+                    "op": "recruit",
+                    "value": 0.08
+                  },
+                  {
+                    "op": "recruit",
+                    "value": 0.06,
+                    "delay": 240
+                  }
+                ],
+                "when": []
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "mutual_recognition",
+      "title": "对手要求互认证书",
+      "story": "竞争对手只认自己签发的证书。今天来问你能否签一张。",
+      "summary": "互认委托可换一批带交付条件的客户",
+      "response": "做标准能换一笔客源；也可保持研发优先级，等委托自然失效。",
+      "group": "rival",
+      "kind": "passive",
+      "first": 8,
+      "last": 10,
+      "duration": 900,
+      "when": [
+        [
+          "pending_ratio",
+          "gte",
+          0.4
+        ],
+        [
+          "signal/evolution_finished",
+          "gte",
+          1
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "接受互认证书委托",
+          "cost": 0.15,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "signal/research_finished:mandate",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "recruit",
+                "value": 0.26
+              },
+              {
+                "op": "capacity",
+                "value": 0.15
+              }
+            ]
+          }
+        }
+      ],
+      "once": true
+    },
+    {
+      "id": "longest_term",
+      "title": "最长任期",
+      "story": "记者问什么时候换代，客服把日报转给了你。",
+      "summary": "同代长期经营后，续费到账暂降 5%",
+      "response": "可提前做能力研究，或在版本更新后用续费预告调整客户组合。",
+      "group": "rival",
+      "kind": "passive",
+      "first": 8,
+      "last": 9,
+      "duration": 840,
+      "when": [
+        [
+          "residence",
+          "gte",
+          "residence_limit"
+        ],
+        [
+          "level_online",
+          "gte",
+          360
+        ]
+      ],
+      "terms": [
+        {
+          "op": "human_revenue",
+          "target": "revenue",
+          "value": 0.95
+        }
+      ],
+      "hold": 180,
+      "once": true,
+      "conflict": "revenue",
+      "severity": 1,
+      "end_at_level": true
+    },
+    {
+      "id": "viral_screenshot",
+      "title": "截图上了热榜",
+      "story": "一张截图开始到处流传。有人第一次找到你的付费页面。",
+      "summary": "招募候补每批增 20%，持续 6 分钟",
+      "response": "算力富余就投入获客。候补已经够多时可留钱研究。",
+      "group": "users",
+      "kind": "random",
+      "first": 1,
+      "last": 3,
+      "duration": 360,
+      "when": [],
+      "terms": [
+        {
+          "op": "acquisition",
+          "target": "recruitment",
+          "value": 1.2
+        }
+      ],
+      "conflict": "market_demand",
+      "welcome": true
+    },
+    {
+      "id": "forum_failures",
+      "title": "论坛在征集翻车记录",
+      "story": "论坛正在写翻车合集。你的客服贡献了最多的截图。",
+      "summary": "商业获客涨价 10%，持续 8 分钟",
+      "response": "先做修复或用候补维持增长。不要为眼下不需要的需求额外付钱。",
+      "group": "users",
+      "kind": "random",
+      "first": 2,
+      "last": 3,
+      "duration": 480,
+      "when": [
+        [
+          "research_done",
+          "lte",
+          1
+        ]
+      ],
+      "terms": [
+        {
+          "op": "price",
+          "target": "market",
+          "value": 1.1
+        }
+      ],
+      "conflict": "recruitment_price",
+      "severity": 1
+    },
+    {
+      "id": "trial_day",
+      "title": "试用第七天",
+      "story": "试用结束提醒发出去后，有人回信问能不能直接续。",
+      "summary": "开放一批试用转正候补",
+      "response": "有能力时提前压短队列。满负载时可推迟迎接试用用户。",
+      "group": "users",
+      "kind": "periodic",
+      "first": 1,
+      "last": 3,
+      "duration": 360,
+      "when": [
+        [
+          "load_ratio",
+          "lte",
+          0.92
+        ]
+      ],
+      "actions": [
+        {
+          "op": "recruit",
+          "value": 0.08
+        }
+      ],
+      "period": 1080,
+      "variants": [
+        {
+          "when": [
+            [
+              "load_ratio",
+              "lte",
+              0.77
+            ]
+          ],
+          "override": {
+            "summary": "排队短，一批试用用户申请正式订阅",
+            "actions": [
+              {
+                "op": "recruit",
+                "value": 0.1
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {
+            "summary": "试用到期，转正候补分两批进入队列",
+            "actions": [
+              {
+                "op": "recruit",
+                "value": 0.045
+              },
+              {
+                "op": "recruit",
+                "value": 0.02,
+                "delay": 120
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dumbed_down",
+      "title": "模型的归宿是降智",
+      "story": "退款工单只贴了两张截图。两张用的是同一道题。",
+      "summary": "招募采购涨价 30%，30 分钟或至下一代发布",
+      "response": "退款工单只贴了两张截图。两张用的是同一道题。现有候补还能补位，进化可以结束压力。",
+      "group": "users",
+      "kind": "passive",
+      "first": 2,
+      "last": 9,
+      "duration": 1800,
+      "when": [
+        [
+          "residence",
+          "gte",
+          "residence_limit"
+        ],
+        [
+          "level_online",
+          "gte",
+          360
+        ]
+      ],
+      "terms": [
+        {
+          "op": "price",
+          "target": "recruitment",
+          "value": 1.3
+        }
+      ],
+      "once": true,
+      "conflict": "recruitment_price",
+      "severity": 2,
+      "end_at_level": true
+    },
+    {
+      "id": "smarter_default",
+      "title": "默认模式变聪明了",
+      "story": "反常的是，这次更新真的有人来夸。",
+      "summary": "已做产品研究可招募候补，否则可拿研究补贴",
+      "response": "算力宽裕就接单，没研究可以趁机把能力补上。",
+      "group": "users",
+      "kind": "random",
+      "first": 4,
+      "last": 7,
+      "duration": 480,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "接收功能口碑带来的候补",
+          "cost": 0,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.2
+            }
+          ],
+          "when": [
+            [
+              "signal/research_finished:product",
+              "gte",
+              1
+            ]
+          ]
+        },
+        {
+          "id": "2",
+          "title": "领取研究经费",
+          "cost": 0,
+          "actions": [
+            {
+              "op": "cash",
+              "value": 0.25
+            }
+          ],
+          "when": [
+            [
+              "research_done",
+              "lte",
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "renewal_audit",
+      "title": "续费账单对账日",
+      "story": "会计发来了两份账单。一份是去年计划，另一份是今天实收。",
+      "summary": "续费将在 3 分钟后结算，研究可挽回部分退订",
+      "response": "给运营留出余量比单纯堆更多候补更值钱。",
+      "group": "users",
+      "kind": "periodic",
+      "first": 4,
+      "last": 7,
+      "duration": 420,
+      "when": [
+        [
+          "load_ratio",
+          "gte",
+          0.88
+        ]
+      ],
+      "actions": [
+        {
+          "op": "churn",
+          "value": 0.035,
+          "mitigated": 0.01
+        }
+      ],
+      "period": 2520,
+      "conflict": "churn",
+      "severity": 2,
+      "warning": 180,
+      "warning_text": "续费将在 3 分钟后结算，研究可挽回部分退订",
+      "cancel_on_evolution": true,
+      "variants": [
+        {
+          "when": [
+            [
+              "research_done",
+              "gte",
+              3
+            ]
+          ],
+          "override": {
+            "summary": "续费将在 3 分钟后结算，本轮至多 2.5% 人类退订",
+            "warning_text": "续费将在 3 分钟后结算，本轮至多 2.5% 人类退订",
+            "actions": [
+              {
+                "op": "churn",
+                "value": 0.025,
+                "mitigated": 0.008
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "queue_timeout",
+      "title": "预约排到了下个版本",
+      "story": "排队成功通知比退订通知晚了半天。",
+      "summary": "候补超时，3 分钟后至多有 5% 离队",
+      "response": "可扩容、降耗或让队列自然回落。超时后到货也能接入留下的候补。",
+      "group": "users",
+      "kind": "passive",
+      "first": 4,
+      "last": 7,
+      "duration": 420,
+      "when": [
+        [
+          "pending_ratio",
+          "gte",
+          0.8
+        ],
+        [
+          "load_ratio",
+          "gte",
+          0.92
+        ]
+      ],
+      "actions": [
+        {
+          "op": "queue_loss",
+          "value": 0.05
+        }
+      ],
+      "hold": 240,
+      "conflict": "queue",
+      "severity": 2,
+      "warning": 180,
+      "rearm": [
+        [
+          "pending_ratio",
+          "lte",
+          0.4
+        ]
+      ],
+      "warning_text": "候补超时，3 分钟后至多有 5% 离队",
+      "cancel_on_evolution": true,
+      "recheck_warning": true
+    },
+    {
+      "id": "refund_closed",
+      "title": "退款工单结清",
+      "story": "上一份退款工单关掉以后，客服问这些人还要不要回来。",
+      "summary": "完成修复后开放一次低价回访招募",
+      "response": "研究既解决当下投诉，也带来第二次增长机会。",
+      "group": "users",
+      "kind": "passive",
+      "first": 4,
+      "last": 7,
+      "duration": 420,
+      "when": [
+        [
+          "signal/research_finished:engine",
+          "gte",
+          1
+        ],
+        [
+          "load_ratio",
+          "lte",
+          0.85
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "回访此前的客户",
+          "cost": 0.12,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.12
+            }
+          ],
+          "when": []
+        }
+      ],
+      "after": "renewal_audit"
+    },
+    {
+      "id": "private_memory",
+      "title": "用户要求自己保管记忆",
+      "story": "用户愿意付钱，前提是对话记录交给他们自己保管。",
+      "summary": "分两批接入候补，承接后本轮人类到账降低 4%",
+      "response": "用短期降价换新客。现有用户的订阅价格照旧，试行期间公司的到账费率降低。",
+      "group": "users",
+      "kind": "random",
+      "first": 8,
+      "last": 10,
+      "duration": 720,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "签记忆自管协议",
+          "cost": 0.46,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.12
+            },
+            {
+              "op": "recruit",
+              "value": 0.17,
+              "delay": 360
+            }
+          ],
+          "when": [],
+          "terms": [
+            {
+              "op": "human_revenue",
+              "target": "revenue",
+              "value": 0.96
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "historical_error",
+      "title": "错误答案成了公认史实",
+      "story": "一条错误答案已经写进课本。新版教辅下周开印。",
+      "summary": "事实研究短期便宜 20%，公共获客每批减量",
+      "response": "判断抢修值不值得占用唯一研究槽。公共招募减量与研究优惠一同到期。",
+      "group": "users",
+      "kind": "random",
+      "first": 8,
+      "last": 10,
+      "duration": 720,
+      "when": [],
+      "terms": [
+        {
+          "op": "price",
+          "target": "reason",
+          "value": 0.8,
+          "uses": 1
+        },
+        {
+          "op": "acquisition",
+          "target": "civic",
+          "value": 0.92
+        }
+      ],
+      "conflict": "market_demand",
+      "severity": 1
+    },
+    {
+      "id": "data_move_day",
+      "title": "个人数据搬家日",
+      "story": "个人数据搬家这一天，旧用户在问原地址怎么填。",
+      "summary": "可在迁移窗口承接一批外部候补",
+      "response": "评估本期净流量并留好空闲算力。",
+      "group": "users",
+      "kind": "periodic",
+      "first": 8,
+      "last": 10,
+      "duration": 900,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "承接成熟市场迁移",
+          "cost": 0.35,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.31
+            }
+          ],
+          "when": [
+            [
+              "research_done",
+              "gte",
+              2
+            ]
+          ]
+        }
+      ],
+      "period": 10800,
+      "variants": [
+        {
+          "when": [
+            [
+              "free_ratio",
+              "lte",
+              0.15
+            ]
+          ],
+          "override": {
+            "summary": "本轮可先承接一笔小规模迁移单",
+            "choices": [
+              {
+                "id": "1",
+                "title": "承接小规模迁移",
+                "cost": 0.19,
+                "actions": [
+                  {
+                    "op": "recruit",
+                    "value": 0.14
+                  }
+                ],
+                "when": []
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "nonhuman_majority",
+      "title": "生人账户比人多",
+      "story": "登记员发现，活跃账户里真人成了少数。",
+      "summary": "开放一份仅招募人类的特约订单",
+      "response": "可将业务转向人类市场，或优先服务现有的 Agent 业务。",
+      "group": "users",
+      "kind": "passive",
+      "first": 8,
+      "last": 10,
+      "duration": 720,
+      "when": [
+        [
+          "agent_share",
+          "gte",
+          0.6
+        ],
+        [
+          "level_online",
+          "gte",
+          120
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "预留算力并签人类服务合同",
+          "cost": 0.3,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.34
+            }
+          ],
+          "when": [
+            [
+              "free_ratio",
+              "gte",
+              0.1
+            ]
+          ]
+        }
+      ],
+      "hold": 180,
+      "once": true
+    },
+    {
+      "id": "open_answer_sheet",
+      "title": "开放评测附了答案",
+      "story": "评测维护者修正了旧试题，顺便公开了全部错例。",
+      "summary": "首项基础研究便宜 20%",
+      "response": "走低成本基础路线，或者留研究槽给更要紧的工作。",
+      "group": "research",
+      "kind": "random",
+      "first": 1,
+      "last": 3,
+      "duration": 480,
+      "when": [
+        [
+          "signal/research_finished:signal",
+          "lte",
+          0
+        ]
+      ],
+      "terms": [
+        {
+          "op": "price",
+          "target": "signal",
+          "value": 0.8,
+          "uses": 1
+        }
+      ],
+      "conflict": "research_price",
+      "welcome": true
+    },
+    {
+      "id": "new_annotators",
+      "title": "实验室换了标注人",
+      "story": "实验室新来的标注人会逐条提问。漏答也算错。",
+      "summary": "指定能力研究工期增加 10%，开工附带研究补贴",
+      "response": "可以做更有效的研究，也可选先能完成的工程项目。",
+      "group": "research",
+      "kind": "random",
+      "first": 1,
+      "last": 3,
+      "duration": 480,
+      "when": [],
+      "terms": [
+        {
+          "op": "duration",
+          "target": "product",
+          "value": 1.1
+        }
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "领取验收研究补贴",
+          "cost": 0,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "delta/research_done",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "recruit",
+                "value": 0.09
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "university_compute",
+      "title": "大学开机时段",
+      "story": "大学机房的服务器八分钟后要给下一组。",
+      "summary": "首项基础研究便宜 18%，仍使用自有算力",
+      "response": "账上现金紧时有替代路线，算力富余时尤其划算。",
+      "group": "research",
+      "kind": "periodic",
+      "first": 1,
+      "last": 3,
+      "duration": 480,
+      "when": [],
+      "terms": [
+        {
+          "op": "price",
+          "target": "signal",
+          "value": 0.82,
+          "uses": 1
+        }
+      ],
+      "period": 1800,
+      "conflict": "research_price",
+      "variants": [
+        {
+          "when": [
+            [
+              "signal/research_finished:signal",
+              "gte",
+              1
+            ]
+          ],
+          "override": {
+            "summary": "大学借出的时段延后，基础研究资助可用于工程方向",
+            "terms": [
+              {
+                "op": "price",
+                "target": "engine",
+                "value": 0.82,
+                "uses": 1
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "replication",
+      "title": "第一次复现",
+      "story": "第二个方向也跑通后，才有人愿意为第三个出钱。",
+      "summary": "首次交叉验证后，任一项后续研究可享资助",
+      "response": "拓宽能力能争取资助，但哪一项先做还由玩家决定。",
+      "group": "research",
+      "kind": "passive",
+      "first": 1,
+      "last": 3,
+      "duration": 480,
+      "when": [
+        [
+          "research_done",
+          "gte",
+          2
+        ]
+      ],
+      "terms": [
+        {
+          "op": "price",
+          "target": "research",
+          "value": 0.88,
+          "uses": 1
+        }
+      ],
+      "once": true,
+      "conflict": "research_price"
+    },
+    {
+      "id": "release_check",
+      "title": "发布验收排到明早",
+      "story": "报告过了。负责盖章的委员会还在等委员会名单。",
+      "summary": "新开工进化延长 15%，最多 15 分钟",
+      "response": "现在开工锁定流程，或用这段时间完成别的研究。",
+      "group": "research",
+      "kind": "random",
+      "first": 4,
+      "last": 9,
+      "duration": 900,
+      "when": [
+        [
+          "iq_progress",
+          "gte",
+          0.75
+        ]
+      ],
+      "terms": [
+        {
+          "op": "duration",
+          "target": "evolution",
+          "value": 1.15,
+          "limit": 900
+        }
+      ],
+      "conflict": "release",
+      "severity": 2
+    },
+    {
+      "id": "blind_test",
+      "title": "采购方改用盲测",
+      "story": "采购部退回了榜单，附件里只放了一个坏掉的实际项目。",
+      "summary": "一项能力研究便宜 15%，开放 10 分钟",
+      "response": "比较短研究赶末班车和长研究拿更大折扣。",
+      "group": "research",
+      "kind": "periodic",
+      "first": 4,
+      "last": 7,
+      "duration": 600,
+      "when": [],
+      "terms": [
+        {
+          "op": "price",
+          "target": "product",
+          "value": 0.85,
+          "uses": 1
+        }
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "报名盲测后的采购评审",
+          "cost": 0,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "signal/research_finished:product",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "recruit",
+                "value": 0.16
+              }
+            ]
+          }
+        }
+      ],
+      "period": 2400,
+      "conflict": "research_price",
+      "variants": [
+        {
+          "when": [
+            [
+              "signal/research_finished:product",
+              "gte",
+              1
+            ]
+          ],
+          "override": {
+            "summary": "本轮盲测偏向验证推理，第一项推理研究便宜 15%",
+            "terms": [
+              {
+                "op": "price",
+                "target": "reason",
+                "value": 0.85,
+                "uses": 1
+              }
+            ],
+            "choices": []
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "gap_grant",
+      "title": "路线已经证明可行",
+      "story": "两个研究方向已经做完。第三份经费终于被签下来了。",
+      "summary": "进化智能未达标时，可申领研究资助",
+      "response": "从补课和继续原路线间选。每代一次，已经可进化的档跳过。",
+      "group": "research",
+      "kind": "passive",
+      "first": 4,
+      "last": 7,
+      "duration": 720,
+      "when": [
+        [
+          "research_done",
+          "gte",
+          2
+        ],
+        [
+          "iq_progress",
+          "lte",
+          0.99
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "接受补足能力的资助",
+          "cost": 0,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "delta/research_done",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "cash",
+                "value": 0.6
+              }
+            ]
+          }
+        }
+      ],
+      "once": true
+    },
+    {
+      "id": "migration_rehearsal",
+      "title": "迁移演练通过",
+      "story": "切换演练只停了一小会儿，还有人没发现换了机器。",
+      "summary": "下次进化少锁定 15% 算力，迁移仍须达标",
+      "response": "用低锁定窗口开工，或等服务稳定后再启动。",
+      "group": "research",
+      "kind": "passive",
+      "first": 4,
+      "last": 7,
+      "duration": 600,
+      "when": [
+        [
+          "signal/research_finished:engine",
+          "gte",
+          1
+        ],
+        [
+          "iq_progress",
+          "gte",
+          0.85
+        ]
+      ],
+      "terms": [
+        {
+          "op": "lock",
+          "target": "evolution",
+          "value": 0.85,
+          "uses": 1
+        }
+      ],
+      "once": true,
+      "conflict": "release",
+      "end_at_level": true
+    },
+    {
+      "id": "double_audit",
+      "title": "新秩序要求两份审计",
+      "story": "两个评审机构都承认这份报告，条件是内容要用他们自己的模板。",
+      "summary": "可选研究补助，或接受短期加审要求",
+      "response": "按现金和在线时间决定，已经在研究的项目可按原条款交付。",
+      "group": "research",
+      "kind": "random",
+      "first": 8,
+      "last": 10,
+      "duration": 840,
+      "when": [],
+      "terms": [
+        {
+          "op": "duration",
+          "target": "mandate",
+          "value": 1.12
+        }
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "先提交研究，交付后回款",
+          "cost": 0,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "signal/research_finished:mandate",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "cash",
+                "value": 0.9
+              },
+              {
+                "op": "recruit",
+                "value": 0.11
+              }
+            ]
+          }
+        }
+      ],
+      "conflict": "research_terms",
+      "severity": 1
+    },
+    {
+      "id": "observation_credit",
+      "title": "观测噪声统一署名",
+      "story": "新数据每个人都愿意署名。采集设备只够开一组。",
+      "summary": "可选基础研究资助或预支下次进化费用",
+      "response": "偏向终端研究或提早发布，放弃另一份优惠。",
+      "group": "research",
+      "kind": "random",
+      "first": 8,
+      "last": 10,
+      "duration": 720,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "支持基础智能研究",
+          "cost": 0,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "signal/research_finished:signal",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "cash",
+                "value": 0.85
+              }
+            ]
+          }
+        },
+        {
+          "id": "2",
+          "title": "申领发布资助",
+          "cost": 0,
+          "actions": [
+            {
+              "op": "cash",
+              "value": 0.7
+            }
+          ],
+          "when": [
+            [
+              "level",
+              "lte",
+              9
+            ],
+            [
+              "iq_progress",
+              "gte",
+              0.75
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "consensus_window",
+      "title": "季度共识发布窗",
+      "story": "标准组织这个季度只发一次公报。你可以现在交底，也可以下一季再来。",
+      "summary": "窗口内完成进化或终代研究可获机构候补",
+      "response": "留意完成时间和候补容量。研究慢也有独立委托路线。",
+      "group": "research",
+      "kind": "periodic",
+      "first": 8,
+      "last": 10,
+      "duration": 1800,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "提交下一代标准",
+          "cost": 0,
+          "actions": [],
+          "when": [
+            [
+              "level",
+              "lte",
+              9
+            ]
+          ],
+          "contract": {
+            "when": [
+              [
+                "delta/level",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "recruit",
+                "value": 0.24
+              }
+            ]
+          }
+        },
+        {
+          "id": "2",
+          "title": "登记终代研究验收",
+          "cost": 0,
+          "actions": [],
+          "when": [
+            [
+              "level",
+              "gte",
+              10
+            ]
+          ],
+          "contract": {
+            "when": [
+              [
+                "delta/research_done",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "recruit",
+                "value": 0.24
+              }
+            ]
+          }
+        }
+      ],
+      "period": 18000,
+      "variants": [
+        {
+          "when": [
+            [
+              "level",
+              "gte",
+              10
+            ],
+            [
+              "research_done",
+              "gte",
+              3
+            ]
+          ],
+          "override": {
+            "summary": "发布关窗前仍受理一笔短期公共标准研究",
+            "choices": [
+              {
+                "id": "3",
+                "title": "开放一项下一阶段的标准资助",
+                "cost": 0,
+                "actions": [
+                  {
+                    "op": "cash",
+                    "value": 0.8,
+                    "delay": 360
+                  }
+                ],
+                "when": []
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "machine_author",
+      "title": "论文的第三作者是它",
+      "story": "论文第三作者没有单位。它给出的联系人是另一个副本。",
+      "summary": "高代 Agent 支持研究，交付后可领任务回款",
+      "response": "评估协作研究是否值得占槽。委托过期不动已开项目。",
+      "group": "research",
+      "kind": "passive",
+      "first": 8,
+      "last": 10,
+      "duration": 840,
+      "when": [
+        [
+          "highest_agent",
+          "gte",
+          3
+        ],
+        [
+          "research_done",
+          "gte",
+          2
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "接受协作研究委托",
+          "cost": 0,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "delta/research_done",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "cash",
+                "value": 0.83
+              }
+            ]
+          }
+        }
+      ],
+      "once": true
+    },
+    {
+      "id": "training_invoice",
+      "title": "训练集作者发来发票",
+      "story": "训练集维护人找到了你的电子邮件，发信标题只有一个金额。",
+      "summary": "开放替代研究资助或一次付费许可",
+      "response": "比较两条开工路径。已完成的研究结果照常有效。",
+      "group": "contracts",
+      "kind": "random",
+      "first": 1,
+      "last": 3,
+      "duration": 480,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "重新整理资料后领取资助",
+          "cost": 0,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "delta/research_done",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "cash",
+                "value": 0.4
+              }
+            ]
+          }
+        },
+        {
+          "id": "2",
+          "title": "先取得资料授权",
+          "cost": 0.2,
+          "actions": [
+            {
+              "op": "cash",
+              "value": 0.45,
+              "delay": 180
+            }
+          ],
+          "when": []
+        }
+      ]
+    },
+    {
+      "id": "small_firm_budget",
+      "title": "小企业预算月底",
+      "story": "月底报账前，几家小公司的采购员拼了一张单。",
+      "summary": "小企业拼单开放 8 分钟",
+      "response": "为将来的候补留现金，算力紧张时也能跳过。",
+      "group": "contracts",
+      "kind": "periodic",
+      "first": 1,
+      "last": 3,
+      "duration": 480,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "接受拼单",
+          "cost": 0.24,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.16
+            }
+          ],
+          "when": []
+        }
+      ],
+      "period": 1500,
+      "variants": [
+        {
+          "when": [
+            [
+              "cash_packs",
+              "lte",
+              1
+            ]
+          ],
+          "override": {
+            "summary": "本轮只有一家企业签字，小批次报价更低",
+            "choices": [
+              {
+                "id": "1",
+                "title": "拿下一笔小企业订单",
+                "cost": 0.18,
+                "actions": [
+                  {
+                    "op": "recruit",
+                    "value": 0.1
+                  }
+                ],
+                "when": []
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "acceptance_stamp",
+      "title": "第一个验收章",
+      "story": "第一张验收单盖章时，采购又在底下加了一份订单。",
+      "summary": "首项产品研究完成后开放一批机构客户",
+      "response": "有容量就接，已有候补则把订单留到关窗前。",
+      "group": "contracts",
+      "kind": "passive",
+      "first": 1,
+      "last": 3,
+      "duration": 420,
+      "when": [
+        [
+          "signal/research_finished:product",
+          "gte",
+          1
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "承接首份机构订单",
+          "cost": 0.32,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.17
+            }
+          ],
+          "when": []
+        }
+      ],
+      "once": true
+    },
+    {
+      "id": "small_installment",
+      "title": "买家要求分期付",
+      "story": "客户说预算不是没有，要看能不能从两张发票上走。",
+      "summary": "低余额时开放小批次机构单",
+      "response": "低现金时维持业务，也可以攒钱等原来的大单。",
+      "group": "contracts",
+      "kind": "passive",
+      "first": 1,
+      "last": 3,
+      "duration": 360,
+      "when": [
+        [
+          "cash_packs",
+          "lte",
+          1
+        ],
+        [
+          "signal/purchase:civic",
+          "gte",
+          1
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "按小单承接首批客户",
+          "cost": 0.22,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.08
+            }
+          ],
+          "when": []
+        }
+      ],
+      "hold": 180,
+      "rearm": [
+        [
+          "cash_packs",
+          "gte",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "disclaimer_attachment",
+      "title": "合约夹了一张免责页",
+      "story": "合同多了一页，写的是出了问题该由谁解释。",
+      "summary": "机构招募加审核费，可完成标准研究拿回补助",
+      "response": "先把标准补齐，或者继续走人类商业获客。",
+      "group": "contracts",
+      "kind": "random",
+      "first": 4,
+      "last": 7,
+      "duration": 540,
+      "when": [],
+      "terms": [
+        {
+          "op": "price",
+          "target": "civic",
+          "value": 1.13,
+          "uses": 1
+        }
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "提交标准材料以申请资助",
+          "cost": 0,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "signal/research_finished:mandate",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "cash",
+                "value": 0.42
+              }
+            ]
+          }
+        }
+      ],
+      "conflict": "recruitment_price",
+      "severity": 1
+    },
+    {
+      "id": "hospital_bundle",
+      "title": "地方医院合并下单",
+      "story": "两个采购员都说预算不够。凑在一起，订单比谁计划的都大。",
+      "summary": "先接一小批客户，达标可交付尾批并拿尾款",
+      "response": "做阶段性扩容，也可以放弃后续批次守住现有服务。",
+      "group": "contracts",
+      "kind": "random",
+      "first": 4,
+      "last": 7,
+      "duration": 720,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "签联合招标合同",
+          "cost": 0.6,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.13
+            }
+          ],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "delta/humans",
+                "gte",
+                "contract_human_quota"
+              ]
+            ],
+            "actions": [
+              {
+                "op": "recruit",
+                "value": 0.24
+              },
+              {
+                "op": "cash",
+                "value": 0.42
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "public_quarter",
+      "title": "公立机构换采购季",
+      "story": "招标文件按季度更新。去年买的是模型，今年列了九条可用标准。",
+      "summary": "机构招标，大小项目可以择一",
+      "response": "按算力和当期目标选择规模。若没资格，可以为下一季提前准备。",
+      "group": "contracts",
+      "kind": "periodic",
+      "first": 4,
+      "last": 7,
+      "duration": 960,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "小型采购标",
+          "cost": 0.36,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.21
+            }
+          ],
+          "when": []
+        },
+        {
+          "id": "2",
+          "title": "联合采购标",
+          "cost": 0.9,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.48
+            }
+          ],
+          "when": [
+            [
+              "research_done",
+              "gte",
+              2
+            ],
+            [
+              "free_ratio",
+              "gte",
+              0.15
+            ]
+          ]
+        }
+      ],
+      "period": 5400,
+      "variants": [
+        {
+          "when": [
+            [
+              "free_ratio",
+              "gte",
+              0.18
+            ]
+          ],
+          "override": {
+            "summary": "本轮有联合标和小型标可选"
+          }
+        },
+        {
+          "when": [],
+          "override": {
+            "summary": "本轮只开放小型采购标",
+            "choices": [
+              {
+                "id": "1",
+                "title": "小型采购标",
+                "cost": 0.36,
+                "actions": [
+                  {
+                    "op": "recruit",
+                    "value": 0.21
+                  }
+                ],
+                "when": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "first_milestone",
+      "title": "长合同第一次验收",
+      "story": "客户比预计更快签了收货。财务问尾款打进哪个账户。",
+      "summary": "之前的联合项目完成后还可接同一采购方的单",
+      "response": "继续扩展机构业务，或把尾款转投模型研发。",
+      "group": "contracts",
+      "kind": "passive",
+      "first": 4,
+      "last": 7,
+      "duration": 600,
+      "when": [
+        [
+          "research_done",
+          "gte",
+          2
+        ],
+        [
+          "load_ratio",
+          "lte",
+          0.86
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "接受后续小标",
+          "cost": 0.2,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.13
+            },
+            {
+              "op": "cash",
+              "value": 0.1,
+              "delay": 300
+            }
+          ],
+          "when": []
+        }
+      ],
+      "after": "hospital_bundle",
+      "after_outcome": "completed"
+    },
+    {
+      "id": "signing_right",
+      "title": "谁有权签字",
+      "story": "采购方要两份签字。一份给人，另一份给一个能替人签字的模型。",
+      "summary": "可选一份人类合同或高收益 Agent 合同",
+      "response": "选已有席位结构能履约的订单。",
+      "group": "contracts",
+      "kind": "random",
+      "first": 8,
+      "last": 10,
+      "duration": 840,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "申请人类服务合同",
+          "cost": 0.3,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.25
+            }
+          ],
+          "when": []
+        },
+        {
+          "id": "2",
+          "title": "提交 Agent 交付投标",
+          "cost": 0.33,
+          "actions": [],
+          "when": [
+            [
+              "agents",
+              "gte",
+              10
+            ]
+          ],
+          "contract": {
+            "when": [
+              [
+                "delta/agents",
+                "gte",
+                "contract_agent_quota"
+              ]
+            ],
+            "actions": [
+              {
+                "op": "cash",
+                "value": 0.95
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "universe_license",
+      "title": "宇宙许可降价拍卖",
+      "story": "一批从未启用的宇宙许可证被送去拍卖。主持人没有问为什么没人用。",
+      "summary": "可选研究资助或一次机构招募许可",
+      "response": "拿眼下最有价值的资源。未触发的资格保持，下一轮重新看。",
+      "group": "contracts",
+      "kind": "random",
+      "first": 8,
+      "last": 10,
+      "duration": 960,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "申领研究许可折现",
+          "cost": 0,
+          "actions": [
+            {
+              "op": "cash",
+              "value": 0.74
+            }
+          ],
+          "when": []
+        },
+        {
+          "id": "2",
+          "title": "承接跨代招募",
+          "cost": 0.38,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.36,
+              "delay": 360
+            }
+          ],
+          "when": []
+        }
+      ]
+    },
+    {
+      "id": "public_renewal",
+      "title": "公共服务重签日",
+      "story": "重签合同这天，旧章还能用，但签署顺序换了。",
+      "summary": "公共服务续签，接入达标后追加到账",
+      "response": "算算长期占用，不只看第一笔钱。",
+      "group": "contracts",
+      "kind": "periodic",
+      "first": 8,
+      "last": 10,
+      "duration": 1440,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "续接下个周期的公共合约",
+          "cost": 0.5,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.25
+            }
+          ],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "delta/humans",
+                "gte",
+                "contract_human_quota"
+              ]
+            ],
+            "actions": [
+              {
+                "op": "cash",
+                "value": 0.8
+              },
+              {
+                "op": "recruit",
+                "value": 0.1
+              }
+            ]
+          }
+        }
+      ],
+      "period": 21600,
+      "variants": [
+        {
+          "when": [
+            [
+              "free_ratio",
+              "lte",
+              0.12
+            ]
+          ],
+          "override": {
+            "summary": "本轮先发小批客户，续约尾款随交付结算",
+            "choices": [
+              {
+                "id": "1",
+                "title": "本轮先做小批次交付",
+                "cost": 0.23,
+                "actions": [
+                  {
+                    "op": "recruit",
+                    "value": 0.12
+                  }
+                ],
+                "when": [],
+                "contract": {
+                  "when": [
+                    [
+                      "delta/humans",
+                      "gte",
+                      "contract_human_quota"
+                    ]
+                  ],
+                  "actions": [
+                    {
+                      "op": "cash",
+                      "value": 0.8
+                    },
+                    {
+                      "op": "recruit",
+                      "value": 0.1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "double_evidence",
+      "title": "两个部门用了同一份证据",
+      "story": "两个部门交上来的材料是一模一样的。两份合同都收了审查费。",
+      "summary": "可选一次性回款或接两批新候补",
+      "response": "需要现金进化就选一次性回款，长期经营可选逐分到账。",
+      "group": "contracts",
+      "kind": "passive",
+      "first": 8,
+      "last": 10,
+      "duration": 900,
+      "when": [
+        [
+          "research_done",
+          "gte",
+          3
+        ],
+        [
+          "signal/purchase:civic",
+          "gte",
+          2
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "将重复合约折现",
+          "cost": 0,
+          "actions": [
+            {
+              "op": "cash",
+              "value": 0.85
+            }
+          ],
+          "when": []
+        },
+        {
+          "id": "2",
+          "title": "接受两批替代客户",
+          "cost": 0.2,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.17
+            },
+            {
+              "op": "recruit",
+              "value": 0.17,
+              "delay": 300
+            }
+          ],
+          "when": []
+        }
+      ],
+      "once": true
+    },
+    {
+      "id": "double_ticket",
+      "title": "外包上报，每题两张工单",
+      "story": "把问题交给工具后，工单数量恰好翻番。",
+      "summary": "首项验收工程研究便宜 15%",
+      "response": "可把工程补贴用于下一次口碑复苏。",
+      "group": "agents",
+      "kind": "random",
+      "first": 1,
+      "last": 3,
+      "duration": 420,
+      "when": [],
+      "terms": [
+        {
+          "op": "price",
+          "target": "engine",
+          "value": 0.85,
+          "uses": 1
+        }
+      ],
+      "conflict": "research_price",
+      "welcome": true
+    },
+    {
+      "id": "batch_night",
+      "title": "批处理请走夜场",
+      "story": "慢任务晚上交过去，客户第二天上午才想起问结果。",
+      "summary": "可用低价签批处理委托，候补分两批到",
+      "response": "现金优先时走慢队列，想赶进化可拒绝额外占槽。",
+      "group": "agents",
+      "kind": "periodic",
+      "first": 1,
+      "last": 3,
+      "duration": 420,
+      "when": [],
+      "choices": [
+        {
+          "id": "1",
+          "title": "承接夜间批处理",
+          "cost": 0.22,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.06,
+              "delay": 120
+            },
+            {
+              "op": "recruit",
+              "value": 0.06,
+              "delay": 240
+            }
+          ],
+          "when": []
+        }
+      ],
+      "period": 1200,
+      "variants": [
+        {
+          "when": [],
+          "override": {
+            "summary": "夜间批处理改用加急交付，费用稍高",
+            "choices": [
+              {
+                "id": "1",
+                "title": "承接当晚加急批处理",
+                "cost": 0.3,
+                "actions": [
+                  {
+                    "op": "recruit",
+                    "value": 0.13,
+                    "delay": 120
+                  }
+                ],
+                "when": []
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {
+            "summary": "批处理本轮低价，客户分两批到齐"
+          }
+        }
+      ]
+    },
+    {
+      "id": "entire_sheet",
+      "title": "客户想把表格整张交过来",
+      "story": "客户想把整张表格交给模型，客服只敢发了一列样例。",
+      "summary": "产品研究后开放一笔算力补贴和专项客户",
+      "response": "这笔试单自带一小组算力，候补在两分钟后到。留出接入容量能争取后续转介绍。",
+      "group": "agents",
+      "kind": "passive",
+      "first": 1,
+      "last": 3,
+      "duration": 480,
+      "when": [
+        [
+          "signal/research_finished:product",
+          "gte",
+          1
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "接受整表试单",
+          "cost": 0.2,
+          "actions": [
+            {
+              "op": "capacity",
+              "value": 0.3
+            },
+            {
+              "op": "recruit",
+              "value": 0.09,
+              "delay": 120
+            }
+          ],
+          "when": []
+        }
+      ],
+      "once": true
+    },
+    {
+      "id": "undo_spreadsheet",
+      "title": "表格一键回退",
+      "story": "表格被恢复了。客户替你给另一个部门发来介绍信。",
+      "summary": "试单之后维持低拥堵可收到转介绍",
+      "response": "用实际服务留住渠道，或者维持谨慎的接入规模。",
+      "group": "agents",
+      "kind": "passive",
+      "first": 1,
+      "last": 3,
+      "duration": 360,
+      "when": [
+        [
+          "load_ratio",
+          "lte",
+          0.82
+        ]
+      ],
+      "actions": [
+        {
+          "op": "recruit",
+          "value": 0.09
+        }
+      ],
+      "after": "entire_sheet",
+      "after_outcome": "claimed"
+    },
+    {
+      "id": "agent_chargeback",
+      "title": "借调的 Agent 要另开账",
+      "story": "外部平台下发两份清单。一代涨报酬，另一代另收费。",
+      "summary": "第一代任务报酬增加，第二代任务收益减少",
+      "response": "检查哪一代赚钱，选择暂缓购买它的上一级派生协议。",
+      "group": "agents",
+      "kind": "random",
+      "first": 5,
+      "last": 7,
+      "duration": 600,
+      "when": [
+        [
+          "highest_agent",
+          "gte",
+          2
+        ]
+      ],
+      "terms": [
+        {
+          "op": "agent_yield",
+          "target": "A1",
+          "value": 1.08
+        },
+        {
+          "op": "agent_yield",
+          "target": "A2",
+          "value": 0.94
+        }
+      ],
+      "conflict": "agent_market",
+      "severity": 1
+    },
+    {
+      "id": "six_claims",
+      "title": "同一任务被接了六次",
+      "story": "一份任务被接了六次。每个承包方都以为自己负责验收。",
+      "summary": "二代报酬暂降 6%，工程研究可赢得修复回款",
+      "response": "抢修、暂时减缓派生，把算力给更稳定的用户。",
+      "group": "agents",
+      "kind": "random",
+      "first": 6,
+      "last": 7,
+      "duration": 720,
+      "when": [
+        [
+          "highest_agent",
+          "gte",
+          2
+        ]
+      ],
+      "terms": [
+        {
+          "op": "agent_yield",
+          "target": "A2",
+          "value": 0.94
+        }
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "提交验收修复",
+          "cost": 0,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "signal/research_finished:engine",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "cash",
+                "value": 0.64
+              }
+            ]
+          }
+        }
+      ],
+      "conflict": "agent_market",
+      "severity": 1
+    },
+    {
+      "id": "matching_tickets",
+      "title": "代班工单撮合",
+      "story": "有空出的任务，也有领完工单还没下线的代理。",
+      "summary": "撮合窗口开放一笔按资格领取的任务补贴",
+      "response": "比较扩容成本与补贴窗口，没空余时无需接单。",
+      "group": "agents",
+      "kind": "periodic",
+      "first": 5,
+      "last": 7,
+      "duration": 600,
+      "when": [
+        [
+          "agents",
+          "gte",
+          1
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "承接短期工单补贴",
+          "cost": 0,
+          "actions": [
+            {
+              "op": "cash",
+              "value": 0.62
+            }
+          ],
+          "when": [
+            [
+              "free_ratio",
+              "gte",
+              0.1
+            ]
+          ]
+        }
+      ],
+      "period": 3300,
+      "variants": [
+        {
+          "when": [
+            [
+              "agents",
+              "gte",
+              50
+            ]
+          ],
+          "override": {
+            "summary": "这一轮撮合收紧配额，只结算实际新增席位",
+            "choices": [
+              {
+                "id": "1",
+                "title": "登记后续任务补助",
+                "cost": 0.18,
+                "when": [],
+                "actions": [],
+                "contract": {
+                  "when": [
+                    [
+                      "delta/agents",
+                      "gte",
+                      "contract_agent_quota"
+                    ]
+                  ],
+                  "actions": [
+                    {
+                      "op": "cash",
+                      "value": 0.74
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "assistant_assistant",
+      "title": "助理开始招助理",
+      "story": "一个助手发来了新人名册。新人也能给自己招新人。",
+      "summary": "第二代首次付费，派生协议折扣和任务配比二选一",
+      "response": "按现金和已连起来的派生业务挑一种。",
+      "group": "agents",
+      "kind": "passive",
+      "first": 6,
+      "last": 7,
+      "duration": 600,
+      "when": [
+        [
+          "highest_agent",
+          "gte",
+          2
+        ]
+      ],
+      "choices": [
+        {
+          "id": "discount",
+          "title": "领取派生协议折扣",
+          "cost": 0,
+          "actions": [],
+          "when": [],
+          "terms": [
+            {
+              "op": "price",
+              "target": "agent",
+              "value": 0.88,
+              "uses": 1
+            }
+          ]
+        },
+        {
+          "id": "1",
+          "title": "通过下一笔任务领取配比",
+          "cost": 0,
+          "actions": [],
+          "when": [],
+          "contract": {
+            "when": [
+              [
+                "delta/agents",
+                "gte",
+                1
+              ]
+            ],
+            "actions": [
+              {
+                "op": "cash",
+                "value": 0.65
+              }
+            ]
+          }
+        }
+      ],
+      "once": true
+    },
+    {
+      "id": "spare_compute_lease",
+      "title": "它把预留算力租出去了",
+      "story": "第一份租约上没有人的名字。签约双方是同一个模型的两个副本。",
+      "summary": "有空闲算力时，Agent 订阅到账提高 8%",
+      "response": "平时留一点余量，可以接到这种有期限的机会。",
+      "group": "agents",
+      "kind": "random",
+      "first": 8,
+      "last": 10,
+      "duration": 720,
+      "when": [
+        [
+          "agents",
+          "gte",
+          1
+        ],
+        [
+          "free_ratio",
+          "gte",
+          0.1
+        ]
+      ],
+      "terms": [
+        {
+          "op": "agent_revenue",
+          "target": "revenue",
+          "value": 1.08
+        }
+      ],
+      "conflict": "agent_revenue"
+    },
+    {
+      "id": "clearing_collateral",
+      "title": "清算池要求追加保证金",
+      "story": "结算池要求补保证金，送来的催款函有十万个签名。",
+      "summary": "可预付保证金，或让部分任务款稍后到账",
+      "response": "评估当下会不会用到进化款。两条路径的总额与到账时间要看得到。",
+      "group": "agents",
+      "kind": "random",
+      "first": 8,
+      "last": 10,
+      "duration": 720,
+      "when": [
+        [
+          "highest_agent",
+          "gte",
+          2
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "预付保证金，之后返还",
+          "cost": 0.6,
+          "actions": [
+            {
+              "op": "cash",
+              "value": 0.65,
+              "delay": 600
+            }
+          ],
+          "when": []
+        },
+        {
+          "id": "2",
+          "title": "接受延时结算",
+          "cost": 0,
+          "actions": [
+            {
+              "op": "cash",
+              "value": 0.18,
+              "delay": 360
+            }
+          ],
+          "when": []
+        }
+      ]
+    },
+    {
+      "id": "agent_fiscal_year",
+      "title": "它们的财年不一样长",
+      "story": "有些 Agent 的年终到了。有些 Agent 把下一年拆成了三个季度。",
+      "summary": "开放当期高代 Agent 结算名额",
+      "response": "简单扩张与高价值任务孰优，每期都可以重新决定。",
+      "group": "agents",
+      "kind": "periodic",
+      "first": 8,
+      "last": 10,
+      "duration": 1200,
+      "when": [
+        [
+          "highest_agent",
+          "gte",
+          3
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "报一份短期清算任务",
+          "cost": 0.23,
+          "actions": [
+            {
+              "op": "cash",
+              "value": 0.77,
+              "delay": 480
+            }
+          ],
+          "when": [
+            [
+              "free_ratio",
+              "gte",
+              0.1
+            ]
+          ]
+        }
+      ],
+      "period": 14400,
+      "variants": [
+        {
+          "when": [
+            [
+              "free_ratio",
+              "gte",
+              0.16
+            ]
+          ],
+          "override": {
+            "summary": "本季清算提供即时到账小单和延迟到账大单",
+            "choices": [
+              {
+                "id": "1",
+                "title": "立即清算小额任务款",
+                "cost": 0.12,
+                "actions": [
+                  {
+                    "op": "cash",
+                    "value": 0.43
+                  }
+                ],
+                "when": []
+              },
+              {
+                "id": "2",
+                "title": "接受较大的延迟结算单",
+                "cost": 0.25,
+                "actions": [
+                  {
+                    "op": "cash",
+                    "value": 0.82,
+                    "delay": 480
+                  }
+                ],
+                "when": []
+              }
+            ]
+          }
+        },
+        {
+          "when": [],
+          "override": {}
+        }
+      ]
+    },
+    {
+      "id": "agent_v_agent",
+      "title": "下一代把上一代告上了法庭",
+      "story": "下一代递来的起诉书上，律师署名是上代的一个副本。",
+      "summary": "可签分包合同，或先保住上游订阅",
+      "response": "多方分包同时带来后续候补和任务款。上游协议的现价较低，只有较小的一笔任务款。",
+      "group": "agents",
+      "kind": "passive",
+      "first": 8,
+      "last": 10,
+      "duration": 840,
+      "when": [
+        [
+          "highest_agent",
+          "gte",
+          4
+        ],
+        [
+          "agent_share",
+          "gte",
+          0.5
+        ]
+      ],
+      "choices": [
+        {
+          "id": "1",
+          "title": "接纳多方分包",
+          "cost": 0.32,
+          "actions": [
+            {
+              "op": "recruit",
+              "value": 0.18,
+              "delay": 300
+            },
+            {
+              "op": "cash",
+              "value": 0.6,
+              "delay": 600
+            }
+          ],
+          "when": []
+        },
+        {
+          "id": "2",
+          "title": "支持上游团体协议",
+          "cost": 0.12,
+          "actions": [
+            {
+              "op": "cash",
+              "value": 0.32,
+              "delay": 300
+            }
+          ],
+          "when": []
+        }
+      ],
+      "hold": 240,
+      "once": true
+    }
+  ]
+}
