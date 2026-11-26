@@ -456,7 +456,7 @@ func _live_studio_flow(path: String) -> void:
 		"normal pixel game begins with one ECHO cabinet")
 	_check(not studio.buttons.has("speed") and studio.models.is_empty(), "normal pixel game cannot change speed or jump")
 	_check(not studio.buttons.has("playtest_level_0") and not studio.buttons.has("playtest_preset_expanded"), "normal pixel game has no playtest shortcuts")
-	_check(not studio.buttons.has("mode") and is_equal_approx(studio.shop_area.end.y,studio.status_area.end.y),
+	_check(not studio.buttons.has("mode") and is_equal_approx(studio.shop_area.end.y,studio.status_panel.end.y),
 		"the order sheet fills the former mode button's space")
 	studio.buttons.model.pressed.emit()
 	_check(_button(studio.model_menu,"试玩测试") != null, "the model menu exposes the independent test mode")
@@ -611,6 +611,8 @@ func _title_flow(path: String) -> void:
 	_check(not desk.argus.service_deck.visible and not desk.argus.towers[0].visible and not desk.argus.knowledge.visible
 		and desk.argus.crowd.payer_count() == 0, "the presentation starts with an empty workshop")
 	var initial: Dictionary = main._session.query()
+	var render_size: Vector2i = desk.frame.size
+	var centered: float = desk.image.position.x
 	_check(initial.cash == 900.0 and initial.time == 0.0 and initial.humans == 24 and initial.iq == 10.0,
 		"the simulation starts with the canonical values and its clock paused")
 	_check(not desk._submit({"type":"purchase","id":"L1/BUY/rack"}).ok, "a purchase cannot slip through during setup")
@@ -631,9 +633,17 @@ func _title_flow(path: String) -> void:
 	var count := Startup.count_fraction(desk.startup_age)
 	_check(desk.argus.crowd.airborne == 0 and desk.argus.crowd.payer_count() == initial.humans and count > 0.0 and count < 1.0,
 		"users are on the ground while the display counts up")
+	_check(desk.order_scroll.visible and not desk.order_scroll.can_process() and not desk.buttons.buytab.visible
+		and desk.image.position.x < centered and desk.image.position.x > desk.scene_area.position.x
+		and desk.frame.size == render_size
+		and is_equal_approx(desk.order_scroll.position.x-desk.ORDER_INSET.x-desk.scene_panel.end.x-desk._setup_sidebar_offset(),desk.PANEL_GAP),
+		"the drawer slides in with the scene gutter and without resizing its render target or enabling input")
+	_check(desk._n(10_000,0.5) == "0.5万" and desk._n(10_000,1.0) == "1万" and desk._n(24,0.48) == "11",
+		"the count-up retains the target units, keeps whole counts, and moves for exact large totals")
 	_check(main._session.query().time == 0.0 and desk.live.cash == initial.cash, "presentation never earns income")
 	_advance_setup(desk, Startup.READY)
 	_check(not desk.company_starting() and desk.order_scroll.visible and desk.buttons.evolve.visible
+		and desk.order_scroll.can_process() and desk.image.position == desk.scene_area.position
 		and not main._session._clock_paused and desk.live.cash == initial.cash, "the exact initial state hands off to gameplay")
 	main._session._last_ticks -= 2_000_000
 	_check(main._session.query().cash > initial.cash, "ordinary income kicks in after the handoff")

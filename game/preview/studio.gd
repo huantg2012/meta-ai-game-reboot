@@ -37,6 +37,7 @@ const EDGE := Color("#46616a")
 const CONSOLE_RECESS := Color("#101c23")
 const CONSOLE_FACE := Color("#263b41")
 const CONSOLE_RIM := Color("#425960")
+const NUMBER_UNITS := [[1e16,"京"],[1e12,"万亿"],[1e8,"亿"],[1e4,"万"]]
 const PALE := Color("#eee2c6")
 const SOFT := Color("#a7bab6")
 const MINT := Color("#88d9ba")
@@ -54,7 +55,8 @@ const SPEEDS := [1,10,60,600,3600]
 const FOCUS_BUYS := ["market","egg","strike","meter","agent1","agent2","charter","audit","census","agent5"]
 const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智能不足","learned":"已完成","slot_busy":"实验席占用","purchase_cap":"事件次数用尽","policy_active":"恢复中","evolution_started":"进化已启动","permit_floor":"已达本代减免上限"}
 const UI_MARGIN := 14.0
-const COLUMN_GAP := 12.0
+const PANEL_GAP := 8.0
+const PANEL_RIM := 3.0
 const BODY_TOP := 76.0
 const SHOP_WIDTH := 278.0
 const UTILITY_HEIGHT := 25.0
@@ -124,9 +126,11 @@ var camera_hint := PanelContainer.new()
 var scene_actions := Control.new()
 var overlay := Control.new()
 var button_areas: Dictionary = {}
-var scene_frame := Rect2()
+var header_panel := Rect2()
+var scene_panel := Rect2()
 var scene_area := Rect2()
 var shop_area := Rect2()
+var status_panel := Rect2()
 var status_area := Rect2()
 var research_marker := Rect2()
 var evolve_marker := Rect2()
@@ -424,24 +428,28 @@ func _layout() -> void:
 	if buttons.is_empty() or size.x < SHOP_WIDTH+200.0 or size.y < 300.0: return
 	var edge := size.floor()-Vector2(UI_MARGIN,0)
 	var shop_x := edge.x-SHOP_WIDTH
-	var status_y := edge.y-UI_MARGIN-UTILITY_HEIGHT
+	var bottom := edge.y-UI_MARGIN
+	var status_top := bottom-UTILITY_HEIGHT-2.0*PANEL_RIM
 	var preview_only := not game_query.is_valid()
 	var playtest_inset := 0.0 if playtest_stages.is_empty() else PLAYTEST_ROW_HEIGHT
 	var scene_top := BODY_TOP+playtest_inset
-	scene_frame = Rect2(UI_MARGIN,scene_top,shop_x-COLUMN_GAP-UI_MARGIN,status_y-4.0-scene_top)
-	scene_area = scene_frame
+	header_panel = Rect2(UI_MARGIN,3.0,edge.x-UI_MARGIN,BODY_TOP-PANEL_GAP-3.0)
+	var scene_width := shop_x-PANEL_GAP-UI_MARGIN
+	scene_panel = Rect2(UI_MARGIN,scene_top,scene_width,status_top-PANEL_GAP-scene_top)
+	scene_area = scene_panel.grow(-PANEL_RIM)
 	event_strip.layout(scene_area,52.0)
-	var shop_bottom := status_y-4.0 if preview_only else edge.y-UI_MARGIN
+	var shop_bottom := status_top-PANEL_GAP if preview_only else bottom
 	shop_area = Rect2(shop_x,scene_top,SHOP_WIDTH,shop_bottom-scene_top)
-	status_area = Rect2(UI_MARGIN,status_y,scene_frame.size.x,UTILITY_HEIGHT)
+	status_panel = Rect2(UI_MARGIN,status_top,scene_width,bottom-status_top)
+	status_area = status_panel.grow(-PANEL_RIM)
 	order_scroll.position = shop_area.position+ORDER_INSET
 	order_scroll.size = shop_area.size-ORDER_INSET-ORDER_END_PADDING
 	var tabs_x := order_scroll.position.x
 	button_areas.buytab = Rect2(tabs_x,scene_top+7,112,28)
 	button_areas.labtab = Rect2(tabs_x+112,scene_top+7,112,28)
 	if buttons.has("speed"):
-		button_areas.speed = Rect2(shop_x,status_y if preview_only else BODY_TOP,SHOP_WIDTH,UTILITY_HEIGHT)
-	button_areas.admission = Rect2(status_area.end.x-112,status_y,112,UTILITY_HEIGHT)
+		button_areas.speed = Rect2(shop_x,status_area.position.y if preview_only else BODY_TOP,SHOP_WIDTH,UTILITY_HEIGHT)
+	button_areas.admission = Rect2(status_area.end.x-112,status_area.position.y,112,UTILITY_HEIGHT)
 	_layout_playtest_row()
 	for id: String in button_areas:
 		var area: Rect2 = button_areas[id]
@@ -452,9 +460,9 @@ func _layout() -> void:
 
 func _layout_playtest_row() -> void:
 	if playtest_stages.is_empty(): return
-	var left := scene_frame.position.x
+	var left := scene_panel.position.x
 	var preset_space := 48.0+playtest_presets.size()*78.0
-	var step := minf(49.0,floorf((scene_frame.size.x-preset_space)/playtest_stages.size()))
+	var step := minf(49.0,floorf((scene_panel.size.x-preset_space)/playtest_stages.size()))
 	for level in playtest_stages.size():
 		button_areas["playtest_level_%d" % level] = Rect2(left+level*step,BODY_TOP,step-4.0,24)
 	var presets_left := left+playtest_stages.size()*step+48.0
@@ -1040,14 +1048,21 @@ func _sync_viewport_activity() -> void:
 func _sync_company_controls() -> void:
 	var ready := not company_starting()
 	order_scroll.visible = ready
+	order_scroll.process_mode = Node.PROCESS_MODE_INHERIT if ready else Node.PROCESS_MODE_DISABLED
 	for id in ["model","buytab","labtab","admission"]:
 		if buttons.has(id): buttons[id].visible = ready
 
+func _setup_sidebar_offset() -> float:
+	return roundf((shop_area.end.x-scene_panel.end.x)*(1.0-Startup.console_fraction(startup_age)))
+
 func _position_setup_view() -> void:
-	var offset := (shop_area.end.x-scene_area.end.x)*0.5
-	var centered := 1.0-Startup.count_fraction(startup_age)
-	image.position.x = scene_area.position.x + roundf(offset*centered)
-	startup_filter.set_shader_parameter("feather",centered)
+	var offset := _setup_sidebar_offset()
+	# Keep the render target at its final size while the surrounding panel closes in.
+	image.position.x = scene_area.position.x+roundf(offset*0.5)
+	order_scroll.position.x = shop_area.position.x+ORDER_INSET.x+offset
+	order_scroll.visible = startup_age > Startup.CONSOLE_REVEAL
+	# Hide the edge of the fixed render while there is still a visible side margin.
+	startup_filter.set_shader_parameter("feather",smoothstep(0.0,16.0,offset))
 
 func _advance_company_setup(delta: float) -> void:
 	if argus == null or not argus.visible: return
@@ -1206,40 +1221,34 @@ func _draw_backplate(area: Rect2, band: Vector2, strength: float) -> void:
 	var crop := Rect2(left,texture_size.y*band.x,area.size.x*horizontal,texture_size.y*band.y)
 	draw_texture_rect_region(_backplate,area,crop,Color(1,1,1,strength))
 
-func _draw_console_rail(area: Rect2, band: Vector2) -> void:
-	_step_panel(self,area,CONSOLE_RECESS)
-	_step_panel(self,area.grow_individual(-1,-1,-1,-2),CONSOLE_RIM)
-	_step_panel(self,area.grow_individual(-2,-2,-2,-3),CONSOLE_FACE)
-	_draw_backplate(area.grow_individual(-4,-3,-4,-4),band,0.42)
+func _draw_console_panel(area: Rect2, face: Color) -> void:
+	draw_rect(area,CONSOLE_RECESS)
+	draw_rect(area.grow(-1),CONSOLE_RIM)
+	draw_rect(area.grow(-2),face)
 
-func _draw_console_recess(field: Rect2) -> void:
-	draw_rect(field.grow(3),CONSOLE_RECESS)
-	draw_rect(field.grow(2),CONSOLE_RIM)
-	draw_rect(field.grow(1),CONSOLE_RECESS)
+func _draw_console_rail(area: Rect2, band: Vector2) -> void:
+	_draw_console_panel(area,CONSOLE_FACE)
+	_draw_backplate(area.grow(-PANEL_RIM-1.0),band,0.42)
 
 func _draw() -> void:
 	if live.is_empty(): return
 	draw_rect(Rect2(Vector2.ZERO,size),BG)
 	_draw_backplate(Rect2(Vector2.ZERO,size),Vector2(0,1),0.28)
-	var rim_inset := UI_MARGIN-3.0
-	var header_rail := Rect2(rim_inset,3.0,size.x-2.0*rim_inset,BODY_TOP-6.0)
-	_draw_console_rail(header_rail,Vector2(0.025,0.15))
+	_draw_console_rail(header_panel,Vector2(0.025,0.15))
 	_header()
 	if not playtest_stages.is_empty():
 		_draw_playtest_row()
-	if company_starting():
-		var field := scene_area
-		field.end.x = shop_area.end.x
-		_draw_console_recess(field)
-		draw_rect(field,Color("#14202b"))
-		return
-	_draw_console_recess(scene_area)
-	draw_rect(scene_area,Color("#122027"))
-	var footer_rail := status_area.grow_individual(3,3,3,3)
-	_draw_console_rail(footer_rail,Vector2(0.84,0.11))
-	_status()
-	_draw_console_recess(shop_area)
-	_shop()
+	var opening := company_starting()
+	var offset := _setup_sidebar_offset() if opening else 0.0
+	var field := scene_panel.grow_side(SIDE_RIGHT,offset)
+	_draw_console_panel(field,Color("#14202b") if opening else Color("#122027"))
+	_draw_console_rail(status_panel.grow_side(SIDE_RIGHT,offset),Vector2(0.84,0.11))
+	var presence := smoothstep(0.40,1.0,Startup.console_fraction(startup_age)) if opening else 1.0
+	_status(presence,offset)
+	if not opening or startup_age > Startup.CONSOLE_REVEAL:
+		draw_set_transform(Vector2(offset,0),0.0)
+		_shop()
+		draw_set_transform(Vector2.ZERO,0.0)
 
 func _header() -> void:
 	var rank:=int(live.level)
@@ -1251,14 +1260,14 @@ func _header() -> void:
 	for index in 10:
 		var color := MINT if index == rank else (MINT.darkened(0.42) if index < rank else EDGE.darkened(0.23))
 		_p(22+index*14,60,11,2,color)
-	var scale := Startup.count_fraction(startup_age) if company_starting() else 1.0
+	var fraction := Startup.count_fraction(startup_age) if company_starting() else 1.0
 	var columns: Array = [
-		[128,"账户余额",_n(floorf(live.cash*scale)),PALE,"wallet",GOLD],
-		[133,"订阅收入 / 分","+"+_n(live.revenue*scale),GOLD,"income",GOLD],
-		[100,"付费人类",_n(floorf(live.humans*scale)),PALE,"market",PALE],
-		[103,"付费 Agent",_n(floorf((live.subscribers-live.humans)*scale)),LILAC,"agent",LILAC],
-		[177,"空闲 / 总算力",_n(live.free*scale)+" / "+_n(live.capacity*scale),MINT,"rack",MINT],
-		[79,"智能",_n(live.iq*scale),LILAC,"research",LILAC],
+		[128,"账户余额",[floorf(live.cash)],PALE,"wallet",GOLD],
+		[133,"订阅收入 / 分",[live.revenue],GOLD,"income",GOLD],
+		[100,"付费人类",[live.humans],PALE,"market",PALE],
+		[103,"付费 Agent",[live.subscribers-live.humans],LILAC,"agent",LILAC],
+		[177,"空闲 / 总算力",[live.free,live.capacity],MINT,"rack",MINT],
+		[79,"智能",[live.iq],LILAC,"research",LILAC],
 	]
 	var stretch := (size.x-192.0-UI_MARGIN)/720.0
 	var start := 192.0
@@ -1271,8 +1280,16 @@ func _header() -> void:
 			_p(x-5,14,1,46,CONSOLE_RIM)
 		Icons.stamp(self,Vector2(x+2,15),col[4],1,tint.darkened(0.25),EDGE,tint)
 		_text(x+20,27,col[1],16,SOFT,width-20)
-		_counter(x+3,33,col[2],width-8,col[3])
+		var signed_income: bool = col[4] == "income"
+		var current := _header_value(col[2],fraction,signed_income)
+		var reserve := _header_value(col[2],1.0,signed_income,true)
+		_counter(x+3,33,current,width-8,col[3],reserve)
 		start += col[0]*stretch
+
+func _header_value(values: Array, fraction: float, signed_income: bool, measure := false) -> String:
+	var value := _n(values[0],fraction,measure)
+	if values.size() > 1: return value+" / "+_n(values[1],fraction,measure)
+	return "+"+value if signed_income else value
 
 func _draw_playtest_row() -> void:
 	for level in playtest_stages.size():
@@ -1298,22 +1315,25 @@ func _status_text() -> String:
 	else: detail="候补 0"
 	return AdmissionText.status(live.paused)+"  ·  "+detail
 
-func _status() -> void:
+func _status(presence: float, offset: float) -> void:
+	if presence <= 0.0: return
 	var admission: Rect2 = button_areas.admission
+	admission.position.x += offset
 	var baseline := _center_baseline(status_area,DETAIL_PT,main_font)
 	var status_color := MINT
 	if live.get("save_error",OK) != OK or live.paused: status_color = CLAY
 	elif live.pending>0 or receipt_life>0: status_color = GOLD
-	_p(status_area.position.x+9,floorf(status_area.get_center().y)-2,5,5,status_color)
+	_p(status_area.position.x+9,floorf(status_area.get_center().y)-2,5,5,Color(status_color,presence))
 	var detail_x := status_area.position.x+21
-	_text(detail_x,baseline,_status_text(),DETAIL_PT,GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT),admission.position.x-detail_x-9)
-	_plate("admission",admission,AdmissionText.action(live.paused),15,
-		Color("#50443b") if live.paused else Color("#37494a"),Color("#ecd0a6") if live.paused else Color("#d6dfd7"))
+	var detail_ink := GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT)
+	_text(detail_x,baseline,_status_text(),DETAIL_PT,Color(detail_ink,presence),admission.position.x-detail_x-9)
+	var fill := Color("#50443b") if live.paused else Color("#37494a")
+	var ink := Color("#ecd0a6") if live.paused else Color("#d6dfd7")
+	_plate("admission",admission,AdmissionText.action(live.paused),15,Color(fill,presence),Color(ink,presence))
 
 func _shop() -> void:
 	var paper := shop_area.grow(-4)
-	draw_rect(shop_area,Color("#0e1d22"))
-	draw_rect(shop_area.grow(-2),Color("#718481"))
+	_draw_console_panel(shop_area,Color("#718481"))
 	draw_rect(paper,PAPER)
 	# Fold & edge of the bound order pad.
 	_p(paper.position.x,paper.position.y,3,paper.size.y,Color("#a59375"))
@@ -1328,7 +1348,8 @@ func _shop() -> void:
 	for rivet_y in [buytab.position.y+3,buytab.end.y-6]:
 		_p(paper.end.x-14,rivet_y,7,3,Color("#796f5d"))
 		_p(paper.end.x-14,rivet_y,5,1,Color("#f1e0c0"))
-	_p(order_scroll.position.x,order_scroll.position.y-5,order_scroll.size.x,2,DIM_INK)
+	var order_origin := shop_area.position+ORDER_INSET
+	_p(order_origin.x,order_origin.y-5,order_scroll.size.x,2,DIM_INK)
 	if buttons.has("speed"):
 		var label := "试玩速度" if game_query.is_valid() else "试演速度"
 		_plate("speed",button_areas.speed,"%s ×%d ▸" % [label,SPEEDS[speed]],15,DECK,SOFT)
@@ -1543,24 +1564,35 @@ func _text_center(x:float,y:float,value:String,pt:int,col:Color,w:float) -> void
 func _text_right(x:float,y:float,value:String,pt:int,col:Color,w:float,font:Font=null) -> void:
 	_text(x,y,value,pt,col,w,font,HORIZONTAL_ALIGNMENT_RIGHT)
 
-func _n(value:float) -> String:
-	var units:=[[1e16,"京"],[1e12,"万亿"],[1e8,"亿"],[1e4,"万"]]
-	for u:Array in units:
-		if absf(value)>=float(u[0]): return _decimal(value/float(u[0]))+str(u[1])
-	return _decimal(value)
+func _n(value:float, fraction := 1.0, measure := false) -> String:
+	for unit: Array in NUMBER_UNITS:
+		if absf(value) >= float(unit[0]):
+			var normal := value/float(unit[0])
+			var formatted := "%.2f" % normal if measure else _count_decimal(normal,fraction,2)
+			return formatted+str(unit[1])
+	return _count_decimal(value,fraction)
+
+func _count_decimal(value: float, fraction: float, min_decimals := 0) -> String:
+	var target := _decimal(value)
+	if fraction >= 1.0: return target
+	# Match the final precision so the count-up never grows a wider temporary label.
+	var point := target.find(".")
+	var decimals := maxi(target.length()-point-1 if point >= 0 else 0,min_decimals)
+	var places := pow(10.0,decimals)
+	return _decimal(floorf(value*fraction*places)/places)
 
 func _decimal(value:float) -> String:
 	var result:="%.2f" % value
 	return result.trim_suffix("0").trim_suffix("0").trim_suffix(".")
 
-func _counter(x:int,y:int,value:String,w:int,color:Color) -> void:
+func _counter(x:int,y:int,value:String,w:int,color:Color,target:String) -> void:
 	var step:=3
 	var chars:=value.length()
 	var han:=0
-	for ch in value:
+	for ch in target:
 		if ch in ["亿","万","京"]: han+=1
-	if Type.width(value,step)+han*3>w: step=2
-	if Type.width(value,step)+han*3>w:
+	if Type.width(target,step)+han*3>w: step=2
+	if Type.width(target,step)+han*3>w:
 		_text(x,y+16,value,17,color,w,heavy)
 		return
 	for i in chars:

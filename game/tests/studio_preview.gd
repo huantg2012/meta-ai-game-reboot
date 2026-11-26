@@ -205,15 +205,18 @@ func _scene_resize() -> void:
 		_check(hint.visible and hint.get_parent() == studio and hint.scale == Vector2.ONE
 			and area.encloses(hint.get_rect()) and hint.mouse_filter == Control.MOUSE_FILTER_IGNORE,
 			"the camera hint stays on the HUD and passes mouse input through")
-		var border: Rect2 = studio.scene_frame
+		var border: Rect2 = studio.scene_panel
 		var shop: Rect2 = studio.shop_area
-		var status: Rect2 = studio.status_area
+		var status: Rect2 = studio.status_panel
 		var admission: Rect2 = studio.buttons.admission.get_rect()
 		var speed: Rect2 = studio.buttons.speed.get_rect()
-		_check(border.position.x == status.position.x and border.end.x == status.end.x and border.end.y+4 == status.position.y,
-			"the left strip follows the expanded scene")
-		_check(admission.end.x == border.end.x and speed.position.x == shop.position.x and speed.end.x == shop.end.x
-			and shop.end.y+4 == speed.position.y,
+		var gap: float = studio.PANEL_GAP
+		_check(border.position.x == status.position.x and border.end.x == status.end.x
+			and border.end.y+gap == status.position.y and border.end.x+gap == shop.position.x
+			and studio.header_panel.end.y+gap == border.position.y,
+			"the four visible panel edges keep the same gutter")
+		_check(admission.end.x == studio.status_area.end.x and speed.position.x == shop.position.x and speed.end.x == shop.end.x
+			and shop.end.y+gap+studio.PANEL_RIM == speed.position.y,
 			"each action uses the edges of its own column")
 		var research: Rect2 = studio.research_marker
 		var evolve: Rect2 = studio.evolve_marker
