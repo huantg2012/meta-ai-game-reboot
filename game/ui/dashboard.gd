@@ -4,6 +4,7 @@ extends Control
 const CompanyMenu = preload("res://ui/company_menu.gd")
 const MenuKey = preload("res://ui/menu_key.gd")
 const MenuPixels = preload("res://ui/menu_pixels.gd")
+const AdmissionText = preload("res://ui/admission_text.gd")
 
 const REASONS := {
 	"cash": "余额不足",
@@ -88,7 +89,6 @@ func start(query: Callable, send: Callable, opened: Dictionary, toggle_mode: Cal
 	_progress = _label(root, "", true)
 
 	_pause = CheckButton.new()
-	_pause.text = "暂停新接入 · 为研究预留算力"
 	_pause.toggled.connect(func(paused: bool) -> void: _submit({"type": "set_admission_paused", "paused": paused}))
 	root.add_child(_pause)
 
@@ -269,11 +269,11 @@ func _refresh() -> void:
 	var pending := _number(data["pending"])
 	match data["pending_reason"]:
 		"paused":
-			pending += "（接入已暂停，关闭下方开关）"
+			pending += "（恢复营业后按可用算力接入）"
 		"capacity":
 			pending += "（算力不足，到「购买」扩容）"
-	_market.text = "付费人类 %s  |  候补 %s  |  付费 Agent %s  |  总订阅 %s" % [
-		_number(data["humans"]), pending,
+	_market.text = "%s  |  付费人类 %s  |  候补 %s  |  付费 Agent %s  |  总订阅 %s" % [
+		AdmissionText.status(data["paused"]), _number(data["humans"]), pending,
 		_number(data["subscribers"] - data["humans"]), _number(data["subscribers"]),
 	]
 	_compute.text = "算力  总量 %s  |  服务 %s  |  研究 %s  |  空闲 %s  |  人类单席 %s" % [
@@ -290,6 +290,8 @@ func _refresh() -> void:
 			_number(policy["out"]), _seconds(policy["started"] + policy["seconds"] - data["time"]),
 		])
 	_progress.text = "  |  ".join(progress_parts)
+	_pause.text = AdmissionText.action(data["paused"])
+	_pause.tooltip_text = AdmissionText.hint(data["paused"])
 	_pause.set_pressed_no_signal(data["paused"])
 	_pause.disabled = _submitting
 	_restart.disabled = _submitting
@@ -403,7 +405,7 @@ func _submit(request: Dictionary) -> void:
 	if not reply["ok"]:
 		_last_notice = "操作未执行 · " + REASONS.get(reply.get("reason"), "当前不可用")
 	elif request["type"] == "set_admission_paused":
-		_last_notice = "已暂停新接入。" if request["paused"] else "已恢复接入。"
+		_last_notice = "已停业。" if request["paused"] else "已恢复营业。"
 	elif request["type"] == "restart":
 		_last_event_key = ""
 		_last_notice = "已重开，从 ECHO 开始。"

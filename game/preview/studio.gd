@@ -23,6 +23,7 @@ const StartupFilter = preload("res://preview/workshop_startup.gdshader")
 const OrderSheet = preload("res://preview/order_sheet.gd")
 const EventFeed = preload("res://preview/event_feed.gd")
 const EventStrip = preload("res://preview/event_strip.gd")
+const AdmissionText = preload("res://ui/admission_text.gd")
 
 const DESIGN := Vector2i(1152,648)
 const COMPACT_DESK := Vector2i(944,560)
@@ -315,7 +316,7 @@ func _controls() -> void:
 		_hit("mode",Rect2(),toggle_mode,"在正常存档和独立试玩存档间切换")
 	else:
 		_hit("speed",Rect2(),_change_speed,"切换本次试演的时间倍率")
-	_hit("admission",Rect2(),_admission,"暂停或恢复新用户接入")
+	_hit("admission",Rect2(),_admission,"")
 	_hit("research",Rect2(),_quick_research,"")
 	_hit("evolve",Rect2(),_evolve,"")
 	for id in ["research","evolve"]:
@@ -582,9 +583,9 @@ func _admission() -> void:
 	var joined := int(live.humans)-previous
 	effect = 1.0
 	event_kind = "market"
-	popup = "新接入已暂停" if live.paused else ("新付费  +"+_n(joined) if joined>0 else "已恢复接入")
-	receipt = popup
-	receipt_life = 3.5
+	popup = "新增付费用户  +"+_n(joined) if joined>0 else AdmissionText.status(live.paused)
+	receipt = popup if joined>0 else ""
+	receipt_life = 3.5 if joined>0 else 0.0
 	_refresh()
 
 func _quick_item() -> Dictionary:
@@ -806,6 +807,7 @@ func _murmur_bounds(source: Variant, width: float, progress: float, offset := 0.
 func _refresh() -> void:
 	var previous := live
 	live=game_query.call() if game_query.is_valid() else session.query()
+	buttons.admission.tooltip_text = AdmissionText.hint(live.paused)
 	var completions := event_feed.sync(live,_n)
 	event_strip.sync(event_feed,float(live.time))
 	# A command or resize can be the first query to observe a completed evolution.
@@ -1239,14 +1241,19 @@ func _playtest_plate(id: String, label: String, selected: bool) -> void:
 	var area: Rect2 = button_areas[id]
 	_plate(id,area,label,15,MINT.darkened(0.05) if selected else DECK,PRINT if selected else SOFT)
 
-func _status() -> void:
+func _status_text() -> String:
 	var detail: String
 	if live.get("save_error",OK) != OK: detail="存档失败 · 游戏会定期重试"
 	elif receipt_life>0 and receipt.begins_with("存档失败"): detail=receipt
-	elif live.pending>0: detail="候补 "+_n(live.pending)+(" 人  ·  已暂停，恢复接入" if live.paused else " 人  ·  算力不足，扩容可接入")
+	elif live.pending>0:
+		detail="候补 "+_n(live.pending)+" 人"
+		detail+="  ·  现有订阅照常结算" if live.paused else "  ·  算力不足，扩容可接入"
 	elif receipt_life>0: detail=receipt
-	elif live.paused: detail="已暂停新接入，现有订阅继续结算"
-	else: detail="营业中   ·   候补 0"
+	elif live.paused: detail="现有订阅照常结算"
+	else: detail="候补 0"
+	return AdmissionText.status(live.paused)+"  ·  "+detail
+
+func _status() -> void:
 	var admission: Rect2 = button_areas.admission
 	var baseline := _center_baseline(status_area,DETAIL_PT,main_font)
 	var status_color := MINT
@@ -1254,8 +1261,8 @@ func _status() -> void:
 	elif live.pending>0 or receipt_life>0: status_color = GOLD
 	_p(status_area.position.x+9,floorf(status_area.get_center().y)-2,5,5,status_color)
 	var detail_x := status_area.position.x+21
-	_text(detail_x,baseline,detail,DETAIL_PT,GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT),admission.position.x-detail_x-9)
-	_plate("admission",admission,"恢复接入" if live.paused else "暂停新接入",15,
+	_text(detail_x,baseline,_status_text(),DETAIL_PT,GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT),admission.position.x-detail_x-9)
+	_plate("admission",admission,AdmissionText.action(live.paused),15,
 		Color("#50443b") if live.paused else Color("#37494a"),Color("#ecd0a6") if live.paused else Color("#d6dfd7"))
 
 func _shop() -> void:

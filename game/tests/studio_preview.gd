@@ -370,13 +370,19 @@ func _capacity_scale() -> void:
 func _echo() -> void:
 	_check(studio.live.model.name == "ECHO" and studio.live.pending == 25 and studio.live.cash == 840, "staged opening state")
 	_check(studio.live.pending_reason == "capacity" and studio.buttons.research.disabled, "initial compute bottleneck")
+	_check(studio._status_text().begins_with("营业中") and studio._status_text().contains("算力不足"),
+		"an open business still names its state when users wait for compute")
 	_press("admission")
 	_check(studio.live.paused and studio.live.pending_reason == "paused", "pause changes waiting reason")
+	_check(studio._status_text().begins_with("已停业") and studio._status_text().contains("现有订阅照常结算"),
+		"the closure status describes the effect on existing subscribers")
 	_press("row0")
 	_check(studio.live.cash == 725 and studio.live.capacity == 156 and studio.live.free == 116, "rack payment and free capacity")
 	_check(studio.live.pending == 25 and studio.live.humans == 40 and studio.live.revenue == 128, "paused customers do not pay after expansion")
 	_press("admission")
 	_check(not studio.live.paused and studio.live.pending == 0 and studio.live.humans == 65 and studio.live.revenue == 208, "reopening admits 25 humans")
+	_check(studio._status_text().begins_with("营业中") and studio._status_text().contains("新增付费用户"),
+		"the action receipt remains secondary to the business state")
 
 	_press("labtab")
 	_check(studio.research_tab and studio.order_scroll.scroll_vertical == 0 and studio.rows[0].name == "三句连续问答", "research catalog starts with the current product")
