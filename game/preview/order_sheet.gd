@@ -16,9 +16,6 @@ func _make_custom_tooltip(for_text: String) -> Control:
 	paper.border_color = Color("#6b8b80")
 	paper.border_width_left = 2
 	paper.border_width_top = 1
-	paper.shadow_color = Color("#09181bab")
-	paper.shadow_size = 3
-	paper.shadow_offset = Vector2(2, 3)
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
 		paper.set_content_margin(side,10.0)
 	panel.add_theme_stylebox_override("panel",paper)

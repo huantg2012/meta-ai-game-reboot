@@ -307,6 +307,10 @@ func _exit_tree() -> void:
 		host_window.dpi_changed.disconnect(_sync_window_scale)
 
 func _controls() -> void:
+	# The workshop's custom tooltip card already paints its own background.
+	var tooltip_theme := Theme.new()
+	tooltip_theme.set_stylebox("panel", "TooltipPanel", StyleBoxEmpty.new())
+	theme = tooltip_theme
 	var model_hint := "选择观测代际（← →），返回时保留本次操作。"
 	if game_query.is_valid():
 		model_hint = "模型档案、付费 Agent 明细和试玩选项"
