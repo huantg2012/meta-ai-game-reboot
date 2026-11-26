@@ -1052,17 +1052,22 @@ func _sync_company_controls() -> void:
 	for id in ["model","buytab","labtab","admission"]:
 		if buttons.has(id): buttons[id].visible = ready
 
-func _setup_sidebar_offset() -> float:
-	return roundf((shop_area.end.x-scene_panel.end.x)*(1.0-Startup.console_fraction(startup_age)))
+func _setup_panel_offset() -> Vector2:
+	var travel := Vector2(shop_area.end.x-scene_panel.end.x,size.floor().y-status_panel.position.y)
+	return (travel*(1.0-Startup.console_fraction(startup_age))).round()
+
+func _setup_scene_growth(offset: Vector2) -> Vector2:
+	return Vector2(offset.x,minf(offset.y,status_panel.end.y-scene_panel.end.y))
 
 func _position_setup_view() -> void:
-	var offset := _setup_sidebar_offset()
+	var offset := _setup_panel_offset()
+	var growth := _setup_scene_growth(offset)
 	# Keep the render target at its final size while the surrounding panel closes in.
-	image.position.x = scene_area.position.x+roundf(offset*0.5)
-	order_scroll.position.x = shop_area.position.x+ORDER_INSET.x+offset
+	image.position = scene_area.position+(growth*0.5).round()
+	order_scroll.position.x = shop_area.position.x+ORDER_INSET.x+offset.x
 	order_scroll.visible = startup_age > Startup.CONSOLE_REVEAL
-	# Hide the edge of the fixed render while there is still a visible side margin.
-	startup_filter.set_shader_parameter("feather",smoothstep(0.0,16.0,offset))
+	# Blend both axes while the fixed render is surrounded by a wider frame.
+	startup_filter.set_shader_parameter("feather",Vector2(smoothstep(0.0,16.0,growth.x),smoothstep(0.0,12.0,growth.y)))
 
 func _advance_company_setup(delta: float) -> void:
 	if argus == null or not argus.visible: return
@@ -1239,14 +1244,14 @@ func _draw() -> void:
 	if not playtest_stages.is_empty():
 		_draw_playtest_row()
 	var opening := company_starting()
-	var offset := _setup_sidebar_offset() if opening else 0.0
-	var field := scene_panel.grow_side(SIDE_RIGHT,offset)
+	var offset := _setup_panel_offset() if opening else Vector2.ZERO
+	var field := Rect2(scene_panel.position,scene_panel.size+_setup_scene_growth(offset))
 	_draw_console_panel(field,Color("#14202b") if opening else Color("#122027"))
-	_draw_console_rail(status_panel.grow_side(SIDE_RIGHT,offset),Vector2(0.84,0.11))
-	var presence := smoothstep(0.40,1.0,Startup.console_fraction(startup_age)) if opening else 1.0
-	_status(presence,offset)
 	if not opening or startup_age > Startup.CONSOLE_REVEAL:
-		draw_set_transform(Vector2(offset,0),0.0)
+		draw_set_transform(Vector2(0,offset.y),0.0)
+		_draw_console_rail(status_panel.grow_side(SIDE_RIGHT,offset.x),Vector2(0.84,0.11))
+		_status(offset.x)
+		draw_set_transform(Vector2(offset.x,0),0.0)
 		_shop()
 		draw_set_transform(Vector2.ZERO,0.0)
 
@@ -1315,21 +1320,20 @@ func _status_text() -> String:
 	else: detail="候补 0"
 	return AdmissionText.status(live.paused)+"  ·  "+detail
 
-func _status(presence: float, offset: float) -> void:
-	if presence <= 0.0: return
+func _status(offset: float) -> void:
 	var admission: Rect2 = button_areas.admission
 	admission.position.x += offset
 	var baseline := _center_baseline(status_area,DETAIL_PT,main_font)
 	var status_color := MINT
 	if live.get("save_error",OK) != OK or live.paused: status_color = CLAY
 	elif live.pending>0 or receipt_life>0: status_color = GOLD
-	_p(status_area.position.x+9,floorf(status_area.get_center().y)-2,5,5,Color(status_color,presence))
+	_p(status_area.position.x+9,floorf(status_area.get_center().y)-2,5,5,status_color)
 	var detail_x := status_area.position.x+21
 	var detail_ink := GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT)
-	_text(detail_x,baseline,_status_text(),DETAIL_PT,Color(detail_ink,presence),admission.position.x-detail_x-9)
+	_text(detail_x,baseline,_status_text(),DETAIL_PT,detail_ink,admission.position.x-detail_x-9)
 	var fill := Color("#50443b") if live.paused else Color("#37494a")
 	var ink := Color("#ecd0a6") if live.paused else Color("#d6dfd7")
-	_plate("admission",admission,AdmissionText.action(live.paused),15,Color(fill,presence),Color(ink,presence))
+	_plate("admission",admission,AdmissionText.action(live.paused),15,fill,ink)
 
 func _shop() -> void:
 	var paper := shop_area.grow(-4)

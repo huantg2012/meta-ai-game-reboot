@@ -612,7 +612,11 @@ func _title_flow(path: String) -> void:
 		and desk.argus.crowd.payer_count() == 0, "the presentation starts with an empty workshop")
 	var initial: Dictionary = main._session.query()
 	var render_size: Vector2i = desk.frame.size
-	var centered: float = desk.image.position.x
+	var centered: Vector2 = desk.image.position
+	var hidden_offset: Vector2 = desk._setup_panel_offset()
+	_check(desk.status_panel.position.y + hidden_offset.y >= floorf(desk.size.y)
+		and desk.scene_panel.end.y + desk._setup_scene_growth(hidden_offset).y == desk.status_panel.end.y,
+		"the status bar starts below the window and the workshop occupies its space")
 	_check(initial.cash == 900.0 and initial.time == 0.0 and initial.humans == 24 and initial.iq == 10.0,
 		"the simulation starts with the canonical values and its clock paused")
 	_check(not desk._submit({"type":"purchase","id":"L1/BUY/rack"}).ok, "a purchase cannot slip through during setup")
@@ -634,16 +638,20 @@ func _title_flow(path: String) -> void:
 	_check(desk.argus.crowd.airborne == 0 and desk.argus.crowd.payer_count() == initial.humans and count > 0.0 and count < 1.0,
 		"users are on the ground while the display counts up")
 	_check(desk.order_scroll.visible and not desk.order_scroll.can_process() and not desk.buttons.buytab.visible
-		and desk.image.position.x < centered and desk.image.position.x > desk.scene_area.position.x
+		and desk.image.position.x < centered.x and desk.image.position.x > desk.scene_area.position.x
 		and desk.frame.size == render_size
-		and is_equal_approx(desk.order_scroll.position.x-desk.ORDER_INSET.x-desk.scene_panel.end.x-desk._setup_sidebar_offset(),desk.PANEL_GAP),
+		and is_equal_approx(desk.order_scroll.position.x-desk.ORDER_INSET.x-desk.scene_panel.end.x-desk._setup_panel_offset().x,desk.PANEL_GAP),
 		"the drawer slides in with the scene gutter and without resizing its render target or enabling input")
+	var entry_offset: Vector2 = desk._setup_panel_offset()
+	_check(entry_offset.y > 0.0 and entry_offset.y < hidden_offset.y and not desk.buttons.admission.visible
+		and desk.image.position.y < centered.y and desk.image.position.y > desk.scene_area.position.y,
+		"the status bar rises with the drawer and gives the workshop back its final height")
 	_check(desk._n(10_000,0.5) == "0.5万" and desk._n(10_000,1.0) == "1万" and desk._n(24,0.48) == "11",
 		"the count-up retains the target units, keeps whole counts, and moves for exact large totals")
 	_check(main._session.query().time == 0.0 and desk.live.cash == initial.cash, "presentation never earns income")
 	_advance_setup(desk, Startup.READY)
 	_check(not desk.company_starting() and desk.order_scroll.visible and desk.buttons.evolve.visible
-		and desk.order_scroll.can_process() and desk.image.position == desk.scene_area.position
+		and desk.order_scroll.can_process() and desk.buttons.admission.visible and desk.image.position == desk.scene_area.position
 		and not main._session._clock_paused and desk.live.cash == initial.cash, "the exact initial state hands off to gameplay")
 	main._session._last_ticks -= 2_000_000
 	_check(main._session.query().cash > initial.cash, "ordinary income kicks in after the handoff")
