@@ -2,12 +2,12 @@
 
 主角原本靠给客户写程序挣钱。交活那晚，他照着编程助手的建议改了几行，没过的测试从一个变成了三个。他换了个能跑代码的工具，交活前又被封了号。他拿剩下的钱租服务器，把自己的第一个模型 ECHO 训了出来。有人付费使用 ECHO，这才有了他的模型公司。
 
-薄荷白的对话框和赭橙色的命令行把两种工具区分开。聊天助手用带缺口的弧形头像，终端工具用夹住命令的像素蟹。两个服务和它们的界面都是虚构的。
+薄荷白的对话框和赭橙色的命令行把两种工具区分开。聊天助手的头像由宽带交织成外框，终端工具用夹住命令的像素蟹。两个服务和它们的界面都是虚构的。
 
 ## 连续分镜
 
 1. [交活前](../../game/opening/plates/00-before-delivery.webp)。雨夜，主角坐在家里的桌前赶工。墙上的钟快到十二点，薄荷色的助手缩在屏幕一角。
-2. [编程助手](../../game/opening/plates/01-broken-build.webp)。从主角肩后切到屏幕特写。聊天头像在象牙白弧片之间翻着眼睛流口水，右侧对话框下方亮着红色报错。
+2. [编程助手](../../game/opening/plates/01-broken-build.webp)。从主角肩后切到屏幕特写。象牙白的宽带在笑脸外一上一下地穿过，绿色口水滴过下沿。右侧对话框下方亮着红色报错。
 3. [封号](../../game/opening/plates/02-session-cut.webp)。侧切同一张桌子。测试跑到一半，陶橙色的像素蟹用带锁的钳子夹住命令行，桌边吐出一张账单。
 4. [交不了活](../../game/opening/plates/03-deadline.webp)。客户催他交活，主角砸裂鼠标。助手的绿光和终端的封禁红光都还亮着。
 5. [第一个模型](../../game/opening/plates/04-first-training-run.webp)。用贴胶带的鼠标接回同一张桌子。服务器指示灯逐个亮起，ECHO 跑起来了。
@@ -38,6 +38,14 @@ Camera at seated eye level from across the cramped apartment, a stable, wide thr
 
 ```text
 Use case: illustration-story. Edit the 16:9 in-game voxel illustration in the reference for the second shot of an original satire about model companies. Reference is a game capture: use its scene as the base only, render a clean full-bleed panel with no captions and no game overlays. Keep the same rainy apartment, artist's point of view tilted over the same left shoulder, human developer posture and ochre cuff, keyboard, monitor position, amber desk lighting, rough voxels and strong hard pixel clusters. Retain the dark bottom 22 percent for engine-rendered subtitles. Redesign only the contents of the monitor so it strongly reads as a general purpose AI CHAT ASSISTANT rather than game creature art. At center is a big recognizable mint/ivory avatar with the same grotesque ear-to-ear grin, two eyes rolled up and green digital drool. Replace the ear and shiny crystal animal outline. The head is a round chat balloon made of three thick off-white curved ceramic segments separated by visible big seams, wrapping like a single open coil around a mint center. One segment ends in an angled little speech-bubble tail. Three curved pieces forming an original uneven open silhouette, no closed flower, no hexagon, no interlocking bands, no sixfold knot, no real trademark. Inside this clearly readable ring, exaggerate the previous mascot's rolling eyes and dripping grin. Surround the avatar with distinct turns of a chat, two small offset cream/white rectangular speech cards to the right against dark green, a pale empty composer pill and subtle mint cursor near the bottom of the monitor. Keep the red failed-test mark with a tiny progress bar as a contrasting inset, secondary to the avatar. Chat cards are original simplified pixel props using short abstract bars, never duplicate a real product's screen. Use ivory white and familiar jade mint as the main combination plus the small red fault. The ring, human figure, and chat elements should be legible at thumbnail size. No words, numbers, branding, existing logo, watermark, subtitles, or prompt hint.
+```
+
+头像外框调整提示词
+
+```text
+Use case: localized edit, 16:9 game cinematic still, pixel voxel art. The attached game screenshot is the full visual reference. Repaint ONLY the large mint assistant avatar's white outer frame on the monitor, keeping its same size and location. Keep its EXACT distinctive green face with rolled-up white eyes, toothy vacant grin and long drips of glowing pixel drool. Keep the rest of the scene as close to the reference as possible: developer, hands, lamp, apartment, monitor border, right-side speech bubbles, red test failure, compose field. The subtitles and space-bar hint in the reference are game UI; erase both lines and the hint from the bottom in the output, so the bottom 22 percent is clean dark art for separately composited captions. No new writing anywhere.
+
+Design an original braided frame. Replace the four detached ivory arcs and speech-bubble tail with three continuous broad flat straps of pale ivory/seafoam that visibly weave into each other around the perimeter of the face. Draw a clear over-under crossing at the top, a second at lower left, and a third at lower right: in each crossing the upper strap must visibly interrupt and cast a thin green-tinted shadow over the strap that passes behind. A legible braid, not disconnected fragments or concentric rings, set in a slightly asymmetric rounded triangle/droplet silhouette. Let the joint on the lower right hang a bit longer and bend around the face. Limit the design to three broad straps and three crossings at an uneven spacing. Leave the center completely open for the full face and the front teeth and drool to be unobstructed; drool may spill over its lower edge. Match gently stepped, close-packed pale ceramic pixel clusters at the same local scale as the rest of the art. The shape evokes the idea of an interlaced AI insignia. Use an independently drawn three-part contour, no sixfold rosette, no hexagonal hub, no exact corporate logo or trademark. Strong silhouette at thumbnail size, real woven depth. Do not put braiding in any other part of the monitor.
 ```
 
 **02-session-cut**
