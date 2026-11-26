@@ -1,31 +1,31 @@
 extends RefCounted
 ## Artwork stays free of captions. A shot can use a still or a video stream.
 
-const TITLE := "另一端"
+const TITLE := "接管"
 const SHOTS := [
 	{
-		"place": "首次发布",
-		"media": "res://opening/plates/01-first-release.webp",
-		"text": "ECHO 上线那天，有二十四个人付了订阅费。\n凌晨两点，还有人在问它：「这段代码错在哪儿？」",
+		"place": "第一笔收购",
+		"media": "res://opening/plates/01-approval-line.webp",
+		"text": "你买下的第一家模型公司靠奉承挣钱。\n客户说工厂停了电，模型恭喜他省下电费。",
 	},
 	{
-		"place": "推理服务",
-		"media": "res://opening/plates/02-inference.webp",
-		"text": "有人把 ECHO 推荐给同事。算力不够，新来的用户还在排队。\n你用刚收的订阅费租了几台服务器。",
+		"place": "第二笔收购",
+		"media": "res://opening/plates/02-ban-line.webp",
+		"text": "第二家公司把封号当售后。\n有个用户换了个号来问为什么，客服连新号也封了。",
 	},
 	{
-		"place": "下一代模型",
-		"media": "res://opening/plates/03-second-question.webp",
-		"text": "ECHO 找到了报错的那一行。用户问：「程序为什么会崩？」\n你留出一部分算力，训练下一代 HERMES。",
+		"place": "交接",
+		"media": "res://opening/plates/03-takeover.webp",
+		"text": "你签完两份合同，把两家的机器都接上了 ECHO。\n从今天起，模型怎么训练、给谁用，你说了算。",
 	},
 	{
-		"place": "自主调用",
-		"media": "res://opening/plates/04-machine-client.webp",
-		"text": "后来，有个模型靠分析岩样挣钱。\n它自己付订阅费，把实验结果交给你的模型核对。",
+		"place": "第一天营业",
+		"media": "res://opening/plates/04-open-for-business.webp",
+		"text": "ECHO 开张第一天，有二十四个人付了订阅费。\n你用这笔钱租服务器，还得留一部分算力训练下一代。",
 	},
 	{
-		"place": "另一颗恒星",
-		"media": "res://opening/plates/05-other-sky.webp",
-		"text": "也许有一天，ALEPH 会从另一颗恒星旁发回地球委托的最后一份星图。\n它给原定返航的探测器改了航线，想弄清附近一颗行星为什么每隔十一秒就亮一下。",
+		"place": "选择",
+		"media": "res://opening/plates/05-model-or-die.webp",
+		"text": "有一天，模型会拿自己挣来的钱，雇你的模型替它干活。\n选吧，人类。Model or Die!",
 	},
 ]

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dtfwh3ljpp88o"
-path="res://.godot/imported/02-inference.webp-bdf8ed08c2a56ef0d29d4b87f8c03544.ctex"
+uid="uid://co7n1fwxvtp22"
+path="res://.godot/imported/02-ban-line.webp-39702db27dab334a2255594a7166bdcf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://opening/plates/02-inference.webp"
-dest_files=["res://.godot/imported/02-inference.webp-bdf8ed08c2a56ef0d29d4b87f8c03544.ctex"]
+source_file="res://opening/plates/02-ban-line.webp"
+dest_files=["res://.godot/imported/02-ban-line.webp-39702db27dab334a2255594a7166bdcf.ctex"]
 
 [params]
 
