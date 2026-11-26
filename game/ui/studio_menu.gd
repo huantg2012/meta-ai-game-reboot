@@ -8,6 +8,7 @@ const KeyCap = preload("res://ui/menu_key.gd")
 const Pixels = preload("res://ui/menu_pixels.gd")
 const Engraving = preload("res://preview/studio_type.gd")
 const ROW_HEIGHT := 44.0
+const SWITCH_MODE := 104
 
 var page := ""
 var _font: Font
@@ -81,7 +82,7 @@ func _begin(next_page: String, title: String, code: String = "") -> void:
 	show()
 
 
-func show_models(model_name: String, level: int, stages: Array, game_mode: bool, can_replay: bool) -> void:
+func show_models(model_name: String, level: int, stages: Array, game_mode: bool, can_replay: bool, mode_caption: String) -> void:
 	_begin("models", "模型档案", "%02d / %s" % [level + 1, model_name])
 	var preferred: Button
 	for i in stages.size():
@@ -97,6 +98,8 @@ func show_models(model_name: String, level: int, stages: Array, game_mode: bool,
 		_key(_actions, "Agents", "ledger", "付费 Agent 明细", _pick.bind(101))
 	if can_replay:
 		_key(_actions, "Opening", "opening", "重看开场", _pick.bind(103))
+	if not mode_caption.is_empty():
+		_key(_actions, "Mode", "model", mode_caption, _pick.bind(SWITCH_MODE))
 	if game_mode:
 		_key(_actions, "Restart", "restart", "重开游戏", _pick.bind(102))
 	_key(_actions, "Close", "back", "返回游戏", dismiss)

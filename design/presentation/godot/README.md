@@ -186,7 +186,18 @@
 godot --path game res://preview/studio.tscn
 ```
 
-点击左上模型代号或按 **← / →** 选代。右侧可切换采购与研究，滚动浏览并点击条目。数字键按当前可见的操作编号执行。**R** 开始底栏所列课题，**T** 切换试演速度。样机读本地规则与试玩检查点，所有操作都提交正式经济内核，进度留在内存，退出后回到初始样本。项目主场景照常启动正式游戏，右上「试玩测试」使用独立测试存档。[画面及输入](../../../game/preview/studio.gd) · [样机会话](../../../game/preview/studio_session.gd) · [正式经济内核](../../../game/core/economy.gd)
+点击左上模型代号或按 **← / →** 选代。右侧可切换采购与研究，滚动浏览并点击条目。数字键按当前可见的操作编号执行。**R** 开始底栏所列课题，**T** 切换试演速度。样机读本地规则与试玩检查点，所有操作都提交正式经济内核，进度留在内存，退出后回到初始样本。项目主场景照常启动正式游戏，左上模型菜单的「试玩测试」使用独立测试存档。[画面及输入](../../../game/preview/studio.gd) · [样机会话](../../../game/preview/studio_session.gd) · [正式经济内核](../../../game/core/economy.gd)
+
+<details>
+<summary>经营界面底图</summary>
+
+[蓝灰界面底纹](../../../game/ui/art/workshop-hud.webp) 使用内置 ImageGen 生成。顶栏、底栏和面板缝隙共用这张图，三维视窗和订单内容各自覆盖在上面。
+
+```text
+One wide, flat 2D texture image for the interface backing of an indie voxel/pixel strategy game, 16:9. This is the faceplate material that sits BEHIND a dashboard's labels and opaque viewport windows. Imagine an old dark petrol-blue instrument console painted with matte enamel, viewed straight on. Fill the entire image edge-to-edge with the same very dark blue-teal family (#14252b, #1b3035, #22373b). A quiet broad base tone with hand-placed blocky pixel clusters and very shallow etched horizontal runs visible across all thirds of the picture. A few long thin recessed traces fork in small squared-off steps and die away, occasionally joined by tiny unlit dots. Some extra trace ends and faint plate edges near the right and left edges, yet the whole image still looks like one material sheet. Most marks are barely a few tones above or below the base. Across the top and bottom as well as the middle there should be a repeated visual relationship between a mostly plain material surface and a few small stepped horizontal scratches and tracks, so narrow horizontal crops look intentional. Stay visibly designed and understated rather than photographic grunge or soft uniform noise. Light-voxel industrial equipment aesthetic, crisp large pixel clusters, subtle warm-cool variation, minimal highlights. This is SCENE-LESS 2D graphic material: no perspective, no room, no ground, no illustrated objects, no cables in 3D, no gradients with a bright center, no big borders, bevels, boxes, UI mockups, lettering, numbers, logos, glowing marks or watermark. No black-white contrast. Export a full-bleed horizontal image.
+```
+
+</details>
 
 ## 复现这一版
 

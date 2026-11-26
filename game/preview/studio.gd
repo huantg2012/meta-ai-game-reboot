@@ -55,7 +55,7 @@ const COLUMN_GAP := 12.0
 const BODY_TOP := 76.0
 const SHOP_WIDTH := 278.0
 const UTILITY_HEIGHT := 25.0
-const SHOP_BOTTOM_RESERVE := 48.0
+const BACKPLATE_PATH := "res://ui/art/workshop-hud.webp"
 const ACTION_MARKER_SIZE := Vector2(256,88)
 const ACTION_BUTTON_SIZE := Vector2(132,28)
 const ORDER_INSET := Vector2(8,44)
@@ -83,6 +83,8 @@ const MURMUR_LIFETIME := 2.6
 const MURMUR_RISE := 18.0
 const MURMUR_PT := 16
 const MURMUR_INK := Color("#d3e3d9")
+
+static var _backplate: Texture2D
 
 var session := Session.new()
 var world := World.new()
@@ -217,6 +219,7 @@ static func configure_window(window: Window) -> void:
 
 func _ready() -> void:
 	configure_window(get_window())
+	_load_backplate()
 	var args := OS.get_cmdline_user_args()
 	_sync_window_scale()
 	host_window = get_window()
@@ -301,7 +304,7 @@ func _exit_tree() -> void:
 func _controls() -> void:
 	var model_hint := "选择观测代际（← →），返回时保留本次操作。"
 	if game_query.is_valid():
-		model_hint = "代际、模型说明、Agent 明细、开场和重开" if play_opening.is_valid() else "代际、模型说明、Agent 明细和重开"
+		model_hint = "模型档案、付费 Agent 明细和试玩选项"
 	_hit("model",Rect2(UI_MARGIN,5,176,60),_select_model,model_hint)
 	_hit("buytab",Rect2(),_tab.bind(false),"浏览本代购买项")
 	_hit("labtab",Rect2(),_tab.bind(true),"浏览本代能力研究")
@@ -316,7 +319,6 @@ func _controls() -> void:
 				var preset: Dictionary = playtest_presets[index]
 				_hit("playtest_preset_"+str(preset.id),Rect2(),_select_playtest_preset.bind(preset.id),
 					"载入当前模型的「%s」预设，覆盖当前试玩进度" % preset.label)
-		_hit("mode",Rect2(),toggle_mode,"在正常存档和独立试玩存档间切换")
 	else:
 		_hit("speed",Rect2(),_change_speed,"切换本次试演的时间倍率")
 	_hit("admission",Rect2(),_admission,"")
@@ -419,27 +421,23 @@ func _layout() -> void:
 	if buttons.is_empty() or size.x < SHOP_WIDTH+200.0 or size.y < 300.0: return
 	var edge := size.floor()-Vector2(UI_MARGIN,0)
 	var shop_x := edge.x-SHOP_WIDTH
-	var utility_y := edge.y-SHOP_BOTTOM_RESERVE-5.0-UTILITY_HEIGHT
 	var status_y := edge.y-UI_MARGIN-UTILITY_HEIGHT
+	var preview_only := not game_query.is_valid()
 	var playtest_inset := 0.0 if playtest_stages.is_empty() else PLAYTEST_ROW_HEIGHT
 	var scene_top := BODY_TOP+playtest_inset
 	scene_frame = Rect2(UI_MARGIN,scene_top,shop_x-COLUMN_GAP-UI_MARGIN,status_y-4.0-scene_top)
 	scene_area = scene_frame
 	event_strip.layout(scene_area,52.0)
-	shop_area = Rect2(shop_x,BODY_TOP,SHOP_WIDTH,utility_y-4.0-BODY_TOP)
+	var shop_bottom := status_y-4.0 if preview_only else edge.y-UI_MARGIN
+	shop_area = Rect2(shop_x,scene_top,SHOP_WIDTH,shop_bottom-scene_top)
 	status_area = Rect2(UI_MARGIN,status_y,scene_frame.size.x,UTILITY_HEIGHT)
 	order_scroll.position = shop_area.position+ORDER_INSET
 	order_scroll.size = shop_area.size-ORDER_INSET-ORDER_END_PADDING
 	var tabs_x := order_scroll.position.x
-	button_areas.buytab = Rect2(tabs_x,BODY_TOP+7,112,28)
-	button_areas.labtab = Rect2(tabs_x+112,BODY_TOP+7,112,28)
-	var utility := Rect2(shop_x,utility_y,SHOP_WIDTH,UTILITY_HEIGHT)
-	if buttons.has("mode") and buttons.has("speed"):
-		var half_width := floorf((utility.size.x-6.0)*0.5)
-		button_areas.speed = Rect2(utility.position,Vector2(half_width,utility.size.y))
-		button_areas.mode = Rect2(utility.position+Vector2(half_width+6,0),Vector2(half_width,utility.size.y))
-	else:
-		button_areas["mode" if buttons.has("mode") else "speed"] = utility
+	button_areas.buytab = Rect2(tabs_x,scene_top+7,112,28)
+	button_areas.labtab = Rect2(tabs_x+112,scene_top+7,112,28)
+	if buttons.has("speed"):
+		button_areas.speed = Rect2(shop_x,status_y if preview_only else BODY_TOP,SHOP_WIDTH,UTILITY_HEIGHT)
 	button_areas.admission = Rect2(status_area.end.x-112,status_y,112,UTILITY_HEIGHT)
 	_layout_playtest_row()
 	for id: String in button_areas:
@@ -468,7 +466,10 @@ func _hover(id:String) -> void:
 	order_content.queue_redraw()
 
 func _select_model() -> void:
-	model_menu.show_models(live.model.name, int(live.level), models, game_query.is_valid(), play_opening.is_valid())
+	var mode_caption := ""
+	if toggle_mode.is_valid():
+		mode_caption = "试玩测试" if playtest_stages.is_empty() else "返回正常玩法"
+	model_menu.show_models(live.model.name, int(live.level), models, game_query.is_valid(), play_opening.is_valid(), mode_caption)
 
 func _replay_preview(replay: bool) -> void:
 	if is_visible_in_tree():
@@ -482,6 +483,8 @@ func _select_menu_item(id: int) -> void:
 		102: _confirm_restart()
 		103:
 			if play_opening.is_valid(): play_opening.call_deferred(true)
+		StudioMenu.SWITCH_MODE:
+			if toggle_mode.is_valid(): toggle_mode.call_deferred()
 		_: _jump(id)
 
 func _show_details(title: String, text: String) -> void:
@@ -1034,7 +1037,7 @@ func _sync_viewport_activity() -> void:
 func _sync_company_controls() -> void:
 	var ready := not company_starting()
 	order_scroll.visible = ready
-	for id in ["model","buytab","labtab","admission","mode"]:
+	for id in ["model","buytab","labtab","admission"]:
 		if buttons.has(id): buttons[id].visible = ready
 
 func _position_setup_view() -> void:
@@ -1183,9 +1186,30 @@ func _input(event:InputEvent) -> void:
 		_: return
 	get_viewport().set_input_as_handled()
 
+static func _load_backplate() -> void:
+	if _backplate != null: return
+	if FileAccess.file_exists(BACKPLATE_PATH):
+		var picture := Image.new()
+		if picture.load_webp_from_buffer(FileAccess.get_file_as_bytes(BACKPLATE_PATH)) == OK:
+			_backplate = ImageTexture.create_from_image(picture)
+	elif ResourceLoader.exists(BACKPLATE_PATH):
+		_backplate = load(BACKPLATE_PATH) as Texture2D
+
 func _draw() -> void:
 	if live.is_empty(): return
 	_p(0,0,size.x,size.y,BG)
+	if _backplate != null and size.y > 0.0:
+		# Draw on the HUD canvas. The viewport and order sheet cover this layer.
+		var texture_size := _backplate.get_size()
+		var width := minf(texture_size.x,texture_size.y*size.x/size.y)
+		var crop := Rect2((texture_size.x-width)*0.5,0.0,width,texture_size.y)
+		draw_texture_rect_region(_backplate,Rect2(Vector2.ZERO,size),crop,Color(1,1,1,0.82))
+		var footer_y := scene_area.end.y
+		if footer_y > 0.0 and footer_y < size.y:
+			# Keep the etched lower band visible even on tall windows with a thin footer.
+			var footer_crop := Rect2(crop.position.x,texture_size.y*0.84,width,texture_size.y*0.11)
+			var footer := Rect2(0.0,footer_y,size.x,size.y-footer_y)
+			draw_texture_rect_region(_backplate,footer,footer_crop,Color(1,1,1,0.90))
 	_header()
 	if not playtest_stages.is_empty():
 		_draw_playtest_row()
@@ -1284,14 +1308,9 @@ func _shop() -> void:
 		_p(paper.end.x-14,rivet_y,7,3,Color("#796f5d"))
 		_p(paper.end.x-14,rivet_y,5,1,Color("#f1e0c0"))
 	_p(order_scroll.position.x,order_scroll.position.y-5,order_scroll.size.x,2,DIM_INK)
-	if game_query.is_valid():
-		if not playtest_stages.is_empty():
-			_plate("speed",button_areas.speed,"试玩速度 ×%d ▸" % SPEEDS[speed],15,DECK,SOFT)
-			_plate("mode",button_areas.mode,"返回正常玩法",15,DECK,SOFT)
-		else:
-			_plate("mode",button_areas.mode,"试玩测试",15,DECK,SOFT)
-	else:
-		_plate("speed",button_areas.speed,"试演速度 ×%d ▸" % SPEEDS[speed],15,DECK,SOFT)
+	if buttons.has("speed"):
+		var label := "试玩速度" if game_query.is_valid() else "试演速度"
+		_plate("speed",button_areas.speed,"%s ×%d ▸" % [label,SPEEDS[speed]],15,DECK,SOFT)
 
 func _draw_orders() -> void:
 	var first := floori(float(order_scroll.scroll_vertical)/ROW_H)

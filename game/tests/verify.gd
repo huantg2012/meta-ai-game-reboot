@@ -456,6 +456,11 @@ func _live_studio_flow(path: String) -> void:
 		"normal pixel game begins with one ECHO cabinet")
 	_check(not studio.buttons.has("speed") and studio.models.is_empty(), "normal pixel game cannot change speed or jump")
 	_check(not studio.buttons.has("playtest_level_0") and not studio.buttons.has("playtest_preset_expanded"), "normal pixel game has no playtest shortcuts")
+	_check(not studio.buttons.has("mode") and is_equal_approx(studio.shop_area.end.y,studio.status_area.end.y),
+		"the order sheet fills the former mode button's space")
+	studio.buttons.model.pressed.emit()
+	_check(_button(studio.model_menu,"试玩测试") != null, "the model menu exposes the independent test mode")
+	studio.model_menu.dismiss()
 	studio.buttons.row0.pressed.emit()
 	_check(normal.query()["capacity"] == 156 and studio.argus.active_slots > 1,
 		"the live compute order expands both capacity and equipment")
@@ -484,6 +489,8 @@ func _live_studio_flow(path: String) -> void:
 	studio.configure_game(test_session.query, test_session.submit, test_profile, func() -> void: pass)
 	root.add_child(studio)
 	studio.set_process(false)
+	_check(studio.buttons.speed.get_rect().end.y < studio.shop_area.position.y,
+		"the live test speed sits above the full-height order sheet")
 	for level in 10:
 		studio.buttons["playtest_level_%d" % level].pressed.emit()
 		_check(studio.live.level == level, "pixel game jumps to checkpoint %d" % (level+1))
@@ -499,6 +506,7 @@ func _live_studio_flow(path: String) -> void:
 	studio.buttons.playtest_preset_release.pressed.emit()
 	_check(studio.live.level == 2 and studio.live.iq == studio.live.base_iq, "release preset reloads the current generation")
 	studio.buttons.model.pressed.emit()
+	_check(_button(studio.model_menu,"返回正常玩法") != null, "the model menu exposes the normal save from test mode")
 	studio.model_menu.find_child("Model9", true, false).pressed.emit()
 	studio.buttons.speed.pressed.emit()
 	_check(test_session.query()["playtest_speed"] == 10, "pixel game changes the real test session's speed")
