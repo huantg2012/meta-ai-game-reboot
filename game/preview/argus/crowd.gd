@@ -27,6 +27,11 @@ const PALETTE := [Color("#62a99b"),Color("#c59669"),Color("#a286b8"),Color("#8aa
 	Color("#e6d6ad"),Color("#769a7a"),Color("#aa7f73"),Color("#65b6ba")]
 const WAITING := Color("#d2a367")
 const STOPPED := Color("#ce7961")
+const ARRIVAL_FLIGHT := 0.72
+const ARRIVAL_VARIATION := 0.58
+const ARRIVAL_STAGGER := 0.30
+const ARRIVAL_BOUNCE := 0.20
+const NEAR_ARRIVAL_DURATION := ARRIVAL_FLIGHT + ARRIVAL_VARIATION + ARRIVAL_STAGGER + ARRIVAL_BOUNCE
 
 var paid := 0
 var waiting := 0
@@ -227,14 +232,15 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 		var began := admission_start if subscribed else waiting_start
 		if rank >= first:
 			var seed := fposmod(rank*PHI,1.0)
-			var flight := 0.72 + seed*0.58
-			var progress := clampf((time-began-seed*0.30) / flight,0,1)
+			var flight := ARRIVAL_FLIGHT + seed*ARRIVAL_VARIATION
+			var offset := seed*ARRIVAL_STAGGER
+			var progress := clampf((time-began-offset) / flight,0,1)
 			if progress < 1:
 				height = (4.5+seed*2.25)*(1.0-progress*progress)
 				spot += Vector2(-2.1*seed,1.3*seed)*(1.0-progress)
 				airborne += 1
-			elif time-began < flight+seed*0.30+0.20:
-				var bounce := (time-began-flight-seed*0.30)/0.20
+			elif time-began < flight+offset+ARRIVAL_BOUNCE:
+				var bounce := (time-began-flight-offset)/ARRIVAL_BOUNCE
 				height = sin(clampf(bounce,0,1)*PI)*0.19
 		centers[index] = spot
 		var key := _cell(spot)

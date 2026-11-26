@@ -2,6 +2,7 @@ extends Control
 
 ## Emitted at the start of each crowd performance for the future sound player.
 signal crowd_salute_started(action_id: String, model_level: int)
+signal company_setup_finished
 
 const Session = preload("res://preview/studio_session.gd")
 const Opening = preload("res://opening/opening.gd")
@@ -17,6 +18,8 @@ const Dialogue = preload("res://preview/crowd_dialogue.gd")
 const Release = preload("res://preview/model_release.gd")
 const ReleaseFilter = preload("res://preview/model_release.gdshader")
 const ReleaseSound = preload("res://preview/model_release_sound.gd")
+const Startup = preload("res://preview/workshop_startup.gd")
+const StartupFilter = preload("res://preview/workshop_startup.gdshader")
 const OrderSheet = preload("res://preview/order_sheet.gd")
 const EventFeed = preload("res://preview/event_feed.gd")
 const EventStrip = preload("res://preview/event_strip.gd")
@@ -127,6 +130,8 @@ var release_layer := Control.new()
 var release_filter := ShaderMaterial.new()
 var release_sound := AudioStreamPlayer.new()
 var release_source := Vector2.ZERO
+var startup_age := -1.0
+var startup_filter := ShaderMaterial.new()
 var event_feed := EventFeed.new()
 var event_strip := EventStrip.new()
 var payout_age := 0.0
@@ -175,7 +180,14 @@ func show_notice(text: String) -> void:
 	queue_redraw()
 
 func _submit(request: Dictionary) -> Dictionary:
+	if company_starting(): return {"ok":false,"reason":"company_starting"}
 	return game_submit.call(request) if game_submit.is_valid() else session.submit(request)
+
+func begin_company_setup() -> void:
+	startup_age = 0.0
+
+func company_starting() -> bool:
+	return startup_age >= 0.0
 
 static func configure_window(window: Window) -> void:
 	window.title = ProjectSettings.get_setting("application/config/name")
@@ -238,9 +250,11 @@ func _ready() -> void:
 	release_layer.draw.connect(_draw_release)
 	add_child(release_layer)
 	release_filter.shader = ReleaseFilter
+	startup_filter.shader = StartupFilter
 	release_sound.volume_db = -12.0
 	add_child(release_sound)
 	_controls()
+	_sync_company_controls()
 	add_child(event_strip)
 	move_child(event_strip,model_menu.get_index())
 	event_strip.build(main_font,heavy)
@@ -463,6 +477,9 @@ func _confirm_restart() -> void:
 	model_menu.show_restart()
 
 func _restart() -> void:
+	if game_query.is_valid() and playtest_stages.is_empty() and play_opening.is_valid():
+		play_opening.call_deferred(false)
+		return
 	var result := _submit({"type":"restart"})
 	if result.ok:
 		if not playtest_presets.is_empty():
@@ -470,8 +487,6 @@ func _restart() -> void:
 		_reset_view()
 		_refresh()
 		show_notice("已重开，从 ECHO 开始")
-		if playtest_stages.is_empty() and play_opening.is_valid():
-			play_opening.call_deferred(false)
 	else:
 		show_notice("重开失败 · 无法保存新的游戏进度")
 
@@ -636,6 +651,10 @@ func _act(item:Dictionary,kind:String) -> void:
 
 func _process(delta:float) -> void:
 	if live.is_empty() or is_capturing: return
+	if company_starting():
+		# A slow first render must still show the empty set and the first impacts.
+		_advance_company_setup(minf(delta,0.05))
+		return
 	_advance_argus(delta)
 	clock+=delta
 	since_draw+=delta
@@ -900,7 +919,7 @@ func _release_optics() -> Dictionary:
 
 func _sync_release_effects() -> void:
 	var has_optics := release.active() and release.orbital() and image.size.x > 0.0
-	image.material = release_filter if has_optics else null
+	image.material = release_filter if has_optics else (startup_filter if company_starting() else null)
 	if has_optics:
 		var optics := _release_optics()
 		release_filter.set_shader_parameter("source",optics.source)
@@ -952,7 +971,8 @@ func _refresh_argus() -> void:
 	if zoom <= 0.0: return
 	image.size = scene_area.size if active else (SCENE_REFERENCE*zoom).floor()
 	image.position = scene_area.position if active else (scene_area.get_center()-image.size/2.0).round()
-	camera_hint.visible = active
+	if company_starting(): _position_setup_view()
+	camera_hint.visible = active and not company_starting()
 	if active:
 		camera_hint.position = Vector2(scene_area.position.x+12,scene_area.end.y-14-camera_hint.get_combined_minimum_size().y)
 	overlay.position = image.position
@@ -967,20 +987,57 @@ func _refresh_argus() -> void:
 	if frame.size != render_size:
 		frame.size = render_size
 	world.visible = not active
-	image.mouse_filter = Control.MOUSE_FILTER_STOP if active else Control.MOUSE_FILTER_IGNORE
+	image.mouse_filter = Control.MOUSE_FILTER_STOP if active and not company_starting() else Control.MOUSE_FILTER_IGNORE
 	image.mouse_default_cursor_shape = Control.CURSOR_DRAG if active else Control.CURSOR_ARROW
 	if active:
 		if argus == null:
 			argus = Argus.new()
 			argus.use_live_resource_scale = game_query.is_valid()
 			frame.add_child(argus)
-		argus.apply(world.view)
+		var scene_state := world.view
+		if company_starting() and startup_age < Startup.CUSTOMERS:
+			scene_state = world.view.duplicate()
+			scene_state.humans = 0
+			scene_state.revenue = 0.0
+		argus.apply(scene_state)
+		if company_starting(): argus.present_company_setup(startup_age,startup_age)
 		argus.resize_view(render_size)
 		argus.show_view(true)
 	elif argus != null and argus.visible:
 		argus.show_view(false)
 		argus.clear()
 	frame.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_ONCE
+
+func _sync_company_controls() -> void:
+	var ready := not company_starting()
+	order_scroll.visible = ready
+	for id in ["model","buytab","labtab","admission","mode"]:
+		if buttons.has(id): buttons[id].visible = ready
+
+func _position_setup_view() -> void:
+	var offset := (shop_area.end.x-scene_area.end.x)*0.5
+	var centered := 1.0-Startup.count_fraction(startup_age)
+	image.position.x = scene_area.position.x + roundf(offset*centered)
+	startup_filter.set_shader_parameter("feather",centered)
+
+func _advance_company_setup(delta: float) -> void:
+	if argus == null or not argus.visible: return
+	var previous := startup_age
+	startup_age = minf(Startup.READY,startup_age+delta)
+	if previous < Startup.CUSTOMERS and startup_age >= Startup.CUSTOMERS:
+		_refresh_argus()
+	argus.advance(delta,-1.0,0.0,crowd_speed_scale)
+	argus.present_company_setup(previous,startup_age)
+	_position_setup_view()
+	if previous < Startup.RACK+Startup.DROP and startup_age >= Startup.RACK+Startup.DROP:
+		_play_release_sound(true)
+	if startup_age >= Startup.READY:
+		startup_age = -1.0
+		_sync_company_controls()
+		_refresh()
+		company_setup_finished.emit()
+	else:
+		queue_redraw()
 
 func _advance_argus(delta: float) -> void:
 	var publishing := release.active()
@@ -1007,7 +1064,8 @@ func _position_scene_actions() -> void:
 	var field := image.get_rect().grow(-12)
 	if release.active() and release.title_strength() > 0.0:
 		field = field.grow_side(SIDE_TOP,-43.0)
-	var show_actions := not release.waiting_for_startup() and field.size.x >= ACTION_MARKER_SIZE.x and field.size.y >= ACTION_MARKER_SIZE.y
+	var enough_room := field.size.x >= ACTION_MARKER_SIZE.x and field.size.y >= ACTION_MARKER_SIZE.y
+	var show_actions := enough_room and not company_starting() and not release.waiting_for_startup()
 	scene_actions.visible = show_actions
 	buttons.research.visible = show_actions
 	buttons.evolve.visible = show_actions
@@ -1088,7 +1146,7 @@ func handles_menu_escape() -> bool:
 	return model_menu.is_visible_in_tree()
 
 func _input(event:InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo or live.is_empty() or handles_menu_escape(): return
+	if company_starting() or not event is InputEventKey or not event.pressed or event.echo or live.is_empty() or handles_menu_escape(): return
 	match event.keycode:
 		KEY_LEFT: _jump(int(live.level)-1)
 		KEY_RIGHT: _jump(int(live.level)+1)
@@ -1108,6 +1166,11 @@ func _draw() -> void:
 	_header()
 	if not playtest_stages.is_empty():
 		_draw_playtest_row()
+	if company_starting():
+		var field := scene_area
+		field.end.x = shop_area.end.x
+		draw_rect(field,Color("#14202b"))
+		return
 	draw_rect(scene_area, Color("#122027"))
 	_status()
 	_shop()
@@ -1118,17 +1181,18 @@ func _header() -> void:
 		_step_panel(self,button_areas.model,DECK)
 	var type_scale:=4 if Type.width(live.model.name,4)<159 else 2
 	Type.paint(self,22,9,live.model.name,type_scale,PALE)
-	_text(22,53,"%02d/10  %s ▾" % [rank+1,live.model.meaning.gloss],15,MINT,158)
+	_text(22,53,"%02d/10  %s%s" % [rank+1,live.model.meaning.gloss,"" if company_starting() else " ▾"],15,MINT,158)
 	for index in 10:
 		var color := MINT if index == rank else (MINT.darkened(0.42) if index < rank else EDGE.darkened(0.23))
 		_p(22+index*14,60,11,2,color)
+	var scale := Startup.count_fraction(startup_age) if company_starting() else 1.0
 	var columns: Array = [
-		[128,"账户余额",_n(floorf(live.cash)),PALE,"wallet",GOLD],
-		[133,"订阅收入 / 分","+"+_n(live.revenue),GOLD,"income",GOLD],
-		[100,"付费人类",_n(live.humans),PALE,"market",PALE],
-		[103,"付费 Agent",_n(live.subscribers-live.humans),LILAC,"agent",LILAC],
-		[177,"空闲 / 总算力",_n(live.free)+" / "+_n(live.capacity),MINT,"rack",MINT],
-		[79,"智能",_n(live.iq),LILAC,"research",LILAC],
+		[128,"账户余额",_n(floorf(live.cash*scale)),PALE,"wallet",GOLD],
+		[133,"订阅收入 / 分","+"+_n(live.revenue*scale),GOLD,"income",GOLD],
+		[100,"付费人类",_n(floorf(live.humans*scale)),PALE,"market",PALE],
+		[103,"付费 Agent",_n(floorf((live.subscribers-live.humans)*scale)),LILAC,"agent",LILAC],
+		[177,"空闲 / 总算力",_n(live.free*scale)+" / "+_n(live.capacity*scale),MINT,"rack",MINT],
+		[79,"智能",_n(live.iq*scale),LILAC,"research",LILAC],
 	]
 	var stretch := (size.x-192.0-UI_MARGIN)/720.0
 	var start := 192.0

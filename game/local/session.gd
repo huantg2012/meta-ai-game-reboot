@@ -70,18 +70,18 @@ static func latest_slot(slots: Array[Dictionary]) -> int:
 	return id
 
 
-func open_slot(id: int, fresh := false, expected_revision := ANY_REVISION, base := SAVE_PATH) -> Dictionary:
+func open_slot(id: int, fresh := false, expected_revision := ANY_REVISION, base := SAVE_PATH, start_paused := false) -> Dictionary:
 	if id < 1 or id > SLOT_COUNT:
 		return {"ok": false, "reason": "invalid_slot"}
 	var mode := OpenMode.NEW_GAME if fresh else OpenMode.EXISTING
-	var result := _open_profile(DATA_PATH, _slot_path(id, base), mode, expected_revision)
+	var result := _open_profile(DATA_PATH, _slot_path(id, base), mode, expected_revision, start_paused)
 	if result.ok:
 		slot_id = id
 		_slot_base = base
 	return result
 
 
-func _open_profile(data_path: String, path: String, mode: OpenMode, expected_revision: int) -> Dictionary:
+func _open_profile(data_path: String, path: String, mode: OpenMode, expected_revision: int, start_paused := false) -> Dictionary:
 	var content := FileAccess.open(data_path, FileAccess.READ)
 	if content == null:
 		return {"ok": false, "reason": "content_unavailable"}
@@ -108,7 +108,7 @@ func _open_profile(data_path: String, path: String, mode: OpenMode, expected_rev
 	_catalog = catalog
 	_economy = economy
 	_store = store
-	_clock_paused = false
+	_clock_paused = start_paused
 	slot_id = 0
 	var saved: float = loaded.get("wall", wall)
 	var elapsed := maxf(0.0, wall - saved)

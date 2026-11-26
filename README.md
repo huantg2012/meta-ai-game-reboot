@@ -19,7 +19,7 @@ godot --headless --path game --editor --import --quit  # 首次下载后导入�
 godot --path game
 ```
 
-macOS 应用安装版可用 `/Applications/Godot.app/Contents/MacOS/Godot --path game`。标题画面可开新游戏、继续最近的进度或选择存档。每次新开或重开正常存档都会进入五幕插画序章[《另一端》](design/presentation/opening.md)。点击或轻触画面翻到下一幕，长按空格跳过。读档直接回到公司，左上模型代号菜单可重看序章。
+macOS 应用安装版可用 `/Applications/Godot.app/Contents/MacOS/Godot --path game`。标题画面可开新游戏、继续最近的进度或选择存档。每次新开或重开正常存档都会进入五幕插画序章[《另一端》](design/presentation/opening.md)。点击或轻触画面翻到下一幕，长按空格跳过。随后在空场中搭建 ECHO 工场，首批用户落地后，顶栏数值升到开局值，经营开始计时。读档直接回到公司，左上模型代号菜单可重看序章。
 
 经营时按 Esc 打开暂停菜单，可保存、读取、返回标题或退出。三个存档位置各自保留自动备份，原有存档位于第一个位置。另存后，自动保存跟随新位置。新游戏优先使用空位，覆盖已有存档时会先询问。
 

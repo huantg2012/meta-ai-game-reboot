@@ -150,7 +150,7 @@ func _load_slot(id: int, fresh := false, revision := Session.ANY_REVISION) -> vo
 	if _desk != null and not _flush_current():
 		return
 	var candidate := Session.new()
-	var result := candidate.open_slot(id, fresh, revision, save_path)
+	var result := candidate.open_slot(id, fresh, revision, save_path, fresh)
 	if not result.ok:
 		if _desk == null:
 			_show_title()
@@ -161,7 +161,7 @@ func _load_slot(id: int, fresh := false, revision := Session.ANY_REVISION) -> vo
 		_report_error(result)
 		return
 	_normal_slot = id
-	_start_game(candidate, result, false)
+	_start_game(candidate, result, false, fresh)
 
 
 func _save_to(row: Dictionary) -> void:
@@ -198,13 +198,16 @@ func _flush_current() -> bool:
 	return false
 
 
-func _start_game(session: Session, result: Dictionary, playtest: bool) -> void:
+func _start_game(session: Session, result: Dictionary, playtest: bool, fresh := false) -> void:
 	_clear_desk()
 	_session = session
 	_playtest = playtest
 	_menu.hide()
 	_desk = Studio.new()
-	_desk.configure_game(_session.query, _session.submit, result, _toggle_mode, _show_opening)
+	_desk.configure_game(_session.query, _session.submit, result, _toggle_mode, _request_opening)
+	if fresh:
+		_desk.begin_company_setup()
+		_desk.company_setup_finished.connect(session.set_paused.bind(false), CONNECT_ONE_SHOT)
 	add_child(_desk)
 	move_child(_menu, -1)
 	_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -226,6 +229,18 @@ func _toggle_mode() -> void:
 			_report_error(result)
 
 
+func _request_opening(replay: bool) -> void:
+	_show_opening(replay, Callable() if replay else _restart_after_opening)
+
+
+func _restart_after_opening() -> void:
+	var result := _session.submit({"type":"restart"})
+	if result.ok:
+		_start_game(_session, {"rules_hash": _review.rules_hash}, false, true)
+	else:
+		_desk.show_notice("重开失败 · 无法保存新的游戏进度")
+
+
 func _show_opening(replay: bool, after := Callable()) -> void:
 	if _opening != null:
 		return
@@ -241,12 +256,12 @@ func _show_opening(replay: bool, after := Callable()) -> void:
 func _finish_opening(after: Callable) -> void:
 	if _opening == null:
 		return
+	var previous := _desk
 	_opening = null
-	if _desk != null:
+	if after.is_valid(): after.call()
+	if _desk != null and _desk == previous:
 		_session.set_paused(false)
 		_desk.set_process(true)
-	if after.is_valid():
-		after.call()
 	if _desk != null and not _menu.visible:
 		_desk.modulate.a = 0.0
 		_desk.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(_desk, "modulate:a", 1.0, 0.38)
@@ -271,7 +286,7 @@ func _show_pause() -> void:
 func _resume() -> void:
 	_menu.hide()
 	_desk.process_mode = Node.PROCESS_MODE_INHERIT
-	_session.set_paused(false)
+	_session.set_paused(_desk.company_starting())
 	if is_instance_valid(_prior_focus) and _prior_focus.is_visible_in_tree():
 		_prior_focus.grab_focus()
 	_prior_focus = null

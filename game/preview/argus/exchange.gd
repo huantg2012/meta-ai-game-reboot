@@ -11,6 +11,7 @@ const Finish = preload("res://preview/argus/pixel_finish.gdshader")
 const ComputeLoad = preload("res://preview/compute_load.gd")
 const ComputePower = preload("res://preview/argus/compute_power.gdshader")
 const Release = preload("res://preview/model_release.gd")
+const Startup = preload("res://preview/workshop_startup.gd")
 const CAMERA_HOME := OrbitCamera.HOME
 const CAMERA_REFERENCE := Vector2(400,230)
 const PAYER_VIEW := Rect2(27,24,346,180)
@@ -57,6 +58,8 @@ var array_structure: MeshInstance3D
 var array_load := ComputeLoad.new()
 var well_body: MeshInstance3D
 var cashier_body: MeshInstance3D
+var service_deck: MeshInstance3D
+var gate_lane: MeshInstance3D
 var rack_footings: Array[MeshInstance3D] = []
 var rack_cells: Array[Vector3i] = []
 var occupied_footings := PackedByteArray()
@@ -89,6 +92,7 @@ var previous_plate_count := 0
 var release_age := -1.0
 var release_flash := 0.0
 var release_pose_applied := false
+var startup_installation: Array[Dictionary] = []
 
 func _ready() -> void:
 	matte.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -124,10 +128,10 @@ func _build() -> void:
 	ground.material_override = floor_material
 	ground.position.y = -1.70
 	add_child(ground)
-	_piece(Art.service_floor(),Vector3.UP*ground.position.y)
+	service_deck = _piece(Art.service_floor(),Vector3.UP*ground.position.y)
 	well_body = _piece(null,WELL)
 	cashier_body = _piece(null,CASH)
-	_piece(Art.admission_lane(),GATE)
+	gate_lane = _piece(Art.admission_lane(),GATE)
 	gate_arm = _piece(Art.admission_arm(),GATE+Vector3(-0.94,0.50,0))
 	gate_lamp = _block(Vector3(0.39,0.20,0.51),Art.JADE,GATE+Vector3(-0.94,0.96,0))
 	_build_storage()
@@ -535,6 +539,46 @@ func _release_power(machine: MeshInstance3D, delay: float) -> void:
 	machine.material_override.set_shader_parameter("release_power",power)
 	machine.material_override.set_shader_parameter("release_flash",flash)
 
+func present_company_setup(previous: float, age: float) -> void:
+	if startup_installation.is_empty():
+		_install_group([service_deck],Startup.DECK,3.0,Vector3(0,-1.4,1.4),Art.STEEL)
+		_install_group(rack_footings+towers,Startup.RACK,5.2,_rack_position(0),Art.ICE)
+		_install_group([knowledge],Startup.ARCHIVE,4.4,INTELLIGENCE,Art.LILAC)
+		_install_group([well_body],Startup.LAB,4.8,well_body.position,Art.LILAC)
+		_install_group(vaults,Startup.VAULT,4.1,VAULT,Art.GOLD)
+		_install_group([cashier_body],Startup.TILL,4.6,cashier_body.position,Art.GOLD)
+		_install_group([gate_lane,gate_arm,gate_lamp],Startup.GATE,3.8,GATE,Art.JADE)
+	for group in startup_installation:
+		var start: float = group.start
+		var height := Startup.lift(age,start,group.height)
+		for part: Node3D in group.rest:
+			part.visible = age >= start
+			part.position = group.rest[part] + Vector3.UP*height
+		if previous < start+Startup.DROP and age >= start+Startup.DROP:
+			if start == Startup.RACK:
+				for i in active_slots: _flash_rack(i)
+			else:
+				_burst(group.contact,group.ink,24,0.38)
+	var power := smoothstep(Startup.CUSTOMERS-0.24,Startup.CUSTOMERS,age)
+	for i in active_slots:
+		towers[i].material_override.set_shader_parameter("release_power",power)
+	var stock := ceili(visible_stock*Startup.count_fraction(age))
+	for i in visible_stock: inventory[i].visible = i < stock
+	var impact := age-(Startup.RACK+Startup.DROP)
+	var kick := 0.0
+	if impact >= 0.0 and impact < 0.24:
+		kick = sin(impact*45.0)*exp(-impact*16.0)*0.42
+	var framing := lerpf(0.80,1.0,smoothstep(Startup.LAB,Startup.CUSTOMERS+0.19,age))
+	OrbitCamera.place(camera,camera_focus+Vector3.UP*kick,orbit,distance*framing)
+	if age >= Startup.READY:
+		startup_installation.clear()
+
+func _install_group(nodes: Array, start: float, height: float, contact: Vector3, ink: Color) -> void:
+	var rest := {}
+	for node: Node3D in nodes:
+		if node.visible: rest[node] = node.position
+	startup_installation.append({"rest":rest,"start":start,"height":height,"contact":contact,"ink":ink})
+
 func pick_payer(previous: int) -> Dictionary:
 	var count := crowd.payer_count()
 	var fallback := {}
@@ -602,7 +646,8 @@ func _update_camera(weight: float) -> void:
 		var phase := TAU*sample/24.0
 		var outer := Vector3(cos(phase)*envelope.x,-1.2,sin(phase)*envelope.y)
 		required = _distance_for(outer-desired_focus,direction,right,up,width,height,required)
-	var fitting_boxes := [rack_bounds, knowledge.transform * knowledge.bounds, AABB(Vector3(-5.1,-1.70,-0.25),Vector3(11.25,1.80,3.70))]
+	var archive_at_rest := Transform3D(knowledge.basis,INTELLIGENCE)
+	var fitting_boxes := [rack_bounds, archive_at_rest * knowledge.bounds, AABB(Vector3(-5.1,-1.70,-0.25),Vector3(11.25,1.80,3.70))]
 	var vault_end := _vault_origin(maxi(0,ceili(float(visible_stock)/BONDS_PER_BAY)-1))
 	fitting_boxes.append(AABB(VAULT-Vector3.ONE,Vector3(vault_end.x-VAULT.x+2.1,2.25,3.35)))
 	for box: AABB in fitting_boxes:

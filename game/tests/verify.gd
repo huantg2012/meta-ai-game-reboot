@@ -7,6 +7,7 @@ const Session = preload("res://local/session.gd")
 const PlaytestSession = preload("res://local/playtest_session.gd")
 const Dashboard = preload("res://ui/dashboard.gd")
 const Studio = preload("res://preview/studio.tscn")
+const Startup = preload("res://preview/workshop_startup.gd")
 
 var _errors: Array[String] = []
 
@@ -592,22 +593,78 @@ func _title_flow(path: String) -> void:
 	await process_frame
 	await process_frame
 	_check(main._desk != null and main._session.slot_id == 1, "the last frame opens ECHO in the first empty slot")
+	var desk = main._desk
+	if desk == null: return
+	desk.set_process(false)
+	_check(desk.company_starting() and not desk.order_scroll.visible and not desk.buttons.evolve.visible,
+		"new company is staged before enabling its controls")
+	_check(not desk.argus.service_deck.visible and not desk.argus.towers[0].visible and not desk.argus.knowledge.visible
+		and desk.argus.crowd.payer_count() == 0, "the presentation starts with an empty workshop")
+	var initial: Dictionary = main._session.query()
+	_check(initial.cash == 900.0 and initial.time == 0.0 and initial.humans == 24 and initial.iq == 10.0,
+		"the simulation starts with the canonical values and its clock paused")
+	_check(not desk._submit({"type":"purchase","id":"L1/BUY/rack"}).ok, "a purchase cannot slip through during setup")
 	var escape := InputEventKey.new()
 	escape.keycode = KEY_ESCAPE
 	escape.pressed = true
 	root.push_input(escape, true)
-	_check(menu.visible and not main._desk.can_process(), "Escape pauses the company")
+	_check(menu.visible and not desk.can_process(), "Escape pauses the company during assembly")
+	_button(menu, "继续游戏").pressed.emit()
+	_check(main._session._clock_paused, "resuming the presentation leaves the economy paused")
+	_advance_setup(desk, Startup.RACK+Startup.DROP+0.04)
+	_check(desk.argus.towers[0].visible and desk.argus.rack_flashes[0] > 0.0 and desk.argus.crowd.payer_count() == 0,
+		"the first rack seats with an impact before any users arrive")
+	_advance_setup(desk, Startup.CUSTOMERS+0.22)
+	_check(desk.argus.crowd.airborne > 0 and Startup.count_fraction(desk.startup_age) == 0.0,
+		"the users drop in while the counters are still at zero")
+	_advance_setup(desk, Startup.COUNTERS+0.34)
+	var count := Startup.count_fraction(desk.startup_age)
+	_check(desk.argus.crowd.airborne == 0 and desk.argus.crowd.payer_count() == initial.humans and count > 0.0 and count < 1.0,
+		"users are on the ground while the display counts up")
+	_check(main._session.query().time == 0.0 and desk.live.cash == initial.cash, "presentation never earns income")
+	_advance_setup(desk, Startup.READY)
+	_check(not desk.company_starting() and desk.order_scroll.visible and desk.buttons.evolve.visible
+		and not main._session._clock_paused and desk.live.cash == initial.cash, "the exact initial state hands off to gameplay")
+	main._session._last_ticks -= 2_000_000
+	_check(main._session.query().cash > initial.cash, "ordinary income kicks in after the handoff")
+	root.push_input(escape, true)
+	_check(menu.visible and not main._desk.can_process(), "Escape pauses the playable company")
 	_button(menu, "保存游戏").pressed.emit()
 	menu.find_child("Slot_2", true, false).pressed.emit()
 	_check(main._session.slot_id == 2, "save-as moves subsequent saves to the selected slot")
 	_button(menu, "返回标题").pressed.emit()
 	_button(menu, "继续游戏").pressed.emit()
 	_check(main._opening == null and main._desk != null and main._session.slot_id == 2, "continue goes straight to the last saved company")
+	_check(not main._desk.company_starting(), "loading skips the one-time installation")
+	var resumed_desk = main._desk
+	resumed_desk._select_menu_item(103)
+	await process_frame
+	_check(main._opening != null, "a saved company can replay the prologue")
+	for shot in preload("res://opening/shots.gd").SHOTS: main._opening._advance()
+	await process_frame
+	await process_frame
+	_check(main._desk == resumed_desk and not main._desk.company_starting(), "replaying returns directly to the existing workshop")
+	main._desk._restart()
+	await process_frame
+	_check(main._opening != null and main._session.query().cash > initial.cash, "restarting shows the prologue before replacing the save")
+	for shot in preload("res://opening/shots.gd").SHOTS: main._opening._advance()
+	await process_frame
+	await process_frame
+	_check(main._desk != resumed_desk and main._desk.company_starting() and main._session.slot_id == 2
+		and main._session.query().cash == initial.cash, "confirmed restart assembles a fresh company in the same slot")
 	root.push_input(escape, true)
 	_button(menu, "返回标题").pressed.emit()
 	_button(menu, "新游戏").pressed.emit()
 	_check(main._opening != null and main._desk == null, "a second new game also shows the prologue")
+	main._opening._finish()
+	await process_frame
+	await process_frame
+	_check(main._desk.company_starting(), "skipping the prologue still assembles the fresh workshop")
 	main.free()
+
+func _advance_setup(desk, to: float) -> void:
+	while desk.company_starting() and desk.startup_age < to:
+		desk._advance_company_setup(minf(0.05,to-desk.startup_age))
 
 
 func _button(node: Node, caption: String) -> BaseButton:
