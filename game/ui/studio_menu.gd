@@ -8,6 +8,7 @@ const Pixels = preload("res://ui/menu_pixels.gd")
 const Engraving = preload("res://preview/studio_type.gd")
 const ROW_HEIGHT := 44.0
 const SWITCH_MODE := 104
+const WORLD_EVENTS := 105
 
 var page := ""
 var _font: Font
@@ -86,7 +87,7 @@ func _begin(next_page: String, title: String, code: String = "") -> void:
 	show()
 
 
-func show_models(model_name: String, level: int, stages: Array, origin: Vector2, game_mode: bool, mode_caption: String) -> void:
+func show_models(model_name: String, level: int, stages: Array, origin: Vector2, game_mode: bool, mode_caption: String, has_world_events: bool) -> void:
 	_model_origin = origin
 	_begin("models", "模型档案", "%02d / %s" % [level + 1, model_name])
 	var preferred: Button
@@ -101,6 +102,8 @@ func show_models(model_name: String, level: int, stages: Array, origin: Vector2,
 	if game_mode:
 		_key(_actions, "Details", "model", "模型说明", _pick.bind(100))
 		_key(_actions, "Agents", "ledger", "付费 Agent 明细", _pick.bind(101))
+		if has_world_events:
+			_key(_actions, "WorldEvents", "confirm", "事件", _pick.bind(WORLD_EVENTS))
 	else:
 		_key(_actions, "Opening", "opening", "重看开场", _pick.bind(103))
 	if not mode_caption.is_empty():
@@ -263,7 +266,7 @@ static func _world_duration(seconds: float) -> String:
 
 
 func _pick(id: int) -> void:
-	if id != 100 and id != 101:
+	if id not in [100, 101, WORLD_EVENTS]:
 		dismiss()
 	selected.emit(id)
 

@@ -475,6 +475,12 @@ func _live_studio_flow(path: String) -> void:
 	_check(_button(studio.model_menu,"试玩测试") != null, "the model menu exposes the independent test mode")
 	_check(_button(studio.model_menu,"重看开场") == null and _button(studio.model_menu,"重开游戏") == null,
 		"the live model menu has no session actions")
+	var world_events := _button(studio.model_menu,"事件")
+	_check(world_events != null and not studio.buttons.has("world_events"), "world events live in the model dropdown")
+	if world_events != null:
+		world_events.pressed.emit()
+		_check(studio.model_menu.page == "world" and _button(studio.model_menu,"日历") != null,
+			"the dropdown opens the world event panel")
 	studio.model_menu.dismiss()
 	studio.buttons.row0.pressed.emit()
 	_check(normal.query()["capacity"] == 156 and studio.argus.active_slots > 1,
@@ -522,6 +528,13 @@ func _live_studio_flow(path: String) -> void:
 	_check(studio.live.level == 2 and studio.live.iq == studio.live.base_iq, "release preset reloads the current generation")
 	studio.buttons.model.pressed.emit()
 	_check(_button(studio.model_menu,"返回正常玩法") != null, "the model menu exposes the normal save from test mode")
+	world_events = _button(studio.model_menu,"事件")
+	_check(world_events != null, "playtest can enter world events through the model dropdown")
+	if world_events != null:
+		world_events.pressed.emit()
+		_check(_button(studio.model_menu,"试玩") != null, "world events retain test controls in the playtest profile")
+		studio.model_menu.dismiss()
+		studio.buttons.model.pressed.emit()
 	studio.model_menu.find_child("Model9", true, false).pressed.emit()
 	studio.buttons.speed.pressed.emit()
 	_check(test_session.query()["playtest_speed"] == 10, "pixel game changes the real test session's speed")

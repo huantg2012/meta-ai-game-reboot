@@ -147,7 +147,6 @@ var event_strip := EventStrip.new()
 var world_tab := "active"
 var world_revision := -1
 var world_calendar_key := ""
-var world_badge: Control
 var payout_age := 0.0
 var payout := 0.0
 var payout_source: Variant
@@ -319,7 +318,7 @@ func _controls() -> void:
 	theme = tooltip_theme
 	var model_hint := "选择观测代际（← →），返回时保留本次操作。"
 	if game_query.is_valid():
-		model_hint = "模型档案、付费 Agent 明细和试玩选项"
+		model_hint = "模型档案、付费 Agent 明细、事件和试玩选项"
 	_hit("model",Rect2(UI_MARGIN,UI_MARGIN+2,176,60),_select_model,model_hint)
 	_hit("buytab",Rect2(),_tab.bind(false),"浏览本代购买项")
 	_hit("labtab",Rect2(),_tab.bind(true),"浏览本代能力研究")
@@ -339,13 +338,6 @@ func _controls() -> void:
 	_hit("admission",Rect2(),_admission,"")
 	_hit("research",Rect2(),_quick_research,"")
 	_hit("evolve",Rect2(),_evolve,"")
-	if game_query.is_valid():
-		world_badge = Control.new()
-		world_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		world_badge.draw.connect(_draw_world_badge)
-		add_child(world_badge)
-		_hit("world_events",Rect2(),_show_world.bind("active"),"查看世界事件、日历和历史")
-		buttons.world_events.hide()
 	for id in ["research","evolve"]:
 		buttons[id].focus_entered.connect(scene_actions.queue_redraw)
 		buttons[id].focus_exited.connect(scene_actions.queue_redraw)
@@ -451,14 +443,7 @@ func _layout() -> void:
 	var scene_width := shop_x-PANEL_GAP-UI_MARGIN
 	scene_panel = Rect2(UI_MARGIN,scene_top,scene_width,status_top-PANEL_GAP-scene_top)
 	scene_area = scene_panel.grow(-PANEL_RIM)
-	var notice_area := scene_area
-	if buttons.has("world_events"):
-		button_areas.world_events = Rect2(scene_area.position+Vector2(12,10),Vector2(90,23))
-		world_badge.position = button_areas.world_events.position
-		world_badge.size = button_areas.world_events.size
-		notice_area.position.y += 29
-		notice_area.size.y -= 29
-	event_strip.layout(notice_area,52.0)
+	event_strip.layout(scene_area,52.0)
 	var shop_bottom := status_top-PANEL_GAP if preview_only else bottom
 	shop_area = Rect2(shop_x,scene_top,SHOP_WIDTH,shop_bottom-scene_top)
 	status_panel = Rect2(UI_MARGIN,status_top,scene_width,bottom-status_top)
@@ -495,7 +480,6 @@ func _redraw_controls() -> void:
 	queue_redraw()
 	scene_actions.queue_redraw()
 	order_content.queue_redraw()
-	if world_badge != null: world_badge.queue_redraw()
 
 func _button_highlighted(button: Button) -> bool:
 	return button.is_visible_in_tree() and not button.disabled \
@@ -506,7 +490,7 @@ func _select_model() -> void:
 	if toggle_mode.is_valid():
 		mode_caption = "试玩测试" if playtest_stages.is_empty() else "返回正常玩法"
 	var origin := Vector2(header_panel.position.x,header_panel.end.y+PANEL_GAP)
-	model_menu.show_models(live.model.name,int(live.level),models,origin,game_query.is_valid(),mode_caption)
+	model_menu.show_models(live.model.name,int(live.level),models,origin,game_query.is_valid(),mode_caption,live.has("world"))
 
 func _show_world(tab: String) -> void:
 	if company_starting() or not live.has("world"): return
@@ -514,15 +498,6 @@ func _show_world(tab: String) -> void:
 	world_revision = int(live.world.revision)
 	world_calendar_key = live.world.calendar_key
 	model_menu.show_world(live.world,tab,float(live.time),_show_world,_world_choice,_n)
-
-func _draw_world_badge() -> void:
-	if not buttons.has("world_events") or not buttons.world_events.visible: return
-	var area := Rect2(Vector2.ZERO,world_badge.size)
-	var count: int = live.world.active.size()
-	var title := "事件" if count == 0 else "事件 %d" % count
-	_step_panel(world_badge,area,EDGE if _button_highlighted(buttons.world_events) else CONSOLE_FACE)
-	Icons.stamp(world_badge,Vector2(5,3),"system",1,SOFT,BG,MINT)
-	_text(27,_center_baseline(area,14,heavy),title,14,PALE,59,heavy,HORIZONTAL_ALIGNMENT_LEFT,world_badge)
 
 func _world_choice(event: String, option: String) -> void:
 	var request := {"type":"world_choice","id":event,"choice":option}
@@ -546,6 +521,8 @@ func _select_menu_item(id: int) -> void:
 		101: _show_agents()
 		103:
 			if not game_query.is_valid(): _replay_preview.call_deferred()
+		StudioMenu.WORLD_EVENTS:
+			_show_world("active")
 		StudioMenu.SWITCH_MODE:
 			if toggle_mode.is_valid(): toggle_mode.call_deferred()
 		_: _jump(id)
@@ -867,15 +844,11 @@ func _murmur_bounds(source: Variant, width: float, progress: float, offset := 0.
 func _refresh() -> void:
 	var previous := live
 	live=game_query.call() if game_query.is_valid() else session.query()
-	if buttons.has("world_events"):
-		buttons.world_events.visible = live.has("world") and not company_starting()
-		world_badge.visible = buttons.world_events.visible
-		world_badge.queue_redraw()
-		if model_menu.page == "world":
-			if int(live.world.revision) != world_revision or world_tab == "calendar" and live.world.calendar_key != world_calendar_key:
-				_show_world(world_tab)
-			else:
-				model_menu.update_world(live.world, world_tab, float(live.time))
+	if model_menu.page == "world" and live.has("world"):
+		if int(live.world.revision) != world_revision or world_tab == "calendar" and live.world.calendar_key != world_calendar_key:
+			_show_world(world_tab)
+		else:
+			model_menu.update_world(live.world, world_tab, float(live.time))
 	buttons.admission.tooltip_text = AdmissionText.hint(live.paused)
 	var completions: Array[Dictionary] = []
 	if not company_starting():
