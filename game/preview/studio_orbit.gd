@@ -3,6 +3,7 @@ extends RefCounted
 ## Fixed plates are generated at the same texel size as the animated machinery.
 
 const ComputeLoad = preload("res://preview/compute_load.gd")
+const CrowdUnits = preload("res://preview/argus/crowd_units.gd")
 const INK := Color("#141d2b")
 const DEEP := Color("#263242")
 const BLUE := Color("#40596e")
@@ -358,10 +359,13 @@ static func _person(p, pos: Vector2, i: int, active: bool,t: float) -> void:
 	p.rect(x-2,y-9,4,3,COPPER if i%2 else PALE)
 	p.rect(x-2,y-10,4,2,DEEP if i%3 else CLAY)
 	var coat: Color = COATS[i % COATS.size()]
-	p.rect(x-2,y-6,4,5,coat)
+	p.rect(x-2,y-6,4,4,coat)
 	p.rect(x-2,y-6,3,1,coat.lerp(PALE,0.36))
-	p.line(x-1,y-1,x-1,y+1,INK)
-	p.line(x+2,y-2,x+2,y,INK)
+	p.rect(x-2,y-2,4,1,CrowdUnits.DENIM)
+	p.rect(x-2,y-1,2,2,CrowdUnits.DENIM)
+	p.rect(x+1,y-1,1,1,CrowdUnits.DENIM)
+	p.rect(x-2,y+1,2,1,CrowdUnits.SHOES)
+	p.rect(x+1,y,2,1,CrowdUnits.SHOES)
 	if active:
 		p.rect(x+3,y-6,2,3,HONEY if (int(t*2)+i)%11 else PALE)
 		p.rect(x+1,y-4,3,1,COPPER)
