@@ -4,9 +4,9 @@ extends RefCounted
 const TITLE := "断线"
 const SHOTS := [
 	{
-		"place": "付费修错",
+		"place": "交活前",
 		"media": "res://opening/plates/01-broken-build.webp",
-		"text": "你花钱请模型修个 bug。\n它把程序搞崩了，还夸你干得漂亮。",
+		"text": "你靠写软件接活。今晚要交，还有一个测试没过。\n你照着编程助手给的办法改了几行。这下挂了三个。",
 	},
 	{
 		"place": "封号",

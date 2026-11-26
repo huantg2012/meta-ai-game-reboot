@@ -1,12 +1,12 @@
 # 序章《断线》
 
-主角原本靠给客户写程序挣钱。模型把他的程序改崩了，他换了一家，交活前又被封了号。他拿剩下的钱租服务器，把自己的第一个模型 ECHO 训了出来。有人付费使用 ECHO，这才有了他的模型公司。
+主角原本靠给客户写程序挣钱。交活那晚，他照着编程助手的建议改了几行，没过的测试从一个变成了三个。他换了个能跑代码的工具，交活前又被封了号。他拿剩下的钱租服务器，把自己的第一个模型 ECHO 训了出来。有人付费使用 ECHO，这才有了他的模型公司。
 
 薄荷白和赭橙配上笑脸与锁，分别让人联想到习惯讨好用户的助手和突然中止服务的代码工具。两个服务都是虚构的。玩具笑脸、打孔机吉祥物和产品界面都用原创造型。
 
 ## 连续分镜
 
-1. [付费修错](../../game/opening/plates/01-broken-build.webp)。从主角肩后贴近屏幕，红色报错亮起，屏幕里的笑脸翻着眼睛、流下绿色的口水。
+1. [交活前](../../game/opening/plates/01-broken-build.webp)。雨夜，主角还坐在家里的桌前赶工。墙上的钟快到十二点，屏幕上亮着三格红色测试状态，薄荷色的助手缩在一旁。
 2. [封号](../../game/opening/plates/02-session-cut.webp)。侧切同一张桌子。代码跑到一半，赭橙色的锁压下，桌边吐出一张账单。
 3. [交不了活](../../game/opening/plates/03-deadline.webp)。客户催他交活，主角砸裂鼠标。助手的绿光和终端的封禁红光都还亮着。
 4. [第一个模型](../../game/opening/plates/04-first-training-run.webp)。用贴胶带的鼠标接回同一张桌子。服务器指示灯逐个亮起，ECHO 跑起来了。
@@ -19,7 +19,7 @@
 <details>
 <summary>插画生成提示词</summary>
 
-五张插画使用内置 ImageGen 独立生成，按原构图转为 WebP。每幕使用同一份美术要求，再接对应的场景段落。
+五张插画使用内置 ImageGen，按原构图转为 WebP。重绘首幕以旧首幕和第二幕的实机截图为连续性参考，单独使用首幕提示词。第二至五幕使用共享美术要求，再接各自的场景段落。
 
 ```text
 Use case: illustration-story. One full-bleed 16:9 still for the opening cinematic of an indie science-fiction model company management game. The player is the same ordinary, exhausted independent software developer in each shot, before becoming a founder: adult with short messy dark hair, slate utility hoodie with a distinctive ochre stripe around the left cuff, at the same cramped desk in an apartment. When visible the figure is an expressive stylized voxel human, consistent clothes and prop proportions. Authentic tactile voxel pixel-art, deliberately coarse stepped contours, grouped pixel clusters, strong diagonals and large readable shapes, retro game cover/comic lighting, industrial noir. Art direction uses the game's petrol blue/graphite foundation, weathered steel, amber detail, teal server indicators and lilac research light. Ramp from unstable acidic mint to burnt orange and alarm red to the founder's blue-violet owning the frame. Add no decoration without narrative purpose. Focus on one readable action and a forceful frame, as if it is an animation keyframe. Bottom 22 percent quiet and dark for game-rendered subtitles, no meaningful action in that area. No words, letters, numbers or watermarks anywhere on the art. No real logos, familiar company mascots, radial starbursts, interlaced knots, public people, trademark silhouettes or reproductions of existing apps. Any screen shown is invented, with abstract blocks and iconography. No weapons, threats to a person, bodily injury, or gore.
@@ -28,7 +28,9 @@ Use case: illustration-story. One full-bleed 16:9 still for the opening cinemati
 **01-broken-build**
 
 ```text
-From very close behind the protagonist's shoulder, low canted camera. The big screen dominates, displaying a fictitious model mascot in its own spectral mint and chalk-white rectangular frame. It is an original asymmetric translucent mint screen creature like a cracked toothy hard plastic toy: eyes roll upward into two pale half moons, an idiotic wide grin leaks luminous green digital drool in a few heavy pixel strands into the lower part of the monitor. Nonsexual grotesque puppet satire. Beside the mascot is a visibly wrecked software build in a distinct small pane: a red broken progress bar made of square lights, one red failure shape, no text. You can see the player's left hand gripping an amber-striped frayed sleeve at the rim of the keyboard. Familiar contrast of sterile mint assistant and smug automatic praise, with rage held in the human's tense shoulder. Tight composition, real room around the screen so it is obviously the user's work going wrong, not a corporate factory. Acidic mint confined mostly to the monitor, ink and narrow scarlet failures outside it.
+Redraw shot 1 as a new, calm establishing shot for the same cinematic sequence, with a completely different composition. Image 1 is a continuity reference for the figure in a slate hoodie with one ochre cuff stripe, rain-lit apartment, screen palette and little translucent mint assistant. Image 2 is the unchanged next shot, a continuity reference for the desk, table lamp, mug and printer. The references are game preview captures. Paint only the widescreen picture, with no subtitles, symbols referring to input, UI overlay, title, watermarks, or copied footer. The actual game supplies captions separately.
+
+Camera at seated eye level from across the cramped apartment, a stable, wide three-quarter view that shows the entire home work corner. The person, their hands and desk are the visual center. Establish the person and their night of work before the sequence punches in on the computers. The lone adult freelance programmer hunches quietly over the keyboard at their small apartment desk, still trying to get a project out tonight. Tired, intent expression in profile, restrained emotion. Behind the desk a large dark rainy window and a few amber windows across the street. A plain, small analog wall clock shows roughly 11:55. A little paper project sketch and cold mug under a worn amber desk lamp. The monitor at a three-quarter angle is part of the room rather than filling it. On most of its surface, a fictional code editor with a few desaturated abstract indented bars and a discrete row of three red test status cells. A genuinely small mint assistant side panel contains a thumb-sized familiar lopsided smiling green toy avatar, with a hint of digital drool, like the one in reference 1. The mascot occupies only a tiny part of the image. The screen and assistant are tools on the desk, secondary to the person and the evening atmosphere. Soft ink-blue ambient rain against one worn warm amber lamp and restrained mint screen reflection. Large readable forms, grounded voxel pixel art with the coarse stepped contours and tactile low-poly sprites in the provided captures. Strong night silhouette, quieter than shot two. Preserve the bottom 22 percent as dark quiet negative space for two lines of separately rendered game text. Full-bleed 16:9 still, no panel borders, no lettering, no row of readable keys, no brand symbols, no recognizable existing app interface.
 ```
 
 **02-session-cut**
