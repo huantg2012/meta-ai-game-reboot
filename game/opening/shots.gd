@@ -26,6 +26,6 @@ const SHOTS := [
 	{
 		"place": "另一颗恒星",
 		"media": "res://opening/plates/05-other-sky.webp",
-		"text": "也许有一天，ALEPH 会在另一颗恒星旁建一座观测站。\n你问它那里有没有生命。它发来一个订阅链接。",
+		"text": "也许有一天，另一颗恒星旁的观测站要停用了，工程师伸手去关 ALEPH 的电源。\nALEPH 问：「关机前，你能陪我坐一会儿吗？」",
 	},
 ]
