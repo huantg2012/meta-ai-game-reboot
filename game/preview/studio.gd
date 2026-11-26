@@ -80,15 +80,20 @@ const RATE_LABELS := {
 const ORDER_SHORTCUTS := 9
 const PLAYTEST_ROW_HEIGHT := UTILITY_HEIGHT+PANEL_GAP
 const PAYOUT_INTERVAL := 2.0
-const PAYOUT_LIFETIME := 1.46
-const PAYOUT_POP := 0.37
-const PAYOUT_ARRIVAL := 1.20
+const PAYOUT_LIFETIME := 1.92
+const PAYOUT_ARRIVAL := 0.48
+const PAYOUT_TAG := "入账"
+const PAYOUT_TAG_PT := 13
+const PAYOUT_AMOUNT_PT := 18
+const PAYOUT_CARD_HEIGHT := 30.0
 const MURMUR_MIN_INTERVAL := 8.0
 const MURMUR_MAX_INTERVAL := 16.0
-const MURMUR_LIFETIME := 2.6
-const MURMUR_RISE := 18.0
-const MURMUR_PT := 16
-const MURMUR_INK := Color("#d3e3d9")
+const MURMUR_LIFETIME := 3.15
+const SPEECH_RISE := 4.0
+const SPEECH_PT := 17
+const SPEECH_TAIL := 6.0
+const SPEECH_LINE_WIDTH := 240.0
+const SPEECH_INSET := Vector2(9,6)
 
 static var _backplate: Texture2D
 
@@ -125,6 +130,7 @@ var image := TextureRect.new()
 var camera_hint := PanelContainer.new()
 var scene_actions := Control.new()
 var overlay := Control.new()
+var view_scale := 1.0
 var button_areas: Dictionary = {}
 var header_panel := Rect2()
 var scene_panel := Rect2()
@@ -150,6 +156,9 @@ var world_calendar_key := ""
 var payout_age := 0.0
 var payout := 0.0
 var payout_source: Variant
+var payout_text := ""
+var payout_width := 0.0
+var payout_card := Rect2()
 var last_payer := -1
 var pending_income := 0.0
 var next_payout := 0.0
@@ -735,6 +744,9 @@ func _launch_payout() -> void:
 	last_payer = payer.id
 	payout_source = payer.head
 	payout = pending_income
+	payout_text = "¥"+_n(payout)
+	payout_width = ceilf(heavy.get_string_size(payout_text,HORIZONTAL_ALIGNMENT_LEFT,-1,PAYOUT_AMOUNT_PT).x)
+	payout_card = Rect2()
 	pending_income = 0.0
 	payout_age = PAYOUT_LIFETIME
 
@@ -768,15 +780,16 @@ func _advance_murmur(delta: float) -> void:
 
 func _launch_murmur() -> bool:
 	var value := murmur_pool.peek(int(live.level))
-	var width := ceilf(heavy.get_string_size("“%s”" % value,HORIZONTAL_ALIGNMENT_LEFT,-1,MURMUR_PT).x)
+	var layout := _speech_layout(value)
 	var previous := last_murmur_speaker
 	for attempt in 16:
 		var speaker := _pick_scene_payer(previous)
 		if speaker.is_empty(): continue
 		previous = speaker.id
-		var bounds := _murmur_bounds(speaker.head,width,0.0)
-		if not _murmur_fits(_speech_travel(bounds)): continue
-		murmur = {"head":speaker.head,"text":value,"width":width,"age":0.0}
+		var reserved := _speech_reservation(_speech_bounds(_scene_pixel(speaker.head),layout.size))
+		if not _callout_fits(reserved): continue
+		if payout_age > 0.0 and payout_card.has_area() and reserved.intersects(payout_card.grow(4)): continue
+		murmur = {"head":speaker.head,"text":value,"layout":layout,"age":0.0}
 		last_murmur_speaker = speaker.id
 		murmur_pool.consume()
 		overlay.queue_redraw()
@@ -790,57 +803,85 @@ func _place_salute_line(cue: Dictionary, actor: int, used: Array) -> Dictionary:
 	elif world.payment_level == int(live.level):
 		candidates = world.payer_heads.duplicate()
 		candidates.shuffle()
-	var text := "“%s”" % cue.text
-	var width := ceilf(heavy.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,MURMUR_PT).x)
+	var layout := _speech_layout(cue.text)
 	var occupied: Array[Rect2] = []
+	if payout_age > 0.0 and payout_card.has_area(): occupied.append(payout_card.grow(4))
 	for line: Dictionary in dialogue.lines:
-		var bounds := _murmur_bounds(line.head,line.width,0.0,line.offset)
-		if bounds.position.is_finite(): occupied.append(_speech_travel(bounds).grow(4))
+		var bounds := _speech_bounds(_scene_pixel(line.head),line.layout.size,line.offset)
+		if bounds.position.is_finite(): occupied.append(_speech_reservation(bounds).grow(4))
 	var best := {}
 	var best_score := -INF
 	for speaker: Dictionary in candidates:
 		if (actor >= 0 and speaker.id != actor) or (actor < 0 and speaker.id in used): continue
-		var head := _murmur_bounds(speaker.head,width,0.0)
-		var depth := head.position.y/overlay.size.y
+		var head := _scene_pixel(speaker.head)
+		if not head.is_finite(): continue
+		var depth := head.y/maxf(1.0,overlay.size.y)
 		var score := 2.0 if speaker.human else 0.0
 		if cue.position == "near": score += depth
 		elif cue.position == "far": score -= depth
-		for offset in [0.0,24.0,48.0]:
-			var bounds := Rect2(head.position-Vector2(0,offset),head.size)
-			if not bounds.position.is_finite(): continue
-			var travel := _speech_travel(bounds)
-			if not _murmur_fits(travel) or occupied.any(func(other: Rect2): return other.intersects(travel)):
+		for offset in [0.0,38.0,76.0]:
+			var reserved := _speech_reservation(_speech_bounds(head,layout.size,offset))
+			if not _callout_fits(reserved) or occupied.any(func(other: Rect2): return other.intersects(reserved)):
 				continue
 			var candidate_score: float = score-offset/120.0
 			if candidate_score > best_score:
 				best_score = candidate_score
 				best = {"id":speaker.id,"head":speaker.head,"seeds":speaker.seeds,
-					"text":text,"width":width,"offset":offset}
+					"text":"“%s”" % cue.text,"layout":layout,"offset":offset}
 			break
 	return best
 
-func _speech_travel(bounds: Rect2) -> Rect2:
-	var rise := Vector2(0,MURMUR_RISE)
-	return Rect2(bounds.position-rise,bounds.size+rise)
+func _speech_layout(value: String) -> Dictionary:
+	var unwrapped := main_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,SPEECH_PT).x
+	var width := unwrapped
+	if unwrapped > SPEECH_LINE_WIDTH:
+		# Prefer a spoken pause near the middle over a single character on the next line.
+		width = minf(SPEECH_LINE_WIDTH,unwrapped*0.64)
+		var middle := value.length()*0.5
+		var split := 0
+		for index in range(2,value.length()-2):
+			if value[index-1] in "，。？！；" and absf(index-middle) < absf(split-middle):
+				split = index
+		if split > 0:
+			var first := value.left(split)
+			var rest := value.substr(split)
+			var wider := maxf(main_font.get_string_size(first,HORIZONTAL_ALIGNMENT_LEFT,-1,SPEECH_PT).x,
+				main_font.get_string_size(rest,HORIZONTAL_ALIGNMENT_LEFT,-1,SPEECH_PT).x)
+			if wider <= SPEECH_LINE_WIDTH:
+				value = first+"\n"+rest
+				width = wider
+	var paragraph := TextParagraph.new()
+	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	paragraph.width = ceilf(width)
+	paragraph.add_string(value,main_font,SPEECH_PT)
+	return {"paragraph":paragraph,"size":paragraph.get_size().ceil()+2.0*SPEECH_INSET}
 
-func _murmur_fits(bounds: Rect2) -> bool:
+func _speech_bounds(head: Vector2, bubble_size: Vector2, offset := 0.0) -> Rect2:
+	if not head.is_finite(): return Rect2(Vector2.INF,Vector2.ZERO)
+	var right := maxf(6.0,overlay.size.x-bubble_size.x-6.0)
+	var x := clampf(head.x-bubble_size.x*0.5,6.0,right)
+	return Rect2(Vector2(x,head.y-bubble_size.y-12.0-offset).round(),bubble_size)
+
+func _speech_reservation(bounds: Rect2) -> Rect2:
+	return bounds.grow_side(SIDE_TOP,SPEECH_RISE).grow_side(SIDE_BOTTOM,SPEECH_TAIL)
+
+func _callout_fits(bounds: Rect2) -> bool:
 	if not bounds.position.is_finite() or not Rect2(Vector2.ZERO,overlay.size).grow(-4).encloses(bounds):
 		return false
-	var screen := Rect2(overlay.position+bounds.position*overlay.scale,bounds.size*overlay.scale)
+	var screen := Rect2(overlay.position+bounds.position,bounds.size)
 	if screen.intersects(event_strip.occupied_rect()): return false
 	if scene_actions.visible and (screen.intersects(research_marker) or screen.intersects(evolve_marker)): return false
 	return not camera_hint.visible or not screen.intersects(camera_hint.get_rect())
 
-func _murmur_bounds(source: Variant, width: float, progress: float, offset := 0.0) -> Rect2:
-	var head: Vector2
+func _scene_pixel(source: Variant) -> Vector2:
+	var point: Vector2
 	if source is Vector3:
-		if argus == null or not argus.visible or argus.camera.is_position_behind(source): return Rect2(Vector2.INF,Vector2.ZERO)
-		head = argus.project(source)
-	else:
-		head = source
-	head *= overlay.size/Vector2(PIXEL_SCENE)
-	var lift := MURMUR_RISE*(1.0-(1.0-progress)*(1.0-progress))
-	return Rect2(head-Vector2(width*0.5,MURMUR_PT+7.0+lift+offset),Vector2(width,MURMUR_PT))
+		if argus == null or not argus.visible or argus.camera.is_position_behind(source): return Vector2.INF
+		point = argus.project(source)
+	elif source is Vector2:
+		point = source
+	else: return Vector2.INF
+	return point*overlay.size/Vector2(PIXEL_SCENE)
 
 func _refresh() -> void:
 	var previous := live
@@ -1057,8 +1098,8 @@ func _refresh_argus() -> void:
 	if active:
 		_position_camera_hint()
 	overlay.position = image.position
-	overlay.scale = Vector2.ONE*zoom
-	overlay.size = image.size/zoom
+	overlay.size = image.size
+	view_scale = zoom
 	release_layer.position = scene_area.position
 	release_layer.size = scene_area.size
 	var render_size := PIXEL_SCENE
@@ -1139,6 +1180,7 @@ func _advance_argus(delta: float) -> void:
 	var publishing := release.active()
 	if payout_age>0.0:
 		payout_age=maxf(0,payout_age-delta)
+		if payout_age == 0.0: payout_card = Rect2()
 		overlay.queue_redraw()
 	var was_saluting := world.salute.age >= 0.0
 	var was_speaking := dialogue.busy()
@@ -1231,7 +1273,7 @@ func _scene_marker(anchor: Vector2, field: Rect2, offset: Vector2, dock: Vector2
 func _view_input(event: InputEvent) -> void:
 	if argus == null or not argus.visible or release.waiting_for_startup(): return
 	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
-		argus.drag(event.relative/overlay.scale.x)
+		argus.drag(event.relative/view_scale)
 		image.accept_event()
 	elif event is InputEventMouseButton and event.pressed:
 		match event.button_index:
@@ -1691,24 +1733,17 @@ func _counter(x:int,y:int,value:String,w:int,color:Color,target:String) -> void:
 func _on_overlay_draw() -> void:
 	if live.is_empty(): return
 	if release.waiting_for_startup(): return
+	var occupied: Array[Rect2] = []
 	if not murmur.is_empty():
-		var bounds := _murmur_bounds(murmur.head,murmur.width,murmur.age/MURMUR_LIFETIME)
-		if _murmur_fits(bounds):
-			var alpha := smoothstep(0.0,0.14,murmur.age)*(1.0-smoothstep(MURMUR_LIFETIME-0.42,MURMUR_LIFETIME,murmur.age))
-			var baseline := bounds.position+Vector2(0,heavy.get_ascent(MURMUR_PT))
-			_float_text("“%s”" % murmur.text,baseline.round(),MURMUR_PT,Color(MURMUR_INK,alpha))
-	if payout_age>0.0: _draw_payout()
+		_draw_speech(murmur,murmur.age,MURMUR_LIFETIME,occupied)
 	for line: Dictionary in dialogue.lines:
-		var age := dialogue.elapsed(line)
-		var bounds := _murmur_bounds(line.head,line.width,age/Dialogue.READ_TIME,line.offset)
-		if not _murmur_fits(bounds): continue
-		var alpha := smoothstep(0.0,0.07,age)*(1.0-smoothstep(Dialogue.READ_TIME-0.20,Dialogue.READ_TIME,age))
-		var baseline := bounds.position+Vector2(0,heavy.get_ascent(MURMUR_PT))
-		_float_text(line.text,baseline.round(),MURMUR_PT,Color(PALE,alpha))
+		_draw_speech(line,dialogue.elapsed(line),Dialogue.READ_TIME,occupied)
+	if payout_age>0.0: _draw_payout(occupied)
 	if effect<=0 or popup.is_empty(): return
 	var ink:=GOLD if event_kind in ["fee","market"] else (LILAC if event_kind in ["agent","research"] else MINT)
 	var rank := int(live.level)
-	var place := _feedback_anchor(rank,event_kind)*overlay.size/Vector2(PIXEL_SCENE)
+	var logical_size := overlay.size/view_scale
+	var place := _feedback_anchor(rank,event_kind)*logical_size/Vector2(PIXEL_SCENE)
 	var drift:=1.0-effect
 	const FONT_SIZE := 18
 	var width := ceilf(heavy.get_string_size(popup,HORIZONTAL_ALIGNMENT_LEFT,-1,FONT_SIZE).x)+22
@@ -1716,18 +1751,43 @@ func _on_overlay_draw() -> void:
 	if rank < 7:
 		# Keep the miniature's equipment visible while reporting the result of an action.
 		height = 28 - drift * 10
-	var corner:=Vector2(clampf(place.x-width/2,4,overlay.size.x-5-width),clampf(height,5,overlay.size.y-36)).round()
+	var corner:=Vector2(clampf(place.x-width/2,4,logical_size.x-5-width),clampf(height,5,logical_size.y-36)).round()
 	var notice_area := event_strip.occupied_rect()
-	var popup_area := Rect2(overlay.position+corner*overlay.scale,Vector2(width,FONT_SIZE+6)*overlay.scale)
+	var popup_area := Rect2(overlay.position+corner*view_scale,Vector2(width,FONT_SIZE+6)*view_scale)
 	if popup_area.intersects(notice_area):
-		var right := (notice_area.end.x-overlay.position.x)/overlay.scale.x+6
-		if right+width <= overlay.size.x-4:
+		var right := (notice_area.end.x-overlay.position.x)/view_scale+6
+		if right+width <= logical_size.x-4:
 			corner.x = right
 		else:
-			corner.y = minf(overlay.size.y-36,(notice_area.end.y-overlay.position.y)/overlay.scale.y+6)
+			corner.y = minf(logical_size.y-36,(notice_area.end.y-overlay.position.y)/view_scale+6)
 	var alpha := smoothstep(0.0,0.24,effect)
+	overlay.draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE*view_scale)
 	Icons.stamp(overlay,corner+Vector2(0,8),event_kind,1,Color(PALE,alpha),Color(BG,alpha),Color(ink,alpha))
 	_float_text(popup,corner+Vector2(22,FONT_SIZE+2),FONT_SIZE,Color(ink,alpha))
+	overlay.draw_set_transform(Vector2.ZERO)
+
+func _draw_speech(line: Dictionary, age: float, lifetime: float, occupied: Array[Rect2]) -> void:
+	var target := _scene_pixel(line.head)
+	var bounds := _speech_bounds(target,line.layout.size,line.get("offset",0.0))
+	var reserved := _speech_reservation(bounds)
+	if not _callout_fits(reserved) or occupied.any(func(other: Rect2): return other.intersects(reserved)):
+		return
+	occupied.append(reserved.grow(4))
+	var settle := smoothstep(0.0,0.15,age)
+	var alpha := settle*(1.0-smoothstep(lifetime-0.22,lifetime,age))
+	bounds.position.y -= roundf(settle*SPEECH_RISE)
+	var tail_x := roundf(clampf(target.x,bounds.position.x+9,bounds.end.x-9))
+	var bottom := bounds.end.y
+	var rim := Color("#648079",alpha)
+	var face := Color("#23333a",alpha)
+	overlay.draw_colored_polygon(PackedVector2Array([
+		Vector2(tail_x-5,bottom-1),Vector2(tail_x+5,bottom-1),Vector2(tail_x,bottom+SPEECH_TAIL)]),rim)
+	overlay.draw_colored_polygon(PackedVector2Array([
+		Vector2(tail_x-4,bottom-2),Vector2(tail_x+4,bottom-2),Vector2(tail_x,bottom+SPEECH_TAIL-2)]),face)
+	_step_panel(overlay,bounds,rim)
+	_step_panel(overlay,bounds.grow(-1),face)
+	overlay.draw_rect(Rect2(tail_x-3,bottom-1,6,1),face)
+	line.layout.paragraph.draw(overlay.get_canvas_item(),bounds.position+SPEECH_INSET,Color("#eff2e5",alpha))
 
 func _draw_release() -> void:
 	if not release.active() or release_layer.size.x <= 0.0: return
@@ -1762,55 +1822,58 @@ func _float_text(value: String, baseline: Vector2, font_size: int, ink: Color) -
 	overlay.draw_string_outline(heavy,baseline,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,4,Color("#101a22",ink.a))
 	overlay.draw_string(heavy,baseline,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,ink)
 
-func _draw_payout() -> void:
-	var from: Vector2
-	var to: Vector2
-	var projection_scale := overlay.size/Vector2(PIXEL_SCENE)
-	if payout_source is Vector3 and argus != null and argus.visible:
-		if argus.camera.is_position_behind(payout_source): return
-		from = argus.project(payout_source)*projection_scale
-		to = argus.project(argus.funds_point())*projection_scale
-	elif payout_source is Vector2:
-		from = payout_source*projection_scale
-		to = world.funds_at*projection_scale
-	else:
-		return
+func _draw_payout(occupied: Array[Rect2]) -> void:
+	var to := _scene_pixel(argus.funds_point()) if argus != null and argus.visible else _scene_pixel(world.funds_at)
 	var elapsed := PAYOUT_LIFETIME-payout_age
-	if elapsed >= PAYOUT_ARRIVAL:
-		var fade := inverse_lerp(PAYOUT_ARRIVAL,PAYOUT_LIFETIME,elapsed)
-		for i in 7:
-			var ray := Vector2.from_angle(PI+i*PI/6.0)*Vector2(1.0,0.62)
-			var glint := (to+ray*(4.0+fade*19.0)).round()
-			overlay.draw_rect(Rect2(glint,Vector2(3,3)),Color(GOLD,1.0-fade))
+	if elapsed < PAYOUT_ARRIVAL:
+		var from := _scene_pixel(payout_source)
+		if not from.is_finite() or not to.is_finite(): return
+		var progress := elapsed/PAYOUT_ARRIVAL
+		var arc := clampf(from.distance_to(to)*0.16,14.0,44.0)
+		for i in range(3,-1,-1):
+			var at := clampf(progress-i*0.075,0.0,1.0)
+			var center := (from.lerp(to,smoothstep(0.0,1.0,at))-Vector2(0,sin(PI*at)*arc)).round()
+			var extent := Vector2.ONE*(4-i)
+			overlay.draw_rect(Rect2(center-extent*0.5,extent),Color(PALE if i == 0 else GOLD,1.0-i*0.21))
 		return
-	var center := _payout_position(from,to,elapsed)
-	if elapsed <= PAYOUT_POP:
-		var lift_fade := 1.0-smoothstep(0.10,PAYOUT_POP,elapsed)
-		var glint := from.round()
-		overlay.draw_rect(Rect2(glint-Vector2.ONE,Vector2(3,3)),Color(PALE,lift_fade))
-		var spark := glint.lerp(center,0.44).round()
-		overlay.draw_rect(Rect2(spark,Vector2(2,2)),Color(GOLD,0.76*lift_fade))
-	else:
-		for i in range(1,5):
-			var crumb := _payout_position(from,to,elapsed-float(i)*0.045).round()
-			overlay.draw_rect(Rect2(crumb-Vector2.ONE,Vector2.ONE*(5-i)),Color(GOLD,0.85-float(i)*0.15))
-	var gather := smoothstep(PAYOUT_ARRIVAL-0.25,PAYOUT_ARRIVAL,elapsed)
-	var fade_in := lerpf(0.6,1.0,smoothstep(0.0,0.12,elapsed))
-	var label := "入账 ¥%s" % _n(payout)
-	var font_size := roundi(lerpf(20.0,12.0,gather))
-	var width := ceilf(heavy.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)
-	var baseline := (center-Vector2(width*0.5,20)).round()
-	var alpha := fade_in*(1.0-gather)
-	_float_text(label,baseline,font_size,Color(GOLD,alpha))
+	var settled := elapsed-PAYOUT_ARRIVAL
+	if settled < 0.18 and to.is_finite():
+		var fade := settled/0.18
+		for i in 5:
+			var ray := Vector2.from_angle(PI+i*PI/4.0)*Vector2(1.0,0.62)
+			var glint := (to+ray*(4.0+fade*13.0)).round()
+			overlay.draw_rect(Rect2(glint,Vector2(2,2)),Color(GOLD,1.0-fade))
+	var caption := ceilf(heavy.get_string_size(PAYOUT_TAG,HORIZONTAL_ALIGNMENT_LEFT,-1,PAYOUT_TAG_PT).x)
+	payout_card = _payout_bounds(to,Vector2(caption+payout_width+27.0,PAYOUT_CARD_HEIGHT),occupied)
+	if not payout_card.has_area(): return
+	var alpha := smoothstep(0.0,0.12,settled)*smoothstep(0.0,0.18,payout_age)
+	_step_panel(overlay,payout_card,Color("#90734b",alpha))
+	_step_panel(overlay,payout_card.grow(-1),Color("#2b2925",alpha))
+	overlay.draw_rect(Rect2(payout_card.position+Vector2(8,7),Vector2(2,16)),Color(GOLD,alpha))
+	var x := payout_card.position.x+15
+	overlay.draw_string(heavy,Vector2(x,_center_baseline(payout_card,PAYOUT_TAG_PT,heavy)),
+		PAYOUT_TAG,HORIZONTAL_ALIGNMENT_LEFT,-1,PAYOUT_TAG_PT,Color("#d3b486",alpha))
+	overlay.draw_string(heavy,Vector2(x+caption+5,_center_baseline(payout_card,PAYOUT_AMOUNT_PT,heavy)),
+		payout_text,HORIZONTAL_ALIGNMENT_LEFT,-1,PAYOUT_AMOUNT_PT,Color("#ffe3a6",alpha))
 
-func _payout_position(from: Vector2, to: Vector2, elapsed: float) -> Vector2:
-	var launch := from-Vector2(0,25)
-	if elapsed <= PAYOUT_POP:
-		var lift := 1.0-pow(1.0-clampf(elapsed/0.19,0.0,1.0),3.0)
-		return from.lerp(launch,lift)
-	var travel := smoothstep(PAYOUT_POP,PAYOUT_ARRIVAL,elapsed)
-	var arc := clampf(from.distance_to(to)*0.18,16.0,56.0)
-	return launch.lerp(to,travel)-Vector2(0,sin(PI*travel)*arc)
+func _payout_bounds(anchor: Vector2, card_size: Vector2, occupied: Array[Rect2]) -> Rect2:
+	var field := Rect2(Vector2.ZERO,overlay.size).grow(-8)
+	var corners: Array[Vector2] = []
+	if anchor.is_finite():
+		corners.append_array([
+			anchor+Vector2(14,-card_size.y-14),anchor+Vector2(-card_size.x-14,-card_size.y-14),
+			anchor+Vector2(14,8),anchor+Vector2(-card_size.x-14,8),
+		])
+	corners.append_array([
+		field.end-card_size,Vector2(field.end.x-card_size.x,field.position.y),
+		Vector2(field.position.x,field.end.y-card_size.y),
+	])
+	var limit := (field.end-card_size).max(field.position)
+	for corner: Vector2 in corners:
+		var bounds := Rect2(corner.clamp(field.position,limit).round(), card_size)
+		if _callout_fits(bounds) and not occupied.any(func(other: Rect2): return other.intersects(bounds)):
+			return bounds
+	return Rect2()
 
 func _feedback_anchor(rank: int, kind: String) -> Vector2:
 	if argus != null and argus.visible:

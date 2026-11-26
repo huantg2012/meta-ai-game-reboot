@@ -3,7 +3,7 @@ extends RefCounted
 
 const Corpus := preload("res://data/crowd-salutes.json")
 const Salute := preload("res://preview/crowd_salute.gd")
-const READ_TIME := 1.28
+const READ_TIME := 1.85
 const PICK_WINDOW := 0.38
 
 var lines: Array[Dictionary] = []
