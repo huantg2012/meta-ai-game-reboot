@@ -380,6 +380,8 @@ func _capacity_scale() -> void:
 func _echo() -> void:
 	_check(studio.live.model.name == "ECHO" and studio.live.pending == 25 and studio.live.cash == 840, "staged opening state")
 	_check(studio.live.pending_reason == "capacity" and studio.buttons.research.disabled, "initial compute bottleneck")
+	_check(studio._order_level(studio.rows[0]) == 0 and studio._order_level(studio.rows[1]) == 1
+		and studio._order_level(studio.rows[2]) == 0, "purchase levels use existing purchases independently of list position")
 	_check(studio.buttons.row0.tooltip_text.contains("购入后总算力 40 → 156"),
 		"the capacity tooltip projects the result of the quoted purchase")
 	_check(studio._header_value([76.8],1.0) == "76.8", "the income rate has no redundant positive sign")
@@ -391,6 +393,8 @@ func _echo() -> void:
 		"the closure status describes the effect on existing subscribers")
 	_press("row0")
 	_check(studio.live.cash == 725 and studio.live.capacity == 156 and studio.live.free == 116, "rack payment and free capacity")
+	_check(studio._order_level(studio.rows[0]) == 1 and studio._order_level(studio.rows[1]) == 1,
+		"a purchase raises only that item's level")
 	_check(studio.receipt.begins_with("支出 ¥115") and studio.popup == "扩容 116"
 		and studio.buttons.row0.tooltip_text.contains("购入后总算力 156 → 272"),
 		"purchase feedback names the paid amount and the next quote uses the expanded capacity")
@@ -404,10 +408,12 @@ func _echo() -> void:
 	_check(studio.research_tab and studio.order_scroll.scroll_vertical == 0 and studio.rows[0].name == "三句连续问答", "research catalog starts with the current product")
 	var first: Dictionary = studio.rows[0].duplicate(true)
 	_check(first.cash == 178 and first.capacity == 61 and first.duration == 37, "research row carries the actual quote")
+	_check(studio._order_level(first) == 0, "uncompleted research starts at level zero")
 	_check(studio.order_content.custom_minimum_size.y == studio.rows.size()*studio.ROW_H, "the scroll surface contains all research orders")
 	_check(studio.buttons.row3.tooltip_text.begins_with(studio.rows[3].description), "the lower row describes its actual project")
 	_press("row0")
 	_check(studio.live.job.get("id") == first.id and studio.live.locked == 61 and studio.world_view.running, "research button opens the one lab")
+	_check(studio._order_level(studio.rows[0]) == 0, "starting research keeps its current level")
 	var notes: Array = studio.event_feed.notices
 	_check(notes.is_empty() and not studio.event_strip.visible and studio.popup.is_empty(),
 		"starting research leaves its progress on the action control")
@@ -420,6 +426,7 @@ func _echo() -> void:
 	_check(notes.is_empty(), "ongoing research leaves the event strip empty")
 	studio._process(finish / 2)
 	_check(studio.live.job.is_empty() and studio.live.locked == 0 and not studio.world_view.running, "natural completion unlocks the drawing and UI")
+	_check(studio._order_level(studio.rows[0]) == 1, "completed research reaches level one")
 	_check(studio._action_progress(studio.live.job) == 0.0, "the completed research clears its button fill")
 	_check(studio.live.iq == 13 and studio.live.humans == 132 and studio.live.pending == 12, "completion gives the actual workload and demand")
 	studio._refresh()

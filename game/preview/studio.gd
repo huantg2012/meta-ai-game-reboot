@@ -120,7 +120,6 @@ var buttons: Dictionary = {}
 var model_menu := StudioMenu.new()
 var main_font := SystemFont.new()
 var heavy := SystemFont.new()
-var mono := SystemFont.new()
 var world_view: Dictionary = {}
 var image := TextureRect.new()
 var camera_hint := PanelContainer.new()
@@ -234,7 +233,6 @@ func _ready() -> void:
 	main_font.font_names = PackedStringArray(["PingFang SC","Noto Sans CJK SC","Microsoft YaHei","sans-serif"])
 	heavy.font_names = main_font.font_names
 	heavy.font_weight = 720
-	mono.font_names = PackedStringArray(["Menlo","Consolas","DejaVu Sans Mono","monospace"])
 	if game_query.is_valid():
 		models = playtest_stages
 	else:
@@ -609,6 +607,9 @@ func _evolve() -> void:
 func _order(index:int) -> void:
 	if index>=0 and index<current_order_count and rows[index].available:
 		_act(rows[index],"research" if research_tab else "purchase")
+
+func _order_level(item: Dictionary) -> int:
+	return int(item.learned) if research_tab else int(item.count)
 
 func _first_order_shortcut() -> int:
 	var action := ROW_ACTION if research_tab else PURCHASE_ACTION
@@ -1412,10 +1413,16 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 		_text(action.position.x,44,info,15,DIM_INK,action.size.x,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	else:
 		_draw_purchase_effects(item,false)
-	var shortcut := _order_shortcut(index)
+	var level := _order_level(item)
+	var level_text := "%d级" % level
+	var level_width := ceilf(heavy.get_string_size(level_text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
+	# Large levels can borrow space from the price row without moving the effects.
+	var extra_width := maxf(0.0,level_width+8.0-action.position.x)
+	action.position.x += extra_width
+	action.size.x -= extra_width
 	var baseline := _center_baseline(action,18,heavy)
-	if shortcut>0:
-		_text(4,baseline,"[%d]" % shortcut,15,DIM_INK,33,mono,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(1,baseline,level_text,14,PRINT if level>0 else DIM_INK,action.position.x-6,
+		heavy,HORIZONTAL_ALIGNMENT_CENTER,order_content)
 	var amount:="¥ "+_n(item.cash)
 	var fill:=PRINT if active else Color("#bdaf94")
 	var recommended:bool=active and not research_tab and ((kind=="rack" and live.pending>0 and not live.paused and live.pending_reason=="capacity") or (kind=="agent" and item.count==0))
