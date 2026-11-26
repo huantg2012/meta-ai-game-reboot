@@ -5,8 +5,13 @@ const TITLE := "断线"
 const SHOTS := [
 	{
 		"place": "交活前",
+		"media": "res://opening/plates/00-before-delivery.webp",
+		"text": "你靠写软件接活，办公桌就摆在床边。\n今晚十二点交货，最后一轮测试还没过。",
+	},
+	{
+		"place": "编程助手",
 		"media": "res://opening/plates/01-broken-build.webp",
-		"text": "你靠写软件接活。今晚要交，还有一个测试没过。\n你照着编程助手给的办法改了几行。这下挂了三个。",
+		"text": "你照着编程助手的建议改了几行，多挂了两个测试。\n它还夸你干得漂亮。",
 	},
 	{
 		"place": "封号",
