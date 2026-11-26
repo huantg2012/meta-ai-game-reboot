@@ -33,6 +33,10 @@ static func _slot_path(id: int, base: String) -> String:
 	# The original rotating pair is slot one, including saves from earlier builds.
 	return base if id == 1 else "%s-%d" % [base, id]
 
+static func initial_view() -> Dictionary:
+	var catalog: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH)))
+	return Economy.new(catalog).view() if catalog != null else {}
+
 
 static func list_slots(base: String = SAVE_PATH) -> Array[Dictionary]:
 	var slots: Array[Dictionary] = []

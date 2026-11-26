@@ -185,6 +185,18 @@ func _submit(request: Dictionary) -> Dictionary:
 
 func begin_company_setup() -> void:
 	startup_age = 0.0
+	if is_node_ready():
+		_reset_view()
+		_sync_company_controls()
+		_refresh()
+		_advance_company_setup(0.0)
+
+func prime_company_setup() -> void:
+	if argus == null: return
+	argus.advance(0.0,-1.0,0.0,crowd_speed_scale)
+	argus.prime_startup_effects()
+	image.material = startup_filter
+	ReleaseSound.clip(true,false)
 
 func company_starting() -> bool:
 	return startup_age >= 0.0
@@ -259,6 +271,7 @@ func _ready() -> void:
 	move_child(event_strip,model_menu.get_index())
 	event_strip.build(main_font,heavy)
 	resized.connect(_layout)
+	visibility_changed.connect(_sync_viewport_activity)
 	_layout()
 	_refresh()
 	if game_query.is_valid():
@@ -1006,7 +1019,15 @@ func _refresh_argus() -> void:
 	elif argus != null and argus.visible:
 		argus.show_view(false)
 		argus.clear()
-	frame.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_ONCE
+	_sync_viewport_activity()
+
+func _sync_viewport_activity() -> void:
+	if not is_visible_in_tree():
+		frame.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	elif argus != null and argus.visible:
+		frame.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	else:
+		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _sync_company_controls() -> void:
 	var ready := not company_starting()

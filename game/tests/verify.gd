@@ -650,8 +650,10 @@ func _title_flow(path: String) -> void:
 	for shot in preload("res://opening/shots.gd").SHOTS: main._opening._advance()
 	await process_frame
 	await process_frame
-	_check(main._desk != resumed_desk and main._desk.company_starting() and main._session.slot_id == 2
+	_check(main._desk == resumed_desk and main._desk.company_starting() and main._session.slot_id == 2
 		and main._session.query().cash == initial.cash, "confirmed restart assembles a fresh company in the same slot")
+	_check(main._session._clock_paused and not resumed_desk.argus.towers[0].visible and resumed_desk.argus.crowd.payer_count() == 0,
+		"the reused workshop renders empty and holds the fresh clock")
 	root.push_input(escape, true)
 	_button(menu, "返回标题").pressed.emit()
 	_button(menu, "新游戏").pressed.emit()

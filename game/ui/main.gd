@@ -13,6 +13,7 @@ var save_path := Session.SAVE_PATH
 var _menu := CompanyMenu.new()
 var _session: Session
 var _desk: Studio
+var _prepared_desk: Studio
 var _opening: Opening
 var _normal_slot := 0
 var _playtest := false
@@ -33,6 +34,8 @@ func _ready() -> void:
 	_menu.slot_chosen.connect(_slot_chosen)
 	_menu.confirmed.connect(_confirm)
 	_show_title()
+	if DisplayServer.get_name() != "headless":
+		_prepare_after_title_frame()
 	var review_timer := Timer.new()
 	review_timer.wait_time = 0.4
 	review_timer.timeout.connect(_publish_review)
@@ -144,6 +147,8 @@ func _confirm() -> void:
 
 func _begin_new(row: Dictionary) -> void:
 	_show_opening(false, _load_slot.bind(int(row.id), true, int(row.revision)))
+	if not is_instance_valid(_prepared_desk) and DisplayServer.get_name() != "headless":
+		_prepare_workshop.call_deferred()
 
 
 func _load_slot(id: int, fresh := false, revision := Session.ANY_REVISION) -> void:
@@ -203,16 +208,47 @@ func _start_game(session: Session, result: Dictionary, playtest: bool, fresh := 
 	_session = session
 	_playtest = playtest
 	_menu.hide()
-	_desk = Studio.new()
+	_desk = _prepared_desk if fresh and is_instance_valid(_prepared_desk) else Studio.new()
+	if _desk != _prepared_desk and is_instance_valid(_prepared_desk):
+		remove_child(_prepared_desk)
+		_prepared_desk.queue_free()
+	_prepared_desk = null
 	_desk.configure_game(_session.query, _session.submit, result, _toggle_mode, _request_opening)
 	if fresh:
-		_desk.begin_company_setup()
-		_desk.company_setup_finished.connect(session.set_paused.bind(false), CONNECT_ONE_SHOT)
-	add_child(_desk)
+		_assemble_company()
+	if _desk.get_parent() == null:
+		add_child(_desk)
+	else:
+		_desk.set_process(true)
+		_desk.set_process_input(true)
+		_desk.show()
 	move_child(_menu, -1)
 	_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_review.rules_hash = result.rules_hash
 	_publish_review()
+
+func _prepare_after_title_frame() -> void:
+	await RenderingServer.frame_post_draw
+	_prepare_workshop.call_deferred()
+
+
+func _prepare_workshop() -> void:
+	if _desk != null or is_instance_valid(_prepared_desk): return
+	var initial := Session.initial_view()
+	if initial.is_empty(): return
+	var desk := Studio.new()
+	_prepared_desk = desk
+	desk.configure_game(func() -> Dictionary: return initial,Callable(),{},_toggle_mode,_request_opening)
+	desk.set_process(false)
+	desk.set_process_input(false)
+	# Draw the actual workshop once beneath the opaque title before its meshes enter the show.
+	add_child(desk)
+	move_child(desk,0)
+	desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	desk.prime_company_setup()
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(desk) and desk == _prepared_desk:
+		desk.hide()
 
 
 func _toggle_mode() -> void:
@@ -236,9 +272,13 @@ func _request_opening(replay: bool) -> void:
 func _restart_after_opening() -> void:
 	var result := _session.submit({"type":"restart"})
 	if result.ok:
-		_start_game(_session, {"rules_hash": _review.rules_hash}, false, true)
+		_assemble_company()
 	else:
 		_desk.show_notice("重开失败 · 无法保存新的游戏进度")
+
+func _assemble_company() -> void:
+	_desk.begin_company_setup()
+	_desk.company_setup_finished.connect(_session.set_paused.bind(false), CONNECT_ONE_SHOT)
 
 
 func _show_opening(replay: bool, after := Callable()) -> void:
@@ -260,7 +300,7 @@ func _finish_opening(after: Callable) -> void:
 	_opening = null
 	if after.is_valid(): after.call()
 	if _desk != null and _desk == previous:
-		_session.set_paused(false)
+		_session.set_paused(_desk.company_starting())
 		_desk.set_process(true)
 	if _desk != null and not _menu.visible:
 		_desk.modulate.a = 0.0

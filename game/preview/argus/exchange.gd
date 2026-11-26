@@ -428,8 +428,13 @@ func _burst(at: Vector3, color: Color, particles: int, duration: float) -> void:
 func clear() -> void:
 	state = {}
 	pulses.clear()
+	spark_pool.multimesh.visible_instance_count = 0
 	cash_heat = 0.0
 	set_release_pose(-1.0,0.0)
+
+func prime_startup_effects() -> void:
+	_burst(GATE,Art.GOLD,1,0.4)
+	_sparks()
 
 func drag(delta: Vector2) -> void:
 	target_orbit.x = fposmod(target_orbit.x-delta.x*0.38+180.0,360.0)-180.0
