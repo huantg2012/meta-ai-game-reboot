@@ -34,6 +34,9 @@ const ARGUS_RENDER_LIMIT := 2560.0
 const BG := Color("#16242b")
 const DECK := Color("#24363b")
 const EDGE := Color("#46616a")
+const CONSOLE_RECESS := Color("#101c23")
+const CONSOLE_FACE := Color("#263b41")
+const CONSOLE_RIM := Color("#425960")
 const PALE := Color("#eee2c6")
 const SOFT := Color("#a7bab6")
 const MINT := Color("#88d9ba")
@@ -1195,31 +1198,47 @@ static func _load_backplate() -> void:
 	elif ResourceLoader.exists(BACKPLATE_PATH):
 		_backplate = load(BACKPLATE_PATH) as Texture2D
 
+func _draw_backplate(area: Rect2, band: Vector2, strength: float) -> void:
+	if _backplate == null or not area.has_area() or size.x <= 0.0 or size.y <= 0.0: return
+	var texture_size := _backplate.get_size()
+	var horizontal := minf(texture_size.x/size.x,texture_size.y/size.y)
+	var left := (texture_size.x-size.x*horizontal)*0.5+area.position.x*horizontal
+	var crop := Rect2(left,texture_size.y*band.x,area.size.x*horizontal,texture_size.y*band.y)
+	draw_texture_rect_region(_backplate,area,crop,Color(1,1,1,strength))
+
+func _draw_console_rail(area: Rect2, band: Vector2) -> void:
+	_step_panel(self,area,CONSOLE_RECESS)
+	_step_panel(self,area.grow_individual(-1,-1,-1,-2),CONSOLE_RIM)
+	_step_panel(self,area.grow_individual(-2,-2,-2,-3),CONSOLE_FACE)
+	_draw_backplate(area.grow_individual(-4,-3,-4,-4),band,0.42)
+
+func _draw_console_recess(field: Rect2) -> void:
+	draw_rect(field.grow(3),CONSOLE_RECESS)
+	draw_rect(field.grow(2),CONSOLE_RIM)
+	draw_rect(field.grow(1),CONSOLE_RECESS)
+
 func _draw() -> void:
 	if live.is_empty(): return
-	_p(0,0,size.x,size.y,BG)
-	if _backplate != null and size.y > 0.0:
-		# Draw on the HUD canvas. The viewport and order sheet cover this layer.
-		var texture_size := _backplate.get_size()
-		var width := minf(texture_size.x,texture_size.y*size.x/size.y)
-		var crop := Rect2((texture_size.x-width)*0.5,0.0,width,texture_size.y)
-		draw_texture_rect_region(_backplate,Rect2(Vector2.ZERO,size),crop,Color(1,1,1,0.82))
-		var footer_y := scene_area.end.y
-		if footer_y > 0.0 and footer_y < size.y:
-			# Keep the etched lower band visible even on tall windows with a thin footer.
-			var footer_crop := Rect2(crop.position.x,texture_size.y*0.84,width,texture_size.y*0.11)
-			var footer := Rect2(0.0,footer_y,size.x,size.y-footer_y)
-			draw_texture_rect_region(_backplate,footer,footer_crop,Color(1,1,1,0.90))
+	draw_rect(Rect2(Vector2.ZERO,size),BG)
+	_draw_backplate(Rect2(Vector2.ZERO,size),Vector2(0,1),0.28)
+	var rim_inset := UI_MARGIN-3.0
+	var header_rail := Rect2(rim_inset,3.0,size.x-2.0*rim_inset,BODY_TOP-6.0)
+	_draw_console_rail(header_rail,Vector2(0.025,0.15))
 	_header()
 	if not playtest_stages.is_empty():
 		_draw_playtest_row()
 	if company_starting():
 		var field := scene_area
 		field.end.x = shop_area.end.x
+		_draw_console_recess(field)
 		draw_rect(field,Color("#14202b"))
 		return
-	draw_rect(scene_area, Color("#122027"))
+	_draw_console_recess(scene_area)
+	draw_rect(scene_area,Color("#122027"))
+	var footer_rail := status_area.grow_individual(3,3,3,3)
+	_draw_console_rail(footer_rail,Vector2(0.84,0.11))
 	_status()
+	_draw_console_recess(shop_area)
 	_shop()
 
 func _header() -> void:
@@ -1248,6 +1267,8 @@ func _header() -> void:
 		var x := roundi(start)
 		var width := roundi(col[0]*stretch)
 		var tint: Color = col[5]
+		if i == 0 or i == 2 or i == 4:
+			_p(x-5,14,1,46,CONSOLE_RIM)
 		Icons.stamp(self,Vector2(x+2,15),col[4],1,tint.darkened(0.25),EDGE,tint)
 		_text(x+20,27,col[1],16,SOFT,width-20)
 		_counter(x+3,33,col[2],width-8,col[3])
