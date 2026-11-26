@@ -148,7 +148,7 @@ func _build() -> void:
 	for i in 3:
 		research_trace.append(_block(Vector3.ONE*0.095,Art.LILAC,Vector3.ZERO))
 	add_child(crowd)
-	crowd.build(matte)
+	crowd.build()
 	spark_pool = _build_sparks()
 
 func _build_storage() -> void:
@@ -377,6 +377,9 @@ func _rebuild_footprint(active: int) -> void:
 		var at := _rack_position(i)
 		rack_bounds = rack_bounds.expand(at-Vector3(1.3,0,0.95))
 		rack_bounds = rack_bounds.expand(at+Vector3(1.15,1.65,0.95))
+	var center := rack_bounds.get_center()
+	var extent := rack_bounds.size
+	floor_material.set_shader_parameter("rack_shadow", Vector4(center.x,center.z,extent.x*0.49,extent.z*0.53))
 
 func _plate_count(view: Dictionary) -> int:
 	var grown := float(view.iq) / maxf(1,float(view.base_iq)) - 1
@@ -563,6 +566,11 @@ func present_company_setup(previous: float, age: float) -> void:
 		_install_group([gate_lane,gate_arm,gate_lamp],Startup.GATE,3.8,GATE,Art.JADE)
 		crowd.stage_entrance()
 		_update_camera(1.0)
+	var rack_contact := Startup.RACK + Startup.DROP
+	var deck_contact := Startup.DECK + Startup.DROP
+	floor_material.set_shader_parameter("contact_weight", Vector2(
+		smoothstep(rack_contact-0.10,rack_contact+0.08,age),
+		smoothstep(deck_contact-0.10,deck_contact+0.08,age)))
 	for group in startup_installation:
 		var start: float = group.start
 		var height := Startup.lift(age,start,group.height)

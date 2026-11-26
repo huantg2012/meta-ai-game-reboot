@@ -2,10 +2,11 @@ extends RefCounted
 ## One head, one body and a single high-contrast payment detail at gameplay size.
 const Vox = preload("res://preview/argus/voxels.gd")
 const Art = preload("res://preview/argus/assets.gd")
-const SKIN := Color("#e6bb91")
+const SKIN := Color("#c49d81")
 const INK := Color("#172938")
-const CLOTH := Color("#b8c5b3")
-## Alpha marks hair vertices for per-instance coloring in the crowd shaders.
+const PAYMENT := Color("#cda163")
+## Alpha marks cloth and hair vertices for per-instance coloring in the crowd shaders.
+const CLOTH := Color("#b8c5b3d9")
 const HAIR_MASK := Color(1.0,1.0,1.0,0.5)
 const METALS := [
 	Color("#b88756"), Color("#d1a46b"), Color("#76b5a2"), Color("#7fc7eb"),
@@ -27,9 +28,9 @@ static func human(level: int, grade := 0, dynamic_hair := true) -> ArrayMesh:
 	if level >= 4 or grade >= 1:
 		v.fill(0.125,0.5,0.125,0.125,0.125,0.125,kit)
 	if grade >= 2:
-		v.fill(0.125,0.375,0.25,0.125,0.25,0.125,Art.GOLD)
+		v.fill(0.125,0.375,0.25,0.125,0.25,0.125,PAYMENT)
 	else:
-		v.fill(0.125,0.375,0.125,0.125,0.125,0.125,Art.GOLD)
+		v.fill(0.125,0.375,0.125,0.125,0.125,0.125,PAYMENT)
 	return v.mesh()
 
 static func distant_human(dynamic_hair := true) -> ArrayMesh:
@@ -42,7 +43,7 @@ static func _far_unit(kind: int, dynamic_hair := true) -> ArrayMesh:
 	var v := Vox.new()
 	match kind:
 		0:
-			v.fill(-0.125,0,-0.125,0.25,0.25,0.25,CLOTH)
+			v.fill(-0.125,0,-0.125,0.25,0.25,0.25,INK)
 			v.fill(-0.25,0.25,-0.125,0.5,0.25,0.25,CLOTH)
 			v.fill(-0.125,0.5,-0.125,0.25,0.25,0.25,SKIN)
 			v.fill(-0.125,0.75,-0.125,0.25,0.125,0.25,HAIR_MASK if dynamic_hair else Color("#392a22"))

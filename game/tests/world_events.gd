@@ -7,6 +7,7 @@ const WorldEvents = preload("res://core/world_events.gd")
 const Session = preload("res://local/session.gd")
 const Playtest = preload("res://local/playtest_session.gd")
 const EventFeed = preload("res://preview/event_feed.gd")
+const EventPalette = preload("res://ui/event_palette.gd")
 
 var catalog: Catalog
 var definitions: Dictionary
@@ -99,9 +100,13 @@ func _churn_and_offline() -> void:
 	var first: int = company.snapshot().humans
 	company.advance(5000, false)
 	_check(company.snapshot().humans == first and company.view().world.active[0].remaining == 120, "competitive warning waits for the player")
+	_check(EventPalette.world_tone(company.view().world.active[0]) == EventPalette.Tone.WARNING,
+		"an upcoming impact keeps the warning accent")
 	company.advance(120)
 	_check(company.snapshot().humans == first - floori(first*.05), "competitive churn permanently removes the advertised number of seats")
 	_check(str(company.view().world.history[0].summary).contains("候补补位"), "competitive churn records replacement separately")
+	_check(EventPalette.world_tone(company.view().world.history[0]) == EventPalette.Tone.RISK,
+		"settled losses retain the risk accent in history")
 	var improved := _company(2)
 	improved._state.pending = 0
 	improved._world.start(definitions.hakimi, 0.0)
@@ -201,6 +206,7 @@ func _notice_rules() -> void:
 	_check(feed.notices.size() == 1 and not feed.notices[0].dismissible,
 		"an ongoing world adjustment is shown when the event list is first populated")
 	if feed.notices.is_empty(): return
+	_check(feed.notices[0].tone == EventPalette.Tone.RISK, "hardware surcharge is a visible risk")
 	feed.dismiss(feed.notices[0].key)
 	_check(feed.notices.size() == 1, "an active adjustment cannot be dismissed through the feed")
 	company._world.start(definitions.trial_day,0.0)
@@ -208,6 +214,7 @@ func _notice_rules() -> void:
 	_check(feed.notices.size() == 2 and feed.notices[1].dismissible,
 		"an immediate recruitment announcement can be dismissed")
 	if feed.notices.size() < 2: return
+	_check(feed.notices[1].tone == EventPalette.Tone.OPPORTUNITY, "the recruitment notice shows its positive outcome")
 	feed.dismiss(feed.notices[1].key)
 	feed.sync(company.view(),number)
 	_check(feed.notices.size() == 1, "a dismissed announcement stays out of the list")
@@ -215,6 +222,15 @@ func _notice_rules() -> void:
 	feed.sync(company.view(),number)
 	_check(feed.notices.all(func(row: Dictionary) -> bool: return row.title != "海关收紧"),
 		"the adjustment leaves the list when its effect expires")
+	company._world.start(definitions.low_grid,1200.0)
+	feed.sync(company.view(),number)
+	_check(feed.notices.any(func(row: Dictionary) -> bool:
+		return row.title == definitions.low_grid.title and row.tone == EventPalette.Tone.OPPORTUNITY),
+		"an active per-purchase discount is an opportunity")
+	var mixed := _company(7)
+	mixed._world.start(definitions.open_weights,0.0)
+	_check(EventPalette.world_tone(mixed.view().world.active[0]) == EventPalette.Tone.MIXED,
+		"concurrent loss and discount have their own cue")
 
 
 func _company(level: int, seed := 4321) -> Economy:

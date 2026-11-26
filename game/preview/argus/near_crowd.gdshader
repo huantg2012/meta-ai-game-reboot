@@ -1,24 +1,24 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 #include "res://preview/argus/crowd_salute.gdshaderinc"
+#include "res://preview/argus/crowd_colors.gdshaderinc"
 
-varying float hair_mask;
-varying float hair_light;
-varying vec3 hair_color;
-
-vec3 natural_hair(float seed) {
-	if (seed < 0.38) return vec3(0.075, 0.055, 0.05);
-	if (seed < 0.68) return vec3(0.18, 0.105, 0.07);
-	if (seed < 0.83) return vec3(0.32, 0.20, 0.12);
-	if (seed < 0.91) return vec3(0.70, 0.52, 0.28);
-	if (seed < 0.96) return vec3(0.47, 0.21, 0.10);
-	return vec3(0.62, 0.61, 0.56);
-}
+uniform int paid_count;
+uniform bool stopped;
+varying vec3 dye;
 
 void vertex() {
-	hair_mask = 1.0 - step(0.75, COLOR.a);
-	hair_light = max(COLOR.r, max(COLOR.g, COLOR.b));
-	hair_color = natural_hair(INSTANCE_CUSTOM.x);
+	dye = COLOR.rgb;
+	if (COLOR.a < 0.75) {
+		dye = natural_hair(INSTANCE_CUSTOM.x) * max(COLOR.r, max(COLOR.g, COLOR.b));
+	} else if (COLOR.a < 0.94) {
+		float swatch = mod(float(INSTANCE_ID * 7 + INSTANCE_ID / 19), 4.0);
+		vec3 shirt = crowd_cloth(swatch);
+		if (INSTANCE_ID >= paid_count) {
+			shirt = stopped ? vec3(0.84, 0.41, 0.35) : vec3(0.88, 0.65, 0.34);
+		}
+		dye = shirt * crowd_light(normalize(mat3(MODEL_MATRIX) * NORMAL));
+	}
 	if (salute_age >= 0.0) {
 		vec2 forward = MODEL_MATRIX[2].xz;
 		float yaw = atan(forward.x, forward.y);
@@ -27,5 +27,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = mix(COLOR.rgb, hair_color * hair_light, hair_mask);
+	ALBEDO = dye;
 }

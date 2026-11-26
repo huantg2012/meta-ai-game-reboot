@@ -5,8 +5,9 @@ signal layout_changed
 
 const Feed = preload("res://preview/event_feed.gd")
 const Icons = preload("res://preview/studio_icons.gd")
-const FACES := [Color("#352e43"), Color("#403529"), Color("#233e3e"), Color("#253b46")]
-const INKS := [Color("#e1c4ed"), Color("#f3cb89"), Color("#a0decc"), Color("#a6d6e4")]
+const Palette = preload("res://ui/event_palette.gd")
+const CARD_FACE := Color("#203039")
+const CARD_COPY := Color("#dedfd8")
 const GLYPHS := ["research", "evolve", "system", "system"]
 const MARGIN := 12.0
 const TAG_SIZE := Vector2(128, 27)
@@ -95,7 +96,8 @@ func sync(feed: Feed, game_time: float) -> void:
 			var notice := feed.notices[index]
 			var key: String = notice.key
 			var entry: Dictionary = _cards.get(key, {})
-			if not entry.is_empty() and bool(entry.has("clock")) != (not notice.timer.is_empty()):
+			var has_timer: bool = not notice.timer.is_empty()
+			if not entry.is_empty() and (entry.tone != notice.tone or entry.has("clock") != has_timer):
 				_remove_card(key)
 				entry = {}
 			if entry.is_empty():
@@ -157,10 +159,13 @@ func _follow_latest() -> void:
 
 
 func _card(notice: Dictionary, feed: Feed) -> Dictionary:
-	var color: Color = INKS[notice.source]
+	var color: Color = Palette.ACCENTS[notice.tone]
 	var card := PanelContainer.new()
 	card.mouse_filter = MOUSE_FILTER_PASS
-	card.add_theme_stylebox_override("panel", _box(FACES[notice.source], Vector2(8, 6)))
+	var face := _box(CARD_FACE, Vector2(8, 6))
+	face.border_color = CARD_FACE.lerp(color, 0.21)
+	face.set_border_width_all(1)
+	card.add_theme_stylebox_override("panel", face)
 
 	var copy := VBoxContainer.new()
 	copy.mouse_filter = MOUSE_FILTER_IGNORE
@@ -172,21 +177,22 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 	copy.add_child(header)
 
 	var symbol := Control.new()
-	symbol.custom_minimum_size = Vector2(15, 15)
+	symbol.custom_minimum_size = Vector2(21, 17)
 	symbol.mouse_filter = MOUSE_FILTER_IGNORE
 	var glyph: String = GLYPHS[notice.source]
 	symbol.draw.connect(func() -> void:
-		Icons.stamp(symbol, Vector2(0, 1), glyph, 1, color, color.darkened(0.55), color.lightened(0.20)))
+		symbol.draw_rect(Rect2(0, 1, 21, 16), CARD_FACE.lerp(color, 0.19))
+		Icons.stamp(symbol, Vector2(3, 3), glyph, 1, color, color.darkened(0.46), color.lightened(0.16)))
 	header.add_child(symbol)
 
 	var caption := _label(notice.caption, 12, color, _heavy)
 	caption.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(caption)
 	var title := _label(notice.title, 15, Color("#f0e7d5"), _heavy, true)
-	var detail := _label(notice.detail, 14, Color("#c9d0c8"), _font, true)
+	var detail := _label(notice.detail, 14, CARD_COPY.lerp(color, 0.46), _font, true)
 	copy.add_child(title)
 	copy.add_child(detail)
-	var entry := {"panel":card, "caption":caption, "title":title, "detail":detail}
+	var entry := {"panel":card, "caption":caption, "title":title, "detail":detail, "tone":notice.tone}
 
 	if not notice.timer.is_empty():
 		var clock := _label("", 13, color, _heavy)

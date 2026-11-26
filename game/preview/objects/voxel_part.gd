@@ -57,7 +57,7 @@ func _corner_shadows(outside: Vector3i, u: Vector3i, v: Vector3i) -> int:
 
 
 func _merge_faces(surface: SurfaceTool, exposed: Dictionary, normal: Vector3i,
-		u: Vector3i, v: Vector3i, light: float) -> void:
+		u: Vector3i, v: Vector3i, light: Color) -> void:
 	var cells := exposed.keys()
 	cells.sort()
 	for cell: Vector3i in cells:
@@ -74,11 +74,11 @@ func _merge_faces(surface: SurfaceTool, exposed: Dictionary, normal: Vector3i,
 			for i in width:
 				exposed.erase(cell+i*u+j*v)
 		var origin := cell + normal.max(Vector3i.ZERO)
-		var tint := Color.hex(style >> 8)
+		var tint := Color.hex(style >> 8) * light
 		var colors := PackedColorArray()
 		for i in CORNERS.size():
 			var shadow := (style >> (2*i)) & 3
-			var gain := light * (1.0-0.10*shadow)
+			var gain := 1.0-0.10*shadow
 			colors.append(Color(tint.r*gain,tint.g*gain,tint.b*gain,tint.a))
 		for i in [0,1,2,0,2,3]:
 			var corner: Vector2i = CORNERS[i]

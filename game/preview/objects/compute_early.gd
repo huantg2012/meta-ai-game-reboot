@@ -2,14 +2,14 @@ extends RefCounted
 ## Early inference hardware, dimensioned for the common 1.64-unit rack pitch.
 ## Each assembly is one mesh. Coordinates are in 0.05-unit voxels.
 const Part = preload("res://preview/objects/voxel_part.gd")
-const FRAME := Color("#576663")
+const FRAME := Color("#5f746f")
 const DARK := Color("#303f43")
 const CREAM := Color("#b2b19a")
-const WARM := Color("#937a60")
-const COPPER := Color("#b17749")
+const WARM := Color("#9e7854")
+const COPPER := Color("#bd824e")
 const PCB := Color("#527562")
 const PCB_LIGHT := Color("#729282")
-const STEEL := Color("#76908b")
+const STEEL := Color("#819d99")
 const FAN := Color("#3e5051")
 const LAMP := Color("#dfbd7e")
 const CONTACT := Color("#689b8caa")

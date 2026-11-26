@@ -23,10 +23,6 @@ const CELL_SIZE := 0.55
 const FLOOR := -1.65
 const ADMISSION := Vector3(-3.85,FLOOR,1.35)
 const PHI := 0.61803398875
-const PALETTE := [Color("#62a99b"),Color("#c59669"),Color("#a286b8"),Color("#8aa2bb"),
-	Color("#e6d6ad"),Color("#769a7a"),Color("#aa7f73"),Color("#65b6ba")]
-const WAITING := Color("#d2a367")
-const STOPPED := Color("#ce7961")
 const ARRIVAL_FLIGHT := 0.72
 const ARRIVAL_VARIATION := 0.58
 const ARRIVAL_STAGGER := 0.30
@@ -64,7 +60,7 @@ var grid: Dictionary = {}
 var near_paths := PackedVector3Array()
 var near_payer_feet := PackedVector3Array()
 
-func build(material: Material) -> void:
+func build() -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
@@ -79,6 +75,7 @@ func build(material: Material) -> void:
 	material_override = human_material
 	for i in multimesh.instance_count:
 		var seeds := _near_seeds(i)
+		multimesh.set_instance_color(i,Color.WHITE)
 		multimesh.set_instance_custom_data(i,Color(seeds.x,seeds.y,0,0))
 	var random := RandomNumberGenerator.new()
 	random.seed = 51721
@@ -189,6 +186,7 @@ func update_count(level: int, actual_paid: int, a1: int, a2: int, actual_waiting
 		distant_count += next_count
 	live_sample = next
 	stopped = paused
+	material_override.set_shader_parameter("stopped",stopped)
 	if immediate:
 		displayed_paid = paid
 		displayed_waiting = waiting
@@ -247,6 +245,7 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 	var onscreen := roundi(displayed_paid)
 	var held := roundi(displayed_waiting)
 	multimesh.visible_instance_count = onscreen+held
+	material_override.set_shader_parameter("paid_count",onscreen)
 	grid.clear()
 	for index in onscreen+held:
 		var motion := _subscriber(index,travel_time) if index < onscreen else _queue(index-onscreen,travel_time)
@@ -278,9 +277,6 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 		var pose := Transform3D(facing,Vector3(spot.x,FLOOR+bob+height,spot.y))
 		if subscribed: near_payer_feet[index] = pose.origin
 		multimesh.set_instance_transform(index,pose)
-		var tint: Color = PALETTE[(index*7+index/19)%PALETTE.size()]
-		if index >= onscreen: tint = STOPPED if stopped else WAITING
-		multimesh.set_instance_color(index,tint)
 	_resolve(onscreen+held,dt)
 
 func _update_salute(material: ShaderMaterial, age: float, variation: float, target: Vector2) -> void:

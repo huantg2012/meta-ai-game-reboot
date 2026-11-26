@@ -6,6 +6,7 @@ signal selected(id: int)
 const KeyCap = preload("res://ui/menu_key.gd")
 const Pixels = preload("res://ui/menu_pixels.gd")
 const Engraving = preload("res://preview/studio_type.gd")
+const EventPalette = preload("res://ui/event_palette.gd")
 const ROW_HEIGHT := 44.0
 const SWITCH_MODE := 104
 const WORLD_EVENTS := 105
@@ -204,9 +205,10 @@ func show_world(world: Dictionary, tab: String, now: float, view_tab: Callable, 
 		var entry := VBoxContainer.new()
 		entry.add_theme_constant_override("separation", 6)
 		_ledger.add_child(entry)
+		var accent: Color = EventPalette.ACCENTS[EventPalette.world_tone(row)]
 		_world_rows.append(_world_label(entry, _world_title(row,tab,now), 17, KeyCap.LIGHT))
 		if row.has("story"): _world_label(entry, row.story, 15, KeyCap.PAPER)
-		if row.has("summary"): _world_label(entry, row.summary, 15, KeyCap.PAPER)
+		if row.has("summary"): _world_label(entry, row.summary, 15, KeyCap.PAPER.lerp(accent,0.62))
 		if row.has("response"): _world_label(entry, row.response, 14, Color("#a7bab6"))
 		for option: Dictionary in row.get("choices", []):
 			var detail := "支出 ¥%s" % number.call(option.cost) if float(option.cost) > 0.0 else ""
@@ -216,7 +218,7 @@ func show_world(world: Dictionary, tab: String, now: float, view_tab: Callable, 
 		if tab == "test_events":
 			_key(entry, "Fire", "playtest", "触发试玩事件", submit.bind("", row.id))
 		var rule := ColorRect.new()
-		rule.color = Color("#415758")
+		rule.color = Color("#415758").lerp(accent,0.25)
 		rule.custom_minimum_size.y = 1
 		entry.add_child(rule)
 	if tab == "active":

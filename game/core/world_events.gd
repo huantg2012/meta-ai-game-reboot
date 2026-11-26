@@ -8,6 +8,8 @@ const MODULUS := 2147483647
 const GROUPS := ["supply", "rival", "users", "research", "contracts", "agents"]
 const TERMS := ["price", "duration", "lock", "acquisition", "delay", "split", "human_revenue", "agent_revenue", "agent_yield"]
 const ACTIONS := ["recruit", "churn", "queue_loss", "cash", "capacity"]
+# A live term or a settled action can contribute either or both directions.
+enum Impact { NEUTRAL = 0, OPPORTUNITY = 1, RISK = 2, MIXED = 3 }
 var catalog: Dictionary
 var state: Dictionary
 var _context: Callable
@@ -226,7 +228,7 @@ func settle(time: float, online: bool) -> void:
 			state.scheduled.erase(delivery)
 			var description: String = _apply.call(delivery.action, delivery.amount, {})
 			if not description.is_empty():
-				_record(delivery.title, description, time, true)
+				_record(delivery.title, description, time, true, "", false, _action_impact(delivery.action))
 	if not state.active.is_empty():
 		_evaluate_contracts(_context.call(), time)
 	for item: Dictionary in state.active.duplicate():
@@ -235,10 +237,11 @@ func settle(time: float, online: bool) -> void:
 			if item.phase == "warning":
 				_resolve_warning(item, time)
 			else:
-				var results := PackedStringArray()
+				var outcome := {"lines":PackedStringArray(), "impact":Impact.NEUTRAL}
 				if online and not item.claimed:
-					results = _run(item.definition.get("default_actions", []), item.definition.title, time, item.baseline)
-				_close(item, time, " · ".join(results) if not results.is_empty() else "影响结束", not results.is_empty())
+					outcome = _run(item.definition.get("default_actions", []), item.definition.title, time, item.baseline)
+				var changed: bool = not outcome.lines.is_empty()
+				_close(item, time, " · ".join(outcome.lines) if changed else "影响结束", changed, outcome.impact)
 	if online and state.started and float(state.online) + 1e-6 >= float(state.next_check):
 		state.next_check = float(state.online) + STEP
 		_evaluate(time)
@@ -407,11 +410,13 @@ func start(event: Dictionary, time: float) -> void:
 			item.terms.append(term)
 	state.active.append(item)
 	var detail: String = event.get("warning_text", event.summary) if item.phase == "warning" else event.summary
+	var impact := Impact.NEUTRAL
 	if item.phase == "active":
-		var results := _run(event.get("actions", []), event.title, time, item.baseline)
-		if not results.is_empty():
-			detail = " · ".join(results)
-	_record(event.title, detail, time, true, key, _has_ongoing_effect(item))
+		var outcome := _run(event.get("actions", []), event.title, time, item.baseline)
+		if not outcome.lines.is_empty():
+			detail = " · ".join(outcome.lines)
+		impact = _active_impact(item) if _has_ongoing_effect(item) else int(outcome.impact)
+	_record(event.title, detail, time, true, key, _has_ongoing_effect(item), impact)
 
 
 func _select_variant(event: Dictionary, context: Dictionary, time: float) -> Dictionary:
@@ -434,29 +439,31 @@ func _resolve_warning(item: Dictionary, time: float) -> void:
 		_close(item, time, "相关压力已解除", true)
 		return
 	item.published = true
-	var results := _run(item.definition.get("actions", []), item.definition.title, time, item.baseline)
-	var detail := " · ".join(results) if not results.is_empty() else "本次影响已解除"
-	_close(item, time, detail, true)
+	var outcome := _run(item.definition.get("actions", []), item.definition.title, time, item.baseline)
+	var detail := " · ".join(outcome.lines) if not outcome.lines.is_empty() else "本次影响已解除"
+	_close(item, time, detail, true, outcome.impact)
 
 
-func _close(item: Dictionary, time: float, detail: String, notify := false) -> void:
+func _close(item: Dictionary, time: float, detail: String, notify := false, impact := Impact.NEUTRAL) -> void:
 	state.active.erase(item)
 	state.memory[item.definition.id] = {"at": time,"followed":false,"claimed":item.claimed,
 		"completed":item.get("completed",false),"published":item.get("published",false)}
-	_record(item.definition.title, detail, time, notify, item.key)
+	_record(item.definition.title, detail, time, notify, item.key, false, impact)
 
 
-func _record(title: String, summary: String, time: float, notify: bool, source := "", ongoing := false) -> void:
+func _record(title: String, summary: String, time: float, notify: bool, source := "", ongoing := false,
+		impact := Impact.NEUTRAL) -> void:
 	var row := {"key": "news:%d" % int(state.next_id), "title": title, "summary": summary,
-		"at": time, "source": source, "notify": notify, "ongoing": ongoing}
+		"at": time, "source": source, "notify": notify, "ongoing": ongoing, "impact": impact}
 	state.next_id += 1
 	state.revision += 1
 	state.history.push_front(row)
 	if state.history.size() > HISTORY_LIMIT: state.history.pop_back()
 
 
-func _run(actions: Array, title: String, time: float, baseline: Dictionary) -> PackedStringArray:
-	var results := PackedStringArray()
+func _run(actions: Array, title: String, time: float, baseline: Dictionary) -> Dictionary:
+	var lines := PackedStringArray()
+	var impact := Impact.NEUTRAL
 	for action: Dictionary in actions:
 		var actual := action.duplicate(true)
 		var delay := float(actual.get("delay", 0.0))
@@ -466,8 +473,33 @@ func _run(actions: Array, title: String, time: float, baseline: Dictionary) -> P
 			schedule(title, actual, amount, time + delay)
 		else:
 			var result: String = _apply.call(actual, amount, baseline)
-			if not result.is_empty(): results.append(result)
-	return results
+			if not result.is_empty():
+				lines.append(result)
+				impact = impact | _action_impact(action)
+	return {"lines":lines, "impact":impact}
+
+
+static func _action_impact(action: Dictionary) -> int:
+	return Impact.RISK if action.op in ["churn", "queue_loss"] else Impact.OPPORTUNITY
+
+
+static func _active_impact(item: Dictionary) -> int:
+	var impact := Impact.NEUTRAL
+	for term: Dictionary in item.terms:
+		if term.has("uses") and int(term.remaining) <= 0:
+			continue
+		match term.op:
+			"delay", "split":
+				impact = impact | Impact.RISK
+			"price", "duration", "lock":
+				if not is_equal_approx(float(term.value), 1.0):
+					impact = impact | (Impact.RISK if float(term.value) > 1.0 else Impact.OPPORTUNITY)
+			"acquisition", "human_revenue", "agent_revenue", "agent_yield":
+				if not is_equal_approx(float(term.value), 1.0):
+					impact = impact | (Impact.OPPORTUNITY if float(term.value) > 1.0 else Impact.RISK)
+	if impact == Impact.NEUTRAL and not item.claimed and not item.definition.get("choices", []).is_empty():
+		return Impact.OPPORTUNITY if item.definition.get("default_actions", []).is_empty() else Impact.MIXED
+	return impact
 
 
 func schedule(title: String, action: Dictionary, amount: float, due: float) -> void:
@@ -537,7 +569,8 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 				item.armed = true
 				item.contract = choice.contract
 				item.contract_baseline = context.duplicate(true)
-			_record(item.definition.title, " · ".join(result) if not result.is_empty() else choice.title, time, true, key)
+			_record(item.definition.title, " · ".join(result.lines) if not result.lines.is_empty() else choice.title,
+				time, true, key, false, result.impact)
 			return {"ok": true}
 	return {"ok": false, "reason": "world_unavailable"}
 
@@ -559,7 +592,8 @@ func _complete_contract(item: Dictionary, time: float) -> void:
 	item.armed = false
 	item.completed = true
 	var result := _run(item.contract.actions, item.definition.title, time, item.baseline)
-	_record(item.definition.title, " · ".join(result) if not result.is_empty() else "合同已结算", time, true, item.key)
+	_record(item.definition.title, " · ".join(result.lines) if not result.lines.is_empty() else "合同已结算",
+		time, true, item.key, false, result.impact)
 
 
 func view(time: float, context: Dictionary) -> Dictionary:
@@ -582,7 +616,7 @@ func view(time: float, context: Dictionary) -> Dictionary:
 			"response": event.response, "kind": event.kind, "group": event.group, "phase": item.phase,
 			"remaining": maxf(0.0, float(item.end) - clock), "choices": choices,
 			"duration": float(item.end) - float(item.start), "ongoing": _has_ongoing_effect(item),
-			"claimed":item.claimed,"contract_pending":item.armed})
+			"claimed":item.claimed,"contract_pending":item.armed,"impact":_active_impact(item)})
 	for event: Dictionary in catalog.values():
 		if event.kind != "periodic" or context.level < event.first or context.level > event.last:
 			continue
