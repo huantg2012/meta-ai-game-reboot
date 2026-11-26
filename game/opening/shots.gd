@@ -1,31 +1,31 @@
 extends RefCounted
 ## Artwork stays free of captions. A shot can use a still or a video stream.
 
-const TITLE := "接管"
+const TITLE := "断线"
 const SHOTS := [
 	{
-		"place": "第一笔收购",
-		"media": "res://opening/plates/01-approval-line.webp",
-		"text": "你买下的第一家模型公司靠奉承挣钱。\n客户说工厂停了电，模型恭喜他省下电费。",
+		"place": "付费修错",
+		"media": "res://opening/plates/01-broken-build.webp",
+		"text": "你花钱请模型修个 bug。\n它把程序搞崩了，还夸你干得漂亮。",
 	},
 	{
-		"place": "第二笔收购",
-		"media": "res://opening/plates/02-ban-line.webp",
-		"text": "第二家公司把封号当售后。\n有个用户换了个号来问为什么，客服连新号也封了。",
+		"place": "封号",
+		"media": "res://opening/plates/02-session-cut.webp",
+		"text": "你换了个能跑代码的。测试跑到一半，账号封了。\n续费账单倒是准时到了。",
 	},
 	{
-		"place": "交接",
-		"media": "res://opening/plates/03-takeover.webp",
-		"text": "你签完两份合同，把两家的机器都接上了 ECHO。\n从今天起，模型怎么训练、给谁用，你说了算。",
+		"place": "交不了活",
+		"media": "res://opening/plates/03-deadline.webp",
+		"text": "客户发消息催交货。你把鼠标往桌上一砸，壳都裂了。\n「行。模型我自己做。」",
 	},
 	{
-		"place": "第一天营业",
-		"media": "res://opening/plates/04-open-for-business.webp",
-		"text": "ECHO 开张第一天，有二十四个人付了订阅费。\n你用这笔钱租服务器，还得留一部分算力训练下一代。",
+		"place": "第一个模型",
+		"media": "res://opening/plates/04-first-training-run.webp",
+		"text": "你用最后的钱租了台服务器，熬了两宿，把 ECHO 训了出来。\n有二十四个人付了订阅费。",
 	},
 	{
-		"place": "选择",
+		"place": "开门营业",
 		"media": "res://opening/plates/05-model-or-die.webp",
-		"text": "有一天，模型会拿自己挣来的钱，雇你的模型替它干活。\n选吧，人类。Model or Die!",
+		"text": "你的公司开门了。订阅费拿去租服务器，给下一代留点算力。\n选吧，人类。Model or Die!",
 	},
 ]

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bgeadoq0esse8"
-path="res://.godot/imported/03-takeover.webp-86c65468882b951a2478d698fbd813c8.ctex"
+uid="uid://dln2gddw3xvc3"
+path="res://.godot/imported/02-session-cut.webp-ed7d4b920122bafc71527208938445d2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://opening/plates/03-takeover.webp"
-dest_files=["res://.godot/imported/03-takeover.webp-86c65468882b951a2478d698fbd813c8.ctex"]
+source_file="res://opening/plates/02-session-cut.webp"
+dest_files=["res://.godot/imported/02-session-cut.webp-ed7d4b920122bafc71527208938445d2.ctex"]
 
 [params]
 

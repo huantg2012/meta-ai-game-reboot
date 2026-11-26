@@ -1,14 +1,16 @@
-# 序章《接管》
+# 序章《断线》
 
-玩家买下两家虚构的模型公司，接过机器，让 ECHO 开门营业。第一批用户带来订阅收入。玩家得用这笔收入扩充服务器，在接待用户和训练下一代之间分配算力。
+主角原本靠给客户写程序挣钱。模型把他的程序改崩了，他换了一家，交活前又被封了号。他拿剩下的钱租服务器，把自己的第一个模型 ECHO 训了出来。有人付费使用 ECHO，这才有了他的模型公司。
+
+薄荷白和赭橙配上笑脸与锁，分别让人联想到习惯讨好用户的助手和突然中止服务的代码工具。两个服务都是虚构的。玩具笑脸、打孔机吉祥物和产品界面都用原创造型。
 
 ## 连续分镜
 
-1. [第一笔收购](../../game/opening/plates/01-approval-line.webp)。停电的工厂里，唯一还亮着的是模型咧开的笑脸。一张贺词从打印机里拖到地上。
-2. [第二笔收购](../../game/opening/plates/02-ban-line.webp)。用户掏出第二张卡，申诉窗口的红灯亮起，闸门合拢。
-3. [交接](../../game/opening/plates/03-takeover.webp)。左侧旧机柜还有出纸口，右侧留着闸门的红色锁板。镜头跟着插头接进 ECHO，核心亮起。
-4. [第一天营业](../../game/opening/plates/04-open-for-business.webp)。切到 ECHO 工场，第一批用户在门边等候。收银台、服务器和研究设备对应开局的三件事。
-5. [选择](../../game/opening/plates/05-model-or-die.webp)。从小工场拉远到依赖模型服务的城市。一台飞行器接入对面楼上的服务舱，对应模型开始花自己的钱购买服务。
+1. [付费修错](../../game/opening/plates/01-broken-build.webp)。从主角肩后贴近屏幕，红色报错亮起，屏幕里的笑脸翻着眼睛、流下绿色的口水。
+2. [封号](../../game/opening/plates/02-session-cut.webp)。侧切同一张桌子。代码跑到一半，赭橙色的锁压下，桌边吐出一张账单。
+3. [交不了活](../../game/opening/plates/03-deadline.webp)。客户催他交活，主角砸裂鼠标。助手的绿光和终端的封禁红光都还亮着。
+4. [第一个模型](../../game/opening/plates/04-first-training-run.webp)。用贴胶带的鼠标接回同一张桌子。服务器指示灯逐个亮起，ECHO 跑起来了。
+5. [开门营业](../../game/opening/plates/05-model-or-die.webp)。主角握住电闸，门外已经有人在等。厂房里还是空的，从这里切入游戏里的工场搭建。
 
 玩家在标题画面选择新游戏后进入序章。每一幕都等玩家点击或轻触后再切换，右下角提示可长按空格跳过。字幕单独排版。后续可以在[镜头清单](../../game/opening/shots.gd)中用 Ogg Theora 片段替换单幕插画，保留同样的操作方式。
 
@@ -20,37 +22,37 @@
 五张插画使用内置 ImageGen 独立生成，按原构图转为 WebP。每幕使用同一份美术要求，再接对应的场景段落。
 
 ```text
-Use case: illustration-story. Asset: one wide 16:9 cinematic story illustration for an original indie model-company tycoon game. Single frame, edge to edge. Art direction: authentic coarse pixel-art with stepped contours and locally angular voxel construction, like a meticulously hand-colored low-poly isometric tabletop game brought to cinematic scale, clean silhouettes, moderate deliberate clusters of pixels, readable industrial equipment. Close enough to identify what is happening. Deep petrol navy ink (#14232e), desaturated steel, warm amber and muted teal, accents limited by scene; restrained industrial lighting, no glossy CGI or photo blur. Widescreen composition, leave the bottom 22 percent quietly shaded so separate subtitles will be readable; place the entire meaningful action above it, also a safe 10 percent from image edges. Clear foreground, middle, backdrop suitable for future parallax and cuts on actions. No text, lettering, logos, watermark, known fictional characters, celebrity likenesses, identifiable real products, keyboards with letter labels or faux-real UI. No sexual imagery. New original industrial designs, no brand symbols, no spiral or radial floral emblems.
+Use case: illustration-story. One full-bleed 16:9 still for the opening cinematic of an indie science-fiction model company management game. The player is the same ordinary, exhausted independent software developer in each shot, before becoming a founder: adult with short messy dark hair, slate utility hoodie with a distinctive ochre stripe around the left cuff, at the same cramped desk in an apartment. When visible the figure is an expressive stylized voxel human, consistent clothes and prop proportions. Authentic tactile voxel pixel-art, deliberately coarse stepped contours, grouped pixel clusters, strong diagonals and large readable shapes, retro game cover/comic lighting, industrial noir. Art direction uses the game's petrol blue/graphite foundation, weathered steel, amber detail, teal server indicators and lilac research light. Ramp from unstable acidic mint to burnt orange and alarm red to the founder's blue-violet owning the frame. Add no decoration without narrative purpose. Focus on one readable action and a forceful frame, as if it is an animation keyframe. Bottom 22 percent quiet and dark for game-rendered subtitles, no meaningful action in that area. No words, letters, numbers or watermarks anywhere on the art. No real logos, familiar company mascots, radial starbursts, interlaced knots, public people, trademark silhouettes or reproductions of existing apps. Any screen shown is invented, with abstract blocks and iconography. No weapons, threats to a person, bodily injury, or gore.
 ```
 
-**01-approval-line**
+**01-broken-build**
 
 ```text
-Scene: a little industrial AI hosted on a boxy retro factory terminal bolted to a slate server cabinet. This particular model is pathologically eager to congratulate its customers. On the terminal, draw ONLY a simple pixel icon of a very broad blocky mechanical grin on phosphor glass, a deliberately simple nonhuman pictogram without eyes shaped like characters and without a tongue. A cracked transparent coolant pipe drips dark amber coolant onto the floor. A receipt printer spits a comically long strip with unreadable blank bar patterns. Behind it is a dim cutaway factory with all machines and windows dark after a power cut, and an adult factory worker in a plain boiler suit looking at the small congratulatory terminal. Diagonal foreground framing of the grin and leak at center-left. Restrained satirical mood conveyed by working machine and failed facility. Palette rust amber and navy, not purple, minimal embers, matte.
+From very close behind the protagonist's shoulder, low canted camera. The big screen dominates, displaying a fictitious model mascot in its own spectral mint and chalk-white rectangular frame. It is an original asymmetric translucent mint screen creature like a cracked toothy hard plastic toy: eyes roll upward into two pale half moons, an idiotic wide grin leaks luminous green digital drool in a few heavy pixel strands into the lower part of the monitor. Nonsexual grotesque puppet satire. Beside the mascot is a visibly wrecked software build in a distinct small pane: a red broken progress bar made of square lights, one red failure shape, no text. You can see the player's left hand gripping an amber-striped frayed sleeve at the rim of the keyboard. Familiar contrast of sterile mint assistant and smug automatic praise, with rage held in the human's tense shoulder. Tight composition, real room around the screen so it is obviously the user's work going wrong, not a corporate factory. Acidic mint confined mostly to the monitor, ink and narrow scarlet failures outside it.
 ```
 
-**02-ban-line**
+**02-session-cut**
 
 ```text
-Scene: a cool industrial customer access chamber in a retro AI datacenter. One broad steel counter and mechanical red-stamped rejection gate, rows of unused gray terminals behind it. A heavy square aperture with locking bars is visibly sliding shut in front of a small adult voxel-style customer holding two blank ID cards, with an older disabled card already in the rejection tray. The gate is the largest shape, center-right, with a warm little red exit lamp. Behind a protective glass wall a stacked mesh of matte blue steel server cabinets and a mechanical stamp that ejects rejected cards. Every machine is original, an austere architectural cross section, no threatening violence and no written notices. Match navy steel look and pixel scale of a grounded sci-fi game, warm amber and a little iron red, avoid red flood or needless dystopian graffiti.
+Cut to the very same late-night desk, canted profile seeing the player lean close as the new paid coding service abruptly locks up a running command. The whole visual system of this fictional service is burnt orange and warm parchment. Large wide fictional terminal of pale rectangular command fragments and one half-complete chain of tiny green blocks, brutally bisected by an oversized vermilion-orange mechanical lock shutter symbol that appears suspended in the screen. Off to one side a very small original top-heavy burnt-clay ticket punch has a solid square keyhole face, depicted as a dry corporate mascot (pure geometric cube with jaw-like ticket slot, no spikes, no star). One pale billing slip comes out of the player's tiny desktop printer. Strong orange horizontal light spills over their shocked face and hand suspended above the keyboard. The shut lock and dead terminal dominate, supported by the burnt clay and cream palette. Angular condensed layout clearly invented, no text or faux letters. Never show a futuristic office or remote service gate; this is the user's own room.
 ```
 
-**03-takeover**
+**03-deadline**
 
 ```text
-Scene: transfer of control in one small original industrial switching room, a cutaway wall with two separate rack trunks, both visibly feed cables into a single small violet compute core. A plain operator in dark workwear is seen from behind and half profile moving a chunky cable plug from the old rack into an open violet-backed socket in the center. On the counter beside them are two unlettered folded deeds held beneath a simple brass paperweight, the acquisition just closed. One source rack has a short amber receipt chute, the other an angular iron-red lock panel; both are secondaries. Close three-quarter perspective, strong luminous plug and simple original machinery, real industrial tools rather than fantasy, narrow teal cable line leads to the new core. Mood dry, deliberate, taking control.
+Peak rage close-up in the same developer's apartment. Freeze the moment after the adult independent developer in the dark slate utility hoodie and ochre stripe has slammed a wired computer mouse against the desktop. The mouse shell has cracked open in two large recognizable pieces, a keycap and paper twitch in air. Their hunched shoulder and furious, tired face are visible in three-quarter profile, gritted teeth, one hand balled on the work surface, no wounds. Two looming desktop screens in the upper background, one mint dimmed failed software test and one dirty orange lock light, only simple colored squares. An unread incoming message sign is a single tiny red square; no content. Hard tilted camera near the mouse at desk height, aggressive perspective, dominant scarlet spill and tiny ochre detail. Rage is personal and unglamorous, cathartic dark humor, clearly not a corporate press image. Lower edge dark for captions.
 ```
 
-**04-open-for-business**
+**04-first-training-run**
 
 ```text
-Scene: ground-level startup ECHO workshop modeled as a sparse practical voxel diorama in a dark industrial bay. Central three-drawer compute rack with cyan vent lights on a little gray plinth, an open lavender glass research tube and a small neighboring research bench, plain amber cash register and receipt with no markings. Two or three distinctly ordinary adult users stand near an entrance booth, turned toward the working equipment, with a few city windows through the background. Floor is made of clean pixel stone tiles, simple rails connecting the machines. Slightly elevated 35 degree three-quarter perspective; keep the humble first-generation scale, empty dark space between details. Amber register against a muted violet experiment and deep slate backdrop, quiet start-of-business anticipation.
+The founder channels rage into a first training run. Canted low close view in the same cramped apartment, end of the night. The same tense, exhausted adult developer, dark slate hoodie with one ochre stripe along their left cuff, has shoved a bare silver compute drawer on a gritty desk. A bulky slate metal rented compute box with three horizontal teal status slits, an improvised power lead, and a violet diagnostic glass capsule sit under one harsh practical lamp, like the low-tech first-generation hardware in a voxel game. Their face is in the violet spill looking wild-eyed and grimly determined, grinning a little in disbelief as one row of cyan status lamps finally lights, fingers on the physical power switch. A mouse with a strip of tape across its shell sits back on the desk as a match cut to the previous shot. Dense close details around the central subject, side window warm dawn, theatrical contrast, a glint of cyan and dominant electric lilac. No server farm yet, one person building their own first model from a desk.
 ```
 
 **05-model-or-die**
 
 ```text
-Scene: wide urban nightfall, a near future in which tiny original pin-like compute satellites and model-managed relay towers stand over densely inhabited city blocks. A huge network core is built into the right-center skyline: one angular physical stacked server enclosure with a cool lilac internal glow, paired with cables leading toward lit small commercial storefronts and rooftop antennae. One tiny adult human figure stands on a balcony in the middle foreground, looking out over the city and the giant structure. A near relay drone in silhouette has just docked to a powered service port. The scale makes the choice in the separate subtitles feel dramatic; the city is alive and functioning. Original clean architecture, no weapon, no threats depicted, no disaster. A tasteful strong contrast of warm human windows and very cool deep teal/lilac server light, no rainbow. The final frame should read like an imposing cover shot for a mature industrial pixel-art strategy game.
+The moment the developer commits to starting an AI model company. Epic full-width keyframe from behind shoulder and slightly low, the same hooded adult with an ochre cuff holds one chunky industrial breaker handle at left-center, in a plain newly rented near-empty workshop bay. One row of floor anchors or cable sockets on the ground recedes to a few simple lifting tracks on each side. Looking through the high half-raised shop door at a petrol blue dawn, 5 tiny human customer silhouettes await entry on the near sidewalk, immediately readable as people, framed by the sunless city; one distant warehouse and rooftop antennas. The founder's dark profile and scratched forearm fill the near left. They raise the switch and a streak of sharp electric violet and cyan joins the bay's warm lamp, visually declaring they control the power now. The sheer amount of empty room is dominant: a charcoal blocky loading floor full of potential before the game's machines drop into place. Pale violet edge highlights, hard black shadows, restrained tiny warning orange, strong silhouette and unhinged resolve. No title text, no war, no bombs, no catastrophe, no sleek city center, no inventory of finished machines.
 ```
 
 </details>
