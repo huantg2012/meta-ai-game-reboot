@@ -458,8 +458,23 @@ func _live_studio_flow(path: String) -> void:
 	_check(not studio.buttons.has("playtest_level_0") and not studio.buttons.has("playtest_preset_expanded"), "normal pixel game has no playtest shortcuts")
 	_check(not studio.buttons.has("mode") and is_equal_approx(studio.shop_area.end.y,studio.status_panel.end.y),
 		"the order sheet fills the former mode button's space")
+	var admission: Button = studio.buttons.admission
+	admission.grab_focus()
+	_check(not studio._button_highlighted(admission), "mouse-style focus alone does not leave a button highlighted")
+	var tab := InputEventKey.new()
+	tab.keycode = KEY_TAB
+	tab.pressed = true
+	studio._input(tab)
+	_check(studio._button_highlighted(admission), "keyboard navigation still shows focus on the admission button")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	studio._input(click)
+	_check(not studio._button_highlighted(admission), "pointer interaction clears keyboard-only highlight")
 	studio.buttons.model.pressed.emit()
 	_check(_button(studio.model_menu,"试玩测试") != null, "the model menu exposes the independent test mode")
+	_check(_button(studio.model_menu,"重看开场") == null and _button(studio.model_menu,"重开游戏") == null,
+		"the live model menu has no session actions")
 	studio.model_menu.dismiss()
 	studio.buttons.row0.pressed.emit()
 	_check(normal.query()["capacity"] == 156 and studio.argus.active_slots > 1,
@@ -510,14 +525,7 @@ func _live_studio_flow(path: String) -> void:
 	studio.model_menu.find_child("Model9", true, false).pressed.emit()
 	studio.buttons.speed.pressed.emit()
 	_check(test_session.query()["playtest_speed"] == 10, "pixel game changes the real test session's speed")
-	studio.buttons.model.pressed.emit()
-	studio.model_menu.find_child("Restart", true, false).pressed.emit()
-	_check(studio.model_menu.page == "restart" and studio.model_menu.visible and studio.live.level == 9, "pixel game asks before restarting")
-	studio.model_menu.find_child("Cancel", true, false).pressed.emit()
-	_check(test_session.query()["level"] == 9, "cancel keeps the test checkpoint")
-	studio.buttons.model.pressed.emit()
-	studio.model_menu.find_child("Restart", true, false).pressed.emit()
-	studio.model_menu.find_child("Confirm", true, false).pressed.emit()
+	studio.restart_playtest()
 	_check(studio.live.level == 0 and studio.argus.knowledge.generation == 1 and studio.argus.pulses.is_empty(),
 		"confirmed restart restores the ECHO workshop and clears feedback")
 	_check(normal.query()["capacity"] == 156, "test profile changes leave the normal profile intact")
@@ -667,14 +675,23 @@ func _title_flow(path: String) -> void:
 	resumed_desk.set_process(false)
 	_check(resumed_desk.company_starting() and main._session._clock_paused, "title continue assembles the saved workshop")
 	_advance_setup(resumed_desk, Startup.READY)
-	resumed_desk._select_menu_item(103)
+	root.push_input(escape,true)
+	_check(menu.visible and _button(menu,"模型说明") == null and _button(menu,"试玩测试") == null,
+		"the pause menu contains session actions instead of model tools")
+	_button(menu,"重看开场").pressed.emit()
 	await process_frame
 	_check(main._opening != null, "a saved company can replay the prologue")
 	for shot in preload("res://opening/shots.gd").SHOTS: main._opening._advance()
 	await process_frame
 	await process_frame
 	_check(main._desk == resumed_desk and not main._desk.company_starting(), "replaying returns directly to the existing workshop")
-	main._desk._restart()
+	root.push_input(escape,true)
+	_button(menu,"重开游戏").pressed.emit()
+	_check(menu._page == "confirm" and main._opening == null, "restart asks before entering the opening")
+	_button(menu,"取消").pressed.emit()
+	_check(menu._page == "pause" and main._session.query().cash > initial.cash, "cancel keeps the current save and pause")
+	_button(menu,"重开游戏").pressed.emit()
+	_button(menu,"确认重开").pressed.emit()
 	await process_frame
 	_check(main._opening != null and main._session.query().cash > initial.cash, "restarting shows the prologue before replacing the save")
 	for shot in preload("res://opening/shots.gd").SHOTS: main._opening._advance()

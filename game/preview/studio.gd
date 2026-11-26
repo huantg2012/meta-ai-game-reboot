@@ -57,7 +57,8 @@ const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence"
 const UI_MARGIN := 14.0
 const PANEL_GAP := 8.0
 const PANEL_RIM := 3.0
-const BODY_TOP := 76.0
+const HEADER_HEIGHT := 65.0
+const BODY_TOP := UI_MARGIN+HEADER_HEIGHT+PANEL_GAP
 const SHOP_WIDTH := 278.0
 const UTILITY_HEIGHT := 25.0
 const BACKPLATE_PATH := "res://ui/art/workshop-hud.webp"
@@ -77,7 +78,7 @@ const RATE_LABELS := {
 	"permit":"进化费/锁算力/智能增量",
 }
 const ORDER_SHORTCUTS := 9
-const PLAYTEST_ROW_HEIGHT := 29.0
+const PLAYTEST_ROW_HEIGHT := UTILITY_HEIGHT+PANEL_GAP
 const PAYOUT_INTERVAL := 2.0
 const PAYOUT_LIFETIME := 1.46
 const PAYOUT_POP := 0.37
@@ -114,7 +115,7 @@ var spending := false
 var receipt := ""
 var receipt_life := 0.0
 var is_capturing := false
-var pointer := ""
+var keyboard_navigation := false
 var buttons: Dictionary = {}
 var model_menu := StudioMenu.new()
 var main_font := SystemFont.new()
@@ -159,7 +160,6 @@ var popup := ""
 var game_query: Callable
 var game_submit: Callable
 var toggle_mode: Callable
-var play_opening: Callable
 var opened_game: Dictionary
 var playtest_stages: Array = []
 var playtest_presets: Array = []
@@ -172,12 +172,11 @@ const COMPUTE := [Vector2(65,158),Vector2(144,132),Vector2(78,129)]
 const AGENT_DESKS := [Vector2(239,151),Vector2(278,166),Vector2(210,153)]
 const LATE_MODEL_MARKERS := [World.Orbit.MIMIR_FOCUS,World.Orbit.ATLAS_FOCUS,World.Orbit.ALEPH_FOCUS]
 
-func configure_game(query: Callable, submit: Callable, opened: Dictionary, toggle: Callable, opening := Callable()) -> void:
+func configure_game(query: Callable, submit: Callable, opened: Dictionary, toggle: Callable) -> void:
 	game_query = query
 	game_submit = submit
 	opened_game = opened
 	toggle_mode = toggle
-	play_opening = opening
 	var playtest: Dictionary = opened.get("playtest",{})
 	playtest_stages = playtest.get("stages",[])
 	playtest_presets = playtest.get("presets",[])
@@ -244,7 +243,6 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		models=session.model_list()
-		play_opening = _replay_preview
 	frame.size = PIXEL_SCENE
 	frame.own_world_3d = true
 	frame.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -312,7 +310,7 @@ func _controls() -> void:
 	var model_hint := "选择观测代际（← →），返回时保留本次操作。"
 	if game_query.is_valid():
 		model_hint = "模型档案、付费 Agent 明细和试玩选项"
-	_hit("model",Rect2(UI_MARGIN,5,176,60),_select_model,model_hint)
+	_hit("model",Rect2(UI_MARGIN,UI_MARGIN+2,176,60),_select_model,model_hint)
 	_hit("buytab",Rect2(),_tab.bind(false),"浏览本代购买项")
 	_hit("labtab",Rect2(),_tab.bind(true),"浏览本代能力研究")
 	_build_order_scroll()
@@ -337,7 +335,6 @@ func _controls() -> void:
 	add_child(model_menu)
 	model_menu.setup(main_font, heavy)
 	model_menu.selected.connect(_select_menu_item)
-	model_menu.restart_confirmed.connect(_restart)
 
 func _build_order_scroll() -> void:
 	order_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -399,10 +396,10 @@ func _hit(id:String, area:Rect2, fn:Callable, tip:String, parent: Control=null) 
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.tooltip_text = tip
 	b.pressed.connect(fn)
-	b.mouse_entered.connect(_hover.bind(id))
-	b.mouse_exited.connect(_hover.bind(""))
-	b.focus_entered.connect(queue_redraw)
-	b.focus_exited.connect(queue_redraw)
+	b.mouse_entered.connect(_redraw_controls)
+	b.mouse_exited.connect(_redraw_controls)
+	b.focus_entered.connect(_redraw_controls)
+	b.focus_exited.connect(_redraw_controls)
 	if parent == null:
 		add_child(b)
 		button_areas[id]=area
@@ -433,7 +430,7 @@ func _layout() -> void:
 	var preview_only := not game_query.is_valid()
 	var playtest_inset := 0.0 if playtest_stages.is_empty() else PLAYTEST_ROW_HEIGHT
 	var scene_top := BODY_TOP+playtest_inset
-	header_panel = Rect2(UI_MARGIN,3.0,edge.x-UI_MARGIN,BODY_TOP-PANEL_GAP-3.0)
+	header_panel = Rect2(UI_MARGIN,UI_MARGIN,edge.x-UI_MARGIN,HEADER_HEIGHT)
 	var scene_width := shop_x-PANEL_GAP-UI_MARGIN
 	scene_panel = Rect2(UI_MARGIN,scene_top,scene_width,status_top-PANEL_GAP-scene_top)
 	scene_area = scene_panel.grow(-PANEL_RIM)
@@ -464,36 +461,39 @@ func _layout_playtest_row() -> void:
 	var preset_space := 48.0+playtest_presets.size()*78.0
 	var step := minf(49.0,floorf((scene_panel.size.x-preset_space)/playtest_stages.size()))
 	for level in playtest_stages.size():
-		button_areas["playtest_level_%d" % level] = Rect2(left+level*step,BODY_TOP,step-4.0,24)
+		button_areas["playtest_level_%d" % level] = Rect2(left+level*step,BODY_TOP,step-4.0,UTILITY_HEIGHT)
 	var presets_left := left+playtest_stages.size()*step+48.0
 	for index in playtest_presets.size():
 		var id := "playtest_preset_"+str(playtest_presets[index].id)
-		button_areas[id] = Rect2(presets_left+index*78.0,BODY_TOP,74,24)
+		button_areas[id] = Rect2(presets_left+index*78.0,BODY_TOP,74,UTILITY_HEIGHT)
 
-func _hover(id:String) -> void:
-	pointer=id
+func _redraw_controls() -> void:
 	queue_redraw()
 	scene_actions.queue_redraw()
 	order_content.queue_redraw()
+
+func _button_highlighted(button: Button) -> bool:
+	return button.is_visible_in_tree() and not button.disabled \
+		and (button.is_hovered() or (keyboard_navigation and button.has_focus()))
 
 func _select_model() -> void:
 	var mode_caption := ""
 	if toggle_mode.is_valid():
 		mode_caption = "试玩测试" if playtest_stages.is_empty() else "返回正常玩法"
-	model_menu.show_models(live.model.name, int(live.level), models, game_query.is_valid(), play_opening.is_valid(), mode_caption)
+	var origin := Vector2(header_panel.position.x,header_panel.end.y+PANEL_GAP)
+	model_menu.show_models(live.model.name,int(live.level),models,origin,game_query.is_valid(),mode_caption)
 
-func _replay_preview(replay: bool) -> void:
+func _replay_preview() -> void:
 	if is_visible_in_tree():
-		Opening.new().mount(get_parent(), self, replay)
+		Opening.new().mount(get_parent(),self,true)
 
 func _select_menu_item(id: int) -> void:
 	match id:
 		100: _show_details("模型说明", "%s · %s\n\n%s\n\n%s\n\n%s" % [
 			live.model.name,live.model.meaning.gloss,live.model.capability,live.model.meaning.connection,live.model.power])
 		101: _show_agents()
-		102: _confirm_restart()
 		103:
-			if play_opening.is_valid(): play_opening.call_deferred(true)
+			if not game_query.is_valid(): _replay_preview.call_deferred()
 		StudioMenu.SWITCH_MODE:
 			if toggle_mode.is_valid(): toggle_mode.call_deferred()
 		_: _jump(id)
@@ -504,13 +504,7 @@ func _show_details(title: String, text: String) -> void:
 func _show_agents() -> void:
 	model_menu.show_agents(live.agents, _n, "%02d / %s" % [int(live.level) + 1, live.model.name])
 
-func _confirm_restart() -> void:
-	model_menu.show_restart()
-
-func _restart() -> void:
-	if game_query.is_valid() and playtest_stages.is_empty() and play_opening.is_valid():
-		play_opening.call_deferred(false)
-		return
+func restart_playtest() -> void:
 	var result := _submit({"type":"restart"})
 	if result.ok:
 		if not playtest_presets.is_empty():
@@ -1195,6 +1189,11 @@ func handles_menu_escape() -> bool:
 	return model_menu.is_visible_in_tree()
 
 func _input(event:InputEvent) -> void:
+	var from_key: bool = event is InputEventKey and event.pressed and not event.echo
+	var from_pointer := event is InputEventMouseButton or event is InputEventScreenTouch
+	if (from_key or from_pointer) and keyboard_navigation != from_key:
+		keyboard_navigation = from_key
+		_redraw_controls()
 	if company_starting() or not event is InputEventKey or not event.pressed or event.echo or live.is_empty() or handles_menu_escape(): return
 	match event.keycode:
 		KEY_LEFT: _jump(int(live.level)-1)
@@ -1257,14 +1256,16 @@ func _draw() -> void:
 
 func _header() -> void:
 	var rank:=int(live.level)
-	if pointer == "model" or buttons.model.has_focus():
+	var top := roundi(header_panel.position.y)
+	var left := roundi(header_panel.position.x)+8
+	if _button_highlighted(buttons.model):
 		_step_panel(self,button_areas.model,DECK)
 	var type_scale:=4 if Type.width(live.model.name,4)<159 else 2
-	Type.paint(self,22,9,live.model.name,type_scale,PALE)
-	_text(22,53,"%02d/10  %s%s" % [rank+1,live.model.meaning.gloss,"" if company_starting() else " ▾"],15,MINT,158)
+	Type.paint(self,left,top+6,live.model.name,type_scale,PALE)
+	_text(left,top+50,"%02d/10  %s%s" % [rank+1,live.model.meaning.gloss,"" if company_starting() else " ▾"],15,MINT,158)
 	for index in 10:
 		var color := MINT if index == rank else (MINT.darkened(0.42) if index < rank else EDGE.darkened(0.23))
-		_p(22+index*14,60,11,2,color)
+		_p(left+index*14,top+57,11,2,color)
 	var fraction := Startup.count_fraction(startup_age) if company_starting() else 1.0
 	var columns: Array = [
 		[128,"账户余额",[floorf(live.cash)],PALE,"wallet",GOLD],
@@ -1274,21 +1275,21 @@ func _header() -> void:
 		[177,"空闲 / 总算力",[live.free,live.capacity],MINT,"rack",MINT],
 		[79,"智能",[live.iq],LILAC,"research",LILAC],
 	]
-	var stretch := (size.x-192.0-UI_MARGIN)/720.0
-	var start := 192.0
+	var start: float = button_areas.model.end.x+2.0
+	var stretch := (header_panel.end.x-start)/720.0
 	for i in columns.size():
 		var col:Array=columns[i]
 		var x := roundi(start)
 		var width := roundi(col[0]*stretch)
 		var tint: Color = col[5]
 		if i == 0 or i == 2 or i == 4:
-			_p(x-5,14,1,46,CONSOLE_RIM)
-		Icons.stamp(self,Vector2(x+2,15),col[4],1,tint.darkened(0.25),EDGE,tint)
-		_text(x+20,27,col[1],16,SOFT,width-20)
+			_p(x-5,top+11,1,46,CONSOLE_RIM)
+		Icons.stamp(self,Vector2(x+2,top+12),col[4],1,tint.darkened(0.25),EDGE,tint)
+		_text(x+20,top+24,col[1],16,SOFT,width-20)
 		var signed_income: bool = col[4] == "income"
 		var current := _header_value(col[2],fraction,signed_income)
 		var reserve := _header_value(col[2],1.0,signed_income,true)
-		_counter(x+3,33,current,width-8,col[3],reserve)
+		_counter(x+3,top+30,current,width-8,col[3],reserve)
 		start += col[0]*stretch
 
 func _header_value(values: Array, fraction: float, signed_income: bool, measure := false) -> String:
@@ -1393,7 +1394,7 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	var action := ROW_ACTION if research_tab else PURCHASE_ACTION
 	var active:bool=item.available
 	var id:="row"+str(index)
-	var over:bool=pointer==id or buttons[id].has_focus()
+	var over := _button_highlighted(buttons[id])
 	if active and over: order_content.draw_rect(Rect2(-ROW_INSET,Vector2(ORDER_CONTENT_WIDTH,ROW_H-5)),Color("#e6d6b5"))
 	var kind:="research" if research_tab else _item_kind(item)
 	var tint:=Color("#88afa3") if kind=="rack" else (Color("#bc9cae") if kind in ["research","agent"] else Color("#d9a568"))
@@ -1522,7 +1523,7 @@ func _draw_scene_button(id: String, label: String, accent: Color, progress: floa
 	area.position -= scene_actions.position
 	var button: Button = buttons[id]
 	var ready := not button.disabled
-	var active := ready and (pointer == id or button.has_focus())
+	var active := _button_highlighted(button)
 	var fill := accent if ready else Color("#253139ec")
 	_step_panel(scene_actions,area,fill.lightened(0.14) if active else fill)
 	if progress > 0.0:
@@ -1532,9 +1533,7 @@ func _draw_scene_button(id: String, label: String, accent: Color, progress: floa
 	_text(area.position.x+7,_center_baseline(area,16,heavy),label,16,PRINT if ready else PALE,area.size.x-14,heavy,HORIZONTAL_ALIGNMENT_CENTER,scene_actions)
 
 func _plate(id:String, area:Rect2, text:String, pt:int, fill:Color, ink:Color) -> void:
-	var hover:bool=(pointer==id or buttons[id].has_focus()) and not buttons[id].disabled
-	_step_panel(self,area,fill.lightened(0.10) if hover else fill)
-	if hover: _p(area.position.x+4,area.end.y-2,area.size.x-8,2,ink)
+	_step_panel(self,area,fill.lightened(0.10) if _button_highlighted(buttons[id]) else fill)
 	if not text.is_empty(): _text_center(area.position.x+5,_center_baseline(area,pt,main_font),text,pt,ink,area.size.x-10)
 
 func _center_baseline(area: Rect2, pt: int, font: Font) -> float:

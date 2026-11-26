@@ -71,6 +71,8 @@ func _menu_action(id: String) -> void:
 			else:
 				_show_slots("save")
 		"load": _show_slots("load")
+		"opening": _show_opening(true)
+		"restart": _confirm_restart()
 		"title": _leave_game(false)
 		"quit": _leave_game(true)
 		"back":
@@ -217,7 +219,7 @@ func _start_game(session: Session, result: Dictionary, playtest: bool, request_s
 		remove_child(_prepared_desk)
 		_prepared_desk.queue_free()
 	_prepared_desk = null
-	_desk.configure_game(_session.query, _session.submit, result, _toggle_mode, _request_opening)
+	_desk.configure_game(_session.query, _session.submit, result, _toggle_mode)
 	if assemble:
 		_assemble_company()
 	else:
@@ -245,7 +247,7 @@ func _prepare_workshop() -> void:
 	if initial.is_empty(): return
 	var desk := Studio.new()
 	_prepared_desk = desk
-	desk.configure_game(func() -> Dictionary: return initial,Callable(),{},_toggle_mode,_request_opening)
+	desk.configure_game(func() -> Dictionary: return initial,Callable(),{},_toggle_mode)
 	desk.set_process(false)
 	desk.set_process_input(false)
 	# Draw the actual workshop once beneath the opaque title before its meshes enter the show.
@@ -272,8 +274,20 @@ func _toggle_mode() -> void:
 			_report_error(result)
 
 
-func _request_opening(replay: bool) -> void:
-	_show_opening(replay, Callable() if replay else _restart_after_opening)
+func _confirm_restart() -> void:
+	_on_back = _show_pause
+	_on_confirm = _restart_from_pause
+	var title := "重开试玩" if _playtest else "重开游戏"
+	var target := "当前试玩进度" if _playtest else "当前存档的进度"
+	_menu.show_confirm(title, "%s将被替换。你将从 ECHO 重新开始。" % target, "确认重开")
+
+
+func _restart_from_pause() -> void:
+	if _playtest:
+		_desk.restart_playtest()
+		_resume()
+	else:
+		_show_opening(false,_restart_after_opening)
 
 
 func _restart_after_opening() -> void:
@@ -296,6 +310,7 @@ func _show_opening(replay: bool, after := Callable()) -> void:
 		return
 	if _desk != null:
 		_session.set_paused(true)
+		_desk.process_mode = Node.PROCESS_MODE_INHERIT
 		_desk.set_process(false)
 	_menu.hide()
 	_opening = Opening.new()
@@ -312,6 +327,7 @@ func _finish_opening(after: Callable) -> void:
 	if _desk != null and _desk == previous:
 		_session.set_paused(_desk.company_starting())
 		_desk.set_process(true)
+		_restore_desk_focus()
 	if _desk != null and not _menu.visible:
 		_desk.modulate.a = 0.0
 		_desk.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(_desk, "modulate:a", 1.0, 0.38)
@@ -329,7 +345,8 @@ func _show_pause() -> void:
 		_session.set_paused(true)
 		_desk.process_mode = Node.PROCESS_MODE_DISABLED
 	_on_back = _resume
-	_menu.show_pause(true, _has_saves(Session.list_slots(save_path)))
+	_on_confirm = Callable()
+	_menu.show_pause(_has_saves(Session.list_slots(save_path)),not _desk.company_starting(),_playtest)
 	_menu.show()
 
 
@@ -337,6 +354,10 @@ func _resume() -> void:
 	_menu.hide()
 	_desk.process_mode = Node.PROCESS_MODE_INHERIT
 	_session.set_paused(_desk.company_starting())
+	_restore_desk_focus()
+
+
+func _restore_desk_focus() -> void:
 	if is_instance_valid(_prior_focus) and _prior_focus.is_visible_in_tree():
 		_prior_focus.grab_focus()
 	_prior_focus = null

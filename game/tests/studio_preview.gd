@@ -213,7 +213,10 @@ func _scene_resize() -> void:
 		var gap: float = studio.PANEL_GAP
 		_check(border.position.x == status.position.x and border.end.x == status.end.x
 			and border.end.y+gap == status.position.y and border.end.x+gap == shop.position.x
-			and studio.header_panel.end.y+gap == border.position.y,
+			and studio.header_panel.end.y+gap == border.position.y
+			and studio.header_panel.position == Vector2.ONE*studio.UI_MARGIN
+			and desk_size.x-studio.header_panel.end.x == studio.UI_MARGIN
+			and desk_size.y-status.end.y == studio.UI_MARGIN,
 			"the four visible panel edges keep the same gutter")
 		_check(admission.end.x == studio.status_area.end.x and speed.position.x == shop.position.x and speed.end.x == shop.end.x
 			and shop.end.y+gap+studio.PANEL_RIM == speed.position.y,

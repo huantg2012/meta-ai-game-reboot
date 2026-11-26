@@ -98,12 +98,14 @@ func show_title(can_continue: bool, can_load := true) -> void:
 	_finish_layout()
 
 
-func show_pause(can_save := true, can_load := true) -> void:
+func show_pause(can_load: bool, can_use_session_actions: bool, playtest: bool) -> void:
 	_title_background = false
 	_begin("pause","游戏暂停")
 	_add_action("resume","继续游戏")
-	_add_action("save","保存游戏",can_save)
+	_add_action("save","保存游戏")
 	_add_action("load","读取存档",can_load)
+	_add_action("opening","重看开场",can_use_session_actions)
+	_add_action("restart","重开试玩" if playtest else "重开游戏",can_use_session_actions)
 	_add_action("title","返回标题")
 	_add_action("quit","退出游戏")
 	_finish_layout()

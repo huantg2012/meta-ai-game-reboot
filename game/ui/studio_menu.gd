@@ -1,8 +1,7 @@
 extends Control
-## The studio's model register, records and restart confirmation share one modal.
+## A model register with generation, research and subscriber records.
 
 signal selected(id: int)
-signal restart_confirmed
 
 const KeyCap = preload("res://ui/menu_key.gd")
 const Pixels = preload("res://ui/menu_pixels.gd")
@@ -16,6 +15,7 @@ var _heading_font: Font
 var _heading := ""
 var _code := ""
 var _panel := Rect2()
+var _model_origin := Vector2.ZERO
 var _models := GridContainer.new()
 var _actions := VBoxContainer.new()
 var _foot := HBoxContainer.new()
@@ -82,7 +82,8 @@ func _begin(next_page: String, title: String, code: String = "") -> void:
 	show()
 
 
-func show_models(model_name: String, level: int, stages: Array, game_mode: bool, can_replay: bool, mode_caption: String) -> void:
+func show_models(model_name: String, level: int, stages: Array, origin: Vector2, game_mode: bool, mode_caption: String) -> void:
+	_model_origin = origin
 	_begin("models", "模型档案", "%02d / %s" % [level + 1, model_name])
 	var preferred: Button
 	for i in stages.size():
@@ -96,13 +97,11 @@ func show_models(model_name: String, level: int, stages: Array, game_mode: bool,
 	if game_mode:
 		_key(_actions, "Details", "model", "模型说明", _pick.bind(100))
 		_key(_actions, "Agents", "ledger", "付费 Agent 明细", _pick.bind(101))
-	if can_replay:
+	else:
 		_key(_actions, "Opening", "opening", "重看开场", _pick.bind(103))
 	if not mode_caption.is_empty():
-		_key(_actions, "Mode", "model", mode_caption, _pick.bind(SWITCH_MODE))
-	if game_mode:
-		_key(_actions, "Restart", "restart", "重开游戏", _pick.bind(102))
-	_key(_actions, "Close", "back", "返回游戏", dismiss)
+		_key(_actions, "Mode", "playtest", mode_caption, _pick.bind(SWITCH_MODE))
+	_key(_actions, "Close", "back", "关闭档案", dismiss)
 	_models.visible = not stages.is_empty()
 	_actions.show()
 	if game_mode and not stages.is_empty():
@@ -116,7 +115,7 @@ func show_record(title: String, body: String, code: String) -> void:
 	_text.text = body
 	_scroll.show()
 	_foot.show()
-	_finish(_key(_foot, "Close", "back", "返回游戏", dismiss))
+	_finish(_key(_foot, "Close", "back", "关闭档案", dismiss))
 
 
 func show_agents(agents: Array, format_number: Callable, code: String) -> void:
@@ -159,7 +158,7 @@ func show_agents(agents: Array, format_number: Callable, code: String) -> void:
 		_ledger.hide()
 	_scroll.show()
 	_foot.show()
-	_finish(_key(_foot, "Close", "back", "返回游戏", dismiss))
+	_finish(_key(_foot, "Close", "back", "关闭档案", dismiss))
 
 
 func _ledger_label(parent: Container, caption: String, points: int, color: Color) -> void:
@@ -172,25 +171,10 @@ func _ledger_label(parent: Container, caption: String, points: int, color: Color
 	parent.add_child(label)
 
 
-func show_restart() -> void:
-	_begin("restart", "重开游戏")
-	_text.text = "当前存档的进度会被替换。你将从 ECHO 重新开始。"
-	_scroll.show()
-	_foot.show()
-	var cancel := _key(_foot, "Cancel", "back", "取消", dismiss)
-	_key(_foot, "Confirm", "restart", "确认重开", _accept_restart)
-	_finish(cancel)
-
-
 func _pick(id: int) -> void:
-	if id != 100 and id != 101 and id != 102:
+	if id != 100 and id != 101:
 		dismiss()
 	selected.emit(id)
-
-
-func _accept_restart() -> void:
-	dismiss()
-	restart_confirmed.emit()
 
 
 func dismiss() -> void:
@@ -240,7 +224,7 @@ func _layout() -> void:
 		models_width = width - inset * 2.0 - action_width - 16.0 if _models.visible else 0.0
 		var body := maxf(_models.get_combined_minimum_size().y if _models.visible else 0, _actions.get_combined_minimum_size().y)
 		height = header + body + inset + (28.0 if _warning.visible else 0.0)
-		_panel = Rect2(14, 71, width, height)
+		_panel = Rect2(_model_origin, Vector2(width, height))
 		var start := _panel.position + Vector2(inset, header)
 		_models.position = start
 		_models.size = Vector2(models_width,body)
@@ -249,7 +233,7 @@ func _layout() -> void:
 		_warning.position = Vector2(start.x, start.y + body + 8)
 		_warning.size = Vector2(width - inset * 2.0, 19)
 	else:
-		width = minf(638.0 if page == "record" else 452.0, size.x - 40.0)
+		width = minf(638.0, size.x - 40.0)
 		var inner := width - inset * 2.0
 		_text.size.x = inner
 		var content_h := _ledger.get_combined_minimum_size().y if _ledger.visible else _text.get_minimum_size().y
