@@ -2,6 +2,7 @@ extends RefCounted
 ## Isolate each candidate to test reachability; full-pool distribution is tested separately.
 const Catalog = preload("res://core/catalog.gd")
 const Economy = preload("res://core/economy.gd")
+const WorldEvents = preload("res://core/world_events.gd")
 
 var catalog: Catalog
 var definitions: Dictionary
@@ -28,6 +29,9 @@ func verify(models: Catalog, events: Dictionary, presets: Dictionary) -> PackedS
 		if not seen: failures.append("Never dispatched through the scheduler: " + str(event.id))
 	_test_markers_and_work()
 	_test_welcome_calendar()
+	_test_dispatch_spacing()
+	_test_offline_country_cooldown()
+	_test_blind_test_acceptance()
 	_test_branch_fallback()
 	_test_closed_market()
 	return failures
@@ -140,6 +144,81 @@ func _test_welcome_calendar() -> void:
 	if not company._world.state.last.has(event.id): failures.append("Welcome event did not open on its actual calendar")
 
 
+func _test_dispatch_spacing() -> void:
+	var fresh := Economy.new(catalog, 0.0, {"viral_screenshot":definitions.viral_screenshot}, 23)
+	if not fresh.command({"type":"purchase", "id":"L1/BUY/rack"}).ok:
+		failures.append("Could not start the new company's event clock")
+		return
+	var welcome_at := ceilf(float(fresh._world.state.first_due) / WorldEvents.STEP) * WorldEvents.STEP
+	fresh.advance(welcome_at - 1.0)
+	if not fresh._world.state.last.is_empty(): failures.append("Welcome event arrived before its scheduled tick")
+	fresh.advance(1.0)
+	if not fresh._world.state.last.has("viral_screenshot"):
+		failures.append("Welcome timing was delayed by the repeat gap")
+	for sample: Array in [[2,"coolant",140.0],[5,"hospital_bundle",140.0],[8,"private_memory",80.0]]:
+		var company := _company(sample[0], "expanded")
+		var definition: Dictionary = definitions[sample[1]]
+		var time := _prepare(company, definition)
+		company._world.state.last_dispatch = time - float(sample[2]) + 20.0
+		_tick(company, time)
+		company.advance(600.0, false)
+		if company._world.state.last.has(definition.id):
+			failures.append("Another event arrived before the online gap at L%d" % sample[0])
+		company.advance(20.0)
+		if not company._world.state.last.has(definition.id):
+			failures.append("The event did not arrive after the online gap at L%d" % sample[0])
+
+
+func _test_offline_country_cooldown() -> void:
+	var company := _company(8, "expanded")
+	var definition: Dictionary = definitions.offline_country
+	var time := _prepare(company, definition)
+	var previous := time - 2980.0
+	company._world.state.last[definition.id] = {"at":previous, "level":8}
+	_tick(company, time)
+	if company._world.state.last[definition.id].at != previous:
+		failures.append("Offline Country repeated before the 50-minute cooldown")
+	company.advance(20.0)
+	if company._world.state.last[definition.id].at != time + 20.0:
+		failures.append("Offline Country was still blocked after its full cooldown")
+
+
+func _test_blind_test_acceptance() -> void:
+	var company := _company(5, "expanded")
+	var definition: Dictionary = definitions.blind_test
+	var time := _prepare(company, definition)
+	# Sign near the end of the real window. The recruitment batch must survive its closure.
+	time += float(definition.duration) - 90.0
+	company._state.time = time
+	company._world.state.online = time
+	_tick(company, time)
+	var events: Array = company.view().world.active
+	if events.is_empty() or events[0].choices.is_empty() or events[0].choices[0].id != "acceptance":
+		failures.append("Completed product and reasoning research did not unlock the blind test acceptance branch")
+		return
+	var choice: Dictionary = events[0].choices[0]
+	var baseline := company.snapshot()
+	var number := floori(float(company._world_context().recruitment_base) * 0.16 + 1e-7)
+	if not choice.available or not choice.effects.contains("3 分钟后") or choice.cost != 0 \
+			or not company.command({"type":"world_choice","id":events[0].key,"choice":choice.id}).ok:
+		failures.append("The blind test acceptance quote could not be signed for free")
+		return
+	if company.command({"type":"world_choice","id":events[0].key,"choice":choice.id}).ok:
+		failures.append("The blind test accepted the same offer twice")
+	company.advance(179.0, false)
+	var waiting := company.snapshot()
+	if not company.view().world.active.is_empty() or waiting.seats + waiting.pending != baseline.seats + baseline.pending:
+		failures.append("The blind test paid early or retained the offer past its window")
+	var resumed := _company(5, "expanded")
+	if not resumed.restore(company.export_state()):
+		failures.append("A pending blind test delivery could not be loaded")
+		return
+	resumed.advance(1.0, false)
+	var settled := resumed.snapshot()
+	if settled.seats + settled.pending != baseline.seats + baseline.pending + number or not resumed.view().world.deliveries.is_empty():
+		failures.append("The blind test did not deliver the quoted candidates exactly once")
+
+
 func _test_branch_fallback() -> void:
 	var company := _company(10, "expanded")
 	var event: Dictionary = definitions.consensus_window
@@ -180,7 +259,7 @@ func _test_closed_market() -> void:
 	company.advance(float(event.duration), false)
 	var rival: Dictionary = definitions.dumbed_down
 	world.catalog = {rival.id:rival}
-	company.advance(60.0)
+	company.advance(WorldEvents.dispatch_gap(4, false))
 	_tick(company, float(company._state.time))
 	if world.state.active.size() != 2 or not world.state.last.has(rival.id):
 		failures.append("A signed contract still occupies its market conflict slot after the offer closes")

@@ -5,6 +5,9 @@ const DATA_PATH := "res://data/world-events.json"
 const Text = preload("res://core/world_event_text.gd")
 const PREVIOUS_TITLES := {"试用第七天":"trial_day"}
 const STEP := 20.0
+const WELCOME_DISPATCH_GAP := 45.0
+const WORKSHOP_DISPATCH_GAP := 140.0
+const LATE_DISPATCH_GAP := 80.0
 const HISTORY_LIMIT := 40
 const MODULUS := 2147483647
 const GROUPS := ["supply", "rival", "users", "research", "contracts", "agents"]
@@ -36,7 +39,7 @@ static func load_data() -> Dictionary:
 				return {}
 			var merged := event.duplicate()
 			for key: String in variant.override:
-				if key not in ["summary", "warning_text", "terms", "choices", "actions"]:
+				if key not in ["summary", "response", "warning_text", "terms", "choices", "actions"]:
 					return {}
 			merged.merge(variant.override, true)
 			if not _valid_event(merged):
@@ -333,12 +336,18 @@ func _evaluate(time: float) -> void:
 			continue
 		var branch := _select_variant(event, context, time, true)
 		if not branch.is_empty(): candidates.append(branch)
-	if candidates.is_empty() or float(state.online) - float(state.last_dispatch) < 45.0:
+	if candidates.is_empty() or float(state.online) - float(state.last_dispatch) + 1e-6 < dispatch_gap(int(context.level), first):
 		return
 	var chosen := _draw(candidates, context)
 	start(chosen, time)
 	if first:
 		state.first_due = -1.0
+
+
+static func dispatch_gap(level: int, welcome: bool) -> float:
+	if welcome: return WELCOME_DISPATCH_GAP
+	if level <= 7: return WORKSHOP_DISPATCH_GAP
+	return LATE_DISPATCH_GAP
 
 
 func _eligible(event: Dictionary, context: Dictionary, time: float) -> bool:

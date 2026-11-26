@@ -941,6 +941,7 @@
       "first": 8,
       "last": 10,
       "duration": 480,
+      "cooldown": 3000,
       "when": [
         [
           "humans",
@@ -1888,7 +1889,7 @@
       "title": "采购方改用盲测",
       "story": "采购部退回了榜单，附件里只放了一个坏掉的实际项目。",
       "summary": "评审窗口开放 10 分钟。首项产品研究便宜 15%，还可免费报名采购评审。",
-      "response": "报名后完成本代产品研究即可获得候补，验收期限从报名时起算。只提供研究折扣的轮次无需报名。",
+      "response": "报名后完成本代产品研究即可获得候补，验收期限从报名时起算。",
       "group": "research",
       "kind": "periodic",
       "first": 4,
@@ -1936,10 +1937,16 @@
               "signal/research_finished:product",
               "gte",
               1
+            ],
+            [
+              "signal/research_finished:reason",
+              "lte",
+              0
             ]
           ],
           "override": {
             "summary": "评审窗口开放 10 分钟。首项推理研究便宜 15%，只优惠一次。",
+            "response": "在窗口内启动本代推理研究，折扣会自动计入报价。",
             "terms": [
               {
                 "op": "price",
@@ -1949,6 +1956,51 @@
               }
             ],
             "choices": []
+          }
+        },
+        {
+          "when": [
+            [
+              "signal/research_finished:product",
+              "gte",
+              1
+            ],
+            [
+              "signal/research_finished:reason",
+              "gte",
+              1
+            ]
+          ],
+          "override": {
+            "summary": "评审窗口开放 10 分钟。提交本代已完成的产品与推理研究，3 分钟后有一批人类候补入队。",
+            "response": "提交免费。候补按时入队，即使评审窗口已经关闭。",
+            "terms": [],
+            "choices": [
+              {
+                "id": "acceptance",
+                "title": "提交两项研究参加验收",
+                "cost": 0,
+                "actions": [
+                  {
+                    "op": "recruit",
+                    "value": 0.16,
+                    "delay": 180
+                  }
+                ],
+                "when": [
+                  [
+                    "signal/research_finished:product",
+                    "gte",
+                    1
+                  ],
+                  [
+                    "signal/research_finished:reason",
+                    "gte",
+                    1
+                  ]
+                ]
+              }
+            ]
           }
         },
         {
