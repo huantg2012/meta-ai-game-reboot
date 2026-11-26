@@ -31,8 +31,10 @@ func sync(view: Dictionary, number: Callable) -> Array[Dictionary]:
 				completions.append(event)
 			"recovery_finished":
 				var change := (float(data.fee_multiplier)-1.0)*100.0
-				var percent := ("+" if change >= 0.0 else "−")+str(number.call(absf(change)))+"%"
-				_post(key, Source.SYSTEM, "订阅已恢复", "一粒蛋 CEO", "全体单客订阅费 "+percent, {}, "recovery")
+				var detail := "全体单客订阅费不变" if is_zero_approx(change) else "全体单客订阅费%s %s%%" % [
+					"降低" if change < 0.0 else "提高", number.call(absf(change)),
+				]
+				_post(key, Source.SYSTEM, "订阅已恢复", "一粒蛋 CEO", detail, {}, "recovery")
 	_sync_recovery(view.get("policy", {}), number)
 	return completions
 

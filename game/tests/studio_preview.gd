@@ -85,10 +85,14 @@ func _purchase_layout() -> void:
 		if item.id.begins_with("L1/"): first_rows[item.id] = effects
 		for effect: Array in effects:
 			var width: float = studio.heavy.get_string_size(effect[1],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
-			var title: float = studio.main_font.get_string_size(effect[0],HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+			var title: float = studio.main_font.get_string_size(effect[0],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
 			_check(width+title+7 <= studio.PURCHASE_ACTION.size.x, "a purchase effect shows its entire label and value: "+item.id)
-	_check(covered > 100 and first_rows["L1/BUY/compress"] == [["全体单客算力","−4.5%",false]],
-		"the purchase sheet shows the quantified saving across the full catalog")
+			_check(not effect[1].contains("+") and not effect[1].contains("−"),
+				"purchase effects use words for the direction of change: "+item.id)
+	_check(covered > 100 and first_rows["L1/BUY/rack"] == [["扩容","116",false]]
+		and first_rows["L1/BUY/fee"] == [["全体单客订阅费","提高 6.5%",false]]
+		and first_rows["L1/BUY/compress"] == [["全体单客算力","降低 4.5%",false]],
+		"the purchase sheet keeps the exact amounts and the direction of change")
 
 
 func _murmur_pool() -> void:
@@ -376,6 +380,9 @@ func _capacity_scale() -> void:
 func _echo() -> void:
 	_check(studio.live.model.name == "ECHO" and studio.live.pending == 25 and studio.live.cash == 840, "staged opening state")
 	_check(studio.live.pending_reason == "capacity" and studio.buttons.research.disabled, "initial compute bottleneck")
+	_check(studio.buttons.row0.tooltip_text.contains("购入后总算力 40 → 156"),
+		"the capacity tooltip projects the result of the quoted purchase")
+	_check(studio._header_value([76.8],1.0) == "76.8", "the income rate has no redundant positive sign")
 	_check(studio._status_text().begins_with("营业中") and studio._status_text().contains("算力不足"),
 		"an open business still names its state when users wait for compute")
 	_press("admission")
@@ -384,6 +391,9 @@ func _echo() -> void:
 		"the closure status describes the effect on existing subscribers")
 	_press("row0")
 	_check(studio.live.cash == 725 and studio.live.capacity == 156 and studio.live.free == 116, "rack payment and free capacity")
+	_check(studio.receipt.begins_with("支出 ¥115") and studio.popup == "扩容 116"
+		and studio.buttons.row0.tooltip_text.contains("购入后总算力 156 → 272"),
+		"purchase feedback names the paid amount and the next quote uses the expanded capacity")
 	_check(studio.live.pending == 25 and studio.live.humans == 40 and studio.live.revenue == 128, "paused customers do not pay after expansion")
 	_press("admission")
 	_check(not studio.live.paused and studio.live.pending == 0 and studio.live.humans == 65 and studio.live.revenue == 208, "reopening admits 25 humans")
@@ -414,7 +424,7 @@ func _echo() -> void:
 	_check(studio.live.iq == 13 and studio.live.humans == 132 and studio.live.pending == 12, "completion gives the actual workload and demand")
 	studio._refresh()
 	_check(notes.size() == 1 and notes[0].caption == "研究完成" and notes[0].title == "三句连续问答"
-		and notes[0].timer.is_empty() and notes[0].detail.contains("释放算力 61"),
+		and notes[0].timer.is_empty() and notes[0].detail == "智能 10 → 13 · 释放算力 61",
 		"research posts one result at completion")
 	var dismiss: Button = studio.event_strip.find_child("Dismiss", true, false)
 	_check(dismiss != null and studio.event_strip.size.y == 52 and studio.event_strip.size.x >= 320
@@ -455,7 +465,7 @@ func _system_notice() -> void:
 	studio._process(90.0)
 	studio._refresh()
 	_check(notes.size() == 1 and notes[0].caption == "订阅已恢复" and notes[0].timer.is_empty()
-		and notes[0].detail.ends_with("+5%"), "the system settles the timer as a lasting text notice")
+		and notes[0].detail == "全体单客订阅费提高 5%", "the system settles the timer as a lasting text notice")
 	studio._jump(2)
 	_check(notes.is_empty() and not studio.event_strip.visible, "a trial jump starts a fresh notice stack")
 
@@ -521,6 +531,7 @@ func _publish() -> void:
 	if not _expand_while_paused(): return
 	if not _fund(studio.live.evolution.cash): return
 	var evolution: Dictionary = studio.live.evolution
+	var previous_iq: float = studio.live.iq
 	_check(studio.buttons.evolve.tooltip_text.contains(studio._n(evolution.required_capacity)),
 		"evolution exposes the separate total compute requirement before starting")
 	var cues: Array[String] = []
@@ -542,6 +553,9 @@ func _publish() -> void:
 	_check(notes.size() == completed_research.size() + 1 and notes.slice(0, -1) == completed_research
 		and notes.back().caption == "进化完成" and notes.back().timer.is_empty()
 		and str(notes.back().title).begins_with("HERMES"), "publication appends one notice at completion")
+	_check(notes.back().detail == "智能 %s → %s · 释放算力 %s" % [
+		studio._n(previous_iq), studio._n(studio.live.iq), studio._n(evolution.capacity),
+	], "model publication names the old and new intelligence and the freed capacity")
 	_check(studio.live.model.name == "HERMES" and studio.world_view.level == 1 and studio.event_kind == "evolve", "publication refits the shared facility")
 	_check(cues.is_empty() and studio.release.waiting_for_startup() and studio.argus.hardware_level == 0,
 		"publication keeps the old hardware on screen for its rundown")

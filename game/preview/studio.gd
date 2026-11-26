@@ -75,7 +75,7 @@ const PURCHASE_ACTION := Rect2(42,61,ORDER_CONTENT_WIDTH-46,25)
 const RATE_LABELS := {
 	"fee":"全体单客订阅费","human_fee":"人类单客订阅费","agent_fee":"Agent 单客订阅费",
 	"audit_fee":"A3 单客订阅费","audit_load":"A3 单客算力","efficiency":"全体单客算力",
-	"permit":"进化费/锁算力/智能增量",
+	"permit":"本代进化要求",
 }
 const ORDER_SHORTCUTS := 9
 const PLAYTEST_ROW_HEIGHT := UTILITY_HEIGHT+PANEL_GAP
@@ -583,7 +583,7 @@ func _admission() -> void:
 	var joined := int(live.humans)-previous
 	effect = 1.0
 	event_kind = "market"
-	popup = "新增付费用户  +"+_n(joined) if joined>0 else AdmissionText.status(live.paused)
+	popup = "新增付费用户 %s 人" % _n(joined) if joined>0 else AdmissionText.status(live.paused)
 	receipt = popup if joined>0 else ""
 	receipt_life = 3.5 if joined>0 else 0.0
 	_refresh()
@@ -637,13 +637,18 @@ func _act(item:Dictionary,kind:String) -> void:
 	var change:=float(live.revenue)-float(before.revenue)
 	var new_agents:=int(live.subscribers-live.humans)-int(before.subscribers-before.humans)
 	var gained:=int(live.humans)-int(before.humans)
-	var details:=PackedStringArray(["−"+_n(item.cash)])
-	if live.capacity>before.capacity: details.append("算力 +"+_n(live.capacity-before.capacity))
-	if gained!=0: details.append("付费人类 "+("+" if gained>0 else "")+_n(gained))
-	if live.pending>before.pending: details.append("候补 +"+_n(live.pending-before.pending))
-	if new_agents>0: details.append("Agent +"+_n(new_agents))
-	if absf(change)>0.01: details.append("收入 %s%s/分" % ["+" if change>0 else "",_n(change)])
-	if kind!="purchase": details.append("锁定 "+_n(live.locked)+" 算力")
+	var capacity_text := "扩容 %s" % _n(live.capacity-before.capacity) if live.capacity>before.capacity else ""
+	var pending_text := "新增候补 %s 人" % _n(live.pending-before.pending) if live.pending>before.pending else ""
+	var user_text := "新增付费用户 %s 人" % _n(gained) if gained>0 else ""
+	if gained<0: user_text = "暂时停付 %s 人" % _n(-gained)
+	var agent_text := "新增付费 Agent %s 个" % _n(new_agents) if new_agents>0 else ""
+	var income_text := ""
+	if absf(change)>0.01:
+		income_text = "订阅收入%s ¥%s/分" % ["增加" if change>0 else "减少",_n(absf(change))]
+	var details := PackedStringArray(["支出 ¥%s" % _n(item.cash)])
+	for text in [capacity_text,user_text,pending_text,agent_text,income_text]:
+		if not text.is_empty(): details.append(text)
+	if kind!="purchase": details.append("锁定 %s 算力" % _n(live.locked))
 	if details.size()==1: details.append(str(item.name))
 	receipt="   ·   ".join(details)
 	if kind!="purchase":
@@ -652,14 +657,14 @@ func _act(item:Dictionary,kind:String) -> void:
 		var growth:PackedStringArray=[]
 		for i in live.agents.size():
 			var delta:=int(live.agents[i].count)-int(before.agents[i].count)
-			if delta>0: growth.append("A%d +%s" % [i+1,_n(delta)])
-		popup=growth[0] if growth.size()==1 else "付费 Agent  +"+_n(new_agents)
-	elif gained>0: popup="新付费  +"+_n(gained)
-	elif gained<0: popup="暂时停付  "+_n(-gained)
-	elif live.pending>before.pending: popup="新增候补  +"+_n(live.pending-before.pending)
-	elif live.capacity>before.capacity: popup="算力  +"+_n(live.capacity-before.capacity)
-	elif absf(change)>0.01: popup="收入  "+("+" if change>0 else "")+_n(change)+"/分"
-	else: popup=str(item.name)
+			if delta>0: growth.append("新增 A%d 付费席位 %s" % [i+1,_n(delta)])
+		popup=growth[0] if growth.size()==1 else agent_text
+	else:
+		popup=str(item.name)
+		for text in [user_text,pending_text,capacity_text,income_text]:
+			if text.is_empty(): continue
+			popup=text
+			break
 	overlay.queue_redraw()
 	queue_redraw()
 
@@ -976,10 +981,18 @@ func _order_tooltip(at_position: Vector2) -> String:
 	var index := floori(at_position.y/ROW_H)
 	if index < 0 or index >= rows.size(): return ""
 	var item: Dictionary = rows[index]
+	var lines := PackedStringArray([str(item.description)])
 	var note := _reason(item)
-	if not item.available and item.reason == "model_locked":
+	if item.reason == "model_locked":
 		note = "需 L%02d %s 解锁" % [item.required_level,item.required_model]
-	return str(item.description) if note.is_empty() else str(item.description)+"\n"+note
+	elif not research_tab and item.reason != "purchase_cap":
+		var capacity_gain := 0.0
+		for effect: Dictionary in item.effects:
+			if effect.op == "capacity_packs": capacity_gain += float(effect.amount)
+		if capacity_gain > 0.0:
+			lines.append("购入后总算力 %s → %s" % [_n(live.capacity),_n(live.capacity+capacity_gain)])
+	if not note.is_empty(): lines.append(note)
+	return "\n".join(lines)
 
 func _refresh_argus() -> void:
 	var displayed_level := int(world.view.level)
@@ -1275,16 +1288,15 @@ func _header() -> void:
 			_p(x-5,top+11,1,46,CONSOLE_RIM)
 		Icons.stamp(self,Vector2(x+2,top+12),col[4],1,tint.darkened(0.25),EDGE,tint)
 		_text(x+20,top+24,col[1],16,SOFT,width-20)
-		var signed_income: bool = col[4] == "income"
-		var current := _header_value(col[2],fraction,signed_income)
-		var reserve := _header_value(col[2],1.0,signed_income,true)
+		var current := _header_value(col[2],fraction)
+		var reserve := _header_value(col[2],1.0,true)
 		_counter(x+3,top+30,current,width-8,col[3],reserve)
 		start += col[0]*stretch
 
-func _header_value(values: Array, fraction: float, signed_income: bool, measure := false) -> String:
+func _header_value(values: Array, fraction: float, measure := false) -> String:
 	var value := _n(values[0],fraction,measure)
 	if values.size() > 1: return value+" / "+_n(values[1],fraction,measure)
-	return "+"+value if signed_income else value
+	return value
 
 func _draw_playtest_row() -> void:
 	for level in playtest_stages.size():
@@ -1430,18 +1442,18 @@ func _purchase_effects(item: Dictionary) -> Array:
 	for effect: Dictionary in item.get("effects",[]):
 		match effect.op:
 			"capacity_packs":
-				output.append(["总算力","+"+_n(effect.amount),false])
+				output.append(["扩容",_n(effect.amount),false])
 			"demand_fraction":
-				var amount := "+"+_n(effect.amount)+" 人" if effect.has("amount") else "基数的 "+_decimal(effect.value*100.0)+"%"
+				var amount := "%s 人" % _n(effect.amount) if effect.has("amount") else "基数的 "+_decimal(effect.value*100.0)+"%"
 				output.append(["招募候补",amount,false])
 			"demand_batch":
-				output.append(["招募候补","+"+_n(effect.value)+" 人",false])
+				output.append(["招募候补","%s 人" % _n(effect.value),false])
 			"multiply":
 				var lower_is_better: bool = effect.field in ["permit","efficiency","audit_load"]
 				output.append([RATE_LABELS[effect.field],_rate_change(effect.value),
 					float(effect.value)>1.0 if lower_is_better else float(effect.value)<1.0])
 			"agent_ratio":
-				output.append(["A%d 派生比" % int(effect.generation),"+"+_decimal(effect.value),false])
+				output.append(["A%d 派生比" % int(effect.generation),"提高 "+_decimal(effect.value),false])
 			"recovery":
 				var duration := _duration(effect.seconds).trim_suffix("00秒").trim_suffix("00分")
 				output.append(["人类暂时停付","约 "+_decimal(effect.fraction*100.0)+"%",true])
@@ -1449,7 +1461,8 @@ func _purchase_effects(item: Dictionary) -> Array:
 	return output
 
 func _rate_change(multiplier: float) -> String:
-	return ("−" if multiplier < 1.0 else "+")+_decimal(absf(multiplier-1.0)*100.0)+"%"
+	if is_equal_approx(multiplier,1.0): return "不变"
+	return "%s %s%%" % ["降低" if multiplier < 1.0 else "提高",_decimal(absf(multiplier-1.0)*100.0)]
 
 func _draw_scene_actions() -> void:
 	if live.is_empty() or release.waiting_for_startup(): return
@@ -1700,10 +1713,10 @@ func _draw_payout() -> void:
 			overlay.draw_rect(Rect2(crumb-Vector2.ONE,Vector2.ONE*(5-i)),Color(GOLD,0.85-float(i)*0.15))
 	var gather := smoothstep(PAYOUT_ARRIVAL-0.25,PAYOUT_ARRIVAL,elapsed)
 	var fade_in := lerpf(0.6,1.0,smoothstep(0.0,0.12,elapsed))
-	var label := "+¥"+_n(payout)
-	var font_size := roundi(lerpf(22.0,12.0,gather))
+	var label := "入账 ¥%s" % _n(payout)
+	var font_size := roundi(lerpf(20.0,12.0,gather))
 	var width := ceilf(heavy.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)
-	var baseline := (center-Vector2(width*0.5,7)).round()
+	var baseline := (center-Vector2(width*0.5,20)).round()
 	var alpha := fade_in*(1.0-gather)
 	_float_text(label,baseline,font_size,Color(GOLD,alpha))
 

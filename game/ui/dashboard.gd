@@ -317,7 +317,7 @@ func _refresh() -> void:
 	for agent: Dictionary in data["agents"]:
 		if not agent["unlocked"]:
 			continue
-		_agent_rows[agent["generation"]].text = "A%d · %s  |  付费 %s  |  派生比 %s  |  单席算力 %s\n任务收入 %s  −  成本 %s  −  会费 %s  =  留存 %s 钱/分" % [
+		_agent_rows[agent["generation"]].text = "A%d · %s  |  付费 %s  |  派生比 %s  |  单席算力 %s\n每分钟 · 任务收入 %s  |  成本 %s  |  会费 %s  |  留存 %s" % [
 			agent["generation"], agent["work"], _number(agent["count"]), _number(agent["ratio"]), _number(agent["load"]),
 			_number(agent["earnings"]), _number(agent["operating"]), _number(agent["subscription"]), _number(agent["retained"]),
 		]
@@ -386,7 +386,7 @@ func _show_job(row: Dictionary, quote: Dictionary) -> void:
 			_number(quote["min_iq"]), quote["next"]["name"], quote["next"]["meaning"].get("gloss", ""),
 		]
 	else:
-		details += " · 本代智能基准 +%s%%\n%s" % [_number(quote["points"] * 100), quote["description"]]
+		details += " · 智能提高本代基准的 %s%%\n%s" % [_number(quote["points"] * 100), quote["description"]]
 	row["details"].text = details
 
 
