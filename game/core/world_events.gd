@@ -2,6 +2,8 @@ extends RefCounted
 ## Time and selection belong to the rules layer. The session tells it when the player is present.
 
 const DATA_PATH := "res://data/world-events.json"
+const Text = preload("res://core/world_event_text.gd")
+const PREVIOUS_TITLES := {"试用第七天":"trial_day"}
 const STEP := 20.0
 const HISTORY_LIMIT := 40
 const MODULUS := 2147483647
@@ -14,6 +16,7 @@ var catalog: Dictionary
 var state: Dictionary
 var _context: Callable
 var _apply: Callable
+var _work_seconds: Callable
 
 
 static func load_data() -> Dictionary:
@@ -111,10 +114,11 @@ static func _valid_contract(contract: Variant) -> bool:
 		and (not contract.has("confirm") or contract.confirm is String)
 
 
-func _init(definitions: Dictionary, seed: int, context: Callable, apply: Callable) -> void:
+func _init(definitions: Dictionary, seed: int, context: Callable, apply: Callable, work_seconds: Callable) -> void:
 	catalog = definitions
 	_context = context
 	_apply = apply
+	_work_seconds = work_seconds
 	reset(seed)
 
 
@@ -163,6 +167,10 @@ func restore(saved: Variant, time: float) -> bool:
 				return false
 		if item.armed and (not _valid_contract(item.get("contract")) or not item.get("contract_baseline") is Dictionary):
 			return false
+		if item.has("contract_end") and (not _positive(item.contract_end) or item.contract_end < item.end):
+			return false
+		if item.get("market_closed", false) and (not item.armed or not item.has("contract_end")):
+			return false
 	for delivery: Variant in saved.scheduled:
 		if not delivery is Dictionary or not _nonnegative(delivery.get("due")) or delivery.due <= time \
 				or not delivery.get("title") is String or not _valid_action(delivery.get("action")) \
@@ -173,7 +181,63 @@ func restore(saved: Variant, time: float) -> bool:
 				or not item.get("summary") is String or not _nonnegative(item.get("at")):
 			return false
 	state = saved.duplicate(true)
+	for item: Dictionary in state.active:
+		for term: Dictionary in item.terms + item.definition.get("terms", []):
+			if item.definition.id == "grid_shift":
+				term.erase("within_window")
+			if item.definition.id == "historical_error" and int(item.baseline.level) == 10 and term.op == "acquisition" and term.target == "civic":
+				term.target = "market"
+			if item.definition.id in ["agent_chargeback", "six_claims"] and term.op == "agent_yield":
+				term.op = "agent_revenue"
+		_refresh_saved_copy(item.definition)
+		if item.armed and not item.has("contract_end"):
+			var work := _contract_work(item.contract)
+			if work > 0.0:
+				item.contract_end = maxf(item.end, time + work + float(item.definition.duration))
+		if item.armed and not item.contract_baseline.has("total_research_finished"):
+			var since_signing := 0
+			var current: Dictionary = _context.call()
+			var completed := maxi(int(state.markers.get("research_finished", 0)), int(current.research_done))
+			if int(current.level) == int(item.contract_baseline.level):
+				since_signing = maxi(0, int(current.research_done) - int(item.contract_baseline.research_done))
+			item.contract_baseline.total_research_finished = maxi(0, completed - since_signing)
+	for records: Array in [state.history,state.scheduled,state.memory.values()]:
+		for record: Variant in records:
+			if not record is Dictionary: continue
+			var id: String = PREVIOUS_TITLES.get(record.get("title",""),"")
+			if catalog.has(id): record.title = catalog[id].title
 	return true
+
+
+func _refresh_saved_copy(definition: Dictionary) -> void:
+	var current: Dictionary = catalog.get(definition.id,{})
+	if current.is_empty(): return
+	var copies: Array[Dictionary] = [current]
+	for variant: Dictionary in current.get("variants",[]):
+		var branch := current.duplicate()
+		branch.merge(variant.override,true)
+		copies.append(branch)
+	for copy: Dictionary in copies:
+		# Match the saved branch without rerolling or replacing its terms.
+		if not ["terms","actions","default_actions"].all(func(key: String) -> bool:
+			return copy.get(key,[]) == definition.get(key,[])):
+			continue
+		var choices: Array = copy.get("choices", [])
+		var saved: Array = definition.get("choices", [])
+		if choices.size() != saved.size(): continue
+		var match_choices := true
+		for index in choices.size():
+			var previous: Dictionary = saved[index].duplicate()
+			previous.title = choices[index].title
+			if previous != choices[index]:
+				match_choices = false
+				break
+		if not match_choices: continue
+		for index in choices.size():
+			saved[index].title = choices[index].title
+		for key: String in ["title","story","summary","response","warning_text"]:
+			if copy.has(key): definition[key] = copy[key]
+		return
 
 
 func _random() -> float:
@@ -192,6 +256,7 @@ func signal_change(name: String, target := "") -> void:
 
 
 func change_level(time: float) -> void:
+	state.revision += 1
 	state.level_at = time
 	state.level_online = state.online
 	state.held.clear()
@@ -211,7 +276,7 @@ func next_time(time: float, online: bool) -> float:
 			if online:
 				next = minf(next, time + maxf(0.0, float(item.end) - float(state.online)))
 		else:
-			next = minf(next, float(item.end))
+			next = minf(next, float(item.contract_end) if item.get("market_closed", false) else float(item.end))
 	for delivery: Dictionary in state.scheduled:
 		next = minf(next, float(delivery.due))
 	return maxf(time, next)
@@ -229,13 +294,19 @@ func settle(time: float, online: bool) -> void:
 			var description: String = _apply.call(delivery.action, delivery.amount, {})
 			if not description.is_empty():
 				_record(delivery.title, description, time, true, "", false, _action_impact(delivery.action))
-	if not state.active.is_empty():
-		_evaluate_contracts(_context.call(), time)
+	check_contracts(time)
 	for item: Dictionary in state.active.duplicate():
 		var clock := float(state.online) if item.phase == "warning" else time
 		if (item.phase != "warning" or online) and clock + 1e-6 >= float(item.end):
 			if item.phase == "warning":
 				_resolve_warning(item, time)
+			elif item.armed and time + 1e-6 < float(item.get("contract_end", item.end)):
+				if not item.get("market_closed", false):
+					item.market_closed = true
+					item.terms.clear()
+					state.revision += 1
+			elif item.armed:
+				_close(item, time, "未在截止前完成，合同已到期。", true)
 			else:
 				var outcome := {"lines":PackedStringArray(), "impact":Impact.NEUTRAL}
 				if online and not item.claimed:
@@ -248,7 +319,7 @@ func settle(time: float, online: bool) -> void:
 
 
 func _evaluate(time: float) -> void:
-	var context: Dictionary = _context.call()
+	var context: Dictionary = _context.call(true)
 	var candidates: Array[Dictionary] = []
 	if float(state.first_due) >= 0.0 and float(state.online) < float(state.first_due):
 		return
@@ -258,9 +329,10 @@ func _evaluate(time: float) -> void:
 			continue
 		if first and not event.get("welcome", false) and (event.get("severity", 0) > 0 or event.kind == "periodic"):
 			continue
-		if not first and not _due(event, time):
+		if (not first or event.kind == "periodic") and not _due(event, time):
 			continue
-		candidates.append(event)
+		var branch := _select_variant(event, context, time, true)
+		if not branch.is_empty(): candidates.append(branch)
 	if candidates.is_empty() or float(state.online) - float(state.last_dispatch) < 45.0:
 		return
 	var chosen := _draw(candidates, context)
@@ -290,7 +362,10 @@ func _eligible(event: Dictionary, context: Dictionary, time: float) -> bool:
 	if event.get("once", false) and int(last.get("level", 0)) == int(context.level):
 		return false
 	for item: Dictionary in state.active:
-		if item.definition.id == event.id or event.get("conflict", "") != "" and item.definition.get("conflict") == event.conflict:
+		if item.definition.id == event.id:
+			return false
+		if item.get("market_closed", false): continue
+		if event.get("conflict", "") != "" and item.definition.get("conflict") == event.conflict:
 			return false
 		if event.get("severity", 0) >= 2 and item.definition.get("severity", 0) >= 2:
 			return false
@@ -338,7 +413,7 @@ func _due(event: Dictionary, time: float) -> bool:
 		"random": return float(state.online) >= float(state.next_random[event.group])
 		"periodic":
 			var window := _window(event, time)
-			return time >= window.opens and time + 30.0 < window.closes and int(state.cycles.get(event.id, -1)) < int(window.cycle)
+			return time >= window.opens and time + 30.0 < window.closes and (not state.cycles.has(event.id) or int(state.cycles[event.id]) < int(window.cycle))
 	return true
 
 
@@ -412,26 +487,52 @@ func start(event: Dictionary, time: float) -> void:
 	var detail: String = event.get("warning_text", event.summary) if item.phase == "warning" else event.summary
 	var impact := Impact.NEUTRAL
 	if item.phase == "active":
-		var outcome := _run(event.get("actions", []), event.title, time, item.baseline)
+		var actions: Array = event.get("actions",[])
+		var outcome := _run(actions, event.title, time, item.baseline)
 		if not outcome.lines.is_empty():
 			detail = " · ".join(outcome.lines)
+			if actions.any(func(action: Dictionary) -> bool: return action.op == "recruit"):
+				detail += "。营业中且算力够时自动接入。"
 		impact = _active_impact(item) if _has_ongoing_effect(item) else int(outcome.impact)
 	_record(event.title, detail, time, true, key, _has_ongoing_effect(item), impact)
 
 
-func _select_variant(event: Dictionary, context: Dictionary, time: float) -> Dictionary:
+func _select_variant(event: Dictionary, context: Dictionary, time: float, for_dispatch := false) -> Dictionary:
 	var variants: Array = event.get("variants", [])
-	if variants.is_empty(): return event
+	var window := float(event.duration)
+	if for_dispatch and event.kind == "periodic":
+		window = float(_window(event, time).closes) - time
+	if variants.is_empty():
+		return event if not for_dispatch or _can_affect_company(event, context, window) else {}
 	var cycle := int(_window(event, time).cycle) if event.kind == "periodic" else int(state.next_id)
 	var start_index := posmod(cycle + int(state.seed), variants.size())
+	var matched := false
 	for offset in variants.size():
 		var variant: Dictionary = variants[(start_index + offset) % variants.size()]
 		if not _conditions(variant.get("when", []), context): continue
+		matched = true
 		var result := event.duplicate()
 		result.erase("variants")
 		result.merge(variant.get("override", {}), true)
-		return result
-	return event
+		if not for_dispatch or _can_affect_company(result, context, window): return result
+	if for_dispatch and (matched or not _can_affect_company(event, context, window)): return {}
+	var base := event.duplicate()
+	base.erase("variants")
+	return base
+
+
+func _can_affect_company(event: Dictionary, context: Dictionary, window: float) -> bool:
+	var openings: Dictionary = context.work_open_in
+	for term: Dictionary in event.get("terms", []):
+		if float(openings.get(term.target, 0.0)) >= window: return false
+	if not event.get("terms", []).is_empty() or not event.get("actions", []).is_empty() or not event.get("default_actions", []).is_empty():
+		return true
+	for choice: Dictionary in event.get("choices", []):
+		if not _conditions(choice.get("when", []), context): continue
+		if choice.has("contract") and _contract_work(choice.contract) < 0.0: continue
+		if choice.get("terms", []).all(func(term: Dictionary) -> bool: return float(openings.get(term.target, 0.0)) < window):
+			return true
+	return false
 
 
 func _resolve_warning(item: Dictionary, time: float) -> void:
@@ -471,12 +572,80 @@ func _run(actions: Array, title: String, time: float, baseline: Dictionary) -> D
 		var amount: float = _apply.call(actual, -1.0, baseline)
 		if delay > 0.0:
 			schedule(title, actual, amount, time + delay)
+			if amount > 0.0:
+				lines.append(Text.duration(delay)+"后 "+Text.outcome(action.op,amount))
+				impact = impact | _action_impact(action)
 		else:
 			var result: String = _apply.call(actual, amount, baseline)
 			if not result.is_empty():
 				lines.append(result)
 				impact = impact | _action_impact(action)
 	return {"lines":lines, "impact":impact}
+
+
+func _describe_reward(contract: Dictionary, baseline: Dictionary, after := "") -> PackedStringArray:
+	var lines := PackedStringArray()
+	for action: Dictionary in contract.get("actions",[]):
+		var delay := float(action.get("delay",0))
+		var prefix := "立即" if after.is_empty() else after+"即"
+		if delay > 0.0:
+			prefix = Text.duration(delay)+"后" if after.is_empty() else after+" "+Text.duration(delay)+"后"
+		lines.append(prefix+" "+Text.outcome(action.op,_apply.call(action,-1.0,baseline)))
+	for term: Dictionary in contract.get("terms",[]):
+		lines.append(Text.offer(term))
+	return lines
+
+
+func _describe_requirements(rules: Array, context: Dictionary, only_unmet := false, research_names := {}) -> String:
+	var lines := PackedStringArray()
+	for rule: Array in rules:
+		if only_unmet and _conditions([rule],context): continue
+		var required := _signal_value(context,rule[2]) if rule[2] is String else float(rule[2])
+		var caption := Text.requirement(rule,required)
+		if str(rule[0]).begins_with("signal/research_finished:"):
+			var project: String = research_names.get(str(rule[0]).get_slice(":", 1), "")
+			if not project.is_empty(): caption = "完成本代研究「%s」" % project
+		if not caption.is_empty(): lines.append(caption)
+	return "、".join(lines)
+
+
+func _contract_work(contract: Dictionary) -> float:
+	var work := 0.0
+	for rule: Array in contract.get("when", []):
+		var seconds: float = _work_seconds.call(rule[0])
+		if seconds < 0.0: return -1.0
+		work = maxf(work, seconds)
+	return work
+
+
+func _choice_view(choice: Dictionary, baseline: Dictionary, context: Dictionary, window_duration: float) -> Dictionary:
+	var cost := ceilf(float(choice.get("cost",0))*float(baseline.pack_price))
+	var rules: Array = choice.get("when",[])
+	var effects := _describe_reward(choice,baseline)
+	var projects: Dictionary = context.get("research_names", {})
+	var missing := _describe_requirements(rules,context,true,projects)
+	if choice.has("contract"):
+		var contract: Dictionary = choice.contract
+		if contract.has("confirm"):
+			var balance := ceilf(float(contract.get("cost",0))*float(baseline.pack_price))
+			effects.append("关窗前付尾款 ¥%s。" % Text.quantity(balance))
+			effects.append_array(_describe_reward(contract,baseline,"付清尾款"))
+		else:
+			var requirement := _describe_requirements(contract.when,context,false,projects)
+			var work := _contract_work(contract)
+			if work < 0.0:
+				missing = "本代没有可交付的课题"
+			elif work > 0.0:
+				effects.append("%s。履约期限为 %s。" % [requirement, Text.duration(work + window_duration)])
+			elif _conditions(contract.when,context) and str(contract.when[0][0]).begins_with("signal/research_finished:"):
+				effects.append("已完成指定研究，签约即可验收。")
+			else:
+				effects.append("关窗前%s。" % requirement)
+			effects.append_array(_describe_reward(contract,baseline,"达标"))
+	if float(context.cash) < cost:
+		missing = "余额不足" if missing.is_empty() else missing+"、余额不足"
+	return {"id":choice.id,"title":choice.title,"cost":cost,"effects":"\n".join(effects),
+		"missing":missing,"available":missing.is_empty() and _conditions(rules,context)}
 
 
 static func _action_impact(action: Dictionary) -> int:
@@ -509,21 +678,27 @@ func schedule(title: String, action: Dictionary, amount: float, due: float) -> v
 
 
 func term(operation: String, tags: Array) -> Dictionary:
-	var best := {}
+	var result := {}
 	for item: Dictionary in state.active:
 		for offer: Dictionary in item.terms:
 			if offer.op != operation or offer.target not in tags or offer.has("uses") and int(offer.remaining) <= 0:
 				continue
-			if best.is_empty() or _weight(offer) > _weight(best):
-				best = offer.duplicate()
-				best.key = item.key
-				best.title = item.definition.title
-				best.until = item.end
-	return best
-
-
-func _weight(offer: Dictionary) -> float:
-	return maxf(0.0, float(offer.get("priority", 0))) + absf(float(offer.value) - 1.0)
+			var source := offer.duplicate()
+			source.key = item.key
+			source.title = item.definition.title
+			source.until = item.end
+			if result.is_empty():
+				result = source
+			elif operation in ["delay", "split"]:
+				if operation == "delay" and source.value > result.value or operation == "split" and source.value < result.value:
+					result = source
+			else:
+				if not result.has("sources"):
+					result = result.duplicate()
+					result.sources = [result.duplicate()]
+				result.sources.append(source)
+				result.value *= float(source.value)
+	return result
 
 
 func use_term(offer: Dictionary) -> void:
@@ -558,6 +733,8 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 			var cost := ceilf(float(choice.get("cost", 0)) * float(item.baseline.pack_price))
 			if float(context.cash) < cost: return {"ok": false, "reason": "cash"}
 			if not _conditions(choice.get("when", []), context): return {"ok": false, "reason": "world_condition"}
+			var work := _contract_work(choice.get("contract", {}))
+			if work < 0.0: return {"ok": false, "reason": "world_condition"}
 			_apply.call({"op": "debit"}, cost, {})
 			item.claimed = true
 			for definition: Dictionary in choice.get("terms", []):
@@ -569,31 +746,46 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 				item.armed = true
 				item.contract = choice.contract
 				item.contract_baseline = context.duplicate(true)
+				item.contract_baseline.total_research_finished = int(state.markers.get("research_finished", 0))
+				if work > 0.0:
+					item.contract_end = maxf(item.end, time + work + float(item.definition.duration))
 			_record(item.definition.title, " · ".join(result.lines) if not result.lines.is_empty() else choice.title,
 				time, true, key, false, result.impact)
+			check_contracts(time)
 			return {"ok": true}
 	return {"ok": false, "reason": "world_unavailable"}
 
 
-func _evaluate_contracts(context: Dictionary, time: float) -> void:
-	for item: Dictionary in state.active:
-		if not item.armed or item.contract.has("confirm"):
-			continue
-		var relative := context.duplicate()
-		for key: String in ["humans", "agents", "capacity", "research_done", "revenue", "level"]:
-			relative["delta/"+key] = float(context[key]) - float(item.contract_baseline[key])
-		for key: String in ["contract_human_quota", "contract_agent_quota"]:
-			relative[key] = float(item.contract_baseline[key])
-		if _conditions(item.contract.when, relative):
-			_complete_contract(item, time)
+func check_contracts(time: float) -> void:
+	# One settlement can supply the cash, seats or compute for another contract.
+	var changed := true
+	while changed:
+		changed = false
+		for item: Dictionary in state.active.duplicate():
+			if not item.armed or item.contract.has("confirm"): continue
+			var current: Dictionary = _context.call()
+			for key: String in ["humans", "agents", "capacity", "revenue", "level"]:
+				current["delta/"+key] = float(current[key]) - float(item.contract_baseline[key])
+			current["delta/research_done"] = int(state.markers.get("research_finished", 0)) - int(item.contract_baseline.total_research_finished)
+			for key: String in ["contract_human_quota", "contract_agent_quota"]:
+				current[key] = float(item.contract_baseline[key])
+			if current.level != item.contract_baseline.level and item.contract.when.any(func(rule: Array) -> bool:
+				return str(rule[0]).begins_with("signal/research_finished:")):
+				_close(item, time, "模型已换代，本代指定研究的委托结束。", true)
+			elif _conditions(item.contract.when, current):
+				_complete_contract(item, time)
+				changed = true
 
 
 func _complete_contract(item: Dictionary, time: float) -> void:
 	item.armed = false
 	item.completed = true
 	var result := _run(item.contract.actions, item.definition.title, time, item.baseline)
-	_record(item.definition.title, " · ".join(result.lines) if not result.lines.is_empty() else "合同已结算",
-		time, true, item.key, false, result.impact)
+	var detail := " · ".join(result.lines) if not result.lines.is_empty() else "合同已结算"
+	if item.get("market_closed", false):
+		_close(item, time, detail, true, result.impact)
+	else:
+		_record(item.definition.title, detail, time, true, item.key, false, result.impact)
 
 
 func view(time: float, context: Dictionary) -> Dictionary:
@@ -605,17 +797,43 @@ func view(time: float, context: Dictionary) -> Dictionary:
 		var choices: Array[Dictionary] = []
 		if not item.claimed and item.phase == "active":
 			for choice: Dictionary in event.get("choices", []):
-				var cost := ceilf(float(choice.get("cost", 0)) * float(item.baseline.pack_price))
-				choices.append({"id": choice.id, "title": choice.title, "cost": cost,
-					"available": float(context.cash) >= cost and _conditions(choice.get("when", []), context)})
+				var stage_rules: Array = choice.get("when", []).filter(func(rule: Array) -> bool: return rule[0] == "level")
+				if not _conditions(stage_rules, context): continue
+				choices.append(_choice_view(choice,item.baseline,context,float(event.duration)))
 		elif item.armed and item.contract.has("confirm"):
-			var cost := ceilf(float(item.contract.get("cost", 0)) * float(item.baseline.pack_price))
-			choices.append({"id":"complete","title":item.contract.confirm,"cost":cost,"available":float(context.cash)>=cost})
+			var confirm := {"id":"complete","title":item.contract.confirm,"cost":item.contract.get("cost",0),
+				"actions":item.contract.actions}
+			choices.append(_choice_view(confirm,item.baseline,context,float(event.duration)))
+		var summary: String = event.get("warning_text",event.summary) if item.phase == "warning" else event.summary
+		var ongoing := _has_ongoing_effect(item)
+		var result := ""
+		if not ongoing and not event.get("actions",[]).is_empty():
+			var index: int = state.history.find_custom(func(news: Dictionary) -> bool:
+				return news.get("source","") == item.key and news.get("notify",false))
+			if index >= 0: result = state.history[index].summary
+		if item.claimed:
+			summary = "已接单。结算记录可在历史中查看。"
+			if item.armed and item.contract.has("confirm"):
+				summary = "定金已付。请在关窗前付清尾款。"
+			elif item.armed:
+				var requirements := _describe_requirements(item.contract.when,item.contract_baseline,false,context.get("research_names", {}))
+				summary = "%s。%s" % [requirements,"。".join(_describe_reward(item.contract,item.baseline,"达标"))]
+			var terms := PackedStringArray()
+			for term: Dictionary in item.terms:
+				if not term.has("uses") or int(term.remaining) > 0:
+					terms.append(Text.offer(term))
+			if not terms.is_empty():
+				var offer_text := "。".join(terms)+"。"
+				if item.armed and item.has("contract_end"):
+					offer_text += "交易条款在签约后 %s 到期。" % Text.duration(float(item.end) - float(item.contract_baseline.time))
+				summary = summary+"。"+offer_text if item.armed else offer_text
+		var deadline := float(item.get("contract_end", item.end)) if item.armed else float(item.end)
+		var started := float(item.contract_baseline.time) if item.armed else float(item.start)
 		active.append({"key": item.key, "id": event.id, "title": event.title, "story": event.story,
-			"summary": event.get("warning_text", event.summary) if item.phase == "warning" else event.summary,
-			"response": event.response, "kind": event.kind, "group": event.group, "phase": item.phase,
-			"remaining": maxf(0.0, float(item.end) - clock), "choices": choices,
-			"duration": float(item.end) - float(item.start), "ongoing": _has_ongoing_effect(item),
+			"summary": summary, "result":result, "response": event.response if not item.claimed else "",
+			"kind": event.kind, "group": event.group, "phase": item.phase,
+			"remaining": maxf(0.0, deadline - clock), "choices": choices,
+			"duration": deadline - started, "ongoing": ongoing,
 			"claimed":item.claimed,"contract_pending":item.armed,"impact":_active_impact(item)})
 	for event: Dictionary in catalog.values():
 		if event.kind != "periodic" or context.level < event.first or context.level > event.last:
@@ -647,6 +865,6 @@ func _has_ongoing_effect(item: Dictionary) -> bool:
 
 func has_conflict(group: String) -> bool:
 	for item: Dictionary in state.active:
-		if item.definition.get("conflict", "") == group:
+		if not item.get("market_closed", false) and item.definition.get("conflict", "") == group:
 			return true
 	return false

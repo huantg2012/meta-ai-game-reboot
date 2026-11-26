@@ -30,7 +30,7 @@ func _init(catalog: Catalog, load_override: float = 0.0, world_events := {}, see
 		"efficiency": 1.0, "permit": 1.0, "policy": {}, "paused": false, "bought": {}, "learned": {}, "job": {},
 	}
 	if not world_events.is_empty():
-		_world = WorldEvents.new(world_events, seed, _world_context, _world_action)
+		_world = WorldEvents.new(world_events, seed, _world_context, _world_action, _world_contract_work)
 
 
 func command(request: Dictionary) -> Dictionary:
@@ -51,6 +51,7 @@ func command(request: Dictionary) -> Dictionary:
 				return _error("invalid_command")
 			_state["paused"] = request["paused"]
 			_rebalance()
+			if _world != null: _world.check_contracts(float(_state.time))
 			return {"ok": true}
 	return _error("invalid_command")
 
@@ -78,7 +79,23 @@ func view() -> Dictionary:
 		result["evolution"] = _job_quote("evolve", evolution["id"])
 	result["events"] = _events.duplicate(true)
 	if _world != null:
-		result["world"] = _world.view(float(_state.time), _world_context())
+		var context := _world_context()
+		var affected := {}
+		if not _world.state.active.is_empty():
+			var research_names := {}
+			for row: Dictionary in result.research:
+				research_names[str(row.id).get_slice("/", 2)] = row.name
+			context.research_names = research_names
+			for group: Array in [result.purchases, result.research, [result.evolution]]:
+				for row: Dictionary in group:
+					if row.get("reason") in ["learned", "purchase_cap", "permit_floor", "evolution_started"] or row.get("id", "") == _state.job.get("id"):
+						continue
+					for source: Dictionary in row.get("world_terms", []):
+						if not affected.has(source.key): affected[source.key] = PackedStringArray()
+						if row.name not in affected[source.key]: affected[source.key].append(row.name)
+		result["world"] = _world.view(float(_state.time), context)
+		for event: Dictionary in result.world.active:
+			event.affected_items = "、".join(affected.get(event.key, PackedStringArray()))
 	return result
 
 
@@ -154,8 +171,32 @@ func restore(document: Variant) -> bool:
 		_state = old
 		if _world != null: _world.state = previous_world
 		return false
+	if _world != null:
+		_restore_world_markers()
 	_events.clear()
 	return true
+
+
+func _restore_world_markers() -> void:
+	# Older companies and playtest checkpoints already own projects and orders.
+	# Rebuild the evidence still present in the save without replaying any reward.
+	var counts := {}
+	for id: String in _state.learned:
+		counts["research_finished:"+id.get_slice("/", 2)] = 1
+	counts["research_finished"] = _state.learned.size()
+	for id: String in _state.bought:
+		var count := int(_state.bought[id])
+		var tags := _purchase_tags(_catalog.entries(int(_state.level), "purchase")[id])
+		counts["purchase"] = int(counts.get("purchase", 0)) + count
+		for tag: String in tags:
+			var key := "purchase:"+tag
+			counts[key] = int(counts.get(key, 0)) + count
+	for key: String in counts:
+		if int(counts[key]) <= 0: continue
+		for markers: Dictionary in [_world.state.level_markers, _world.state.markers]:
+			markers[key] = maxi(int(markers.get(key, 0)), int(counts[key]))
+	if int(_state.level) > 0:
+		_world.state.markers.evolution_finished = maxi(int(_world.state.markers.get("evolution_finished", 0)), int(_state.level))
 
 
 func advance(seconds: float, online := true) -> void:
@@ -271,9 +312,7 @@ func _job_quote(kind: String, id: String) -> Dictionary:
 	var tags := ["evolution"] if is_evolution else ["research", id.get_slice("/", 2)]
 	var terms := _world_terms(["price","duration","lock"], tags)
 	var base_cost := ceilf(float(item["cash"]) * modifier)
-	var seconds := float(item["seconds"])
-	var duration := seconds * float(terms.get("duration", {}).get("value", 1.0))
-	duration = minf(duration, seconds + float(terms.get("duration", {}).get("limit", 900.0)))
+	var duration := _project_duration(float(item.seconds), terms.get("duration", {}))
 	if terms.has("lock") and terms.lock.get("within_window", false) and float(_state.time) + duration > float(terms.lock.until):
 		terms.erase("lock")
 	var name: String = item.get("name", "")
@@ -311,6 +350,11 @@ func _job_quote(kind: String, id: String) -> Dictionary:
 	return quote
 
 
+static func _project_duration(seconds: float, offer: Dictionary) -> float:
+	var duration := seconds * float(offer.get("value", 1.0))
+	return minf(duration, seconds + float(offer.limit)) if offer.has("limit") else duration
+
+
 func _start(kind: String, id: String, expected_quote: Variant) -> Dictionary:
 	var quote := _job_quote(kind, id)
 	if expected_quote != null and expected_quote != quote.get("world_quote", ""):
@@ -328,6 +372,7 @@ func _start(kind: String, id: String, expected_quote: Variant) -> Dictionary:
 	}
 	_state["paused"] = false
 	_rebalance()
+	if _world != null: _world.check_contracts(float(_state.time))
 	return {"ok": true}
 
 
@@ -706,11 +751,14 @@ func _term_value(operation: String, tags: Array, fallback := 1.0) -> float:
 func _project_terms(quote: Dictionary, terms: Dictionary, base_cost: float) -> void:
 	if _world == null: return
 	var data := []
+	var sources: Array = []
 	for term: Dictionary in terms.values():
-		data.append([term.key, term.op, term.target, term.value])
+		for source: Dictionary in term.get("sources", [term]):
+			data.append([source.key, source.op, source.target, source.value])
+			sources.append(source)
 	quote.world_quote = JSON.stringify([quote.cash, quote.get("capacity", 0), quote.get("duration", 0), data])
 	if not terms.is_empty():
-		quote.world_terms = terms.values()
+		quote.world_terms = sources
 		quote.base_cash = base_cost
 
 
@@ -719,7 +767,7 @@ func _use_terms(terms: Array) -> void:
 		_world.use_term(term)
 
 
-func _world_context() -> Dictionary:
+func _world_context(for_dispatch := false) -> Dictionary:
 	var pack_price := 0.0
 	var next_pack_price := 0.0
 	var level := int(_state.level)
@@ -747,7 +795,7 @@ func _world_context() -> Dictionary:
 	var recruitment_base := float(stage.recruitment_base) * float(stage.acquisition) \
 		* pow(1.0 + float(_state.points), float(_catalog.tuning.acquisition_power))
 	const RESIDENCE := [0, 2700, 9000, 21600, 46800, 93600, 165600, 273600, 406800, 0]
-	return {"time": _state.time, "level": level + 1, "cash": _state.cash, "pack_price": maxf(1.0, pack_price),
+	var context := {"time": _state.time, "level": level + 1, "cash": _state.cash, "pack_price": maxf(1.0, pack_price),
 		"humans": humans, "pending": _state.pending, "load_ratio": load / maxf(1.0, _state.capacity),
 		"pending_ratio": float(_state.pending) / maxf(1.0, humans), "free_ratio": maxf(0.0, 1.0-load/maxf(1.0,_state.capacity)),
 		"recovery": not _state.policy.is_empty(), "paused": int(_state.paused), "agents": agents,
@@ -758,6 +806,45 @@ func _world_context() -> Dictionary:
 		"contract_agent_quota":maxi(2,floori(float(agents)*0.05)),
 		"revenue": revenue, "iq_progress": _iq()/required_iq, "residence_limit": RESIDENCE[level],
 		"capacity_gate":capacity_gate,"extra_hardware_wait":surcharge*60.0/maxf(revenue,0.01)}
+	if for_dispatch:
+		var openings := {"research": INF}
+		var wait := maxf(0.0, float(_state.job.get("ends", _state.time)) - float(_state.time))
+		for id: String in _catalog.entries(level, "research"):
+			var available: bool = not _state.learned.has(id) and _state.job.get("id") != id and _state.job.get("kind") != "evolve"
+			openings[id.get_slice("/", 2)] = wait if available else INF
+			if available: openings["research"] = wait
+		openings["evolution"] = wait if evolution is Dictionary and _state.job.get("kind") != "evolve" else INF
+		context.work_open_in = openings
+	return context
+
+
+## A signed research or release order reserves enough time for the single work slot.
+## Use the signed ETA for the running job and the live quote for a new one.
+func _world_contract_work(rule: String) -> float:
+	var specific := rule.begins_with("signal/research_finished:")
+	if not specific and rule not in ["delta/level", "delta/research_done"]:
+		return 0.0
+	var current: Dictionary = _state.job
+	var waiting := maxf(0.0, float(current.get("ends", _state.time)) - float(_state.time))
+	if rule == "delta/level":
+		if current.get("kind") == "evolve": return waiting
+		var evolution: Variant = _stage().get("evolution")
+		if not evolution is Dictionary: return -1.0
+		return waiting + _project_duration(evolution.seconds, _world.term("duration", ["evolution"]))
+	var target := rule.get_slice(":", 1)
+	var longest := -1.0
+	for project: Dictionary in _catalog.entries(int(_state.level), "research").values():
+		if specific and target != str(project.id).get_slice("/", 2): continue
+		if _state.learned.has(project.id):
+			if specific: return 0.0
+			continue
+		if current.get("kind") == "evolve": continue
+		if current.get("id") == project.id:
+			longest = maxf(longest, waiting)
+		else:
+			var terms := _world.term("duration", ["research", str(project.id).get_slice("/", 2)])
+			longest = maxf(longest, waiting + _project_duration(project.seconds, terms))
+	return longest
 
 
 func _world_action(action: Dictionary, amount: float, baseline: Dictionary) -> Variant:
@@ -784,18 +871,18 @@ func _world_action(action: Dictionary, amount: float, baseline: Dictionary) -> V
 		"recruit":
 			_state.pending += int(amount)
 			_rebalance()
-			return "招募候补 %s 人" % _world_quantity(amount)
+			return WorldEvents.Text.outcome(action.op,amount)
 		"capacity":
 			_state.capacity += amount
 			_rebalance()
-			return "算力到货 %s" % _world_quantity(amount)
+			return WorldEvents.Text.outcome(action.op,amount)
 		"cash":
 			_state.cash += amount
-			return "到账 ¥%s" % _world_quantity(amount)
+			return WorldEvents.Text.outcome(action.op,amount)
 		"queue_loss":
 			amount = minf(amount, float(_state.pending))
 			_state.pending -= int(amount)
-			return "候补离队 %s 人" % _world_quantity(amount)
+			return WorldEvents.Text.outcome(action.op,amount)
 		"churn":
 			if not _state.policy.is_empty(): return ""
 			var seats := int(_state.seats)
@@ -809,16 +896,10 @@ func _world_action(action: Dictionary, amount: float, baseline: Dictionary) -> V
 				_state.agents = agents.duplicate()
 				_rebalance()
 				if _revenue() + _epsilon(revenue) >= revenue * 0.90:
-					return "退订 %s 人 · 候补补位 %s 人" % [_world_quantity(lost), _world_quantity(pending - int(_state.pending))]
+					return "%s · 候补补位 %s 人" % [WorldEvents.Text.outcome("churn",lost),
+						WorldEvents.Text.quantity(pending-int(_state.pending))]
 				lost /= 2
 			_state.seats = seats
 			_state.pending = pending
 			_state.agents = agents
 	return ""
-
-
-static func _world_quantity(value: float) -> String:
-	for unit: Array in [[1e16,"京"], [1e12,"万亿"], [1e8,"亿"], [1e4,"万"]]:
-		if value >= float(unit[0]):
-			return "%.2f%s" % [value / float(unit[0]), unit[1]]
-	return "%.0f" % value

@@ -7,6 +7,7 @@ const KeyCap = preload("res://ui/menu_key.gd")
 const Pixels = preload("res://ui/menu_pixels.gd")
 const Engraving = preload("res://preview/studio_type.gd")
 const EventPalette = preload("res://ui/event_palette.gd")
+const EventText = preload("res://core/world_event_text.gd")
 const ROW_HEIGHT := 44.0
 const SWITCH_MODE := 104
 const WORLD_EVENTS := 105
@@ -29,7 +30,9 @@ var _warning := Label.new()
 var _keys: Array[Button] = []
 var _return_focus: Control
 var _world_rows: Array[Label] = []
+var _world_items: Array[Label] = []
 var _world_choices: Dictionary = {}
+var _world_deliveries: Array[Label] = []
 
 func setup(typeface: Font, heading_font: Font) -> void:
 	_font = typeface
@@ -48,6 +51,7 @@ func setup(typeface: Font, heading_font: Font) -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.add_child(_document)
 	_document.size_flags_horizontal = SIZE_EXPAND_FILL
+	_document.minimum_size_changed.connect(_on_document_size_changed)
 	_document.add_child(_text)
 	_document.add_child(_ledger)
 	_ledger.add_theme_constant_override("separation", 12)
@@ -72,7 +76,9 @@ func _begin(next_page: String, title: String, code: String = "") -> void:
 	_code = code
 	_keys.clear()
 	_world_rows.clear()
+	_world_items.clear()
 	_world_choices.clear()
+	_world_deliveries.clear()
 	for box in [_models, _actions, _foot, _ledger]:
 		for child in box.get_children():
 			box.remove_child(child)
@@ -195,6 +201,7 @@ func show_world(world: Dictionary, tab: String, now: float, view_tab: Callable, 
 	if entries.is_empty():
 		_world_label(_ledger, "目前没有生效的世界事件" if tab == "active" else "暂无记录", 16, KeyCap.PAPER)
 	if tab == "calendar":
+		_world_label(_ledger, "以下是下一次开放时间。事件要在届时满足条件才会触发。", 14, Color("#a7bab6"))
 		var markets := PackedStringArray()
 		var names := {"supply":"供应","rival":"竞品","users":"口碑","research":"研发","contracts":"采购","agents":"任务"}
 		for market: Dictionary in world.get("markets", []):
@@ -208,22 +215,34 @@ func show_world(world: Dictionary, tab: String, now: float, view_tab: Callable, 
 		var accent: Color = EventPalette.ACCENTS[EventPalette.world_tone(row)]
 		_world_rows.append(_world_label(entry, _world_title(row,tab,now), 17, KeyCap.LIGHT))
 		if row.has("story"): _world_label(entry, row.story, 15, KeyCap.PAPER)
-		if row.has("summary"): _world_label(entry, row.summary, 15, KeyCap.PAPER.lerp(accent,0.62))
-		if row.has("response"): _world_label(entry, row.response, 14, Color("#a7bab6"))
+		if not str(row.get("result","")).is_empty():
+			_world_label(entry, row.result, 15, KeyCap.PAPER.lerp(accent,0.62))
+		else:
+			if row.has("summary"): _world_label(entry, row.summary, 15, KeyCap.PAPER.lerp(accent,0.62))
+			if not str(row.get("response","")).is_empty(): _world_label(entry, row.response, 14, Color("#a7bab6"))
+		if tab == "active":
+			var items := _world_label(entry, "", 14, KeyCap.PAPER)
+			_set_world_items(items, row)
+			_world_items.append(items)
 		for option: Dictionary in row.get("choices", []):
-			var detail := "支出 ¥%s" % number.call(option.cost) if float(option.cost) > 0.0 else ""
+			var detail := "支出 ¥%s" % number.call(option.cost) if float(option.cost) > 0.0 else "免费"
 			var button := _key(entry, "Choose_"+str(option.id), "confirm", option.title, submit.bind(row.key, option.id), detail)
 			button.disabled = not option.available
-			_world_choices[str(row.key)+"/"+str(option.id)] = button
+			var effects := _world_label(entry, option.get("effects",""), 15, KeyCap.PAPER)
+			effects.visible = not effects.text.is_empty()
+			var reason := _world_label(entry, "", 14, Color("#edb29a"))
+			_set_world_choice_reason(reason,option.get("missing",""))
+			_world_choices[str(row.key)+"/"+str(option.id)] = {"button":button,"reason":reason,"effects":effects}
 		if tab == "test_events":
 			_key(entry, "Fire", "playtest", "触发试玩事件", submit.bind("", row.id))
 		var rule := ColorRect.new()
 		rule.color = Color("#415758").lerp(accent,0.25)
 		rule.custom_minimum_size.y = 1
 		entry.add_child(rule)
-	if tab == "active":
+	if tab == "active" and not world.get("deliveries",[]).is_empty():
+		_world_label(_ledger, "待到账", 16, KeyCap.LIGHT)
 		for delivery: Dictionary in world.get("deliveries", []):
-			_world_label(_ledger, "%s · %s后交付" % [delivery.title, _world_duration(float(delivery.due)-now)], 15, KeyCap.PAPER)
+			_world_deliveries.append(_world_label(_ledger,_world_delivery(delivery,now),15,KeyCap.PAPER))
 	_finish(close if entries.is_empty() else _foot.get_node("World_"+tab))
 	_scroll.set_deferred("scroll_vertical", previous_scroll)
 
@@ -236,14 +255,46 @@ func update_world(world: Dictionary, tab: String, now: float) -> void:
 		var label := _world_rows[index]
 		var title := _world_title(row,tab,now)
 		if label.text != title: label.text = title
+		if tab == "active": _set_world_items(_world_items[index], row)
 		for option: Dictionary in row.get("choices", []):
-			var button: Button = _world_choices.get(str(row.key)+"/"+str(option.id))
-			if button != null: button.disabled = not option.available
+			var choice: Dictionary = _world_choices.get(str(row.key)+"/"+str(option.id),{})
+			if not choice.is_empty():
+				choice.button.disabled = not option.available
+				_set_world_choice_reason(choice.reason,option.get("missing",""))
+				var effects: String = option.get("effects","")
+				if choice.effects.text != effects:
+					choice.effects.text = effects
+					choice.effects.visible = not effects.is_empty()
+	if tab == "active":
+		var deliveries: Array = world.get("deliveries",[])
+		for index in mini(deliveries.size(),_world_deliveries.size()):
+			var text := _world_delivery(deliveries[index],now)
+			if _world_deliveries[index].text != text: _world_deliveries[index].text = text
+
+
+func _set_world_items(label: Label, row: Dictionary) -> void:
+	var names: String = row.get("affected_items", "")
+	var caption := "影响项目　" + names if not names.is_empty() else ""
+	if label.text != caption: label.text = caption
+	label.visible = not names.is_empty()
+
+
+func _set_world_choice_reason(label: Label, reason: String) -> void:
+	var text := "" if reason.is_empty() else "未满足 · "+reason
+	if label.text != text: label.text = text
+	label.visible = not text.is_empty()
+
+
+func _world_delivery(delivery: Dictionary, now: float) -> String:
+	return "%s · %s后 %s" % [delivery.title,_world_duration(float(delivery.due)-now),
+		EventText.outcome(delivery.action.op,float(delivery.amount))]
 
 
 func _world_title(row: Dictionary, tab: String, now: float) -> String:
 	var title: String = row.title
 	if row.has("remaining"):
+		if not row.get("ongoing",true):
+			return title+"  ·  已接单" if row.get("claimed",false) else title+"  ·  已触发"
 		title += "  ·  预告" if row.phase == "warning" else ""
 		if row.get("claimed",false):
 			title += "  ·  待履约" if row.get("contract_pending",false) else "  ·  已接受"
@@ -303,6 +354,11 @@ func _finish(preferred: Button) -> void:
 		_keys[i].focus_next = next
 		_keys[i].focus_previous = prior
 	(preferred if preferred != null else _keys[0]).grab_focus()
+
+
+func _on_document_size_changed() -> void:
+	# Wrapped labels acquire their final minimum size after the container sort.
+	if page == "world" and visible: _layout.call_deferred()
 
 
 func _layout() -> void:

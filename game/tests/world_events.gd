@@ -8,6 +8,8 @@ const Session = preload("res://local/session.gd")
 const Playtest = preload("res://local/playtest_session.gd")
 const EventFeed = preload("res://preview/event_feed.gd")
 const EventPalette = preload("res://ui/event_palette.gd")
+const CatalogEffects = preload("res://tests/world_event_catalog_effects.gd")
+const Dispatch = preload("res://tests/world_event_dispatch.gd")
 
 var catalog: Catalog
 var definitions: Dictionary
@@ -27,10 +29,14 @@ func _run() -> void:
 	if definitions.size() != 72:
 		_finish()
 		return
+	problems.append_array(CatalogEffects.new().verify(catalog, definitions))
+	problems.append_array(Dispatch.new().verify(catalog, definitions, checkpoints))
 	_catalog_coverage()
 	_quotes_and_restoration()
 	_churn_and_offline()
 	_deliveries_and_contracts()
+	_event_copy()
+	problems.append_array(preload("res://tests/world_event_settlement.gd").new().verify(catalog, definitions, checkpoints))
 	_scope_and_timing()
 	_passive_rearming()
 	_notice_rules()
@@ -49,6 +55,8 @@ func _catalog_coverage() -> void:
 		world.start(definition, 0.0)
 		var ledger: Dictionary = company.view().world
 		_check(ledger.active.size() == 1 and ledger.history.size() == 1, "start and project "+definition.id)
+		_check(ledger.active[0].choices.all(func(choice: Dictionary) -> bool: return not choice.effects.is_empty()),
+			"all quotes describe their rewards for "+definition.id)
 		for choice: Dictionary in ledger.active[0].choices:
 			if not choice.available: continue
 			_check(company.command({"type":"world_choice","id":ledger.active[0].key,"choice":choice.id}).ok,
@@ -68,6 +76,8 @@ func _catalog_coverage() -> void:
 			test._world.start(branch, 0.0)
 			_check(test.view().world.active[0].summary == branch.get("warning_text", branch.summary),
 				"project alternate terms for "+definition.id)
+			_check(test.view().world.active[0].choices.all(func(choice: Dictionary) -> bool: return not choice.effects.is_empty()),
+				"alternate quotes describe their rewards for "+definition.id)
 	_check(kinds == {"random":30,"periodic":18,"passive":24} and domains.size() == 6, "all trigger types and domains are covered")
 
 
@@ -133,6 +143,54 @@ func _deliveries_and_contracts() -> void:
 	_check(late.command({"type":"world_choice","id":event.key,"choice":"complete"}).ok and late.view().world.deliveries.size() == 1,
 		"paying the remainder creates one delivery")
 	_check(not late.command({"type":"world_choice","id":event.key,"choice":"complete"}).ok, "tail payment cannot be duplicated")
+
+
+func _event_copy() -> void:
+	var company := _company(2)
+	var trial: Dictionary = definitions.trial_day.duplicate(true)
+	trial.erase("variants")
+	trial.merge(definitions.trial_day.variants[1].override,true)
+	company._world.start(trial,0.0)
+	var ledger: Dictionary = company.view().world
+	var delivery: Dictionary = ledger.deliveries[0]
+	var queue: String = WorldEvents.Text.outcome("recruit",delivery.amount)
+	_check(ledger.history[0].summary.contains("2 分钟后 "+queue)
+		and ledger.history[0].summary.contains("营业中且算力够时自动接入"), "recommendation announces both batches and explains subscription")
+	var old_recommendation := company.export_state()
+	old_recommendation.world.active[0].definition.title = "试用第七天"
+	old_recommendation.world.history[0].title = "试用第七天"
+	old_recommendation.world.scheduled[0].title = "试用第七天"
+	old_recommendation.world.memory.users.title = "试用第七天"
+	var resumed := _company(2)
+	_check(resumed.restore(old_recommendation), "restore a recommendation from before its rename")
+	var renamed: Dictionary = resumed.view().world
+	var new_title: String = definitions.trial_day.title
+	_check(renamed.active[0].title == new_title and renamed.history[0].title == new_title
+		and renamed.deliveries[0].title == new_title and resumed._world.state.memory.users.title == new_title,
+		"restored recommendation and its queued batch use the same title")
+	resumed.advance(120,false)
+	_check(resumed.view().world.history[0].summary == queue and resumed.view().world.deliveries.is_empty(),
+		"the forecast uses the same amount and text as the actual second delivery")
+
+	var solar := _company(8)
+	solar._world.start(definitions.sun_auction,0.0)
+	var offer: Dictionary = solar.view().world.active[0]
+	var deposit: Dictionary = offer.choices.filter(func(choice: Dictionary) -> bool: return choice.id == "2")[0]
+	_check(deposit.effects.contains("付尾款 ¥") and deposit.effects.contains("付清尾款 12 分钟后 算力到账"),
+		"auction option explains the remainder and its separate delivery clock before payment")
+
+	var heritage := _company(2)
+	heritage._world.start(definitions.low_grid,0.0)
+	var checkpoint: Dictionary = heritage.export_state()
+	var saved: Dictionary = checkpoint.world.active[0]
+	var branch_summary: String = saved.definition.summary
+	saved.definition.summary = "旧存档里的文字"
+	checkpoint = JSON.parse_string(JSON.stringify(checkpoint))
+	var terms: Array = checkpoint.world.active[0].terms
+	var restored := _company(2)
+	_check(restored.restore(checkpoint), "restore an active event with old wording")
+	_check(restored.view().world.active[0].summary == branch_summary and restored._world.state.active[0].terms == terms,
+		"updating old wording keeps the selected event branch and price terms")
 
 
 func _scope_and_timing() -> void:
