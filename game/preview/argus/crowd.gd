@@ -26,13 +26,11 @@ const YIELD_LIMIT := 0.30
 const FLOOR := -1.65
 const ADMISSION := Vector3(-3.85,FLOOR,1.35)
 const PHI := 0.61803398875
-const ARRIVAL_FLIGHT := 0.72
-const ARRIVAL_VARIATION := 0.58
 const ARRIVAL_STAGGER := 0.30
 const ARRIVAL_BOUNCE := 0.20
-const NEAR_ARRIVAL_DURATION := ARRIVAL_FLIGHT + ARRIVAL_VARIATION + ARRIVAL_STAGGER + ARRIVAL_BOUNCE
+const NEAR_ARRIVAL_DURATION := Arrivals.MAX_FLIGHT + ARRIVAL_STAGGER + ARRIVAL_BOUNCE
 # Longest fall in distant_crowd.gdshader, including the outer lane's delay.
-const DISTANT_ARRIVAL_DURATION := 0.42 + 0.92 + 0.61
+const DISTANT_ARRIVAL_DURATION := 0.42 + Arrivals.MAX_FLIGHT
 const ENTRANCE_STREAM := 1.85
 const ENTRANCE_DURATION := ENTRANCE_STREAM + maxf(NEAR_ARRIVAL_DURATION,DISTANT_ARRIVAL_DURATION)
 const ENTRANCE_SPEECH_HEIGHT := FLOOR + 0.88
@@ -105,7 +103,7 @@ func build() -> void:
 	near_payer_feet.resize(MAX_PAID)
 	near_birth.resize(MAX_PAID)
 	queue_birth.resize(MAX_WAITING)
-	multimesh.custom_aabb = AABB(Vector3(-60,-4,-60),Vector3(120,16,120))
+	multimesh.custom_aabb = AABB(Vector3(-60,-4,-60),Vector3(120,Arrivals.height(1.0,1.0)+5.0,120))
 	var human_material := ShaderMaterial.new()
 	human_material.shader = HumanShader
 	material_override = human_material
@@ -148,6 +146,7 @@ func build() -> void:
 		var shader := ShaderMaterial.new()
 		shader.shader = RingShader
 		shader.set_shader_parameter("unit_kind",kind)
+		shader.set_shader_parameter("fall_profile",Arrivals.FALL_PROFILE)
 		shader.set_shader_parameter("orbit",Vector4(orbits.base_radius,Orbits.AXES.y,Orbits.WALK_PACE,Orbits.LANE_ENCODING))
 		band.material_override = shader
 		add_child(band)
@@ -400,11 +399,11 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 		var began := near_birth[rank] if subscribed else queue_birth[rank]
 		if time < near_rain_until and time-began < NEAR_ARRIVAL_DURATION:
 			var seed := fposmod(rank*PHI,1.0)
-			var flight := ARRIVAL_FLIGHT + seed*ARRIVAL_VARIATION
+			var flight := Arrivals.flight_time(seed)
 			var offset := 0.0 if entering else seed*ARRIVAL_STAGGER
 			var progress := clampf((time-began-offset) / flight,0,1)
 			if progress < 1:
-				height = (4.5+seed*2.25)*(1.0-progress*progress)
+				height = Arrivals.height(seed,1.0-progress*progress)
 				spot += Vector2(-2.1*seed,1.3*seed)*(1.0-progress)
 				airborne += 1
 			elif time-began < flight+offset+ARRIVAL_BOUNCE:
@@ -503,18 +502,18 @@ func _distant_head(kind: int, index: int, data: Color) -> Vector3:
 	var center := orbits.position_at(angle,offset+sway)
 	var bow := smoothstep(0.0,0.65,local)*(1.0-smoothstep(hold-0.65,hold,local))
 	var material := distant_materials[kind]
-	var rain := 0.0
+	var descent := 0.0
 	if entrance_started >= 0.0:
 		var step := ENTRANCE_STREAM/float(maxi(1,live_sample.far[kind]))
-		var fall := clampf((last_time-entrance_started-index*step)/(0.92+seed*0.61),0.0,1.0)
-		rain = (1.7+seed*2.85)*(1.0-fall*fall)
+		var fall := clampf((last_time-entrance_started-index*step)/Arrivals.flight_time(seed),0.0,1.0)
+		descent = 1.0-fall*fall
 	elif index >= rain_starts[kind].x:
 		var slot := rain_counts[kind]-1
 		while slot > 0 and index < rain_starts[kind][slot]: slot -= 1
 		if index < rain_ends[kind][slot]:
 			var since := rain_times[kind][slot]
-			var fall := clampf((last_time-since-data.g*0.42)/(0.92+data.b*0.61),0.0,1.0)
-			rain = (1.7+data.b*2.85)*(1.0-fall*fall)
+			var fall := clampf((last_time-since-data.g*0.42)/Arrivals.flight_time(seed),0.0,1.0)
+			descent = 1.0-fall*fall
 	var head := Salute.head_offset(0.625 if kind == 1 else 0.875,data.r,data.b,material)
 	var size := lerpf(0.33,0.59,data.a)
 	if bow > 0.0 and float(material.get_shader_parameter("salute_age")) < 0.0:
@@ -526,7 +525,8 @@ func _distant_head(kind: int, index: int, data: Color) -> Vector3:
 		center += Vector2(sin(yaw),cos(yaw))*(size*head*sin(bow*0.67))
 		head *= cos(bow*0.67)
 	var stride := maxf(0.0,sin(active*(4.8+seed*1.5)+seed*TAU)) if local >= hold else 0.0
-	return Vector3(center.x-rain*(data.b-0.3)*0.3,FLOOR+0.05*stride+rain+head*size,center.y)
+	var drift := descent*(seed-0.3)*(0.51+0.855*seed)
+	return Vector3(center.x-drift,FLOOR+0.05*stride+Arrivals.height(seed,descent)+head*size,center.y)
 
 # At walking scale, a visitor can interrupt their orbit briefly. At every
 # recovery, their own pace and direction pull them back into the circulation.

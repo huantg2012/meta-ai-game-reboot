@@ -704,6 +704,8 @@ func _title_flow(path: String) -> void:
 	var first_wave: int = desk.argus.crowd.payer_count()
 	_check(desk.argus.crowd.airborne > 0 and first_wave > 0 and first_wave < initial.humans
 		and Startup.count_fraction(desk.startup_age) == 0.0, "the first visitors drop in while the counters are still at zero")
+	var first_head: Vector3 = desk.argus.crowd.payer(0).head
+	_check(first_head.y > Startup.Crowd.FLOOR+25.0, "the first visitor enters well above the workshop")
 	var reactions := {}
 	var last_visitor_count := first_wave
 	while desk.startup_age < Startup.COUNTERS:

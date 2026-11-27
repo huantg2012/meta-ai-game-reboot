@@ -6,6 +6,10 @@ const Units = preload("res://preview/argus/crowd_units.gd")
 const ArrivalShader = preload("res://preview/argus/crowd_arrivals.gdshader")
 const PER_KIND := 32
 const PER_BATCH := 24
+# Base height, height variation, base flight time, and flight time variation.
+const FALL_PROFILE := Vector4(30.0,10.0,1.18,0.46)
+const MAX_FLIGHT := FALL_PROFILE.z+FALL_PROFILE.w
+const LAUNCH_DELAY := 0.28
 const LIFETIME := 2.45
 const PHI := 0.61803398875
 
@@ -55,6 +59,12 @@ static func queue_spot(entrance: Vector3, rank: int, time: float) -> Vector2:
 	var row := rank/5
 	return Vector2(entrance.x+(col-2)*0.29-sin(float(row)*0.095)*0.65,
 		entrance.z+0.57+row*0.156+0.025*sin(time*1.9+rank))
+
+static func flight_time(seed: float) -> float:
+	return FALL_PROFILE.z+FALL_PROFILE.w*seed
+
+static func height(seed: float, remaining: float) -> float:
+	return (FALL_PROFILE.x+FALL_PROFILE.y*seed)*remaining
 
 func active_count(kind: int) -> int:
 	return pools[kind].paths.size()
@@ -127,11 +137,11 @@ func animate(time: float, travel: float, orbits: Orbits) -> void:
 			var path := pool.paths[i]
 			var seed := path.w
 			var age := maxf(0.0,time-path.x)
-			var span := 0.78+0.49*seed
-			var elapsed := age-0.28*fposmod(seed*7.7,1.0)
+			var span := flight_time(seed)
+			var elapsed := age-LAUNCH_DELAY*fposmod(seed*7.7,1.0)
 			var progress := clampf(elapsed/span,0.0,1.0)
-			var sky_height := (5.0+3.0*seed)*(1.0-progress*progress)
-			var lift := sky_height
+			var remaining_fall := 1.0-progress*progress
+			var lift := height(seed,remaining_fall)
 			var landed := maxf(0.0,elapsed-span)
 			if landed > 0.0: lift += 0.19*sin(PI*minf(landed/0.22,1.0))
 			var direction := -1.0 if seed < 0.24 else 1.0
@@ -146,7 +156,7 @@ func animate(time: float, travel: float, orbits: Orbits) -> void:
 				path.z = angle
 				pool.paths[i] = path
 				point = orbits.position_at(angle,path.y)
-			point += Vector2(seed-0.5,0.32)*sky_height*0.21
+			point += Vector2(seed-0.5,0.32)*(1.05+0.63*seed)*remaining_fall
 			if progress >= 1.0 and pool.feet[i].is_finite():
 				point = pool.feet[i].move_toward(point,Orbits.MAX_GROUND_SPEED*elapsed_real)
 			pool.feet[i] = point

@@ -187,6 +187,11 @@ func _crowd_spread() -> void:
 	var expanded := state.duplicate()
 	expanded.humans = 12_012_800
 	yard.apply(expanded)
+	yard.advance(0.05)
+	var first_new_head: Vector3 = crowd.payer(starting_radii.size()).head
+	var distant_head: Vector3 = crowd.payer(crowd.payer_count()-1).head
+	_check(first_new_head.y > Crowd.FLOOR+25.0 and distant_head.y > Crowd.FLOOR+25.0,
+		"near and distant recruits start high above the existing procession")
 	# Let the last batch of near walkers reach the ground before measuring its density.
 	for i in 100: yard.advance(0.05)
 	var early := _orbital_distances(crowd,0,starting_radii.size())
@@ -268,6 +273,10 @@ func _full_crowd_arrivals() -> void:
 		var arriving: int = crowd.arrivals.active_count(kind)
 		_check(arriving > 0 and crowd.payer_count() == settled,
 			"actual admissions and waiting-list additions stay visible when their standing population is capped")
+		if arriving > 0:
+			var mesh: MultiMesh = crowd.arrivals.pools[kind].multimesh
+			var top := Crowd.FLOOR+Crowd.Arrivals.height(1.0,1.0)+1.0
+			_check(mesh.custom_aabb.end.y >= top, "overflow recruits have vertical clearance at their highest point")
 		crowd.update_count(6,counts[0],counts[1],counts[2],counts[3],kind == 3,false)
 		_check(crowd.arrivals.active_count(kind) == arriving, "refreshing the same snapshot does not replay arrivals")
 		if kind < 3 and arriving > 0:
@@ -276,8 +285,9 @@ func _full_crowd_arrivals() -> void:
 			for tick in range(1,44):
 				crowd.animate(tick*0.05,0.05,-1.0,0.0,Vector2.ZERO,3.0)
 				var current: Vector2 = crowd.arrivals.pools[kind].feet[0]
-				# Every flight has reached the floor by the last half-second of the effect.
-				if tick >= 34: fastest = maxf(fastest,current.distance_to(previous)/0.05)
+				# Sample ground motion only after the complete flight window.
+				if tick*0.05 >= Crowd.Arrivals.MAX_FLIGHT+Crowd.Arrivals.LAUNCH_DELAY+0.05:
+					fastest = maxf(fastest,current.distance_to(previous)/0.05)
 				previous = current
 			_check(fastest <= 2.41,"temporary recruits also respect the horizontal ground-speed limit as they land and join the ring")
 		crowd.animate(8.0,8.0,-1.0,0.0,Vector2.ZERO,0.6)
