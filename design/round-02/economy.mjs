@@ -73,7 +73,11 @@ const evolutionSeconds = [180, 1_050, 3_300, 8_400, 18_000, 36_000, 64_800, 90_0
 const evolutionIQ = [.70, .72, .76, .79, .82, .85, .90, .98, 1.03];
 const evolutionPrice = [.75, 1.15, 1.55, 2.25, 3.6, 6.2, 10, 19, 34];
 const budgetScales = [1_639, 110_000, 5_850_000, 256_000_000, 6_800_000_000, 102_000_000_000, 790_000_000_000, 3_650_000_000_000, 13_600_000_000_000, 24_000_000_000_000];
-const packSizes = [116, 4_100, 121_000, 3_280_000, 84_000_000, 890_000_000, 6_400_000_000, 25_000_000_000, 72_000_000_000, 125_000_000_000];
+const packSizes = [116, 3_400, 95_000, 1_650_000, 46_000_000, 640_000_000, 5_600_000_000, 42_000_000_000, 165_000_000_000, 240_000_000_000];
+const rackPrices = [.070, .072, .080, .100, .100, .090, .080, .070, .070, .070];
+const reservePrices = [.12, .12, .14, .19, .19, .16, .14, .12, .12, .12];
+const rackPriceGrowth = [1.27, 1.27, 1.25, 1.20, 1.18, 1.19, 1.20, 1.15, 1.15, 1.15];
+const reservePriceGrowth = [1.64, 1.64, 1.54, 1.40, 1.37, 1.38, 1.40, 1.22, 1.22, 1.22];
 const targetsHours = [[.08,.16],[.4,.8],[1.3,2.5],[3.25,6],[8,13],[16,26],[31,46],[51,76],[75,113]];
 const historicalAnchors = [
   'https://openai.com/index/language-models-are-few-shot-learners/',
@@ -93,7 +97,7 @@ export const stages = stageDesign.map(([name, capability, power, meaning], i) =>
     source: historicalAnchors[i],
     horizon: i < 4 ? '现实技术锚点' : i === 4 ? '现实向科幻过渡' : '科幻推演',
     evolution: i === 9 ? null : {
-      cash: Math.ceil(scale * evolutionPrice[i]), iqBonus:evolutionIQ[i], capacity: Math.ceil(pack * .7), seconds: evolutionSeconds[i],
+      cash: Math.ceil(scale * evolutionPrice[i]), iqBonus:evolutionIQ[i], capacity: Math.ceil(pack * .7), serviceShare: i === 0 ? 0 : .36, seconds: evolutionSeconds[i],
       targets: targetsHours[i],
     },
   };
@@ -148,7 +152,8 @@ export const agentRules = [
 
 export const purchases = stages.flatMap((stage, level) => {
   const normal = upgradeRules.flatMap(([key, group, price, growth, target, effect]) => upgradeNames[key][level]
-    ? [{ id: stage.id + '/BUY/' + key, key, level, name: upgradeNames[key][level], group, price: Math.ceil(stage.scale * price), growth, cap:null, target, effect }] : []);
+    ? [{ id: stage.id + '/BUY/' + key, key, level, name: upgradeNames[key][level], group, price: Math.ceil(stage.scale * (key === 'rack' ? rackPrices[level] : key === 'reserve' ? reservePrices[level] : price)),
+      growth: key === 'rack' ? rackPriceGrowth[level] : key === 'reserve' ? reservePriceGrowth[level] : key === 'stellar' ? 1.15 : growth, cap:null, target, effect }] : []);
   const special = events.filter(row => row[0] === level).map(([,key,name,effect,target,price,cap=1]) =>
     ({id:stage.id + '/BUY/' + key,key,level,name,group:'事件购买',event:true,price:Math.ceil(stage.scale * price),growth:1,cap,target,effect}));
   const marketForAgents = agentRules.filter(r => level >= r.unlock).map(r => ({
@@ -160,6 +165,7 @@ export const purchases = stages.flatMap((stage, level) => {
   return [...normal, ...special, ...marketForAgents];
 });
 
+const researchShares = {signal:.20, reason:.30, product:.40, engine:.22, value:.24, bridge:.25, mandate:.32};
 const tracks = [
   ['signal','训练信号',.12,.55,.45,.25,.12,'提高智能并招募一批候补。','IQ'],
   ['reason','推理能力',.22,1.00,.74,.38,.15,'提高智能并招募一批候补。','IQ'],
@@ -184,7 +190,7 @@ const researchNames = [
 export const research = stages.flatMap((stage, level) => tracks.map(([key,group,points,cost,time,load,demand,effect,target], i) => ({
   id:stage.id + '/RES/' + key,key,level,name:researchNames[level][i],group,points,
   cash:Math.ceil(stage.scale * .081 * cost), duration:Math.ceil(stage.researchSeconds * time),
-  capacity:Math.ceil(stage.pack * load), demand, effect,target,
+  capacity:Math.ceil(stage.pack * load), serviceShare:level === 0 ? 0 : researchShares[key], demand, effect,target,
 })));
 
 export const routes = [
@@ -216,7 +222,7 @@ export const attributes = [
   {id:'CAP', name:'总算力',unit:'算力单位',definition:'能同时服务订阅和运行研究的硬容量。',inputs:'购买扩容、工程研究、发布配额',scope:'跨代保留'},
   {id:'LOAD',name:'单客算力',unit:'算力单位 / 席',definition:'模型代际与智能提高会变贵；降耗和效率研究降低单客成本。每一代 Agent 有独立负载系数。',inputs:'进化、智能点、推理降耗、服务工程',scope:'永久降耗跨代保留'},
   {id:'USED',name:'服务算力',unit:'算力单位',definition:'订阅各结构的单客负载乘对应席位，外加一粒蛋事件期间暂时预留的人类席位。',inputs:'单客算力、已接入人类与付费 Agent',scope:'持续占用'},
-  {id:'LOCK',name:'研究锁定',unit:'算力单位',definition:'当前唯一研究占用的临时容量，结束时立即释放。',inputs:'启动能力研究或模型进化',scope:'完成时归零'},
+  {id:'LOCK',name:'研究锁定',unit:'算力单位',definition:'当前唯一研究占用的临时容量，取固定下限与开工时服务占用的一定比例中的较大者。结束时立即释放。',inputs:'启动能力研究或模型进化',scope:'完成时归零'},
   {id:'FREE',name:'空闲算力',unit:'算力单位',definition:'总算力 − 服务算力 − 当前研究锁定。用于新订阅接入和开研究。',inputs:'总算力、服务算力、研究锁定',scope:'不得为负'},
 ];
 

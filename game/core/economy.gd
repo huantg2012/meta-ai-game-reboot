@@ -141,9 +141,10 @@ func supports_save(document: Variant) -> bool:
 	var ruleset: Variant = document.get("ruleset")
 	if ruleset == _catalog.ruleset:
 		return true
-	if _catalog.ruleset in ["round-02-v3", "round-02-v4"] and ruleset in ["round-02-v1", "round-02-v2"]:
-		return true
-	return _catalog.ruleset == "round-02-v4" and ruleset == "round-02-v3"
+	var revisions := ["round-02-v1", "round-02-v2", "round-02-v3", "round-02-v4", "round-02-v5"]
+	var current := revisions.find(_catalog.ruleset)
+	var saved := revisions.find(ruleset)
+	return current >= 2 and saved >= 0 and saved < current
 
 
 func restore(document: Variant) -> bool:
@@ -321,15 +322,17 @@ func _job_quote(kind: String, id: String) -> Dictionary:
 		var next := _catalog.stage_at(int(_state["level"]) + 1)
 		name = "%s → %s" % [_stage()["name"], next["name"]]
 		next_model = {"id": next["id"], "name": next["name"], "meaning": next.get("meaning", {}).duplicate(true)}
+	var weighted := _weighted()
+	var occupancy := weighted * _current_load()
+	var service_lock := maxf(float(item["capacity"]), occupancy * float(item.get("service_share", 0.0)))
+	var base_lock := ceilf(service_lock * modifier)
 	var quote := {
 		"id": id, "kind": kind, "name": name, "next": next_model, "group": item.get("group", ""),
 		"description": item.get("description", ""), "cash": ceilf(base_cost * float(terms.get("price", {}).get("value", 1.0))),
-		"capacity": ceilf(float(item["capacity"]) * modifier * float(terms.get("lock", {}).get("value", 1.0))), "duration": duration,
+		"capacity": ceilf(base_lock * float(terms.get("lock", {}).get("value", 1.0))), "duration": duration,
 		"points": float(item.get("points", 0.0)), "efficiency": _efficiency_factor(item.get("effects", [])),
 		"min_iq": float(_stage()["iq"]) * (1.0 + float(item["iq_bonus"]) * modifier) if is_evolution else 0.0,
 	}
-	var weighted := _weighted()
-	var occupancy := weighted * _current_load()
 	quote["migration_capacity"] = ceilf(weighted * _future_load(quote))
 	quote["required_capacity"] = ceilf(maxf(occupancy + float(quote["capacity"]), weighted * _future_load(quote)))
 	quote["learned"] = _state["learned"].has(id)

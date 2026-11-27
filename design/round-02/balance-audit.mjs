@@ -65,8 +65,12 @@ function rush(catalog, makeEconomy, options, plans) {
   function perform(key) {
     admission(true);
     expand(() => need(jobQuote(key)));
+    afford(jobQuote(key).cash);
+    while (s.capacity < need(jobQuote(key))) {
+      expand(() => need(jobQuote(key)));
+      afford(jobQuote(key).cash);
+    }
     const job = jobQuote(key);
-    afford(job.cash);
     assert(start(key), job.id);
     const action = key === 'evolve'
       ? {type:'evolve', id:stages[s.level].id + '/EVO/' + stages[s.level + 1].id}

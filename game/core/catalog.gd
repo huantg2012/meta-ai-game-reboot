@@ -90,7 +90,7 @@ func _load_document(document: Variant) -> bool:
 		for key in ["iq_bonus", "cash", "capacity", "seconds"]:
 			if not _number(evolution.get(key), 0.0):
 				return false
-		if evolution["seconds"] <= 0:
+		if evolution["seconds"] <= 0 or not _valid_service_share(evolution):
 			return false
 	for i in range(agents.size()):
 		var rule: Variant = agents[i]
@@ -124,7 +124,7 @@ func _index(rows: Array, index: Dictionary, purchase: bool) -> bool:
 			for key in ["cash", "points", "capacity", "seconds"]:
 				if not _number(row.get(key), 0):
 					return false
-			if row["seconds"] <= 0:
+			if row["seconds"] <= 0 or not _valid_service_share(row):
 				return false
 		for effect: Variant in row["effects"]:
 			if not effect is Dictionary or not EFFECTS.has(effect.get("op")):
@@ -155,6 +155,11 @@ func _index(rows: Array, index: Dictionary, purchase: bool) -> bool:
 						return false
 		stage_entries[row["id"]] = row
 	return true
+
+
+static func _valid_service_share(row: Dictionary) -> bool:
+	var share: Variant = row.get("service_share", 0.0)
+	return _number(share, 0.0) and share <= 1.0
 
 
 static func _named(row: Dictionary) -> bool:

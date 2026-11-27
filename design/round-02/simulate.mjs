@@ -105,12 +105,13 @@ export function createEconomy(loadStep = config.loadStep) {
   }
   function jobQuote(key) {
     const tier=stage();
+    const serviceLoad = weighted(rawSeats()) * load();
     if(key==='evolve') {
       const item=tier.evolution;
       if(!item) return null;
       return {
         key,id:tier.id+'/EVO',name:'模型进化',cash:Math.ceil(item.cash*s.permit),
-        capacity:Math.ceil(item.capacity*s.permit),duration:item.seconds,
+        capacity:Math.ceil(Math.max(item.capacity, serviceLoad * item.serviceShare) * s.permit),duration:item.seconds,
         minIQ:tier.iq*(1+item.iqBonus*s.permit),
         futureLoad:()=>load(s.level+1,0),
         finish:()=>{
@@ -125,7 +126,7 @@ export function createEconomy(loadStep = config.loadStep) {
     if(!item || s.learned.has(key)) return null;
     const effects=researchEffects[key]??[];
     const efficiency=effects.filter(effect=>effect.op==='multiply'&&effect.field==='efficiency').reduce((value,effect)=>value*effect.value,1);
-    return {...item,minIQ:0,
+    return {...item,minIQ:0,capacity:Math.ceil(Math.max(item.capacity, serviceLoad * item.serviceShare)),
       futureLoad:()=>load(s.level,s.points+item.points,s.efficiency*efficiency),
       finish:()=>{
         s.points+=item.points;
@@ -250,10 +251,14 @@ export function run(route,scenario,{onLevelEntered,onLevelExpanded}={}) {
     }
   }
   function doJob(key) {
-    const q=jobQuote(key);
     ready();
-    racksUntil(()=>s.capacity>=need(q),'研究');
-    ready(q.cash);
+    racksUntil(()=>s.capacity>=need(jobQuote(key)),'研究');
+    ready(jobQuote(key).cash);
+    while (s.capacity < need(jobQuote(key))) {
+      racksUntil(()=>s.capacity>=need(jobQuote(key)),'研究');
+      ready(jobQuote(key).cash);
+    }
+    const q=jobQuote(key);
     assert(start(key),'研究无法启动 '+q.name);
     log(q.name+'启动','research');
     const launch=snapshot();

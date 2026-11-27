@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "ruleset": "round-02-v4",
+  "ruleset": "round-02-v5",
   "initial": {
     "cash": 900,
     "humans": 24,
@@ -38,6 +38,7 @@
         "cash": 1230,
         "iq_bonus": 0.7,
         "capacity": 82,
+        "service_share": 0,
         "seconds": 180
       }
     },
@@ -56,13 +57,14 @@
       "iq": 100,
       "fee": 3.7,
       "acquisition": 1.07,
-      "pack": 4100,
+      "pack": 3400,
       "evolution": {
         "id": "L2/EVO/L3",
         "next": "L3",
         "cash": 126500,
         "iq_bonus": 0.72,
-        "capacity": 2870,
+        "capacity": 2380,
+        "service_share": 0.36,
         "seconds": 1050
       }
     },
@@ -81,13 +83,14 @@
       "iq": 1300,
       "fee": 4.15,
       "acquisition": 1.1400000000000001,
-      "pack": 121000,
+      "pack": 95000,
       "evolution": {
         "id": "L3/EVO/L4",
         "next": "L4",
         "cash": 9067500,
         "iq_bonus": 0.76,
-        "capacity": 84700,
+        "capacity": 66500,
+        "service_share": 0.36,
         "seconds": 3300
       }
     },
@@ -106,13 +109,14 @@
       "iq": 12500,
       "fee": 4.6,
       "acquisition": 1.21,
-      "pack": 3280000,
+      "pack": 1650000,
       "evolution": {
         "id": "L4/EVO/L5",
         "next": "L5",
         "cash": 576000000,
         "iq_bonus": 0.79,
-        "capacity": 2296000,
+        "capacity": 1155000,
+        "service_share": 0.36,
         "seconds": 8400
       }
     },
@@ -131,13 +135,14 @@
       "iq": 170000,
       "fee": 5.1,
       "acquisition": 1.28,
-      "pack": 84000000,
+      "pack": 46000000,
       "evolution": {
         "id": "L5/EVO/L6",
         "next": "L6",
         "cash": 24480000000,
         "iq_bonus": 0.82,
-        "capacity": 58800000,
+        "capacity": 32200000,
+        "service_share": 0.36,
         "seconds": 18000
       }
     },
@@ -156,13 +161,14 @@
       "iq": 2100000,
       "fee": 5.65,
       "acquisition": 1.35,
-      "pack": 890000000,
+      "pack": 640000000,
       "evolution": {
         "id": "L6/EVO/L7",
         "next": "L7",
         "cash": 632400000000,
         "iq_bonus": 0.85,
-        "capacity": 623000000,
+        "capacity": 448000000,
+        "service_share": 0.36,
         "seconds": 36000
       }
     },
@@ -181,13 +187,14 @@
       "iq": 42000000,
       "fee": 6.3,
       "acquisition": 1.42,
-      "pack": 6400000000,
+      "pack": 5600000000,
       "evolution": {
         "id": "L7/EVO/L8",
         "next": "L8",
         "cash": 7900000000000,
         "iq_bonus": 0.9,
-        "capacity": 4480000000,
+        "capacity": 3920000000,
+        "service_share": 0.36,
         "seconds": 64800
       }
     },
@@ -206,13 +213,14 @@
       "iq": 900000000,
       "fee": 7.05,
       "acquisition": 1.49,
-      "pack": 25000000000,
+      "pack": 42000000000,
       "evolution": {
         "id": "L8/EVO/L9",
         "next": "L9",
         "cash": 69350000000000,
         "iq_bonus": 0.98,
-        "capacity": 17500000000,
+        "capacity": 29400000000,
+        "service_share": 0.36,
         "seconds": 90000
       }
     },
@@ -231,13 +239,14 @@
       "iq": 26000000000,
       "fee": 8,
       "acquisition": 1.56,
-      "pack": 72000000000,
+      "pack": 165000000000,
       "evolution": {
         "id": "L9/EVO/L10",
         "next": "L10",
         "cash": 462400000000000,
         "iq_bonus": 1.03,
-        "capacity": 50400000000,
+        "capacity": 115500000000,
+        "service_share": 0.36,
         "seconds": 115200
       }
     },
@@ -256,7 +265,7 @@
       "iq": 1100000000000,
       "fee": 9.4,
       "acquisition": 1.6300000000000001,
-      "pack": 125000000000,
+      "pack": 240000000000,
       "evolution": null
     }
   ],
@@ -378,7 +387,7 @@
       "name": "空调算力税",
       "group": "算力扩容",
       "event": false,
-      "price": 7701,
+      "price": 7920,
       "growth": 1.27,
       "cap": null,
       "description": "每次增加一组本代算力。",
@@ -528,8 +537,8 @@
       "name": "空置云包场",
       "group": "算力扩容",
       "event": false,
-      "price": 409501,
-      "growth": 1.27,
+      "price": 468000,
+      "growth": 1.25,
       "cap": null,
       "description": "每次增加一组本代算力。",
       "generation": 0,
@@ -658,8 +667,8 @@
       "name": "移交缓冲机柜",
       "group": "专用算力采购",
       "event": false,
-      "price": 702000,
-      "growth": 1.64,
+      "price": 819001,
+      "growth": 1.54,
       "cap": null,
       "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
@@ -699,8 +708,8 @@
       "name": "预言机总线",
       "group": "算力扩容",
       "event": false,
-      "price": 17920000,
-      "growth": 1.27,
+      "price": 25600000,
+      "growth": 1.2,
       "cap": null,
       "description": "每次增加一组本代算力。",
       "generation": 0,
@@ -829,8 +838,8 @@
       "name": "沙盘停机坪",
       "group": "专用算力采购",
       "event": false,
-      "price": 30720000,
-      "growth": 1.64,
+      "price": 48640000,
+      "growth": 1.4,
       "cap": null,
       "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
@@ -871,8 +880,8 @@
       "name": "劳动模范机房",
       "group": "算力扩容",
       "event": false,
-      "price": 476000001,
-      "growth": 1.27,
+      "price": 680000000,
+      "growth": 1.18,
       "cap": null,
       "description": "每次增加一组本代算力。",
       "generation": 0,
@@ -1001,8 +1010,8 @@
       "name": "代理上岗缓冲池",
       "group": "专用算力采购",
       "event": false,
-      "price": 816000000,
-      "growth": 1.64,
+      "price": 1292000000,
+      "growth": 1.37,
       "cap": null,
       "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
@@ -1084,8 +1093,8 @@
       "name": "机构机房互换",
       "group": "算力扩容",
       "event": false,
-      "price": 7140000001,
-      "growth": 1.27,
+      "price": 9180000000,
+      "growth": 1.19,
       "cap": null,
       "description": "每次增加一组本代算力。",
       "generation": 0,
@@ -1214,8 +1223,8 @@
       "name": "组织迁移余量",
       "group": "专用算力采购",
       "event": false,
-      "price": 12240000000,
-      "growth": 1.64,
+      "price": 16320000000,
+      "growth": 1.38,
       "cap": null,
       "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
@@ -1317,8 +1326,8 @@
       "name": "算力配给券",
       "group": "算力扩容",
       "event": false,
-      "price": 55300000001,
-      "growth": 1.27,
+      "price": 63200000000,
+      "growth": 1.2,
       "cap": null,
       "description": "每次增加一组本代算力。",
       "generation": 0,
@@ -1447,8 +1456,8 @@
       "name": "司法云灾备",
       "group": "专用算力采购",
       "event": false,
-      "price": 94800000000,
-      "growth": 1.64,
+      "price": 110600000001,
+      "growth": 1.4,
       "cap": null,
       "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
@@ -1527,7 +1536,7 @@
       "group": "算力扩容",
       "event": false,
       "price": 255500000001,
-      "growth": 1.27,
+      "growth": 1.15,
       "cap": null,
       "description": "每次增加一组本代算力。",
       "generation": 0,
@@ -1657,7 +1666,7 @@
       "group": "专用算力采购",
       "event": false,
       "price": 438000000000,
-      "growth": 1.64,
+      "growth": 1.22,
       "cap": null,
       "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
@@ -1778,7 +1787,7 @@
       "group": "算力扩容",
       "event": false,
       "price": 952000000001,
-      "growth": 1.27,
+      "growth": 1.15,
       "cap": null,
       "description": "每次增加一组本代算力。",
       "generation": 0,
@@ -1908,7 +1917,7 @@
       "group": "专用算力采购",
       "event": false,
       "price": 1632000000000,
-      "growth": 1.64,
+      "growth": 1.22,
       "cap": null,
       "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
@@ -2044,7 +2053,7 @@
       "group": "算力扩容",
       "event": false,
       "price": 1680000000001,
-      "growth": 1.27,
+      "growth": 1.15,
       "cap": null,
       "description": "每次增加一组本代算力。",
       "generation": 0,
@@ -2137,7 +2146,7 @@
       "group": "专用算力采购",
       "event": false,
       "price": 2880000000000,
-      "growth": 1.64,
+      "growth": 1.22,
       "cap": null,
       "description": "每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。",
       "generation": 0,
@@ -2155,7 +2164,7 @@
       "group": "算力扩容",
       "event": false,
       "price": 8160000000001,
-      "growth": 1.55,
+      "growth": 1.15,
       "cap": null,
       "description": "每次新增本代扩容量的 5 倍，用于承接多代订阅。",
       "generation": 0,
@@ -2295,6 +2304,7 @@
       "cash": 74,
       "seconds": 16,
       "capacity": 29,
+      "service_share": 0,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2312,6 +2322,7 @@
       "cash": 133,
       "seconds": 26,
       "capacity": 45,
+      "service_share": 0,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2329,6 +2340,7 @@
       "cash": 178,
       "seconds": 37,
       "capacity": 61,
+      "service_share": 0,
       "description": "大幅提高智能和候补需求。",
       "effects": [
         {
@@ -2346,6 +2358,7 @@
       "cash": 111,
       "seconds": 21,
       "capacity": 38,
+      "service_share": 0,
       "description": "提高智能，全体单客算力永久降低 8%。",
       "effects": [
         {
@@ -2368,6 +2381,7 @@
       "cash": 115,
       "seconds": 23,
       "capacity": 42,
+      "service_share": 0,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
       "effects": [
         {
@@ -2390,6 +2404,7 @@
       "cash": 120,
       "seconds": 25,
       "capacity": 47,
+      "service_share": 0,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -2411,6 +2426,7 @@
       "cash": 152,
       "seconds": 30,
       "capacity": 50,
+      "service_share": 0,
       "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -2427,7 +2443,8 @@
       "points": 0.12,
       "cash": 4901,
       "seconds": 72,
-      "capacity": 1025,
+      "capacity": 850,
+      "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2444,7 +2461,8 @@
       "points": 0.22,
       "cash": 8910,
       "seconds": 119,
-      "capacity": 1558,
+      "capacity": 1292,
+      "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2461,7 +2479,8 @@
       "points": 0.3,
       "cash": 11940,
       "seconds": 168,
-      "capacity": 2132,
+      "capacity": 1768,
+      "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
       "effects": [
         {
@@ -2478,7 +2497,8 @@
       "points": 0.16,
       "cash": 7396,
       "seconds": 96,
-      "capacity": 1312,
+      "capacity": 1088,
+      "service_share": 0.22,
       "description": "提高智能，全体单客算力永久降低 8%。",
       "effects": [
         {
@@ -2500,7 +2520,8 @@
       "points": 0.13,
       "cash": 7663,
       "seconds": 101,
-      "capacity": 1476,
+      "capacity": 1224,
+      "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
       "effects": [
         {
@@ -2522,7 +2543,8 @@
       "points": 0.17,
       "cash": 8019,
       "seconds": 111,
-      "capacity": 1640,
+      "capacity": 1360,
+      "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -2543,7 +2565,8 @@
       "points": 0.19,
       "cash": 10158,
       "seconds": 133,
-      "capacity": 1763,
+      "capacity": 1462,
+      "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -2560,7 +2583,8 @@
       "points": 0.12,
       "cash": 260618,
       "seconds": 297,
-      "capacity": 30250,
+      "capacity": 23750,
+      "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2577,7 +2601,8 @@
       "points": 0.22,
       "cash": 473850,
       "seconds": 489,
-      "capacity": 45980,
+      "capacity": 36100,
+      "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2594,7 +2619,8 @@
       "points": 0.3,
       "cash": 634959,
       "seconds": 693,
-      "capacity": 62920,
+      "capacity": 49400,
+      "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
       "effects": [
         {
@@ -2611,7 +2637,8 @@
       "points": 0.16,
       "cash": 393296,
       "seconds": 396,
-      "capacity": 38720,
+      "capacity": 30400,
+      "service_share": 0.22,
       "description": "提高智能，全体单客算力永久降低 8%。",
       "effects": [
         {
@@ -2633,7 +2660,8 @@
       "points": 0.13,
       "cash": 407511,
       "seconds": 416,
-      "capacity": 43560,
+      "capacity": 34200,
+      "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
       "effects": [
         {
@@ -2655,7 +2683,8 @@
       "points": 0.17,
       "cash": 426465,
       "seconds": 456,
-      "capacity": 48400,
+      "capacity": 38000,
+      "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -2676,7 +2705,8 @@
       "points": 0.19,
       "cash": 540189,
       "seconds": 548,
-      "capacity": 52030,
+      "capacity": 40850,
+      "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -2693,7 +2723,8 @@
       "points": 0.12,
       "cash": 11404800,
       "seconds": 945,
-      "capacity": 820000,
+      "capacity": 412500,
+      "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2710,7 +2741,8 @@
       "points": 0.22,
       "cash": 20736000,
       "seconds": 1554,
-      "capacity": 1246400,
+      "capacity": 627000,
+      "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2727,7 +2759,8 @@
       "points": 0.3,
       "cash": 27786240,
       "seconds": 2205,
-      "capacity": 1705600,
+      "capacity": 858000,
+      "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
       "effects": [
         {
@@ -2744,7 +2777,8 @@
       "points": 0.16,
       "cash": 17210880,
       "seconds": 1260,
-      "capacity": 1049600,
+      "capacity": 528000,
+      "service_share": 0.22,
       "description": "提高智能，全体单客算力永久降低 8%。",
       "effects": [
         {
@@ -2766,7 +2800,8 @@
       "points": 0.13,
       "cash": 17832960,
       "seconds": 1323,
-      "capacity": 1180800,
+      "capacity": 594000,
+      "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
       "effects": [
         {
@@ -2788,7 +2823,8 @@
       "points": 0.17,
       "cash": 18662400,
       "seconds": 1449,
-      "capacity": 1312000,
+      "capacity": 660000,
+      "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -2809,7 +2845,8 @@
       "points": 0.19,
       "cash": 23639040,
       "seconds": 1743,
-      "capacity": 1410400,
+      "capacity": 709500,
+      "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -2826,7 +2863,8 @@
       "points": 0.12,
       "cash": 302940000,
       "seconds": 2430,
-      "capacity": 21000000,
+      "capacity": 11500000,
+      "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2843,7 +2881,8 @@
       "points": 0.22,
       "cash": 550800000,
       "seconds": 3996,
-      "capacity": 31920000,
+      "capacity": 17480000,
+      "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2860,7 +2899,8 @@
       "points": 0.3,
       "cash": 738072000,
       "seconds": 5670,
-      "capacity": 43680000,
+      "capacity": 23920000,
+      "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
       "effects": [
         {
@@ -2877,7 +2917,8 @@
       "points": 0.16,
       "cash": 457164000,
       "seconds": 3240,
-      "capacity": 26880000,
+      "capacity": 14720000,
+      "service_share": 0.22,
       "description": "提高智能，全体单客算力永久降低 8%。",
       "effects": [
         {
@@ -2899,7 +2940,8 @@
       "points": 0.13,
       "cash": 473688000,
       "seconds": 3402,
-      "capacity": 30240000,
+      "capacity": 16560000,
+      "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
       "effects": [
         {
@@ -2921,7 +2963,8 @@
       "points": 0.17,
       "cash": 495720000,
       "seconds": 3726,
-      "capacity": 33600000,
+      "capacity": 18400000,
+      "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -2942,7 +2985,8 @@
       "points": 0.19,
       "cash": 627912000,
       "seconds": 4482,
-      "capacity": 36120000,
+      "capacity": 19780000,
+      "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -2959,7 +3003,8 @@
       "points": 0.12,
       "cash": 4544100000,
       "seconds": 4860,
-      "capacity": 222500000,
+      "capacity": 160000000,
+      "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2976,7 +3021,8 @@
       "points": 0.22,
       "cash": 8262000000,
       "seconds": 7992,
-      "capacity": 338200000,
+      "capacity": 243200000,
+      "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -2993,7 +3039,8 @@
       "points": 0.3,
       "cash": 11071080000,
       "seconds": 11340,
-      "capacity": 462800000,
+      "capacity": 332800000,
+      "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
       "effects": [
         {
@@ -3010,7 +3057,8 @@
       "points": 0.16,
       "cash": 6857460000,
       "seconds": 6480,
-      "capacity": 284800000,
+      "capacity": 204800000,
+      "service_share": 0.22,
       "description": "提高智能，全体单客算力永久降低 8%。",
       "effects": [
         {
@@ -3032,7 +3080,8 @@
       "points": 0.13,
       "cash": 7105320000,
       "seconds": 6804,
-      "capacity": 320400000,
+      "capacity": 230400000,
+      "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
       "effects": [
         {
@@ -3054,7 +3103,8 @@
       "points": 0.17,
       "cash": 7435800000,
       "seconds": 7452,
-      "capacity": 356000000,
+      "capacity": 256000000,
+      "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -3075,7 +3125,8 @@
       "points": 0.19,
       "cash": 9418680000,
       "seconds": 8964,
-      "capacity": 382700000,
+      "capacity": 275200000,
+      "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -3092,7 +3143,8 @@
       "points": 0.12,
       "cash": 35194500000,
       "seconds": 9720,
-      "capacity": 1600000000,
+      "capacity": 1400000000,
+      "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -3109,7 +3161,8 @@
       "points": 0.22,
       "cash": 63990000000,
       "seconds": 15984,
-      "capacity": 2432000000,
+      "capacity": 2128000000,
+      "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -3126,7 +3179,8 @@
       "points": 0.3,
       "cash": 85746600000,
       "seconds": 22680,
-      "capacity": 3328000000,
+      "capacity": 2912000000,
+      "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
       "effects": [
         {
@@ -3143,7 +3197,8 @@
       "points": 0.16,
       "cash": 53111700000,
       "seconds": 12960,
-      "capacity": 2048000000,
+      "capacity": 1792000000,
+      "service_share": 0.22,
       "description": "提高智能，全体单客算力永久降低 8%。",
       "effects": [
         {
@@ -3165,7 +3220,8 @@
       "points": 0.13,
       "cash": 55031400000,
       "seconds": 13608,
-      "capacity": 2304000000,
+      "capacity": 2016000000,
+      "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
       "effects": [
         {
@@ -3187,7 +3243,8 @@
       "points": 0.17,
       "cash": 57591000000,
       "seconds": 14904,
-      "capacity": 2560000000,
+      "capacity": 2240000000,
+      "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -3208,7 +3265,8 @@
       "points": 0.19,
       "cash": 72948600000,
       "seconds": 17928,
-      "capacity": 2752000000,
+      "capacity": 2408000000,
+      "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -3225,7 +3283,8 @@
       "points": 0.12,
       "cash": 162607500000,
       "seconds": 16200,
-      "capacity": 6250000000,
+      "capacity": 10500000000,
+      "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -3242,7 +3301,8 @@
       "points": 0.22,
       "cash": 295650000000,
       "seconds": 26640,
-      "capacity": 9500000000,
+      "capacity": 15960000000,
+      "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -3259,7 +3319,8 @@
       "points": 0.3,
       "cash": 396171000000,
       "seconds": 37800,
-      "capacity": 13000000000,
+      "capacity": 21840000000,
+      "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
       "effects": [
         {
@@ -3276,7 +3337,8 @@
       "points": 0.16,
       "cash": 245389500000,
       "seconds": 21600,
-      "capacity": 8000000000,
+      "capacity": 13440000000,
+      "service_share": 0.22,
       "description": "提高智能，全体单客算力永久降低 8%。",
       "effects": [
         {
@@ -3298,7 +3360,8 @@
       "points": 0.13,
       "cash": 254259000000,
       "seconds": 22680,
-      "capacity": 9000000000,
+      "capacity": 15120000000,
+      "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
       "effects": [
         {
@@ -3320,7 +3383,8 @@
       "points": 0.17,
       "cash": 266085000000,
       "seconds": 24840,
-      "capacity": 10000000000,
+      "capacity": 16800000000,
+      "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -3341,7 +3405,8 @@
       "points": 0.19,
       "cash": 337041000000,
       "seconds": 29880,
-      "capacity": 10750000000,
+      "capacity": 18060000000,
+      "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -3358,7 +3423,8 @@
       "points": 0.12,
       "cash": 605880000000,
       "seconds": 25920,
-      "capacity": 18000000000,
+      "capacity": 41250000000,
+      "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -3375,7 +3441,8 @@
       "points": 0.22,
       "cash": 1101600000000,
       "seconds": 42624,
-      "capacity": 27360000000,
+      "capacity": 62700000000,
+      "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -3392,7 +3459,8 @@
       "points": 0.3,
       "cash": 1476144000000,
       "seconds": 60480,
-      "capacity": 37440000000,
+      "capacity": 85800000000,
+      "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
       "effects": [
         {
@@ -3409,7 +3477,8 @@
       "points": 0.16,
       "cash": 914328000000,
       "seconds": 34560,
-      "capacity": 23040000000,
+      "capacity": 52800000000,
+      "service_share": 0.22,
       "description": "提高智能，全体单客算力永久降低 8%。",
       "effects": [
         {
@@ -3431,7 +3500,8 @@
       "points": 0.13,
       "cash": 947376000000,
       "seconds": 36288,
-      "capacity": 25920000000,
+      "capacity": 59400000000,
+      "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
       "effects": [
         {
@@ -3453,7 +3523,8 @@
       "points": 0.17,
       "cash": 991440000000,
       "seconds": 39744,
-      "capacity": 28800000000,
+      "capacity": 66000000000,
+      "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -3474,7 +3545,8 @@
       "points": 0.19,
       "cash": 1255824000000,
       "seconds": 47808,
-      "capacity": 30960000000,
+      "capacity": 70950000000,
+      "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {
@@ -3491,7 +3563,8 @@
       "points": 0.12,
       "cash": 1069200000001,
       "seconds": 43200,
-      "capacity": 31250000000,
+      "capacity": 60000000000,
+      "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -3508,7 +3581,8 @@
       "points": 0.22,
       "cash": 1944000000000,
       "seconds": 71040,
-      "capacity": 47500000000,
+      "capacity": 91200000000,
+      "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
       "effects": [
         {
@@ -3525,7 +3599,8 @@
       "points": 0.3,
       "cash": 2604960000000,
       "seconds": 100800,
-      "capacity": 65000000000,
+      "capacity": 124800000000,
+      "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
       "effects": [
         {
@@ -3542,7 +3617,8 @@
       "points": 0.16,
       "cash": 1613520000000,
       "seconds": 57600,
-      "capacity": 40000000000,
+      "capacity": 76800000000,
+      "service_share": 0.22,
       "description": "提高智能，全体单客算力永久降低 8%。",
       "effects": [
         {
@@ -3564,7 +3640,8 @@
       "points": 0.13,
       "cash": 1671840000000,
       "seconds": 60480,
-      "capacity": 45000000000,
+      "capacity": 86400000000,
+      "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
       "effects": [
         {
@@ -3586,7 +3663,8 @@
       "points": 0.17,
       "cash": 1749600000000,
       "seconds": 66240,
-      "capacity": 50000000000,
+      "capacity": 96000000000,
+      "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
       "effects": [
         {
@@ -3607,7 +3685,8 @@
       "points": 0.19,
       "cash": 2216160000000,
       "seconds": 79680,
-      "capacity": 53750000000,
+      "capacity": 103200000000,
+      "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
       "effects": [
         {

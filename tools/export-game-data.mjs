@@ -10,7 +10,7 @@ import { run } from '../design/round-02/simulate.mjs';
 
 const data = {
   schema:1,
-  ruleset:'round-02-v4',
+  ruleset:'round-02-v5',
   initial,
   tuning:{
     load_step:parameters.loadStep,
@@ -25,7 +25,7 @@ const data = {
     id,name,meaning,capability,power,recruitment_base:recruitmentBase,iq,fee,acquisition,pack,
     evolution:evolution && {
       id:id+'/EVO/'+stages[level+1].id, next:stages[level+1].id,
-      cash:evolution.cash, iq_bonus:evolution.iqBonus, capacity:evolution.capacity, seconds:evolution.seconds,
+      cash:evolution.cash, iq_bonus:evolution.iqBonus, capacity:evolution.capacity, service_share:evolution.serviceShare, seconds:evolution.seconds,
     },
   })),
   purchases:purchases.map(({id,level,key,name,group,event=false,price,growth,cap,effect,generation,ratio:increment})=>{
@@ -33,8 +33,8 @@ const data = {
     assert(operations, 'Missing purchase effects for '+id);
     return {id,stage:stages[level].id,name,group,event,price,growth,cap,description:effect,generation:generation??0,effects:operations};
   }),
-  research:research.map(({id,level,key,name,group,points,cash,duration,capacity,demand:interest,effect})=>({
-    id,stage:stages[level].id,name,group,points,cash,seconds:duration,capacity,description:effect,
+  research:research.map(({id,level,key,name,group,points,cash,duration,capacity,serviceShare,demand:interest,effect})=>({
+    id,stage:stages[level].id,name,group,points,cash,seconds:duration,capacity,service_share:serviceShare,description:effect,
     effects:[...(researchEffects[key]??[]), {op:'demand_fraction',value:interest}],
   })),
   agents:agentRules.map(({generation,unlock,load,fee,jobYield,work})=>({

@@ -38,6 +38,7 @@ func _verify() -> void:
 	_save_slots(catalog, args[1].path_join("slots"))
 	_uncapped_recruitment(catalog)
 	_verify_purchase_limits(catalog)
+	_verify_service_scaled_compute(catalog)
 	_verify_evolution_discounts(catalog)
 	_verify_multi_use_event()
 	_ui_flow(args[1])
@@ -246,6 +247,36 @@ func _verify_purchase_limits(catalog: Catalog) -> void:
 	_check(economy.restore(discounted), "load a legacy discount below the new multiplier floor")
 	_check(economy.view().evolution.cash == ceilf(catalog.stages[0].evolution.cash * 0.51), "preserve the accumulated legacy discount")
 	_check(economy.command({"type": "purchase", "id": "L1/BUY/permit"}).get("reason") == "permit_floor", "legacy discounts cannot stack further")
+
+
+func _verify_service_scaled_compute(catalog: Catalog) -> void:
+	var economy := Economy.new(catalog)
+	var legacy := economy.export_state()
+	legacy.ruleset = "round-02-v4"
+	legacy.state.merge({"level": 3, "cash": 1e10, "seats": 16_088_400, "points": 0.42,
+		"efficiency": 0.226501, "capacity": 26_000_000}, true)
+	_check(economy.restore(legacy), "load a prior PROMETHEUS save with its purchased compute intact")
+	var project := "L4/RES/reason"
+	var quote := economy._job_quote("research", project)
+	var before := economy.snapshot()
+	_check(quote.capacity == ceilf(before.used * 0.30) and quote.reason == "capacity",
+		"research needs capacity proportional to running service")
+	economy.command({"type": "set_admission_paused", "paused": true})
+	for i in 2:
+		_check(economy.command({"type": "purchase", "id": "L4/BUY/rack"}).ok, "fund the new research reservation")
+	quote = economy._job_quote("research", project)
+	_check(quote.capacity == ceilf(before.used * 0.30) and quote.available,
+		"added racks fund the same quote while admissions are paused")
+	_check(economy.command({"type": "research", "id": project}).ok, "start with the compute reservation")
+	var started := economy.export_state()
+	_check(economy.command({"type": "purchase", "id": "L4/BUY/market"}).ok, "recruit while the lab is busy")
+	_check(economy.snapshot().locked == quote.capacity and economy.snapshot().pending > 0,
+		"new customers compete with research without resizing the active job")
+	started.ruleset = "round-02-v4"
+	started.state.job.capacity = 1_246_400
+	_check(economy.restore(started) and economy.snapshot().locked == 1_246_400,
+		"an in-flight job in a prior save retains its lock")
+	_check(economy.snapshot().job.ends == started.state.job.ends, "an in-flight job retains its deadline")
 
 
 func _verify_evolution_discounts(catalog: Catalog) -> void:
