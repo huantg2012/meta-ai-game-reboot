@@ -96,6 +96,7 @@ const MURMUR_LIFETIME := 3.15
 const SPEECH_PT := 20
 const SPEECH_LINE_WIDTH := 240.0
 const SPEECH_INK := Color("#9fffe1")
+const ENTRANCE_INK := Color("#ffd98a")
 const SALUTE_INK := Color("#f2d0ff")
 const JUMP_LAUNCH := 0.15
 const JUMP_LAND := 0.35
@@ -163,6 +164,10 @@ var release_sound := AudioStreamPlayer.new()
 var release_source := Vector2.ZERO
 var startup_age := -1.0
 var startup_filter := ShaderMaterial.new()
+var entrance_lines: Array[String] = []
+var entrance_line: Dictionary = {}
+var entrance_speaker := -1
+var entrance_next_line := 0.0
 var event_feed := EventFeed.new()
 var event_strip := EventStrip.new()
 var world_tab := "active"
@@ -222,6 +227,9 @@ func _submit(request: Dictionary) -> Dictionary:
 
 func begin_company_setup() -> void:
 	startup_age = 0.0
+	entrance_line.clear()
+	entrance_lines.clear()
+	entrance_speaker = -1
 	if is_node_ready():
 		_reset_view()
 		_sync_company_controls()
@@ -819,7 +827,7 @@ func _launch_murmur() -> bool:
 	var layout := _speech_layout(value)
 	var occupied: Array[Rect2] = []
 	if payout_age > 0.0 and payout_occupied.has_area(): occupied.append(payout_occupied.grow(4))
-	var placement := _murmur_placement(layout.size,occupied)
+	var placement := _murmur_placement(layout.size,occupied,_speech_payers(-1,true),last_murmur_speaker)
 	if placement.is_empty(): return false
 	murmur = {"head":placement.head,"offset":placement.offset,"text":value,"layout":layout,"age":0.0}
 	last_murmur_speaker = placement.id
@@ -835,8 +843,7 @@ func _speech_payers(actor: int, across_crowd := false) -> Array[Dictionary]:
 	candidates.shuffle()
 	return candidates
 
-func _murmur_placement(size: Vector2, occupied: Array[Rect2]) -> Dictionary:
-	var candidates := _speech_payers(-1,true)
+func _murmur_placement(size: Vector2, occupied: Array[Rect2], candidates: Array[Dictionary], previous: int) -> Dictionary:
 	var offsets := _speech_offsets(size)
 	var fallback := {}
 	for i in mini(48,candidates.size()):
@@ -846,7 +853,7 @@ func _murmur_placement(size: Vector2, occupied: Array[Rect2]) -> Dictionary:
 			var bounds := _speech_bounds(head,size,offset)
 			if not _speech_fits(bounds,occupied): continue
 			var placement := {"id":speaker.id,"head":speaker.head,"offset":offset}
-			if speaker.id != last_murmur_speaker: return placement
+			if speaker.id != previous: return placement
 			fallback = placement
 			break
 	return fallback
@@ -1235,6 +1242,7 @@ func _position_setup_view() -> void:
 	var growth := _setup_scene_growth(offset)
 	# Keep the render target at its final size while the surrounding panel closes in.
 	image.position = scene_area.position+(growth*0.5).round()
+	overlay.position = image.position
 	order_scroll.position.x = shop_area.position.x+ORDER_INSET.x+offset.x
 	order_scroll.visible = startup_age > Startup.CONSOLE_REVEAL
 	# Blend both axes while the fixed render is surrounded by a wider frame.
@@ -1245,19 +1253,52 @@ func _advance_company_setup(delta: float) -> void:
 	var previous := startup_age
 	startup_age = minf(Startup.READY,startup_age+delta)
 	if previous < Startup.CUSTOMERS and startup_age >= Startup.CUSTOMERS:
-		argus.crowd.start_entrance(argus.time)
+		argus.crowd.start_entrance(argus.time+Startup.CUSTOMERS-previous)
+		var total: int = argus.crowd.live_sample.paid
+		if total > 0:
+			entrance_lines.assign(Startup.REACTIONS)
+			entrance_lines.shuffle()
+			entrance_lines.resize(1 if total <= 3 else (2 if total < 100 else 3))
+			entrance_next_line = Startup.CUSTOMERS+Startup.REACTION_DELAY
 	argus.advance(delta,-1.0,0.0,crowd_speed_scale)
 	argus.present_company_setup(previous,startup_age)
 	_position_setup_view()
+	_advance_entrance_speech()
 	if previous < Startup.RACK+Startup.DROP and startup_age >= Startup.RACK+Startup.DROP:
 		_play_release_sound(true)
 	if startup_age >= Startup.READY:
 		startup_age = -1.0
+		entrance_line.clear()
+		entrance_lines.clear()
+		overlay.queue_redraw()
 		_sync_company_controls()
 		_refresh()
 		company_setup_finished.emit()
 	else:
 		queue_redraw()
+
+func _advance_entrance_speech() -> void:
+	if not entrance_line.is_empty():
+		var age := startup_age-float(entrance_line.started)
+		var speaker: Dictionary = argus.crowd.payer_by_id(entrance_speaker)
+		if age >= Startup.REACTION_DURATION or speaker.is_empty():
+			entrance_line.clear()
+		else:
+			entrance_line.head = speaker.head
+		overlay.queue_redraw()
+	if not entrance_lines.is_empty() and startup_age >= entrance_next_line and startup_age < Startup.COUNTERS:
+		entrance_next_line = startup_age+0.12
+		var candidates: Array[Dictionary] = argus.speech_payers(-1,true,true)
+		if candidates.is_empty(): return
+		var value: String = entrance_lines.back()
+		var layout := _speech_layout(value)
+		var placement := _murmur_placement(layout.size,[],candidates,entrance_speaker)
+		if placement.is_empty(): return
+		entrance_lines.pop_back()
+		entrance_speaker = placement.id
+		entrance_line = {"started":startup_age,"head":placement.head,"offset":placement.offset,"layout":layout,"text":value}
+		entrance_next_line = startup_age+Startup.REACTION_DURATION+Startup.REACTION_GAP
+		overlay.queue_redraw()
 
 func _advance_argus(delta: float) -> void:
 	var publishing := release.active()
@@ -1817,6 +1858,10 @@ func _on_overlay_draw() -> void:
 	if live.is_empty(): return
 	if release.waiting_for_startup(): return
 	var occupied: Array[Rect2] = []
+	if company_starting():
+		if not entrance_line.is_empty():
+			_draw_speech(entrance_line,startup_age-entrance_line.started,Startup.REACTION_DURATION,ENTRANCE_INK,occupied)
+		return
 	if not murmur.is_empty():
 		_draw_speech(murmur,murmur.age,MURMUR_LIFETIME,SPEECH_INK,occupied)
 	for line: Dictionary in dialogue.lines:

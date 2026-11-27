@@ -7,6 +7,8 @@ uniform float phase_time;
 uniform float travel_time;
 // Safe venue radius, ellipse aspect, walking pace, and instance lane encoding.
 uniform vec4 orbit = vec4(13.75, 0.8, 1.65, 32.0);
+// Start time and seconds between instances during the workshop entrance.
+uniform vec2 entrance_timing = vec2(-1.0, 0.0);
 uniform vec4 falling_starts = vec4(65536.0);
 uniform int unit_kind = 0;
 uniform vec4 falling_times;
@@ -45,7 +47,11 @@ void vertex() {
 		forward = vec2(sin(yaw), cos(yaw));
 	}
 	float rain = 0.0;
-	if (float(INSTANCE_ID) >= falling_starts.x) {
+	if (entrance_timing.x >= 0.0) {
+		float birth = entrance_timing.x + float(INSTANCE_ID) * entrance_timing.y;
+		float fall = clamp((phase_time - birth) / (0.92 + seed * 0.61),0.0,1.0);
+		rain = (1.7 + seed * 2.85) * (1.0 - fall * fall);
+	} else if (float(INSTANCE_ID) >= falling_starts.x) {
 		float index = float(INSTANCE_ID);
 		int slot = index >= falling_starts.w ? 3 : (index >= falling_starts.z ? 2 : (index >= falling_starts.y ? 1 : 0));
 		if (index < falling_ends[slot]) {

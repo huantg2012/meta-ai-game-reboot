@@ -701,8 +701,23 @@ func _title_flow(path: String) -> void:
 	_check(desk.argus.towers[0].visible and desk.argus.rack_flashes[0] > 0.0 and desk.argus.crowd.payer_count() == 0,
 		"the first rack seats with an impact before any users arrive")
 	_advance_setup(desk, Startup.CUSTOMERS+0.22)
-	_check(desk.argus.crowd.airborne > 0 and Startup.count_fraction(desk.startup_age) == 0.0,
-		"the users drop in while the counters are still at zero")
+	var first_wave: int = desk.argus.crowd.payer_count()
+	_check(desk.argus.crowd.airborne > 0 and first_wave > 0 and first_wave < initial.humans
+		and Startup.count_fraction(desk.startup_age) == 0.0, "the first visitors drop in while the counters are still at zero")
+	var reactions := {}
+	var last_visitor_count := first_wave
+	while desk.startup_age < Startup.COUNTERS:
+		desk._advance_company_setup(0.05)
+		var visitors: int = desk.argus.crowd.payer_count()
+		_check(visitors >= last_visitor_count and visitors <= initial.humans, "entrance releases a growing prefix")
+		last_visitor_count = visitors
+		if desk.entrance_line.is_empty() or reactions.has(desk.entrance_line.text): continue
+		var text: String = desk.entrance_line.text
+		var head: Vector3 = desk.entrance_line.head
+		_check(text in Startup.REACTIONS and head.y > Startup.Crowd.ENTRANCE_SPEECH_HEIGHT
+			and desk.murmur.is_empty(), "a new entrance reaction belongs to a visitor still falling")
+		reactions[text] = true
+	_check(reactions.size() == 2, "ECHO's entrance has two distinct reactions")
 	_advance_setup(desk, Startup.COUNTERS+0.34)
 	var count := Startup.count_fraction(desk.startup_age)
 	_check(desk.argus.crowd.airborne == 0 and desk.argus.crowd.payer_count() == initial.humans and count > 0.0 and count < 1.0,
@@ -800,14 +815,22 @@ func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
 		_check(yard.towers[0].visible and yard.array_structure.visible == (level >= 5) and yard.crowd.payer_count() == 0,
 			"%s lands the actual racks and optional array before arrivals" % model)
 		_advance_setup(desk,Startup.CUSTOMERS+0.22)
-		_check(yard.crowd.airborne > 0 and yard.crowd.payer_count() == yard.crowd.live_sample.paid,
-			"%s drops all sampled arrivals including distant users and Agents" % model)
+		var first_wave: int = yard.crowd.payer_count()
+		_check(yard.crowd.airborne > 0 and first_wave > 0 and first_wave < yard.crowd.live_sample.paid,
+			"%s reveals only its earliest arrivals" % model)
+		for kind in yard.crowd.distant.size():
+			var total: int = yard.crowd.live_sample.far[kind]
+			if total <= 1: continue
+			var displayed: int = yard.crowd.distant[kind].multimesh.visible_instance_count
+			_check(displayed > 0 and displayed < total, "%s streams GPU cohort %d" % [model,kind])
 		if level == 7:
 			_check(not saved.job.is_empty() and yard.research_progress.visible and yard.crowd.displayed_waiting > 0
 				and yard.crowd.live_sample.far[2] > 0, "L07 presents running research, waiting users and both Agent cohorts")
 		_advance_setup(desk,Startup.COUNTERS+0.30)
-		_check(yard.crowd.airborne == 0 and main._session.query().time == saved.time,
-			"%s visitors are down before the counters rise, with the economy still paused" % model)
+		_check(yard.crowd.airborne == 0 and yard.crowd.entrance_started < 0.0
+			and yard.crowd.payer_count() == yard.crowd.live_sample.paid
+			and main._session.query().time == saved.time,
+			"%s visitors all land before the counters rise, with the economy still paused" % model)
 		_advance_setup(desk,Startup.READY)
 		_check(not desk.company_starting() and not main._session._clock_paused and desk.order_scroll.visible
 			and desk.live.cash == saved.cash and desk.live.job == saved.job,

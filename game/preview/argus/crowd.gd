@@ -33,6 +33,9 @@ const ARRIVAL_BOUNCE := 0.20
 const NEAR_ARRIVAL_DURATION := ARRIVAL_FLIGHT + ARRIVAL_VARIATION + ARRIVAL_STAGGER + ARRIVAL_BOUNCE
 # Longest fall in distant_crowd.gdshader, including the outer lane's delay.
 const DISTANT_ARRIVAL_DURATION := 0.42 + 0.92 + 0.61
+const ENTRANCE_STREAM := 1.85
+const ENTRANCE_DURATION := ENTRANCE_STREAM + maxf(NEAR_ARRIVAL_DURATION,DISTANT_ARRIVAL_DURATION)
+const ENTRANCE_SPEECH_HEIGHT := FLOOR + 0.88
 
 var paid := 0
 var waiting := 0
@@ -44,6 +47,7 @@ var actual_counts := PackedInt64Array([0,0,0,0])
 var near_birth := PackedFloat64Array()
 var queue_birth := PackedFloat64Array()
 var near_rain_until := -1.0
+var entrance_started := -1.0
 var last_time := 0.0
 var travel_time := 0.0
 # Four windows cover a full distant fall. Purchases less than half a second
@@ -237,6 +241,7 @@ func update_count(level: int, actual_paid: int, a1: int, a2: int, actual_waiting
 		distant_count += next_count
 	if immediate:
 		arrivals.reset()
+		_finish_entrance()
 	elif not live_sample.is_empty():
 		arrivals.record(current,actual_counts,added_models,next.base,last_time,travel_time,orbits)
 	actual_counts = current
@@ -297,6 +302,7 @@ func _adjust_distant_rain(kind: int, previous: int, current: int, grew: bool, ti
 
 
 func stage_entrance() -> void:
+	_finish_entrance()
 	hide()
 	displayed_paid = 0.0
 	displayed_waiting = 0.0
@@ -308,16 +314,25 @@ func stage_entrance() -> void:
 
 
 func start_entrance(time: float) -> void:
-	# Start every sample in the same arrival window, including a full near pool.
-	displayed_paid = paid
-	displayed_waiting = waiting
-	near_birth.fill(time)
-	queue_birth.fill(time)
-	near_rain_until = time+NEAR_ARRIVAL_DURATION
+	entrance_started = time
+	near_rain_until = time+ENTRANCE_DURATION
 	for kind in distant.size():
 		_reset_distant_rain(kind)
-		_adjust_distant_rain(kind,0,live_sample.far[kind],true,time)
+		var step := ENTRANCE_STREAM/float(maxi(1,live_sample.far[kind]))
+		distant_materials[kind].set_shader_parameter("entrance_timing",Vector2(time,step))
 	show()
+
+
+func _finish_entrance() -> void:
+	if entrance_started < 0.0: return
+	entrance_started = -1.0
+	for material in distant_materials:
+		material.set_shader_parameter("entrance_timing",Vector2(-1.0,0.0))
+
+
+static func _entrance_count(total: int, elapsed: float) -> int:
+	# Visible prefixes and birth times use the same spacing on CPU and GPU.
+	return clampi(floori(elapsed*total/ENTRANCE_STREAM)+1,0,total)
 
 
 func animate(time: float, dt: float, salute_age: float, variation: float, target: Vector2, speed_scale: float) -> void:
@@ -326,28 +341,42 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 	# Accumulate the motion phase so a live speed change never repositions the ring.
 	travel_time += dt*clampf(speed_scale,0.0,1.15)*(1.0-0.88*slow)
 	if live_sample.is_empty() or not visible: return
+	var entrance_elapsed := time-entrance_started
+	var entering := entrance_started >= 0.0
 	arrivals.animate(time,travel_time,orbits)
 	_update_salute(material_override, salute_age, variation, target)
 	for kind in distant.size():
 		if rain_counts[kind] > 0 and time-rain_times[kind][rain_counts[kind]-1] >= DISTANT_ARRIVAL_DURATION:
 			_reset_distant_rain(kind)
 		var pool := distant[kind].multimesh
-		if pool.visible_instance_count != live_sample.far[kind]:
-			pool.visible_instance_count = live_sample.far[kind]
+		var visible_count: int = live_sample.far[kind]
+		if entering: visible_count = _entrance_count(visible_count,entrance_elapsed)
+		if pool.visible_instance_count != visible_count:
+			pool.visible_instance_count = visible_count
 		distant_materials[kind].set_shader_parameter("phase_time",time)
 		distant_materials[kind].set_shader_parameter("travel_time",travel_time)
 		_update_salute(distant_materials[kind], salute_age, variation, target)
 	airborne = 0
 	var previous_paid := roundi(displayed_paid)
 	var previous_waiting := roundi(displayed_waiting)
-	displayed_paid = move_toward(displayed_paid,paid,dt*260)
-	displayed_waiting = move_toward(displayed_waiting,waiting,dt*175)
+	if entering:
+		displayed_paid = _entrance_count(paid,entrance_elapsed)
+		displayed_waiting = _entrance_count(waiting,entrance_elapsed)
+	else:
+		displayed_paid = move_toward(displayed_paid,paid,dt*260)
+		displayed_waiting = move_toward(displayed_waiting,waiting,dt*175)
 	var onscreen := roundi(displayed_paid)
 	var held := roundi(displayed_waiting)
-	for rank in range(previous_paid,onscreen): near_birth[rank] = time
-	for rank in range(previous_waiting,held): queue_birth[rank] = time
-	if onscreen > previous_paid or held > previous_waiting:
-		near_rain_until = time+NEAR_ARRIVAL_DURATION
+	if entering:
+		for rank in range(previous_paid,onscreen):
+			near_birth[rank] = entrance_started+rank*ENTRANCE_STREAM/maxi(1,paid)
+		for rank in range(previous_waiting,held):
+			queue_birth[rank] = entrance_started+rank*ENTRANCE_STREAM/maxi(1,waiting)
+	else:
+		for rank in range(previous_paid,onscreen): near_birth[rank] = time
+		for rank in range(previous_waiting,held): queue_birth[rank] = time
+		if onscreen > previous_paid or held > previous_waiting:
+			near_rain_until = time+NEAR_ARRIVAL_DURATION
 	if multimesh.visible_instance_count != onscreen+held:
 		multimesh.visible_instance_count = onscreen+held
 	material_override.set_shader_parameter("paid_count",onscreen)
@@ -372,7 +401,7 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 		if time < near_rain_until and time-began < NEAR_ARRIVAL_DURATION:
 			var seed := fposmod(rank*PHI,1.0)
 			var flight := ARRIVAL_FLIGHT + seed*ARRIVAL_VARIATION
-			var offset := seed*ARRIVAL_STAGGER
+			var offset := 0.0 if entering else seed*ARRIVAL_STAGGER
 			var progress := clampf((time-began-offset) / flight,0,1)
 			if progress < 1:
 				height = (4.5+seed*2.25)*(1.0-progress*progress)
@@ -385,6 +414,7 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 		var pose := Transform3D(facing,Vector3(spot.x,FLOOR+bob+height,spot.y))
 		if subscribed: near_payer_feet[index] = pose.origin
 		multimesh.set_instance_transform(index,pose)
+	if entering and entrance_elapsed >= ENTRANCE_DURATION: _finish_entrance()
 
 func _seat_distant(kind: int, first: int, count: int) -> void:
 	if first >= count: return
@@ -474,7 +504,11 @@ func _distant_head(kind: int, index: int, data: Color) -> Vector3:
 	var bow := smoothstep(0.0,0.65,local)*(1.0-smoothstep(hold-0.65,hold,local))
 	var material := distant_materials[kind]
 	var rain := 0.0
-	if index >= rain_starts[kind].x:
+	if entrance_started >= 0.0:
+		var step := ENTRANCE_STREAM/float(maxi(1,live_sample.far[kind]))
+		var fall := clampf((last_time-entrance_started-index*step)/(0.92+seed*0.61),0.0,1.0)
+		rain = (1.7+seed*2.85)*(1.0-fall*fall)
+	elif index >= rain_starts[kind].x:
 		var slot := rain_counts[kind]-1
 		while slot > 0 and index < rain_starts[kind][slot]: slot -= 1
 		if index < rain_ends[kind][slot]:

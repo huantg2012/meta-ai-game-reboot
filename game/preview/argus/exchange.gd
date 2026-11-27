@@ -628,11 +628,13 @@ func murmur_crowd_size() -> int:
 		for pool in crowd.arrivals.pools: count += pool.multimesh.visible_instance_count
 	return count
 
-func speech_payers(actor: int, across_crowd := false) -> Array[Dictionary]:
+func speech_payers(actor: int, across_crowd := false, airborne_only := false) -> Array[Dictionary]:
 	var candidates: Array[Dictionary] = []
 	if actor >= 0:
 		var speaker := crowd.payer_by_id(actor)
-		if not speaker.is_empty() and _payer_in_view(speaker.head): candidates.append(speaker)
+		if not speaker.is_empty() and (not airborne_only or speaker.head.y > Crowd.ENTRANCE_SPEECH_HEIGHT) \
+				and _payer_in_view(speaker.head):
+			candidates.append(speaker)
 		return candidates
 	var count := crowd.payer_count()
 	if count == 0: return candidates
@@ -641,6 +643,7 @@ func speech_payers(actor: int, across_crowd := false) -> Array[Dictionary]:
 	for i in samples:
 		var offset := floori(float(i)*count/samples) if across_crowd else i
 		var speaker := crowd.payer((start+offset)%count)
+		if airborne_only and speaker.head.y <= Crowd.ENTRANCE_SPEECH_HEIGHT: continue
 		if _payer_in_view(speaker.head): candidates.append(speaker)
 	return candidates
 
