@@ -13,11 +13,13 @@ var view: Dictionary = {}:
 var t := 0.0
 var pulse := 0.0
 var payer_heads: Array[Dictionary] = []
+var drawn_payer_count := 0
 var funds_at := Vector2.ZERO
 var payment_level := -1
 
 func _draw() -> void:
 	payer_heads.clear()
+	drawn_payer_count = 0
 	payment_level = -1
 	if view.is_empty() or int(view.level) < 7:
 		return
@@ -26,6 +28,7 @@ func _draw() -> void:
 	Orbit.paint(self, level, view, t, pulse)
 
 func record_payer(head: Vector2, pose_index := 0, human := true, district := 0) -> void:
+	drawn_payer_count += 1
 	if Rect2(24,23,352,193).has_point(head):
 		payer_heads.append({
 			"id":district+pose_index, "head":head, "human":human, "seeds":CrowdSalute.pose_seeds(pose_index),

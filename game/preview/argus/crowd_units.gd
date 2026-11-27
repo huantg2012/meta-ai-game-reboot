@@ -48,11 +48,19 @@ static func _legs(v: Vox) -> void:
 static func agent(generation: int) -> ArrayMesh:
 	return _far_unit(generation)
 
-static func _far_unit(kind: int, dynamic_hair := true) -> ArrayMesh:
-	var v := Vox.new()
+static func orbit_unit(kind: int) -> ArrayMesh:
+	return _far_unit(kind, true, true)
+
+static func _far_unit(kind: int, dynamic_hair := true, compact := false) -> ArrayMesh:
+	var v = OrbitBlocks.new() if compact else Vox.new()
 	match kind:
 		0:
-			_legs(v)
+			if compact:
+				# At this scale a solid shin and shoe still leave the gap between the feet.
+				v.fill(-0.125,0,-0.25,0.125,0.25,0.25,DENIM)
+				v.fill(0.125,0,0,0.125,0.25,0.25,SHOES)
+			else:
+				_legs(v)
 			v.fill(-0.25,0.25,-0.125,0.5,0.25,0.25,CLOTH)
 			v.fill(-0.125,0.5,-0.125,0.25,0.25,0.25,SKIN)
 			v.fill(-0.125,0.75,-0.125,0.25,0.125,0.25,HAIR_MASK if dynamic_hair else Color("#392a22"))
@@ -67,3 +75,38 @@ static func _far_unit(kind: int, dynamic_hair := true) -> ArrayMesh:
 			v.fill(-0.25,0.75,-0.125,0.5,0.125,0.375,CLOTH)
 			v.fill(-0.125,0.375,0.125,0.25,0.25,0.125,Art.LILAC)
 	return v.mesh()
+
+
+# Three faces of each box suffice from any viewpoint. The shader reflects
+# them about the box center to select the three that face the camera.
+class OrbitBlocks:
+	const FACES := [
+		1,5,7, 1,7,3, 4,6,7, 4,7,5, 2,3,7, 2,7,6,
+	]
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var centers_xy := PackedVector2Array()
+	var centers_z := PackedVector2Array()
+
+	func fill(x: float, y: float, z: float, w: float, h: float, d: float, tint: Color) -> void:
+		var first := vertices.size()
+		for i in range(1,8):
+			vertices.append(Vector3(x+w*(i&1),y+h*((i>>1)&1),z+d*(i>>2)))
+			colors.append(tint)
+			centers_xy.append(Vector2(x+w*0.5,y+h*0.5))
+			centers_z.append(Vector2(z+d*0.5,0.0))
+		for i in FACES:
+			indices.append(first+i-1)
+
+	func mesh() -> ArrayMesh:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_TEX_UV] = centers_xy
+		arrays[Mesh.ARRAY_TEX_UV2] = centers_z
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var result := ArrayMesh.new()
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		return result

@@ -1,29 +1,27 @@
 extends MultiMeshInstance3D
 ## Weighted sampling groups logical seats into a bounded set of visible units.
 ## Nearby figures yield with a spatial grid, so the stream can swell without rigid bodies.
+const Orbits = preload("res://preview/argus/crowd_orbits.gd")
+const Arrivals = preload("res://preview/argus/crowd_arrivals.gd")
 const Units = preload("res://preview/argus/crowd_units.gd")
 const MAX_PAID := 900
 # L01–L07 use these first seven admission scales. The last three keep the same
 # mapping usable for full-range stress previews.
 const SEATS_PER_UNIT := [1, 4, 40, 1_000, 12_000, 140_000, 1_500_000, 4_000_000, 7_500_000, 12_000_000]
-const MAX_DISTANT := 2600
+const MAX_DISTANT := Orbits.CAPACITY-MAX_PAID
 const RingShader = preload("res://preview/argus/distant_crowd.gdshader")
 const HumanShader = preload("res://preview/argus/near_crowd.gdshader")
 const Salute = preload("res://preview/crowd_salute.gd")
 const MAX_WAITING := 132
 const NEAR_MIN_SCALE := 0.49
 const NEAR_MAX_SCALE := 0.65
-# Use the dense part of the near flow for framing. The camera's existing
-# padding covers the occasional walkers at the ends of the taper.
-const NEAR_ENVELOPE := Vector2(3.45,2.55)
-const FAR_START := Vector2(0.65,0.47)
-const FAR_WIDTH := Vector2(4.35,3.12)
-const FAR_ENVELOPE_MARGIN := Vector2(1.55,1.14)
 const CELL_SIZE := 0.55
 const GRID_SIDE := 128
 const STEERING_STEP := 0.05
 const STEERING_GROUPS := 3
-const TURN_ACCELERATION := 1.0
+const WALK_ACCELERATION := 4.2
+const NATURAL_BOW := -2.0
+const BOW_DURATION := 2.45
 const YIELD_LIMIT := 0.30
 const FLOOR := -1.65
 const ADMISSION := Vector3(-3.85,FLOOR,1.35)
@@ -41,12 +39,19 @@ var waiting := 0
 var stopped := false
 var displayed_paid := 0.0
 var displayed_waiting := 0.0
-var admission_start := 0.0
-var joining_from := MAX_PAID
+var arrivals := Arrivals.new()
+var actual_counts := PackedInt64Array([0,0,0,0])
+var near_birth := PackedFloat64Array()
+var queue_birth := PackedFloat64Array()
+var near_rain_until := -1.0
 var last_time := 0.0
 var travel_time := 0.0
-var waiting_start := 0.0
-var waiting_from := MAX_WAITING
+# Four windows cover a full distant fall. Purchases less than half a second
+# apart can join the same window without lifting figures already descending.
+var rain_starts: Array[Vector4] = []
+var rain_times: Array[Vector4] = []
+var rain_ends: Array[Vector4] = []
+var rain_counts := PackedInt32Array([0,0,0])
 var distant: Array[MultiMeshInstance3D] = []
 var distant_materials: Array[ShaderMaterial] = []
 var live_sample: Dictionary = {}
@@ -54,10 +59,8 @@ var current_level := -1
 var current_grade := -1
 var human_meshes: Dictionary = {}
 var distant_count := 0
-var radius := Vector2(8.8,6.2)
-var target_radius := Vector2(8.8,6.2)
-var outer_width := FAR_WIDTH
-var target_outer_width := FAR_WIDTH
+var orbits := Orbits.new()
+var band_buffers: Array[PackedFloat32Array] = []
 var airborne := 0
 var offsets := PackedVector2Array()
 var grid_points := PackedVector2Array()
@@ -67,6 +70,7 @@ var grid_cells := PackedInt32Array()
 var near_paths := PackedVector4Array()
 var near_motion := PackedVector3Array()
 var near_events := PackedVector2Array()
+var near_bows := PackedFloat32Array()
 var near_previous := PackedVector4Array()
 var near_poses := PackedVector4Array()
 var near_prepared := 0
@@ -76,6 +80,15 @@ var steering_due := PackedFloat64Array([0.0,0.0,0.0])
 var steering_phase := PackedFloat64Array([0.0,0.0,0.0])
 var motion_random := RandomNumberGenerator.new()
 var near_payer_feet := PackedVector3Array()
+# A 3x4 identity transform, neutral instance tint and four stable orbit seeds.
+# The GPU orbits are evaluated in the shader. All three species reuse this
+# immutable layout, with distinct angular phases and radial preferences.
+const ORBIT_STRIDE := 20
+const ORBIT_SEED_OFFSET := 16
+# GL Compatibility packs instance custom data as half floats. Exact grid
+# values keep long-running GPU phases and the CPU speech anchor in step.
+const SEED_STEP := 1.0/2048.0
+static var orbit_buffer := PackedFloat32Array()
 
 func build() -> void:
 	multimesh = MultiMesh.new()
@@ -86,6 +99,8 @@ func build() -> void:
 	multimesh.instance_count = MAX_PAID + MAX_WAITING
 	multimesh.visible_instance_count = 0
 	near_payer_feet.resize(MAX_PAID)
+	near_birth.resize(MAX_PAID)
+	queue_birth.resize(MAX_WAITING)
 	multimesh.custom_aabb = AABB(Vector3(-60,-4,-60),Vector3(120,16,120))
 	var human_material := ShaderMaterial.new()
 	human_material.shader = HumanShader
@@ -98,10 +113,9 @@ func build() -> void:
 	random.seed = 51721
 	for i in MAX_PAID:
 		var angle := TAU*fposmod(i*PHI,1.0)+random.randf_range(-0.16,0.16)
-		var radial := lerpf(-0.52,3.04,random.randf()*0.73+random.randf()*0.27)
 		var direction := -1.0 if fposmod(i*0.754877666,1.0)<0.13 else 1.0
-		var pace := random.randf_range(0.14,0.45)*direction
-		near_paths.append(Vector4(angle,radial,pace,TAU*random.randf()))
+		var pace := Orbits.WALK_PACE*random.randf_range(0.88,1.12)*direction
+		near_paths.append(Vector4(angle,0.0,pace,TAU*random.randf()))
 	offsets.resize(MAX_PAID)
 	grid_points.resize(MAX_PAID)
 	grid_heads.resize(GRID_SIDE*GRID_SIDE)
@@ -109,36 +123,53 @@ func build() -> void:
 	grid_cells.resize(MAX_PAID)
 	near_motion.resize(MAX_PAID)
 	near_events.resize(MAX_PAID)
+	near_bows.resize(MAX_PAID)
 	near_previous.resize(MAX_PAID)
 	near_poses.resize(MAX_PAID)
+	if orbit_buffer.is_empty():
+		_build_orbit_buffer()
 	for kind in 3:
 		var band := MultiMeshInstance3D.new()
 		var pool := MultiMesh.new()
 		pool.transform_format = MultiMesh.TRANSFORM_3D
-		pool.use_custom_data = true
 		pool.use_colors = true
-		pool.mesh = Units.distant_human() if kind == 0 else Units.agent(kind)
+		pool.use_custom_data = true
+		pool.mesh = Units.orbit_unit(kind)
 		pool.instance_count = MAX_DISTANT
+		pool.buffer = orbit_buffer
+		band_buffers.append(orbit_buffer.duplicate())
 		pool.visible_instance_count = 0
 		pool.custom_aabb = multimesh.custom_aabb
-		for i in MAX_DISTANT:
-			var seed := i + kind*3841
-			pool.set_instance_transform(i,Transform3D.IDENTITY)
-			pool.set_instance_color(i,Color.WHITE)
-			# Two independent samples taper the edges. Agent cohorts favour the
-			# outer flow, with the same available span as the human cohorts.
-			var radial := random.randf()*0.68+random.randf()*0.32
-			radial += float(kind)*0.075*sin(PI*radial)
-			var angle := fposmod(seed*PHI+random.randf_range(-0.055,0.055),1.0)
-			pool.set_instance_custom_data(i,Color(angle,radial,random.randf(),fposmod(seed*0.311313,1.0)))
 		band.multimesh = pool
 		var shader := ShaderMaterial.new()
 		shader.shader = RingShader
 		shader.set_shader_parameter("unit_kind",kind)
+		shader.set_shader_parameter("orbit",Vector4(orbits.base_radius,Orbits.AXES.y,Orbits.WALK_PACE,Orbits.LANE_ENCODING))
 		band.material_override = shader
 		add_child(band)
 		distant.append(band)
 		distant_materials.append(shader)
+		rain_starts.append(Vector4.ONE*MAX_DISTANT)
+		rain_times.append(Vector4.ZERO)
+		rain_ends.append(Vector4.ZERO)
+	add_child(arrivals)
+	arrivals.build(multimesh.mesh,ADMISSION,multimesh.custom_aabb)
+
+
+static func _build_orbit_buffer() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 78487
+	orbit_buffer.resize(MAX_DISTANT*ORBIT_STRIDE)
+	for i in MAX_DISTANT:
+		var at := i*ORBIT_STRIDE
+		orbit_buffer[at] = 1.0
+		orbit_buffer[at+5] = 1.0
+		orbit_buffer[at+10] = 1.0
+		for channel in range(12,ORBIT_SEED_OFFSET): orbit_buffer[at+channel] = 1.0
+		orbit_buffer[at+ORBIT_SEED_OFFSET] = snappedf(fposmod(i*PHI+rng.randf_range(-0.055,0.055),1.0),SEED_STEP)
+		orbit_buffer[at+ORBIT_SEED_OFFSET+1] = rng.randf()
+		orbit_buffer[at+ORBIT_SEED_OFFSET+2] = snappedf(rng.randf(),SEED_STEP)
+		orbit_buffer[at+ORBIT_SEED_OFFSET+3] = snappedf(rng.randf(),SEED_STEP)
 
 
 static func sample(level: int, humans: int, a1: int, a2: int, pending: int) -> Dictionary:
@@ -165,51 +196,50 @@ static func sample(level: int, humans: int, a1: int, a2: int, pending: int) -> D
 		"paid":near+far[0]+far[1]+far[2]}
 
 
-static func spread(level: int, paid_seats: int) -> float:
-	var base: int = SEATS_PER_UNIT[clampi(level,0,SEATS_PER_UNIT.size()-1)]
-	return clampf(log(1.0+float(paid_seats)/(base*300.0))*0.57,0,4.0)
-
-
 func footprint() -> Vector2:
-	var envelope := radius.max(target_radius)+NEAR_ENVELOPE
-	if distant_count>0:
-		var distant_envelope := radius.max(target_radius)+FAR_START+outer_width.max(target_outer_width)+FAR_ENVELOPE_MARGIN
-		envelope = envelope.max(distant_envelope)
-	return envelope
-
+	return Orbits.AXES*(orbits.base_radius+orbits.outer_band+1.8)
 
 func update_count(level: int, actual_paid: int, a1: int, a2: int, actual_waiting: int, paused: bool, immediate: bool, fee := 0.0) -> void:
 	var next := sample(level,actual_paid,a1,a2,actual_waiting)
-	var load := float(actual_paid+a1+a2)/float(next.base*(MAX_PAID+MAX_DISTANT))
-	var widening := minf(4.0,log(1.0+load)*1.5) if level >= 3 else 0.0
-	target_outer_width = FAR_WIDTH+Vector2(1.65,1.12)*widening
+	var counts := PackedInt32Array([next.near,next.far[0],next.far[1],next.far[2]])
+	orbits.assign(counts,immediate)
+	var retained_near := 0 if immediate else paid
+	for i in range(retained_near,next.near):
+		var path := near_paths[i]
+		path.y = orbits.lane_offset(orbits.slots[0][i],fposmod((i+1)*0.754877666,1.0))
+		near_paths[i] = path
 	var grade := 2 if fee >= 24.0 else (1 if fee >= 8.0 else 0)
 	if level != current_level or grade != current_grade:
 		var key := Vector2i(level,grade)
 		if not human_meshes.has(key):
 			human_meshes[key] = Units.human(level,grade)
 		multimesh.mesh = human_meshes[key]
+		arrivals.set_human_mesh(multimesh.mesh)
 		current_level = level
 		current_grade = grade
-	if next.near > paid and not immediate:
-		joining_from = paid
-		admission_start = last_time
+	var current := PackedInt64Array([actual_paid,a1,a2,actual_waiting])
+	var added_models := PackedInt32Array([maxi(0,next.near-paid),0,0,maxi(0,next.waiting-waiting)])
 	paid = next.near
-	if next.waiting > waiting and not immediate:
-		waiting_from = waiting
-		waiting_start = last_time
+	if next.waiting != waiting or paused != stopped:
+		arrivals.set_queue_state(next.waiting,paused)
 	waiting = next.waiting
 	distant_count = 0
 	for kind in distant.size():
 		var next_count: int = next.far[kind]
 		var last_count: int = live_sample.far[kind] if not live_sample.is_empty() else 0
-		var shader := distant_materials[kind]
+		_seat_distant(kind,0 if immediate else last_count,next_count)
 		if immediate:
-			shader.set_shader_parameter("falling_from",MAX_DISTANT)
-		elif next_count > last_count:
-			shader.set_shader_parameter("falling_from",last_count)
-			shader.set_shader_parameter("falling_since",last_time)
+			_reset_distant_rain(kind)
+		else:
+			# A shrinking cohort can release budget to another without a sale.
+			var grew := current[kind] > actual_counts[kind]
+			added_models[kind] += _adjust_distant_rain(kind,last_count,next_count,grew,last_time)
 		distant_count += next_count
+	if immediate:
+		arrivals.reset()
+	elif not live_sample.is_empty():
+		arrivals.record(current,actual_counts,added_models,next.base,last_time,travel_time,orbits)
+	actual_counts = current
 	live_sample = next
 	stopped = paused
 	material_override.set_shader_parameter("stopped",stopped)
@@ -220,12 +250,50 @@ func update_count(level: int, actual_paid: int, a1: int, a2: int, actual_waiting
 		displayed_paid = paid
 		displayed_waiting = waiting
 		offsets.fill(Vector2.ZERO)
-		joining_from = MAX_PAID
-		waiting_from = MAX_WAITING
+		near_birth.fill(-INF)
+		queue_birth.fill(-INF)
+		near_rain_until = -1.0
 		last_time = 0.0
 		travel_time = 0.0
-		radius = target_radius
-		outer_width = target_outer_width
+
+
+func _reset_distant_rain(kind: int) -> void:
+	rain_counts[kind] = 0
+	rain_starts[kind] = Vector4.ONE*MAX_DISTANT
+	distant_materials[kind].set_shader_parameter("falling_starts",rain_starts[kind])
+
+func _adjust_distant_rain(kind: int, previous: int, current: int, grew: bool, time: float) -> int:
+	if previous == current: return 0
+	var starts := rain_starts[kind]
+	var ends := rain_ends[kind]
+	var times := rain_times[kind]
+	var count := 0
+	for slot in rain_counts[kind]:
+		if starts[slot] < current and time-times[slot] < DISTANT_ARRIVAL_DURATION:
+			starts[count] = starts[slot]
+			ends[count] = minf(ends[slot],current)
+			times[count] = times[slot]
+			count += 1
+	var added := 0
+	if grew and current > previous:
+		if count > 0 and ends[count-1] == previous and time-times[count-1] < 0.5:
+			ends[count-1] = current
+			added = current-previous
+		elif count < 4:
+			starts[count] = previous
+			ends[count] = current
+			times[count] = time
+			count += 1
+			added = current-previous
+	for slot in range(count,4): starts[slot] = MAX_DISTANT
+	rain_counts[kind] = count
+	rain_starts[kind] = starts
+	rain_times[kind] = times
+	rain_ends[kind] = ends
+	distant_materials[kind].set_shader_parameter("falling_starts",starts)
+	distant_materials[kind].set_shader_parameter("falling_times",times)
+	distant_materials[kind].set_shader_parameter("falling_ends",ends)
+	return added
 
 
 func stage_entrance() -> void:
@@ -233,6 +301,7 @@ func stage_entrance() -> void:
 	displayed_paid = 0.0
 	displayed_waiting = 0.0
 	airborne = 0
+	arrivals.reset()
 	multimesh.visible_instance_count = 0
 	for band in distant:
 		band.multimesh.visible_instance_count = 0
@@ -242,13 +311,12 @@ func start_entrance(time: float) -> void:
 	# Start every sample in the same arrival window, including a full near pool.
 	displayed_paid = paid
 	displayed_waiting = waiting
-	joining_from = 0
-	waiting_from = 0
-	admission_start = time
-	waiting_start = time
-	for shader in distant_materials:
-		shader.set_shader_parameter("falling_from",0)
-		shader.set_shader_parameter("falling_since",time)
+	near_birth.fill(time)
+	queue_birth.fill(time)
+	near_rain_until = time+NEAR_ARRIVAL_DURATION
+	for kind in distant.size():
+		_reset_distant_rain(kind)
+		_adjust_distant_rain(kind,0,live_sample.far[kind],true,time)
 	show()
 
 
@@ -256,29 +324,34 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 	last_time = time
 	var slow := smoothstep(0.0,0.42,salute_age)*(1.0-smoothstep(1.08,1.68,salute_age))
 	# Accumulate the motion phase so a live speed change never repositions the ring.
-	travel_time += dt*maxf(0.0,speed_scale)*(1.0-0.88*slow)
-	radius = radius.lerp(target_radius,1.0-exp(-dt*2.7))
-	outer_width = outer_width.lerp(target_outer_width,1.0-exp(-dt*2.7))
+	travel_time += dt*clampf(speed_scale,0.0,1.15)*(1.0-0.88*slow)
 	if live_sample.is_empty() or not visible: return
+	arrivals.animate(time,travel_time,orbits)
 	_update_salute(material_override, salute_age, variation, target)
 	for kind in distant.size():
+		if rain_counts[kind] > 0 and time-rain_times[kind][rain_counts[kind]-1] >= DISTANT_ARRIVAL_DURATION:
+			_reset_distant_rain(kind)
 		var pool := distant[kind].multimesh
 		if pool.visible_instance_count != live_sample.far[kind]:
 			pool.visible_instance_count = live_sample.far[kind]
 		distant_materials[kind].set_shader_parameter("phase_time",time)
 		distant_materials[kind].set_shader_parameter("travel_time",travel_time)
-		distant_materials[kind].set_shader_parameter("inner_radius",radius+FAR_START)
-		distant_materials[kind].set_shader_parameter("ring_width",outer_width)
 		_update_salute(distant_materials[kind], salute_age, variation, target)
 	airborne = 0
+	var previous_paid := roundi(displayed_paid)
+	var previous_waiting := roundi(displayed_waiting)
 	displayed_paid = move_toward(displayed_paid,paid,dt*260)
 	displayed_waiting = move_toward(displayed_waiting,waiting,dt*175)
 	var onscreen := roundi(displayed_paid)
 	var held := roundi(displayed_waiting)
+	for rank in range(previous_paid,onscreen): near_birth[rank] = time
+	for rank in range(previous_waiting,held): queue_birth[rank] = time
+	if onscreen > previous_paid or held > previous_waiting:
+		near_rain_until = time+NEAR_ARRIVAL_DURATION
 	if multimesh.visible_instance_count != onscreen+held:
 		multimesh.visible_instance_count = onscreen+held
 	material_override.set_shader_parameter("paid_count",onscreen)
-	var blends := _advance_steering(onscreen,time)
+	var blends := _advance_steering(onscreen,time,target,salute_age < 0.0)
 	for index in onscreen+held:
 		var subscribed := index < onscreen
 		var rank := index if subscribed else index-onscreen
@@ -293,11 +366,10 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 			yaw = lerp_angle(start.z,end.z,blend)
 			bob = lerpf(start.w,end.w,blend)
 		else:
-			spot = _queue(rank,travel_time)
+			spot = Arrivals.queue_spot(ADMISSION,rank,travel_time)
 		var height := 0.0
-		var first := joining_from if subscribed else waiting_from
-		var began := admission_start if subscribed else waiting_start
-		if rank >= first:
+		var began := near_birth[rank] if subscribed else queue_birth[rank]
+		if time < near_rain_until and time-began < NEAR_ARRIVAL_DURATION:
 			var seed := fposmod(rank*PHI,1.0)
 			var flight := ARRIVAL_FLIGHT + seed*ARRIVAL_VARIATION
 			var offset := seed*ARRIVAL_STAGGER
@@ -314,11 +386,24 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 		if subscribed: near_payer_feet[index] = pose.origin
 		multimesh.set_instance_transform(index,pose)
 
+func _seat_distant(kind: int, first: int, count: int) -> void:
+	if first >= count: return
+	var pool := distant[kind].multimesh
+	var bulk := count-first > 256
+	for i in range(first,count):
+		var at := i*ORBIT_STRIDE+ORBIT_SEED_OFFSET
+		var offset := orbits.lane_offset(orbits.slots[kind+1][i],orbit_buffer[at+1])
+		var encoded := snappedf(offset/Orbits.LANE_ENCODING,SEED_STEP)
+		band_buffers[kind][at+1] = encoded
+		if not bulk:
+			pool.set_instance_custom_data(i,Color(orbit_buffer[at],encoded,orbit_buffer[at+2],orbit_buffer[at+3]))
+	if bulk: pool.buffer = band_buffers[kind]
+
 func _update_salute(material: ShaderMaterial, age: float, variation: float, target: Vector2) -> void:
 	material.set_shader_parameter("salute_age",age)
+	material.set_shader_parameter("salute_target",target)
 	if age >= 0.0:
 		material.set_shader_parameter("salute_variation",variation)
-		material.set_shader_parameter("salute_target",target)
 
 func payer_count() -> int:
 	var count := near_payer_count()
@@ -341,12 +426,18 @@ func payer(ordinal: int) -> Dictionary:
 		var seeds := _near_seeds(ordinal)
 		var material := material_override as ShaderMaterial
 		var head := Salute.head_offset(1.0,seeds.x,seeds.y,material)*_near_scale(ordinal)
-		return {"id":ordinal,"head":near_payer_feet[ordinal]+Vector3.UP*head,"human":true,"seeds":seeds}
+		var above := Vector3.UP*head
+		if near_bows[ordinal] > 0.0 and float(material.get_shader_parameter("salute_age")) < 0.0:
+			var yaw := near_poses[ordinal].z
+			var tilt := near_bows[ordinal]
+			above = Vector3(sin(yaw)*sin(tilt),cos(tilt),cos(yaw)*sin(tilt))*head
+		return {"id":ordinal,"head":near_payer_feet[ordinal]+above,"human":true,"seeds":seeds}
 	ordinal -= near
 	for kind in distant.size():
 		var count := distant[kind].multimesh.visible_instance_count
 		if ordinal < count:
-			var seeds := distant[kind].multimesh.get_instance_custom_data(ordinal)
+			var at := ordinal*ORBIT_STRIDE+ORBIT_SEED_OFFSET
+			var seeds := Color(orbit_buffer[at],band_buffers[kind][at+1],orbit_buffer[at+2],orbit_buffer[at+3])
 			return {"id":MAX_PAID+kind*MAX_DISTANT+ordinal,"head":_distant_head(kind,ordinal,seeds),
 				"human":kind==0,"seeds":Vector2(seeds.r,seeds.b)}
 		ordinal -= count
@@ -366,52 +457,69 @@ func payer_by_id(id: int) -> Dictionary:
 # Resolve a handful of sampled GPU instances at payout time. Match the
 # distant crowd shader's orbit, rain and head scale without a GPU readback.
 func _distant_head(kind: int, index: int, data: Color) -> Vector3:
-	var lane := data.g
 	var seed := data.b
-	var direction := 1.0 if seed < 0.54 else -1.0
-	var frequency := lerpf(0.32,0.69,data.a)
-	var tempo := travel_time*frequency+seed*TAU
-	var cycle := sin(tempo)
-	var variation := lerpf(0.33,0.97,lane)
-	var clock := travel_time+variation*cycle/frequency
-	var angle := TAU*data.r+clock*(0.091+seed*0.16)*direction
-	var ripple := 0.50*sin(3.0*angle+0.25)+0.36*sin(7.0*angle+seed*TAU)+0.34*cycle
-	var center := Vector2.from_angle(angle)*(radius+FAR_START+outer_width*lane+Vector2(1.0,0.73)*ripple)
+	var offset := data.g*Orbits.LANE_ENCODING
+	var radius := orbits.base_radius+offset
+	var direction := -1.0 if seed < 0.13 else 1.0
+	var period := 29.0+16.0*data.a
+	var hold := 2.4+0.9*seed
+	var clock := travel_time+period*fposmod(data.a+0.75*seed,1.0)
+	var local := fposmod(clock,period)
+	var active := clock-floorf(clock/period)*hold-minf(local,hold)
+	var pace := Orbits.WALK_PACE*(0.88+0.24*seed)
+	var phase := TAU*(data.r+kind*0.381966)+direction*active*pace/(0.90278*radius)
+	var angle := phase+0.055*sin(2.0*phase)
+	var sway := 0.065*sin(active*0.47+seed*TAU)+0.045*sin(3.0*angle+data.a*TAU)
+	var center := orbits.position_at(angle,offset+sway)
+	var bow := smoothstep(0.0,0.65,local)*(1.0-smoothstep(hold-0.65,hold,local))
 	var material := distant_materials[kind]
 	var rain := 0.0
-	if index >= int(material.get_shader_parameter("falling_from")):
-		var since := float(material.get_shader_parameter("falling_since"))
-		var fall := clampf((last_time-since-lane*0.42)/(0.92+data.b*0.61),0.0,1.0)
-		rain = (1.7+data.b*2.85)*(1.0-fall*fall)
+	if index >= rain_starts[kind].x:
+		var slot := rain_counts[kind]-1
+		while slot > 0 and index < rain_starts[kind][slot]: slot -= 1
+		if index < rain_ends[kind][slot]:
+			var since := rain_times[kind][slot]
+			var fall := clampf((last_time-since-data.g*0.42)/(0.92+data.b*0.61),0.0,1.0)
+			rain = (1.7+data.b*2.85)*(1.0-fall*fall)
 	var head := Salute.head_offset(0.625 if kind == 1 else 0.875,data.r,data.b,material)
-	var cadence := smoothstep(0.04,0.70,1.0+variation*cos(tempo))
-	var stride := maxf(0.0,sin(travel_time*(4.8+seed*2.7)+seed*TAU))*cadence
-	return Vector3(center.x-rain*(data.b-0.3)*0.3,FLOOR+0.05*stride+rain+head*lerpf(0.33,0.59,data.a),center.y)
+	var size := lerpf(0.33,0.59,data.a)
+	if bow > 0.0 and float(material.get_shader_parameter("salute_age")) < 0.0:
+		var forward := Vector2(-sin(angle),Orbits.AXES.y*cos(angle))*direction
+		var target: Vector2 = material.get_shader_parameter("salute_target")
+		var toward := target-center
+		var yaw := lerp_angle(atan2(forward.x,forward.y),atan2(toward.x,toward.y),bow)
+		head *= 1.0-0.15*bow
+		center += Vector2(sin(yaw),cos(yaw))*(size*head*sin(bow*0.67))
+		head *= cos(bow*0.67)
+	var stride := maxf(0.0,sin(active*(4.8+seed*1.5)+seed*TAU)) if local >= hold else 0.0
+	return Vector3(center.x-rain*(data.b-0.3)*0.3,FLOOR+0.05*stride+rain+head*size,center.y)
 
 # At walking scale, a visitor can interrupt their orbit briefly. At every
 # recovery, their own pace and direction pull them back into the circulation.
-func _change_gait(event: Vector2) -> Vector2:
+func _change_gait(event: Vector2, time: float, may_bow: bool) -> Vector2:
 	if event.y != 1.0:
-		return Vector2(travel_time+motion_random.randf_range(2.4,6.6),1.0)
+		return Vector2(time+motion_random.randf_range(5.5,12.5),1.0)
 	var choice := motion_random.randf()
+	if may_bow and choice < 0.24:
+		return Vector2(time+BOW_DURATION,NATURAL_BOW)
 	if choice < 0.42:
-		return Vector2(travel_time+motion_random.randf_range(0.75,1.55),0.0)
-	if choice < 0.56:
-		return Vector2(travel_time+motion_random.randf_range(0.95,1.80),-motion_random.randf_range(0.55,0.85))
-	var changed_pace := 0.65 if choice < 0.76 else 1.38
-	return Vector2(travel_time+motion_random.randf_range(0.90,2.40),changed_pace)
+		return Vector2(time+motion_random.randf_range(0.85,1.55),0.0)
+	if choice < 0.50:
+		return Vector2(time+motion_random.randf_range(1.30,2.00),-0.70)
+	return Vector2(time+motion_random.randf_range(0.90,2.10),0.78)
 
 
-func _advance_steering(count: int, time: float) -> Vector3:
+func _advance_steering(count: int, time: float, focus: Vector2, may_bow: bool) -> Vector3:
 	for index in range(near_prepared,count):
 		var path := near_paths[index]
-		var motion := Vector3(fposmod(path.x+travel_time*path.z,TAU),path.z,0.0)
+		var motion := Vector3(path.x,path.z,0.0)
 		near_motion[index] = motion
-		near_events[index] = Vector2(travel_time+motion_random.randf_range(0.9,7.1),1.0)
+		near_events[index] = Vector2(time+motion_random.randf_range(0.9,10.5),1.0)
+		_set_near_bow(index,0.0)
 		offsets[index] = Vector2.ZERO
 		grid_cells[index] = -1
 		var spot := _orbital_spot(path,motion)
-		var yaw := -motion.x+(PI if motion.y<0.0 else 0.0)
+		var yaw := atan2(-sin(motion.x),Orbits.AXES.y*cos(motion.x))+(PI if motion.y<0.0 else 0.0)
 		near_poses[index] = Vector4(spot.x,spot.y,yaw,0.0)
 		near_previous[index] = near_poses[index]
 	near_prepared = count
@@ -428,24 +536,29 @@ func _advance_steering(count: int, time: float) -> Vector3:
 		if time+0.000001 >= steering_due[group]:
 			var overdue := maxf(0.0,time-steering_due[group])
 			steering_due[group] += (1.0+floorf(overdue/STEERING_STEP))*STEERING_STEP
-			_steer_group(group,count,time)
+			_steer_group(group,count,time,focus,may_bow)
 		blends[group] = clampf((time-steering_at[group])/STEERING_STEP,0.0,1.0)
 	return blends
 
 
 func _orbital_spot(path: Vector4, motion: Vector3) -> Vector2:
-	var angle := motion.x
-	var ripple := 0.30*sin(3.0*angle+0.25)+0.19*sin(7.0*angle+path.w)
-	ripple += 0.42*sin(motion.z*1.63+path.x)
-	var lane := clampf(path.y+ripple,-1.10,3.38)
-	return Vector2.from_angle(angle)*(radius+Vector2(1.0,0.73)*lane)
+	var drift := 0.23*sin(2.0*motion.x+path.w)+0.14*sin(0.32*motion.z+path.x)
+	return orbits.position_at(motion.x,maxf(0.0,path.y+drift))
+
+
+func _set_near_bow(index: int, tilt: float) -> void:
+	if is_zero_approx(tilt): tilt = 0.0
+	if absf(near_bows[index]-tilt) < 0.00001: return
+	near_bows[index] = tilt
+	var seeds := _near_seeds(index)
+	multimesh.set_instance_custom_data(index,Color(seeds.x,seeds.y,tilt,0.0))
 
 
 func _refresh_grid(count: int, time: float) -> void:
 	grid_at = time
 	grid_heads.fill(-1)
 	for index in count:
-		if index >= joining_from and time-admission_start < NEAR_ARRIVAL_DURATION:
+		if time < near_rain_until and time-near_birth[index] < NEAR_ARRIVAL_DURATION:
 			grid_cells[index] = -1
 			continue
 		var pose := near_poses[index]
@@ -453,49 +566,66 @@ func _refresh_grid(count: int, time: float) -> void:
 		grid_points[index] = point
 		var cell := Vector2i((point/CELL_SIZE).floor())+Vector2i.ONE*(GRID_SIDE/2)
 		# Leave a cell of padding for the 3×3 lookup at the edge of the grid.
-		cell = cell.clamp(Vector2i.ONE,Vector2i.ONE*(GRID_SIDE-2))
+		if cell.x < 1 or cell.y < 1 or cell.x >= GRID_SIDE-1 or cell.y >= GRID_SIDE-1:
+			grid_cells[index] = -1
+			continue
 		var slot := cell.y*GRID_SIDE+cell.x
 		grid_cells[index] = slot
 		grid_next[index] = grid_heads[slot]
 		grid_heads[slot] = index
 
 
-func _steer_group(group: int, count: int, time: float) -> void:
+func _steer_group(group: int, count: int, time: float, focus: Vector2, may_bow: bool) -> void:
 	var elapsed := minf(0.10,time-steering_at[group])
 	var phase_step := travel_time-steering_phase[group]
+	var prior_blend := clampf(elapsed/STEERING_STEP,0.0,1.0)
+	var max_step := Orbits.MAX_GROUND_SPEED*minf(elapsed,STEERING_STEP)
 	steering_at[group] = time
 	steering_phase[group] = travel_time
 	for index in range(group,count,STEERING_GROUPS):
 		var path := near_paths[index]
 		var motion := near_motion[index]
 		var event := near_events[index]
-		if travel_time >= event.x:
-			event = _change_gait(event)
+		if time >= event.x or (event.y == NATURAL_BOW and not may_bow):
+			var grounded := time-near_birth[index] >= NEAR_ARRIVAL_DURATION
+			event = _change_gait(event,time,may_bow and grounded)
 			near_events[index] = event
-		var new_rate := move_toward(motion.y,path.z*event.y,TURN_ACCELERATION*phase_step)
-		var step := (motion.y+new_rate)*0.5*phase_step
-		motion = Vector3(fposmod(motion.x+step,TAU),new_rate,motion.z+absf(step))
+		var bowing := event.y == NATURAL_BOW
+		var desired := 0.0 if bowing else path.z*event.y
+		var new_rate := move_toward(motion.y,desired,WALK_ACCELERATION*elapsed)
+		var distance := clampf((motion.y+new_rate)*0.5*phase_step,-max_step,max_step)
+		# Convert ground distance into angle using the local elliptical tangent.
+		var tangent := orbits.tangent_length(motion.x,path.y)
+		motion = Vector3(fposmod(motion.x+distance/tangent,TAU),new_rate,motion.z+absf(distance))
 		near_motion[index] = motion
-		var offset := _yield_offset(index,new_rate,elapsed)
+		var offset := _yield_offset(index,new_rate,minf(elapsed,phase_step))
 		offsets[index] = offset
 		var spot := _orbital_spot(path,motion)+offset
 		var previous := near_poses[index]
+		# Staggered ticks can arrive slightly early. Start the next interpolation
+		# at the current rendered point instead of jumping to the old endpoint.
+		if prior_blend < 0.99999:
+			var start := near_previous[index]
+			var current_yaw := lerp_angle(start.z,previous.z,prior_blend)
+			previous = start.lerp(previous,prior_blend)
+			previous.z = current_yaw
 		var yaw := previous.z
-		var displacement := spot-Vector2(previous.x,previous.y)
-		if absf(new_rate)>0.008 and displacement.length_squared()>0.000001:
+		var origin := Vector2(previous.x,previous.y)
+		var displacement := (spot-origin).limit_length(max_step)
+		spot = origin+displacement
+		if bowing:
+			var inward := focus-spot
+			yaw = rotate_toward(yaw,atan2(inward.x,inward.y),elapsed*5.8)
+			var age := BOW_DURATION-(event.x-time)
+			var nod := smoothstep(0.70,1.24,age)*(1.0-smoothstep(1.61,2.24,age))
+			_set_near_bow(index,nod*0.90)
+		elif absf(new_rate)>0.008 and displacement.length_squared()>0.000001:
 			yaw = rotate_toward(yaw,atan2(displacement.x,displacement.y),elapsed*6.2)
-		var step_phase := motion.z*(23.0+path.w*0.7)+path.w
-		var bob := absf(sin(step_phase))*0.044*minf(absf(new_rate)*3.0,1.0)
+		if not bowing and near_bows[index] > 0.0: _set_near_bow(index,0.0)
+		var step_phase := motion.z*(3.0+path.w*0.08)+path.w
+		var bob := absf(sin(step_phase))*0.038*minf(absf(new_rate),1.0)
 		near_previous[index] = previous
 		near_poses[index] = Vector4(spot.x,spot.y,yaw,bob)
-
-
-func _queue(i: int, time: float) -> Vector2:
-	var col := i%5
-	var row := i/5
-	var x := ADMISSION.x+(col-2)*0.29-sin(float(row)*0.095)*0.65
-	var z := ADMISSION.z+0.57+row*0.156+0.025*sin(time*1.9+i)
-	return Vector2(x,z)
 
 
 func _yield_offset(index: int, pace: float, dt: float) -> Vector2:
@@ -528,4 +658,5 @@ func _yield_offset(index: int, pace: float, dt: float) -> Vector2:
 		if checked >= 18: break
 	# Following nudges a neighboring lane; it never averages angular speeds.
 	var lateral := outward*clampf(cohesion/maxi(1,followers),-0.25,0.25)
-	return (offset*maxf(0.0,1.0-dt*2.7)+force*dt*5.2+lateral*dt*0.75).limit_length(YIELD_LIMIT)
+	var wanted := (offset*maxf(0.0,1.0-dt*2.7)+force*dt*5.2+lateral*dt*0.75).limit_length(YIELD_LIMIT)
+	return offset.move_toward(wanted,dt*minf(0.50,absf(pace)*0.36))

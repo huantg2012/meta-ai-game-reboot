@@ -138,7 +138,9 @@ func _scale_sequence() -> bool:
 	if desk.live.humans < 150_000 or desk.argus.distance <= first_distance or desk.argus.active_slots <= first_slots: return false
 	if desk.argus.rack_bounds.size.z < 4 or desk.argus.rack_bounds.size.y < 5: return false
 	if desk.argus._plate_count(desk.world_view) <= first_archive or desk.argus.visible_stock <= first_stock: return false
-	if desk.argus.crowd.airborne != 0 or desk.argus.crowd.distant_count != desk.argus.crowd.MAX_DISTANT: return false
+	var crowd = desk.argus.crowd
+	var expected := crowd.sample(desk.live.level,desk.live.humans,0,0,desk.live.pending) as Dictionary
+	if crowd.airborne != 0 or expected.paid <= expected.near or crowd.payer_count() != expected.paid: return false
 	if not await _large_shot("large-expanded"): return false
 	_drag(Vector2(440,70))
 	_settle(2.0)

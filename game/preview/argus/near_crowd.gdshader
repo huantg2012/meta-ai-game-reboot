@@ -23,6 +23,9 @@ void vertex() {
 		vec2 forward = MODEL_MATRIX[2].xz;
 		float yaw = atan(forward.x, forward.y);
 		VERTEX = salute_pose(VERTEX, MODEL_MATRIX[3].xz, yaw, INSTANCE_CUSTOM.xy);
+	} else if (INSTANCE_ID < paid_count && INSTANCE_CUSTOM.z > 0.0) {
+		float tilt = INSTANCE_CUSTOM.z;
+		VERTEX.yz = mat2(vec2(cos(tilt),sin(tilt)),vec2(-sin(tilt),cos(tilt))) * VERTEX.yz;
 	}
 }
 

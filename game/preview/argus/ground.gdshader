@@ -7,7 +7,7 @@ uniform vec2 contact_weight = vec2(1.0);
 varying vec2 location;
 
 void vertex() {
-	location = VERTEX.xz;
+	location = VERTEX.xz * (footprint * 1.14);
 }
 
 float foot_shadow(vec2 center, vec2 extent) {

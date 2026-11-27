@@ -3,10 +3,10 @@ uniform float salute_variation;
 uniform vec2 salute_target;
 
 // Work from the original feet and heading so a turn never snaps the path.
-vec3 salute_pose(vec3 body, vec2 feet, float yaw, vec2 seeds) {
-	if (salute_age < 0.0) return body;
+mat4 salute_transform(vec2 feet, float yaw, vec2 seeds) {
+	if (salute_age < 0.0) return mat4(1.0);
 	float progress = salute_age - fract(seeds.x + salute_variation) * 0.24;
-	if (progress <= 0.0 || progress >= 1.44) return body;
+	if (progress <= 0.0 || progress >= 1.44) return mat4(1.0);
 	float strength = fract(seeds.y + salute_variation);
 	float turn = smoothstep(0.0, 0.24, progress) * (1.0 - smoothstep(1.05, 1.43, progress));
 	// Match CrowdSalute._jump_and_bow so text can use the animated head height.
@@ -24,10 +24,15 @@ vec3 salute_pose(vec3 body, vec2 feet, float yaw, vec2 seeds) {
 	float difference = toward - yaw;
 	float swivel = atan(sin(difference), cos(difference)) * turn;
 	float nod = bow * mix(0.51, 0.77, strength) - lift * 0.12;
-	body.y *= 1.0 - crouch * 0.34 - bow * 0.17;
-	body.yz = mat2(vec2(cos(nod), sin(nod)), vec2(-sin(nod), cos(nod))) * body.yz;
-	body.xz = mat2(vec2(cos(swivel), -sin(swivel)), vec2(sin(swivel), cos(swivel))) * body.xz;
-	// The mesh sizes differ by LOD. Both sets rise by over a body height.
-	body.y += lift * 2.1;
-	return body;
+	float height = 1.0 - crouch * 0.34 - bow * 0.17;
+	float c = cos(swivel), s = sin(swivel);
+	float upright = cos(nod), lean = sin(nod);
+	return mat4(vec4(c, 0.0, -s, 0.0),
+		vec4(s * lean, upright, c * lean, 0.0) * height,
+		vec4(s * upright, -lean, c * upright, 0.0),
+		vec4(0.0, lift * 2.1, 0.0, 1.0));
+}
+
+vec3 salute_pose(vec3 body, vec2 feet, float yaw, vec2 seeds) {
+	return (salute_transform(feet, yaw, seeds) * vec4(body, 1.0)).xyz;
 }

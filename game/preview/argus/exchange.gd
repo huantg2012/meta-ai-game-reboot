@@ -48,6 +48,7 @@ var fit_distance := 33.0
 var render_size := Vector2i(800,460)
 var viewport_plate: ColorRect
 var floor_material: ShaderMaterial
+var ground := MeshInstance3D.new()
 var time := 0.0
 var state: Dictionary = {}
 var towers: Array[MeshInstance3D] = []
@@ -119,9 +120,8 @@ func _piece(shape: Mesh, at: Vector3) -> MeshInstance3D:
 	return item
 
 func _build() -> void:
-	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(58,48)
+	plane.size = Vector2(2,2)
 	ground.mesh = plane
 	floor_material = ShaderMaterial.new()
 	floor_material.shader = Ground
@@ -314,10 +314,7 @@ func apply(next: Dictionary) -> void:
 	var a1 := int(agent_counts[0]) if agent_counts.size() > 0 else 0
 	var a2 := int(agent_counts[1]) if agent_counts.size() > 1 else 0
 	var humans := int(next.humans)
-	var paid_spread := Crowd.spread(level,humans+a1+a2)
 	var vault_end := _vault_origin(maxi(0,ceili(float(visible_stock)/BONDS_PER_BAY)-1))
-	crowd.target_radius = Vector2(maxf(8.95,maxf(vault_end.x+2.05,-rack_bounds.position.x+2.5))+paid_spread*0.9,
-		maxf(6.05,-rack_bounds.position.z+1.15)+paid_spread*0.65)
 	if first:
 		time = 0.0
 		pulses.clear()
@@ -621,7 +618,17 @@ func pick_payer(previous: int) -> Dictionary:
 		fallback = candidate
 	return fallback
 
-func speech_payers(actor: int) -> Array[Dictionary]:
+func murmur_crowd_size() -> int:
+	if not crowd.visible: return 0
+	var far := 0
+	for band in crowd.distant: far += band.multimesh.visible_instance_count
+	if far + crowd.near_payer_count() == 0: return 0
+	var count := far + crowd.multimesh.visible_instance_count
+	if crowd.arrivals.visible:
+		for pool in crowd.arrivals.pools: count += pool.multimesh.visible_instance_count
+	return count
+
+func speech_payers(actor: int, across_crowd := false) -> Array[Dictionary]:
 	var candidates: Array[Dictionary] = []
 	if actor >= 0:
 		var speaker := crowd.payer_by_id(actor)
@@ -630,7 +637,9 @@ func speech_payers(actor: int) -> Array[Dictionary]:
 	var count := crowd.payer_count()
 	if count == 0: return candidates
 	var start := randi_range(0,count-1)
-	for offset in mini(count,48):
+	var samples := mini(count,48)
+	for i in samples:
+		var offset := floori(float(i)*count/samples) if across_crowd else i
 		var speaker := crowd.payer((start+offset)%count)
 		if _payer_in_view(speaker.head): candidates.append(speaker)
 	return candidates
@@ -647,7 +656,9 @@ func advance(dt: float, salute_age := -1.0, salute_variation := 0.0, crowd_speed
 	time += dt
 	if release_age < 0.0 or release_age >= Release.WORKSHOP_SWAP:
 		_update_camera(1.0-exp(-dt*4.6))
-	floor_material.set_shader_parameter("footprint",crowd.footprint()+Vector2(0.6,0.25))
+	var floor_extent := crowd.footprint()+Vector2(2.0,1.6)
+	floor_material.set_shader_parameter("footprint",floor_extent)
+	ground.scale = Vector3(floor_extent.x*1.14,1.0,floor_extent.y*1.14)
 	gate_arm.scale.x = move_toward(gate_arm.scale.x,gate_extension,dt*3.0)
 	cash_heat = move_toward(cash_heat,0.,dt*0.85)
 	archive_reveal = move_toward(archive_reveal,0.0,dt*1.15)
@@ -667,7 +678,7 @@ func _update_camera(weight: float) -> void:
 	var up := direction.cross(right)
 	var vertical := tan(deg_to_rad(camera.fov*0.5))
 	var horizontal := vertical * float(render_size.x)/maxf(1,render_size.y)
-	var envelope := crowd.footprint()
+	var envelope := Crowd.Orbits.AXES*(crowd.orbits.base_radius+crowd.orbits.framing_band+1.4)
 	# Fit the equipment on both axes and the crowd's elliptical envelope.
 	var width := horizontal * 0.88
 	var height := vertical * 0.84

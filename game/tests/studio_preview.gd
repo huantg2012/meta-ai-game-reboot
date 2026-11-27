@@ -43,12 +43,15 @@ func _run() -> void:
 	_compute_banks()
 	_murmur_pool()
 	_idle_murmur()
+	_jump_text_layout()
 	_salute_variation()
 	_dialogue_rotation()
 	_purchase_layout()
 	_system_notice()
 	_crowd_speed()
 	_crowd_orbits()
+	_crowd_spread()
+	_full_crowd_arrivals()
 	await _notice_layout()
 	studio.free()
 	if not failures.is_empty():
@@ -80,37 +83,222 @@ func _crowd_orbits() -> void:
 	var crowd := Crowd.new()
 	root.add_child(crowd)
 	crowd.build()
-	const POPULATION := 240
-	const STEP := 0.05
-	crowd.update_count(0,POPULATION,0,0,0,false,true)
+	crowd.update_count(3,12_012_800,800_000,200_000,0,false,true)
 	crowd.animate(0.0,0.0,-1.0,0.0,Vector2.ZERO,0.6)
-	var previous_angles := PackedFloat32Array()
-	var laps := PackedFloat32Array()
-	laps.resize(POPULATION)
-	for motion in crowd.near_motion.slice(0,POPULATION):
-		previous_angles.append(motion.x)
-	var stopped := false
-	var reversed := false
-	var hurried := false
-	var stayed_in_band := true
-	for tick in range(1,801):
-		crowd.animate(tick*STEP,STEP,-1.0,0.0,Vector2.ZERO,0.6)
-		for i in POPULATION:
-			var motion := crowd.near_motion[i]
-			var regular := crowd.near_paths[i].z
-			var point := crowd.near_payer_feet[i]
-			var relative := Vector2(point.x,point.z)/crowd.radius
-			stayed_in_band = stayed_in_band and relative.length_squared()>0.66 and relative.length_squared()<2.1
-			laps[i] += angle_difference(previous_angles[i],motion.x)*signf(regular)
-			previous_angles[i] = motion.x
-			stopped = stopped or motion.y == 0.0
-			reversed = reversed or motion.y*regular < -0.006
-			hurried = hurried or absf(motion.y) > absf(regular)*1.18
+	# Sample near humans, outer humans and both Agent kinds by their stable IDs.
+	var ordinals := PackedInt32Array()
+	var first := 0
+	var groups := PackedInt32Array([crowd.near_payer_count()])
+	for n in crowd.live_sample.far: groups.append(n)
+	for group_count in groups:
+		var samples := mini(group_count,32)
+		for i in samples: ordinals.append(first+floori(float(i)*group_count/samples))
+		first += group_count
+	var previous := PackedVector2Array()
+	var travel := PackedFloat32Array()
+	var quiet := PackedFloat32Array()
+	var standing_height := PackedFloat32Array()
+	travel.resize(ordinals.size())
+	quiet.resize(ordinals.size())
+	standing_height.resize(ordinals.size())
+	standing_height.fill(-INF)
+	for ordinal in ordinals:
+		previous.append(_procession_point(crowd,ordinal))
+	var paces: Array[PackedFloat32Array] = [PackedFloat32Array(),PackedFloat32Array()]
+	var resumed := [false,false]
+	var staggered := false
+	var bowed := [false,false]
+	var fastest := 0.0
+	const STEP := 0.05
+	for tick in range(1,661):
+		var clock_rate := 0.6 if tick <= 640 else 3.0
+		crowd.animate(tick*STEP,STEP,-1.0,0.0,Vector2.ZERO,clock_rate)
+		var resting := 0
+		for i in ordinals.size():
+			var ordinal := ordinals[i]
+			var group := int(ordinal >= crowd.near_payer_count())
+			var at := _procession_point(crowd,ordinal)
+			var speed := at.distance_to(previous[i])/STEP
+			travel[i] += angle_difference(previous[i].angle(),at.angle())
+			previous[i] = at
+			if tick <= 6: continue
+			fastest = maxf(fastest,speed)
+			if tick > 640: continue
+			if speed < 0.12:
+				quiet[i] += STEP
+				if quiet[i] >= 0.25: resting += 1
+				if group == 0 and crowd.near_bows[ordinal] > 0.55:
+					var yaw := crowd.near_poses[ordinal].z
+					var facing := Vector2(sin(yaw),cos(yaw))
+					if facing.dot(-at.normalized()) > 0.90: bowed[0] = true
+				elif group == 1 and crowd.payer(ordinal).head.y < standing_height[i]-0.075:
+					bowed[1] = true
+			else:
+				if quiet[i] >= 0.25: resumed[group] = true
+				quiet[i] = 0.0
+				if speed > 0.55:
+					paces[group].append(speed)
+					if group == 1: standing_height[i] = maxf(standing_height[i],crowd.payer(ordinal).head.y)
+		if resting > 0 and resting < ordinals.size()/3: staggered = true
+	_check(fastest <= 2.41, "the maximum world-space walking speed is respected at normal and accelerated clock rates")
+	_check(bowed[0] and bowed[1] and staggered and resumed[0] and resumed[1],
+		"individual near and distant pilgrims stop, bow toward the model, and resume while others keep moving")
+	var medians := PackedFloat32Array()
+	for moving in paces:
+		moving.sort()
+		if moving.is_empty():
+			_check(false,"both the near and distant cohorts contain moving pilgrims")
+			continue
+		medians.append(moving[moving.size()/2])
+		var spread := moving[floori(moving.size()*0.9)]-moving[floori(moving.size()*0.1)]
+		_check(spread < 0.65,"most walking speeds stay close together without matching angular velocity")
+	if medians.size() == 2:
+		_check(absf(medians[0]-0.99)<0.2 and absf(medians[0]-medians[1])<0.20,
+			"near and outer pilgrims walk at a comparable ground pace at the default clock rate")
 	var continued := 0
-	for distance in laps:
-		if distance>PI: continued += 1
-	_check(stopped and reversed and hurried, "near customers pause, reverse briefly, and surge at independent times")
-	_check(stayed_in_band and continued>POPULATION*0.93, "local behavior leaves customers circulating in one continuous band")
+	for angle in travel:
+		if absf(angle)>0.24: continued += 1
+	_check(continued>ordinals.size()*0.93, "pilgrims progress around the workshop over time")
+	crowd.free()
+
+
+func _procession_point(crowd: Crowd, ordinal: int) -> Vector2:
+	var position: Vector3 = crowd.near_payer_feet[ordinal] if ordinal < crowd.near_payer_count() else crowd.payer(ordinal).head
+	return Vector2(position.x,position.z)
+
+
+func _crowd_spread() -> void:
+	studio._jump(3)
+	var yard = studio.argus
+	var state: Dictionary = yard.state.duplicate(true)
+	state.capacity = 30_832_800.0
+	state.cash = 8.439e9
+	state.agent_counts = [0,0]
+	state.pending = 0
+	state.humans = 240_000
+	yard.clear()
+	yard.apply(state)
+	yard.advance(0.0)
+	var crowd: Crowd = yard.crowd
+	var starting_radii := _orbital_distances(crowd,0,crowd.payer_count())
+	starting_radii.sort()
+	_check(starting_radii[starting_radii.size()/2] >= 2.0 and starting_radii[starting_radii.size()/2] <= 6.5,
+		"the first customers join the preferred procession at a moderate distance from the workshop")
+	var expanded := state.duplicate()
+	expanded.humans = 12_012_800
+	yard.apply(expanded)
+	# Let the last batch of near walkers reach the ground before measuring its density.
+	for i in 100: yard.advance(0.05)
+	var early := _orbital_distances(crowd,0,starting_radii.size())
+	early.sort()
+	_check(absf(early[early.size()/2]-starting_radii[starting_radii.size()/2]) < 0.75,
+		"a bulk admission fills vacancies without displacing the existing procession")
+	var arrivals := _orbital_distances(crowd,crowd.payer_count()-500,crowd.payer_count())
+	arrivals.sort()
+	_check(arrivals[arrivals.size()/2] > early[early.size()/2]+1.0,
+		"once the preferred layers fill, new arrivals use outer ground")
+	var bins := PackedInt32Array()
+	var occupancy := PackedByteArray()
+	occupancy.resize(24)
+	for i in crowd.payer_count():
+		var head: Vector3 = crowd.payer(i).head
+		var at := Vector2(head.x,head.z)/crowd.orbits.AXES
+		var gap: float = at.length()-crowd.orbits.base_radius
+		if gap < -Crowd.YIELD_LIMIT/crowd.orbits.AXES.y-0.01:
+			_check(false,"grounded customers keep the workshop footprint clear")
+			break
+		var band := maxi(0,floori(gap))
+		if band >= bins.size(): bins.resize(band+1)
+		bins[band] += 1
+		occupancy[posmod(floori(at.angle()/TAU*occupancy.size()),occupancy.size())] = 1
+	_check(not occupancy.has(0), "the procession continues around all sides of the workshop")
+	var density := PackedFloat32Array()
+	var reserved := PackedInt32Array()
+	reserved.resize(crowd.orbits.band_count)
+	for cohort in crowd.orbits.slots:
+		for slot in cohort: reserved[crowd.orbits.bands[slot]] += 1
+	var peak := 0
+	for band in reserved.size():
+		var inner: float = crowd.orbits.base_radius+band
+		var area: float = PI*crowd.orbits.AXES.y*(2.0*inner+1.0)
+		_check(reserved[band] <= area*crowd.orbits.PEAK_DENSITY,
+			"each metre-wide annulus reserves only as many places as its area permits")
+		if band >= bins.size(): continue
+		density.append(bins[band]/area)
+		if density[band] > density[peak]: peak = band
+	_check(peak>=2 and peak<=6 and peak+2<density.size(), "the highest number of models per square metre occurs at a middle radius")
+	if peak>=2 and peak+2<density.size():
+		_check(density[0] < density[peak]*0.70 and density[-1] < density[peak]*0.70,
+			"surface density tapers toward the workshop and the outer edge")
+	var capped := expanded.duplicate()
+	capped.humans = 25_000_000
+	yard.apply(capped)
+	yard.advance(2.5)
+	var stable := _orbital_distances(crowd,0,crowd.payer_count())
+	capped = capped.duplicate()
+	capped.humans = 150_000_000
+	yard.apply(capped)
+	yard.advance(0.0)
+	var after := _orbital_distances(crowd,0,crowd.payer_count())
+	_check(after.size() == stable.size() and is_equal_approx(after[-1],stable[-1]),
+		"additional logical seats leave the full resident procession in place")
+
+
+func _orbital_distances(crowd: Crowd, first: int, limit: int) -> PackedFloat32Array:
+	var distances := PackedFloat32Array()
+	for i in range(first,limit):
+		var head: Vector3 = crowd.payer(i).head
+		distances.append((Vector2(head.x,head.z)/crowd.orbits.AXES).length()-crowd.orbits.base_radius)
+	return distances
+
+
+func _full_crowd_arrivals() -> void:
+	var crowd := Crowd.new()
+	root.add_child(crowd)
+	crowd.build()
+	for kind in 4:
+		var counts := PackedInt64Array([0,0,0,0])
+		counts[kind] = 80_000_000_000
+		crowd.update_count(6,counts[0],counts[1],counts[2],counts[3],kind == 3,true)
+		crowd.animate(0.0,0.0,-1.0,0.0,Vector2.ZERO,0.6)
+		var settled := crowd.payer_count()
+		_check(crowd.arrivals.active_count(kind) == 0, "loading a full crowd clears previous arrival feedback")
+		counts[kind] += 479_200
+		crowd.update_count(6,counts[0],counts[1],counts[2],counts[3],kind == 3,false)
+		var arriving: int = crowd.arrivals.active_count(kind)
+		_check(arriving > 0 and crowd.payer_count() == settled,
+			"actual admissions and waiting-list additions stay visible when their standing population is capped")
+		crowd.update_count(6,counts[0],counts[1],counts[2],counts[3],kind == 3,false)
+		_check(crowd.arrivals.active_count(kind) == arriving, "refreshing the same snapshot does not replay arrivals")
+		if kind < 3 and arriving > 0:
+			var previous: Vector2 = crowd.arrivals.pools[kind].feet[0]
+			var fastest := 0.0
+			for tick in range(1,44):
+				crowd.animate(tick*0.05,0.05,-1.0,0.0,Vector2.ZERO,3.0)
+				var current: Vector2 = crowd.arrivals.pools[kind].feet[0]
+				# Every flight has reached the floor by the last half-second of the effect.
+				if tick >= 34: fastest = maxf(fastest,current.distance_to(previous)/0.05)
+				previous = current
+			_check(fastest <= 2.41,"temporary recruits also respect the horizontal ground-speed limit as they land and join the ring")
+		crowd.animate(8.0,8.0,-1.0,0.0,Vector2.ZERO,0.6)
+		_check(crowd.arrivals.active_count(kind) == 0, "transient arrivals settle and release their slots")
+		counts[kind] -= 479_200
+		crowd.update_count(6,counts[0],counts[1],counts[2],counts[3],kind == 3,false)
+		_check(crowd.arrivals.active_count(kind) == 0, "a drop in customers or waiting seats produces no newcomers")
+	crowd.update_count(6,80_000_000_000,80_000_000_000,0,0,false,true)
+	var mixed_humans: int = crowd.live_sample.far[0]
+	crowd.update_count(6,80_000_000_000,0,0,0,false,false)
+	_check(crowd.live_sample.far[0] > mixed_humans and crowd.rain_counts[0] == 0 and crowd.arrivals.active_count(0) == 0,
+		"reallocating GPU slots after Agent churn does not make existing humans fall from the sky")
+	for batch in range(1,9):
+		crowd.update_count(6,80_000_000_000+batch*1_000_000_000,0,0,0,false,false)
+	var pool := crowd.arrivals.pools[0]
+	_check(pool.multimesh.visible_instance_count == pool.multimesh.instance_count and pool.pending > 0,
+		"repeated full-cap admissions fill one bounded pool and retain feedback for the following wave")
+	crowd.animate(3.0,3.0,-1.0,0.0,Vector2.ZERO,0.6)
+	_check(crowd.arrivals.active_count(0) > 0 and pool.pending == 0, "queued arrivals take released slots")
+	crowd.update_count(6,80_000_000_000,0,0,0,false,true)
+	_check(crowd.arrivals.active_count(0) == 0 and pool.multimesh.visible_instance_count == 0, "reloading clears an active arrival wave")
 	crowd.free()
 
 
@@ -151,25 +339,95 @@ func _murmur_pool() -> void:
 
 
 func _idle_murmur() -> void:
+	studio._jump(3)
+	var crowd: Crowd = studio.argus.crowd
+	crowd.update_count(3,0,0,0,5_000,true,true)
+	crowd.animate(0.0,0.0,-1.0,0.0,Vector2.ZERO,0.6)
+	_check(studio._murmur_crowd_size() == 0, "waiting customers alone have no subscriber to speak")
+	crowd.update_count(3,1_000,0,0,5_000,true,true)
+	crowd.animate(0.0,0.0,-1.0,0.0,Vector2.ZERO,0.6)
+	_check(studio._murmur_crowd_size() == 6, "admission can close while six drawn models and one speaker remain")
+	studio.murmur_quiet_left = 4.0
+	studio._advance_murmur(0.5)
+	var remaining: float = studio.murmur_quiet_left
+	crowd.update_count(3,12_012_800,0,0,0,false,true)
+	crowd.animate(0.0,0.0,-1.0,0.0,Vector2.ZERO,0.6)
+	studio._advance_murmur(0.5)
+	_check(studio._murmur_crowd_size() == 12_013 and remaining-studio.murmur_quiet_left > 4.0-remaining,
+		"new models accelerate the pending countdown without discarding elapsed progress")
+	_check(studio._murmur_clock_rate(1) == 1.0 and studio._murmur_clock_rate(3_500) < studio._murmur_clock_rate(12_013)
+		and studio._murmur_clock_rate(20_000) == 2.0, "the quiet clock grows with drawn models and has a hard ceiling")
 	studio._jump(7)
 	# A rendered MIMIR frame registers its visible representatives in this list.
 	studio.world.payment_level = 7
 	studio.world.payer_heads.clear()
-	studio.murmur_delay = 3.0
+	studio.world.drawn_payer_count = 0
+	studio.murmur_quiet_left = 3.0
 	studio._advance_argus(0.25)
-	_check(studio.murmur.is_empty() and is_equal_approx(studio.murmur_delay,2.75),
-		"ordinary play counts down to ambient speech")
-	studio.murmur_delay = 0.0
-	studio._advance_argus(0.1)
-	_check(studio.murmur.is_empty(), "a murmur waits for a visible speaker")
+	_check(studio.murmur.is_empty() and is_equal_approx(studio.murmur_quiet_left,3.0),
+		"an empty scene accumulates no overdue speech")
 	studio.world.record_payer(Vector2(95,132))
-	studio._advance_argus(studio.murmur_delay)
+	studio._advance_argus(0.25)
+	_check(studio.murmur.is_empty() and is_equal_approx(studio.murmur_quiet_left,2.75),
+		"a drawn MIMIR representative starts the solo clock")
+	studio._advance_argus(studio.murmur_quiet_left)
 	_check(studio.murmur.get("text","") in Murmurs.BY_STAGE[7], "an idle MIMIR user speaks without a purchase or evolution")
+	var quiet: float = studio.murmur_quiet_left
+	studio._advance_argus(studio.MURMUR_LIFETIME*0.95)
+	_check(not studio.murmur.is_empty() and is_equal_approx(studio.murmur_quiet_left,quiet),
+		"one visible line keeps its entire reading time")
+	studio._advance_argus(20.0)
+	_check(studio.murmur.is_empty() and is_equal_approx(studio.murmur_quiet_left,quiet)
+		and quiet/studio._murmur_clock_rate(20_000) >= 2.0, "even a long frame leaves quiet time after the line disappears")
+	studio.world.record_payer(Vector2(2,132),1)
+	_check(studio._murmur_crowd_size() == 2 and studio.world.payer_heads.size() == 1,
+		"a pixel character outside the label margin contributes to the crowd size")
+	var next_line := "录音里明明有我"
+	studio.murmur_pool._remaining.assign([next_line])
+	var layout: Dictionary = studio._speech_layout(next_line)
+	var head: Vector2 = studio._scene_pixel(Vector2(95,132))
+	var direct: Rect2 = studio._speech_bounds(head,layout.size)
+	var reservation: Rect2 = studio._jump_reservation(direct)
+	studio.payout_occupied = Rect2(Vector2(reservation.position.x,reservation.end.y-5.0),Vector2(reservation.size.x,5.0))
+	studio.payout_age = 1.0
+	_check(studio._launch_murmur() and studio.murmur.get("offset",Vector2.ZERO) != Vector2.ZERO,
+		"the same speaker uses a nearby spot when income covers the default position")
+	studio.payout_age = 0.0
+	studio.payout_occupied = Rect2()
 	studio.world.salute.enqueue("L8/BUY/fee")
 	_check(studio.murmur.is_empty(), "a salute clears visible ambient speech")
-	var delay: float = studio.murmur_delay
+	var delay: float = studio.murmur_quiet_left
 	studio._advance_argus(Salute.DURATION)
-	_check(studio.murmur.is_empty() and is_equal_approx(studio.murmur_delay,delay), "ambient speech waits until the salute is over")
+	_check(studio.murmur.is_empty() and is_equal_approx(studio.murmur_quiet_left,delay), "ambient speech waits until the salute is over")
+
+
+func _jump_text_layout() -> void:
+	studio._jump(0)
+	var life := 1.45
+	var start: Vector3 = studio._jump_pose(0.0,life)
+	var apex: Vector3 = studio._jump_pose(studio.JUMP_LAUNCH,life)
+	var land: Vector3 = studio._jump_pose(studio.JUMP_LAND,life)
+	var finish: Vector3 = studio._jump_pose(life,life)
+	_check(start.y > land.y and land.y > apex.y and apex.x > land.x and land.x > start.x and finish.z == 0.0,
+		"floating feedback jumps, lands, and fades")
+	var layout: Dictionary = studio._speech_layout("要不让它先试试？先留一点算力给它，看看这一轮到底能跑出什么。")
+	var field := Rect2(Vector2.ZERO,studio.overlay.size)
+	var edge := Vector2(0.0,field.size.y*0.70)
+	var text: Rect2 = studio._speech_bounds(edge,layout.size)
+	var reserved: Rect2 = studio._jump_reservation(text)
+	var motion_fits := true
+	for i in 72:
+		var pose: Vector3 = studio._jump_pose(i*life/71.0,life)
+		var size := text.size*pose.x
+		var ink := Rect2(text.get_center()+Vector2(0,pose.y)-size*0.5,size).grow(studio.JUMP_STROKE*pose.x)
+		ink = ink.grow_side(SIDE_BOTTOM,studio.JUMP_SHADOW.y*pose.x)
+		motion_fits = motion_fits and reserved.encloses(ink)
+	_check(field.encloses(reserved) and motion_fits,"wrapped speech reserves its full jump at the left edge")
+	var occupied: Array[Rect2] = [reserved]
+	var payout: Rect2 = studio._payout_bounds(Vector2(field.end.x,field.end.y),Vector2(220,29),occupied)
+	var payout_jump: Rect2 = studio._jump_reservation(payout)
+	_check(payout.has_area() and studio._callout_fits(payout_jump) and not payout_jump.intersects(reserved),
+		"the amount reserves its jump without overlapping speech or leaving the scene")
 
 
 func _salute_variation() -> void:
@@ -228,9 +486,30 @@ func _shared_voxel_view() -> void:
 		var earlier := Crowd.sample(level-1,150_000,0,0,0)
 		var later := Crowd.sample(level,150_000,0,0,0)
 		_check(later.base > earlier.base and later.paid <= earlier.paid, "each evolution increases the sampling scale")
+	var prometheus := Crowd.sample(3,12_012_800,0,0,0)
+	_check(prometheus.paid == 12_013 and prometheus.near == 900 and prometheus.far[0] == 11_113,
+		"twelve million PROMETHEUS subscribers fill the outer flow at their normal sampling rate")
 	var large := Crowd.sample(6,30_000_000_000,3_200_000_000,2_000_000_000,680_000_000)
-	_check(large.near == 900 and large.paid == 3500 and large.waiting == 132, "full logical scale stays within the instance budget")
+	_check(large.near == 900 and large.paid == 17_284 and large.waiting == 132,
+		"the full-scale workshop shares its GPU budget and keeps near and waiting simulation bounded")
 	_check(large.far[0] > large.far[1] and large.far[1] > large.far[2] and large.far[2] > 0, "GPU budget represents each paying kind in proportion")
+	var rare := Crowd.sample(6,80_000_000_000,1,1,0)
+	_check(rare.far[1] == 1 and rare.far[2] == 1, "rare Agent kinds stay visible in a full human crowd")
+	for kind in 3:
+		var pool: MultiMesh = studio.argus.crowd.distant[kind].multimesh
+		_check(pool.use_colors and pool.use_custom_data, "the orbit seeds have a separate channel from the crowd tint")
+		var surface := pool.mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+		var axes := 0
+		for i in range(0,indices.size(),3):
+			var a := points[indices[i]]
+			var normal := (points[indices[i+1]]-a).cross(points[indices[i+2]]-a)
+			if normal.length_squared() > 0.0:
+				axes |= 1 << normal.abs().max_axis_index()
+		var blocks := 5 if kind == 0 else 4
+		_check(axes == 7 and points.size() <= blocks*7 and indices.size() <= blocks*18,
+			"each distant silhouette retains faces on all three axes within its vertex and triangle budget")
 
 
 func _scene_resize() -> void:
