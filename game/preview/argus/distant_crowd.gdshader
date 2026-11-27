@@ -16,12 +16,18 @@ void vertex() {
 	float lane = INSTANCE_CUSTOM.y;
 	float seed = INSTANCE_CUSTOM.z;
 	float direction = mix(1.0, -1.0, step(0.54, seed));
-	float angle = TAU * INSTANCE_CUSTOM.x + travel_time * (0.12 + seed * 0.105) * direction;
+	// Each representative keeps its baseline pace while the local rhythm ebbs and surges.
+	float frequency = mix(0.32, 0.69, INSTANCE_CUSTOM.w);
+	float tempo = travel_time * frequency + seed * TAU;
+	float cycle = sin(tempo);
+	float variation = mix(0.33, 0.97, lane);
+	float clock = travel_time + variation * cycle / frequency;
+	float angle = TAU * INSTANCE_CUSTOM.x + clock * (0.091 + seed * 0.16) * direction;
 	vec2 wave = vec2(cos(angle), sin(angle));
-	float ripple = 0.54 * sin(3.0 * angle + 0.25) + 0.41 * sin(7.0 * angle + seed * TAU);
-	ripple += 0.31 * sin(5.0 * angle - travel_time * 0.17 + lane * 7.0);
+	float ripple = 0.50 * sin(3.0 * angle + 0.25) + 0.36 * sin(7.0 * angle + seed * TAU) + 0.34 * cycle;
 	vec2 center = wave * (inner_radius + ring_width * lane + vec2(1.0, 0.73) * ripple);
-	float stride = max(0.0, sin(travel_time * 6.3 + seed * TAU));
+	float cadence = smoothstep(0.04, 0.70, 1.0 + variation * cos(tempo));
+	float stride = max(0.0, sin(travel_time * (4.8 + seed * 2.7) + seed * TAU)) * cadence;
 	float head = smoothstep(0.43, 0.6, VERTEX.y);
 	VERTEX = salute_pose(VERTEX, center, 0.0, INSTANCE_CUSTOM.xz);
 	VERTEX *= mix(0.33, 0.59, INSTANCE_CUSTOM.w);

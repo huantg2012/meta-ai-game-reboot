@@ -48,6 +48,7 @@ func _run() -> void:
 	_purchase_layout()
 	_system_notice()
 	_crowd_speed()
+	_crowd_orbits()
 	await _notice_layout()
 	studio.free()
 	if not failures.is_empty():
@@ -73,6 +74,44 @@ func _crowd_speed() -> void:
 	for material in crowd.distant_materials:
 		_check(is_equal_approx(float(material.get_shader_parameter("travel_time")), crowd.travel_time),
 			"the far ring shader shares the updated motion phase")
+
+
+func _crowd_orbits() -> void:
+	var crowd := Crowd.new()
+	root.add_child(crowd)
+	crowd.build()
+	const POPULATION := 240
+	const STEP := 0.05
+	crowd.update_count(0,POPULATION,0,0,0,false,true)
+	crowd.animate(0.0,0.0,-1.0,0.0,Vector2.ZERO,0.6)
+	var previous_angles := PackedFloat32Array()
+	var laps := PackedFloat32Array()
+	laps.resize(POPULATION)
+	for motion in crowd.near_motion.slice(0,POPULATION):
+		previous_angles.append(motion.x)
+	var stopped := false
+	var reversed := false
+	var hurried := false
+	var stayed_in_band := true
+	for tick in range(1,801):
+		crowd.animate(tick*STEP,STEP,-1.0,0.0,Vector2.ZERO,0.6)
+		for i in POPULATION:
+			var motion := crowd.near_motion[i]
+			var regular := crowd.near_paths[i].z
+			var point := crowd.near_payer_feet[i]
+			var relative := Vector2(point.x,point.z)/crowd.radius
+			stayed_in_band = stayed_in_band and relative.length_squared()>0.66 and relative.length_squared()<2.1
+			laps[i] += angle_difference(previous_angles[i],motion.x)*signf(regular)
+			previous_angles[i] = motion.x
+			stopped = stopped or motion.y == 0.0
+			reversed = reversed or motion.y*regular < -0.006
+			hurried = hurried or absf(motion.y) > absf(regular)*1.18
+	var continued := 0
+	for distance in laps:
+		if distance>PI: continued += 1
+	_check(stopped and reversed and hurried, "near customers pause, reverse briefly, and surge at independent times")
+	_check(stayed_in_band and continued>POPULATION*0.93, "local behavior leaves customers circulating in one continuous band")
+	crowd.free()
 
 
 func _purchase_layout() -> void:
