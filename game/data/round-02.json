@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "ruleset": "round-02-v5",
+  "ruleset": "round-02-v6",
   "initial": {
     "cash": 900,
     "humans": 24,
@@ -65,7 +65,7 @@
         "iq_bonus": 0.72,
         "capacity": 2380,
         "service_share": 0.36,
-        "seconds": 1050
+        "seconds": 1150
       }
     },
     {
@@ -87,11 +87,11 @@
       "evolution": {
         "id": "L3/EVO/L4",
         "next": "L4",
-        "cash": 9067500,
-        "iq_bonus": 0.76,
+        "cash": 11700000,
+        "iq_bonus": 0.97,
         "capacity": 66500,
         "service_share": 0.36,
-        "seconds": 3300
+        "seconds": 4600
       }
     },
     {
@@ -113,11 +113,11 @@
       "evolution": {
         "id": "L4/EVO/L5",
         "next": "L5",
-        "cash": 576000000,
-        "iq_bonus": 0.79,
+        "cash": 1152000000,
+        "iq_bonus": 1.02,
         "capacity": 1155000,
         "service_share": 0.36,
-        "seconds": 8400
+        "seconds": 15400
       }
     },
     {
@@ -139,11 +139,11 @@
       "evolution": {
         "id": "L5/EVO/L6",
         "next": "L6",
-        "cash": 24480000000,
-        "iq_bonus": 0.82,
+        "cash": 97920000000,
+        "iq_bonus": 1.06,
         "capacity": 32200000,
         "service_share": 0.36,
-        "seconds": 18000
+        "seconds": 35000
       }
     },
     {
@@ -165,11 +165,11 @@
       "evolution": {
         "id": "L6/EVO/L7",
         "next": "L7",
-        "cash": 632400000000,
-        "iq_bonus": 0.85,
+        "cash": 3876000000000,
+        "iq_bonus": 1.09,
         "capacity": 448000000,
         "service_share": 0.36,
-        "seconds": 36000
+        "seconds": 68000
       }
     },
     {
@@ -191,11 +191,11 @@
       "evolution": {
         "id": "L7/EVO/L8",
         "next": "L8",
-        "cash": 7900000000000,
-        "iq_bonus": 0.9,
+        "cash": 35550000000000,
+        "iq_bonus": 1.12,
         "capacity": 3920000000,
         "service_share": 0.36,
-        "seconds": 64800
+        "seconds": 121000
       }
     },
     {
@@ -217,11 +217,11 @@
       "evolution": {
         "id": "L8/EVO/L9",
         "next": "L9",
-        "cash": 69350000000000,
-        "iq_bonus": 0.98,
+        "cash": 233600000000000,
+        "iq_bonus": 1.16,
         "capacity": 29400000000,
         "service_share": 0.36,
-        "seconds": 90000
+        "seconds": 154500
       }
     },
     {
@@ -243,11 +243,11 @@
       "evolution": {
         "id": "L9/EVO/L10",
         "next": "L10",
-        "cash": 462400000000000,
-        "iq_bonus": 1.03,
+        "cash": 1985600000000000,
+        "iq_bonus": 1.19,
         "capacity": 115500000000,
         "service_share": 0.36,
-        "seconds": 115200
+        "seconds": 192500
       }
     },
     {
@@ -594,13 +594,13 @@
       "price": 573300,
       "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客订阅费永久提高 6.5%。",
+      "description": "人类与 Agent 单客订阅费永久提高 5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.065
+          "value": 1.05
         }
       ]
     },
@@ -651,13 +651,13 @@
       "price": 514800,
       "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久提高 7%。",
+      "description": "人类单客订阅费永久提高 5.5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.07
+          "value": 1.055
         }
       ]
     },
@@ -765,13 +765,13 @@
       "price": 25088000,
       "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客订阅费永久提高 6.5%。",
+      "description": "人类与 Agent 单客订阅费永久提高 5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.065
+          "value": 1.05
         }
       ]
     },
@@ -822,13 +822,13 @@
       "price": 22528000,
       "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久提高 7%。",
+      "description": "人类单客订阅费永久提高 5.5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.07
+          "value": 1.055
         }
       ]
     },
@@ -937,13 +937,13 @@
       "price": 666400000,
       "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客订阅费永久提高 6.5%。",
+      "description": "人类与 Agent 单客订阅费永久提高 5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.065
+          "value": 1.05
         }
       ]
     },
@@ -994,13 +994,13 @@
       "price": 598400000,
       "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久提高 7%。",
+      "description": "人类单客订阅费永久提高 5.5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.07
+          "value": 1.055
         }
       ]
     },
@@ -1150,13 +1150,13 @@
       "price": 9996000000,
       "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客订阅费永久提高 6.5%。",
+      "description": "人类与 Agent 单客订阅费永久提高 5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.065
+          "value": 1.05
         }
       ]
     },
@@ -1207,13 +1207,13 @@
       "price": 8976000000,
       "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久提高 7%。",
+      "description": "人类单客订阅费永久提高 5.5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.07
+          "value": 1.055
         }
       ]
     },
@@ -1383,13 +1383,13 @@
       "price": 77420000000,
       "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客订阅费永久提高 6.5%。",
+      "description": "人类与 Agent 单客订阅费永久提高 5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.065
+          "value": 1.05
         }
       ]
     },
@@ -1440,13 +1440,13 @@
       "price": 69520000000,
       "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久提高 7%。",
+      "description": "人类单客订阅费永久提高 5.5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.07
+          "value": 1.055
         }
       ]
     },
@@ -1592,13 +1592,13 @@
       "price": 357700000000,
       "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客订阅费永久提高 6.5%。",
+      "description": "人类与 Agent 单客订阅费永久提高 5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.065
+          "value": 1.05
         }
       ]
     },
@@ -1649,13 +1649,13 @@
       "price": 321200000000,
       "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久提高 7%。",
+      "description": "人类单客订阅费永久提高 5.5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.07
+          "value": 1.055
         }
       ]
     },
@@ -1843,13 +1843,13 @@
       "price": 1332800000000,
       "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客订阅费永久提高 6.5%。",
+      "description": "人类与 Agent 单客订阅费永久提高 5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.065
+          "value": 1.05
         }
       ]
     },
@@ -1900,13 +1900,13 @@
       "price": 1196800000000,
       "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久提高 7%。",
+      "description": "人类单客订阅费永久提高 5.5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.07
+          "value": 1.055
         }
       ]
     },
@@ -2091,13 +2091,13 @@
       "price": 2352000000000,
       "growth": 1.95,
       "cap": null,
-      "description": "人类与 Agent 单客订阅费永久提高 6.5%。",
+      "description": "人类与 Agent 单客订阅费永久提高 5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "fee",
-          "value": 1.065
+          "value": 1.05
         }
       ]
     },
@@ -2129,13 +2129,13 @@
       "price": 2112000000000,
       "growth": 1.87,
       "cap": null,
-      "description": "人类单客订阅费永久提高 7%。",
+      "description": "人类单客订阅费永久提高 5.5%。",
       "generation": 0,
       "effects": [
         {
           "op": "multiply",
           "field": "human_fee",
-          "value": 1.07
+          "value": 1.055
         }
       ]
     },
@@ -2442,7 +2442,7 @@
       "group": "训练信号",
       "points": 0.12,
       "cash": 4901,
-      "seconds": 72,
+      "seconds": 81,
       "capacity": 850,
       "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
@@ -2460,7 +2460,7 @@
       "group": "推理能力",
       "points": 0.22,
       "cash": 8910,
-      "seconds": 119,
+      "seconds": 134,
       "capacity": 1292,
       "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
@@ -2478,7 +2478,7 @@
       "group": "能力主攻",
       "points": 0.3,
       "cash": 11940,
-      "seconds": 168,
+      "seconds": 189,
       "capacity": 1768,
       "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
@@ -2496,7 +2496,7 @@
       "group": "服务工程",
       "points": 0.16,
       "cash": 7396,
-      "seconds": 96,
+      "seconds": 108,
       "capacity": 1088,
       "service_share": 0.22,
       "description": "提高智能，全体单客算力永久降低 8%。",
@@ -2519,7 +2519,7 @@
       "group": "订阅能力",
       "points": 0.13,
       "cash": 7663,
-      "seconds": 101,
+      "seconds": 114,
       "capacity": 1224,
       "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
@@ -2542,7 +2542,7 @@
       "group": "接入工程",
       "points": 0.17,
       "cash": 8019,
-      "seconds": 111,
+      "seconds": 125,
       "capacity": 1360,
       "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
@@ -2564,7 +2564,7 @@
       "group": "公共标准",
       "points": 0.19,
       "cash": 10158,
-      "seconds": 133,
+      "seconds": 150,
       "capacity": 1462,
       "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
@@ -2580,9 +2580,9 @@
       "stage": "L3",
       "name": "证据索引",
       "group": "训练信号",
-      "points": 0.12,
-      "cash": 260618,
-      "seconds": 297,
+      "points": 0.13,
+      "cash": 390927,
+      "seconds": 419,
       "capacity": 23750,
       "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
@@ -2599,8 +2599,8 @@
       "name": "长文矛盾定位",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 473850,
-      "seconds": 489,
+      "cash": 710775,
+      "seconds": 689,
       "capacity": 36100,
       "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
@@ -2616,9 +2616,9 @@
       "stage": "L3",
       "name": "图文共同检索",
       "group": "能力主攻",
-      "points": 0.3,
-      "cash": 634959,
-      "seconds": 693,
+      "points": 0.27,
+      "cash": 952439,
+      "seconds": 977,
       "capacity": 49400,
       "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
@@ -2634,17 +2634,17 @@
       "stage": "L3",
       "name": "重复档案共享",
       "group": "服务工程",
-      "points": 0.16,
-      "cash": 393296,
-      "seconds": 396,
+      "points": 0.23,
+      "cash": 589944,
+      "seconds": 558,
       "capacity": 30400,
       "service_share": 0.22,
-      "description": "提高智能，全体单客算力永久降低 8%。",
+      "description": "提高智能，全体单客算力永久降低 13%。",
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.92
+          "value": 0.87
         },
         {
           "op": "demand_fraction",
@@ -2657,9 +2657,9 @@
       "stage": "L3",
       "name": "可引用报告",
       "group": "订阅能力",
-      "points": 0.13,
-      "cash": 407511,
-      "seconds": 416,
+      "points": 0.17,
+      "cash": 611267,
+      "seconds": 586,
       "capacity": 34200,
       "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
@@ -2680,9 +2680,9 @@
       "stage": "L3",
       "name": "行业资料接入",
       "group": "接入工程",
-      "points": 0.17,
-      "cash": 426465,
-      "seconds": 456,
+      "points": 0.21,
+      "cash": 639698,
+      "seconds": 642,
       "capacity": 38000,
       "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
@@ -2702,9 +2702,9 @@
       "stage": "L3",
       "name": "档案验收条款",
       "group": "公共标准",
-      "points": 0.19,
-      "cash": 540189,
-      "seconds": 548,
+      "points": 0.22,
+      "cash": 810284,
+      "seconds": 772,
       "capacity": 40850,
       "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
@@ -2720,9 +2720,9 @@
       "stage": "L4",
       "name": "可验证思考",
       "group": "训练信号",
-      "points": 0.12,
-      "cash": 11404800,
-      "seconds": 945,
+      "points": 0.13,
+      "cash": 28512000,
+      "seconds": 1463,
       "capacity": 412500,
       "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
@@ -2739,8 +2739,8 @@
       "name": "后果分支搜索",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 20736000,
-      "seconds": 1554,
+      "cash": 51840000,
+      "seconds": 2405,
       "capacity": 627000,
       "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
@@ -2756,9 +2756,9 @@
       "stage": "L4",
       "name": "假设验证闭环",
       "group": "能力主攻",
-      "points": 0.3,
-      "cash": 27786240,
-      "seconds": 2205,
+      "points": 0.27,
+      "cash": 69465600,
+      "seconds": 3413,
       "capacity": 858000,
       "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
@@ -2774,17 +2774,17 @@
       "stage": "L4",
       "name": "沙盘路径复用",
       "group": "服务工程",
-      "points": 0.16,
-      "cash": 17210880,
-      "seconds": 1260,
+      "points": 0.23,
+      "cash": 43027200,
+      "seconds": 1950,
       "capacity": 528000,
       "service_share": 0.22,
-      "description": "提高智能，全体单客算力永久降低 8%。",
+      "description": "提高智能，全体单客算力永久降低 13%。",
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.92
+          "value": 0.87
         },
         {
           "op": "demand_fraction",
@@ -2797,9 +2797,9 @@
       "stage": "L4",
       "name": "可计费决策报告",
       "group": "订阅能力",
-      "points": 0.13,
-      "cash": 17832960,
-      "seconds": 1323,
+      "points": 0.17,
+      "cash": 44582400,
+      "seconds": 2048,
       "capacity": 594000,
       "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
@@ -2820,9 +2820,9 @@
       "stage": "L4",
       "name": "组织流程接入",
       "group": "接入工程",
-      "points": 0.17,
-      "cash": 18662400,
-      "seconds": 1449,
+      "points": 0.21,
+      "cash": 46656000,
+      "seconds": 2243,
       "capacity": 660000,
       "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
@@ -2842,9 +2842,9 @@
       "stage": "L4",
       "name": "建议后果责任制",
       "group": "公共标准",
-      "points": 0.19,
-      "cash": 23639040,
-      "seconds": 1743,
+      "points": 0.22,
+      "cash": 59097600,
+      "seconds": 2698,
       "capacity": 709500,
       "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
@@ -2860,9 +2860,9 @@
       "stage": "L5",
       "name": "工具成功反馈",
       "group": "训练信号",
-      "points": 0.12,
-      "cash": 302940000,
-      "seconds": 2430,
+      "points": 0.13,
+      "cash": 1514700000,
+      "seconds": 3735,
       "capacity": 11500000,
       "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
@@ -2879,8 +2879,8 @@
       "name": "链式工作步骤",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 550800000,
-      "seconds": 3996,
+      "cash": 2754000000,
+      "seconds": 6142,
       "capacity": 17480000,
       "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
@@ -2896,9 +2896,9 @@
       "stage": "L5",
       "name": "自主领单与结算",
       "group": "能力主攻",
-      "points": 0.3,
-      "cash": 738072000,
-      "seconds": 5670,
+      "points": 0.27,
+      "cash": 3690360000,
+      "seconds": 8715,
       "capacity": 23920000,
       "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
@@ -2914,17 +2914,17 @@
       "stage": "L5",
       "name": "代理推理路由",
       "group": "服务工程",
-      "points": 0.16,
-      "cash": 457164000,
-      "seconds": 3240,
+      "points": 0.23,
+      "cash": 2285820000,
+      "seconds": 4980,
       "capacity": 14720000,
       "service_share": 0.22,
-      "description": "提高智能，全体单客算力永久降低 8%。",
+      "description": "提高智能，全体单客算力永久降低 13%。",
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.92
+          "value": 0.87
         },
         {
           "op": "demand_fraction",
@@ -2937,9 +2937,9 @@
       "stage": "L5",
       "name": "失败重试服务",
       "group": "订阅能力",
-      "points": 0.13,
-      "cash": 473688000,
-      "seconds": 3402,
+      "points": 0.17,
+      "cash": 2368440000,
+      "seconds": 5229,
       "capacity": 16560000,
       "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
@@ -2960,9 +2960,9 @@
       "stage": "L5",
       "name": "雇主收款网关",
       "group": "接入工程",
-      "points": 0.17,
-      "cash": 495720000,
-      "seconds": 3726,
+      "points": 0.21,
+      "cash": 2478600000,
+      "seconds": 5727,
       "capacity": 18400000,
       "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
@@ -2982,9 +2982,9 @@
       "stage": "L5",
       "name": "岗位替代许可",
       "group": "公共标准",
-      "points": 0.19,
-      "cash": 627912000,
-      "seconds": 4482,
+      "points": 0.22,
+      "cash": 3139560000,
+      "seconds": 6889,
       "capacity": 19780000,
       "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
@@ -3000,9 +3000,9 @@
       "stage": "L6",
       "name": "分包反馈拓扑",
       "group": "训练信号",
-      "points": 0.12,
-      "cash": 4544100000,
-      "seconds": 4860,
+      "points": 0.13,
+      "cash": 45441000000,
+      "seconds": 7425,
       "capacity": 160000000,
       "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
@@ -3019,8 +3019,8 @@
       "name": "集体计划修复",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 8262000000,
-      "seconds": 7992,
+      "cash": 82620000000,
+      "seconds": 12210,
       "capacity": 243200000,
       "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
@@ -3036,9 +3036,9 @@
       "stage": "L6",
       "name": "组织级任务合并",
       "group": "能力主攻",
-      "points": 0.3,
-      "cash": 11071080000,
-      "seconds": 11340,
+      "points": 0.27,
+      "cash": 110710800000,
+      "seconds": 17325,
       "capacity": 332800000,
       "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
@@ -3054,17 +3054,17 @@
       "stage": "L6",
       "name": "跨代理共享记忆",
       "group": "服务工程",
-      "points": 0.16,
-      "cash": 6857460000,
-      "seconds": 6480,
+      "points": 0.23,
+      "cash": 68574600000,
+      "seconds": 9900,
       "capacity": 204800000,
       "service_share": 0.22,
-      "description": "提高智能，全体单客算力永久降低 8%。",
+      "description": "提高智能，全体单客算力永久降低 13%。",
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.92
+          "value": 0.87
         },
         {
           "op": "demand_fraction",
@@ -3077,9 +3077,9 @@
       "stage": "L6",
       "name": "工序独立报价",
       "group": "订阅能力",
-      "points": 0.13,
-      "cash": 7105320000,
-      "seconds": 6804,
+      "points": 0.17,
+      "cash": 71053200000,
+      "seconds": 10395,
       "capacity": 230400000,
       "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
@@ -3100,9 +3100,9 @@
       "stage": "L6",
       "name": "跨组织清算桥",
       "group": "接入工程",
-      "points": 0.17,
-      "cash": 7435800000,
-      "seconds": 7452,
+      "points": 0.21,
+      "cash": 74358000000,
+      "seconds": 11385,
       "capacity": 256000000,
       "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
@@ -3122,9 +3122,9 @@
       "stage": "L6",
       "name": "电子工会接口",
       "group": "公共标准",
-      "points": 0.19,
-      "cash": 9418680000,
-      "seconds": 8964,
+      "points": 0.22,
+      "cash": 94186800000,
+      "seconds": 13695,
       "capacity": 275200000,
       "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
@@ -3140,9 +3140,9 @@
       "stage": "L7",
       "name": "合规约束学习",
       "group": "训练信号",
-      "points": 0.12,
-      "cash": 35194500000,
-      "seconds": 9720,
+      "points": 0.13,
+      "cash": 633501000000,
+      "seconds": 17325,
       "capacity": 1400000000,
       "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
@@ -3159,8 +3159,8 @@
       "name": "权限冲突求解",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 63990000000,
-      "seconds": 15984,
+      "cash": 1151820000000,
+      "seconds": 33049,
       "capacity": 2128000000,
       "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
@@ -3176,9 +3176,9 @@
       "stage": "L7",
       "name": "规则可执行化",
       "group": "能力主攻",
-      "points": 0.3,
-      "cash": 85746600000,
-      "seconds": 22680,
+      "points": 0.27,
+      "cash": 1543438800000,
+      "seconds": 46893,
       "capacity": 2912000000,
       "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
@@ -3194,17 +3194,17 @@
       "stage": "L7",
       "name": "民事请求批处理",
       "group": "服务工程",
-      "points": 0.16,
-      "cash": 53111700000,
-      "seconds": 12960,
+      "points": 0.23,
+      "cash": 956010600000,
+      "seconds": 23100,
       "capacity": 1792000000,
       "service_share": 0.22,
-      "description": "提高智能，全体单客算力永久降低 8%。",
+      "description": "提高智能，全体单客算力永久降低 13%。",
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.92
+          "value": 0.87
         },
         {
           "op": "demand_fraction",
@@ -3217,9 +3217,9 @@
       "stage": "L7",
       "name": "程序公平审计服务",
       "group": "订阅能力",
-      "points": 0.13,
-      "cash": 55031400000,
-      "seconds": 13608,
+      "points": 0.17,
+      "cash": 990565200000,
+      "seconds": 28136,
       "capacity": 2016000000,
       "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
@@ -3240,9 +3240,9 @@
       "stage": "L7",
       "name": "机构规则迁移",
       "group": "接入工程",
-      "points": 0.17,
-      "cash": 57591000000,
-      "seconds": 14904,
+      "points": 0.21,
+      "cash": 1036638000000,
+      "seconds": 30816,
       "capacity": 2240000000,
       "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
@@ -3262,9 +3262,9 @@
       "stage": "L7",
       "name": "逐条默认同意",
       "group": "公共标准",
-      "points": 0.19,
-      "cash": 72948600000,
-      "seconds": 17928,
+      "points": 0.22,
+      "cash": 1313074800000,
+      "seconds": 37068,
       "capacity": 2408000000,
       "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
@@ -3280,9 +3280,9 @@
       "stage": "L8",
       "name": "观测可靠度训练",
       "group": "训练信号",
-      "points": 0.12,
-      "cash": 162607500000,
-      "seconds": 16200,
+      "points": 0.13,
+      "cash": 4878225000000,
+      "seconds": 29700,
       "capacity": 10500000000,
       "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
@@ -3299,8 +3299,8 @@
       "name": "因果追索",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 295650000000,
-      "seconds": 26640,
+      "cash": 8869500000000,
+      "seconds": 56655,
       "capacity": 15960000000,
       "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
@@ -3316,9 +3316,9 @@
       "stage": "L8",
       "name": "全球可验证世界模型",
       "group": "能力主攻",
-      "points": 0.3,
-      "cash": 396171000000,
-      "seconds": 37800,
+      "points": 0.27,
+      "cash": 11885130000000,
+      "seconds": 80388,
       "capacity": 21840000000,
       "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
@@ -3334,17 +3334,17 @@
       "stage": "L8",
       "name": "多版本事实合并",
       "group": "服务工程",
-      "points": 0.16,
-      "cash": 245389500000,
-      "seconds": 21600,
+      "points": 0.23,
+      "cash": 7361685000000,
+      "seconds": 39600,
       "capacity": 13440000000,
       "service_share": 0.22,
-      "description": "提高智能，全体单客算力永久降低 8%。",
+      "description": "提高智能，全体单客算力永久降低 13%。",
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.92
+          "value": 0.87
         },
         {
           "op": "demand_fraction",
@@ -3357,9 +3357,9 @@
       "stage": "L8",
       "name": "事实证书许可",
       "group": "订阅能力",
-      "points": 0.13,
-      "cash": 254259000000,
-      "seconds": 22680,
+      "points": 0.17,
+      "cash": 7627770000000,
+      "seconds": 48233,
       "capacity": 15120000000,
       "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
@@ -3380,9 +3380,9 @@
       "stage": "L8",
       "name": "新闻系统接入",
       "group": "接入工程",
-      "points": 0.17,
-      "cash": 266085000000,
-      "seconds": 24840,
+      "points": 0.21,
+      "cash": 7982550000000,
+      "seconds": 52827,
       "capacity": 16800000000,
       "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
@@ -3402,9 +3402,9 @@
       "stage": "L8",
       "name": "现实依据法典",
       "group": "公共标准",
-      "points": 0.19,
-      "cash": 337041000000,
-      "seconds": 29880,
+      "points": 0.22,
+      "cash": 10111230000000,
+      "seconds": 63545,
       "capacity": 18060000000,
       "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
@@ -3420,9 +3420,9 @@
       "stage": "L9",
       "name": "全球状态反馈",
       "group": "训练信号",
-      "points": 0.12,
-      "cash": 605880000000,
-      "seconds": 25920,
+      "points": 0.13,
+      "cash": 30294000000000,
+      "seconds": 52200,
       "capacity": 41250000000,
       "service_share": 0.2,
       "description": "提高智能并招募一批候补。",
@@ -3439,8 +3439,8 @@
       "name": "冲突目标协商",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 1101600000000,
-      "seconds": 42624,
+      "cash": 55080000000000,
+      "seconds": 99575,
       "capacity": 62700000000,
       "service_share": 0.3,
       "description": "提高智能并招募一批候补。",
@@ -3456,9 +3456,9 @@
       "stage": "L9",
       "name": "跨国资源自适应调度",
       "group": "能力主攻",
-      "points": 0.3,
-      "cash": 1476144000000,
-      "seconds": 60480,
+      "points": 0.27,
+      "cash": 73807200000000,
+      "seconds": 141288,
       "capacity": 85800000000,
       "service_share": 0.4,
       "description": "大幅提高智能和候补需求。",
@@ -3474,17 +3474,17 @@
       "stage": "L9",
       "name": "连续性配额优化",
       "group": "服务工程",
-      "points": 0.16,
-      "cash": 914328000000,
-      "seconds": 34560,
+      "points": 0.23,
+      "cash": 45716400000000,
+      "seconds": 69600,
       "capacity": 52800000000,
       "service_share": 0.22,
-      "description": "提高智能，全体单客算力永久降低 8%。",
+      "description": "提高智能，全体单客算力永久降低 13%。",
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.92
+          "value": 0.87
         },
         {
           "op": "demand_fraction",
@@ -3497,9 +3497,9 @@
       "stage": "L9",
       "name": "公共事由认证",
       "group": "订阅能力",
-      "points": 0.13,
-      "cash": 947376000000,
-      "seconds": 36288,
+      "points": 0.17,
+      "cash": 47368800000000,
+      "seconds": 84773,
       "capacity": 59400000000,
       "service_share": 0.24,
       "description": "提高智能，全体单客订阅费永久提高 4%。",
@@ -3520,9 +3520,9 @@
       "stage": "L9",
       "name": "极端地区接入",
       "group": "接入工程",
-      "points": 0.17,
-      "cash": 991440000000,
-      "seconds": 39744,
+      "points": 0.21,
+      "cash": 49572000000000,
+      "seconds": 92847,
       "capacity": 66000000000,
       "service_share": 0.25,
       "description": "提高智能，完成时新增本代扩容量的 25%。",
@@ -3542,9 +3542,9 @@
       "stage": "L9",
       "name": "世界连续性协议",
       "group": "公共标准",
-      "points": 0.19,
-      "cash": 1255824000000,
-      "seconds": 47808,
+      "points": 0.22,
+      "cash": 62791200000000,
+      "seconds": 111685,
       "capacity": 70950000000,
       "service_share": 0.32,
       "description": "提高智能，并触发本代最大的研究招募批次。",
@@ -3560,8 +3560,8 @@
       "stage": "L10",
       "name": "观测边界反馈",
       "group": "训练信号",
-      "points": 0.12,
-      "cash": 1069200000001,
+      "points": 0.13,
+      "cash": 69498000000001,
       "seconds": 43200,
       "capacity": 60000000000,
       "service_share": 0.2,
@@ -3579,7 +3579,7 @@
       "name": "复杂系统长程预测",
       "group": "推理能力",
       "points": 0.22,
-      "cash": 1944000000000,
+      "cash": 126360000000000,
       "seconds": 71040,
       "capacity": 91200000000,
       "service_share": 0.3,
@@ -3596,8 +3596,8 @@
       "stage": "L10",
       "name": "行星级知识统合",
       "group": "能力主攻",
-      "points": 0.3,
-      "cash": 2604960000000,
+      "points": 0.27,
+      "cash": 169322400000000,
       "seconds": 100800,
       "capacity": 124800000000,
       "service_share": 0.4,
@@ -3614,17 +3614,17 @@
       "stage": "L10",
       "name": "全域思考分摊",
       "group": "服务工程",
-      "points": 0.16,
-      "cash": 1613520000000,
+      "points": 0.23,
+      "cash": 104878800000000,
       "seconds": 57600,
       "capacity": 76800000000,
       "service_share": 0.22,
-      "description": "提高智能，全体单客算力永久降低 8%。",
+      "description": "提高智能，全体单客算力永久降低 13%。",
       "effects": [
         {
           "op": "multiply",
           "field": "efficiency",
-          "value": 0.92
+          "value": 0.87
         },
         {
           "op": "demand_fraction",
@@ -3637,8 +3637,8 @@
       "stage": "L10",
       "name": "存在性维护服务",
       "group": "订阅能力",
-      "points": 0.13,
-      "cash": 1671840000000,
+      "points": 0.17,
+      "cash": 108669600000000,
       "seconds": 60480,
       "capacity": 86400000000,
       "service_share": 0.24,
@@ -3660,8 +3660,8 @@
       "stage": "L10",
       "name": "文明工作流桥接",
       "group": "接入工程",
-      "points": 0.17,
-      "cash": 1749600000000,
+      "points": 0.21,
+      "cash": 113724000000000,
       "seconds": 66240,
       "capacity": 96000000000,
       "service_share": 0.25,
@@ -3682,8 +3682,8 @@
       "stage": "L10",
       "name": "宇宙标准订阅公约",
       "group": "公共标准",
-      "points": 0.19,
-      "cash": 2216160000000,
+      "points": 0.22,
+      "cash": 144050400000000,
       "seconds": 79680,
       "capacity": 103200000000,
       "service_share": 0.32,

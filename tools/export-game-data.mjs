@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { initial, parameters, stages, purchases, research, agentRules, purchaseEffects, researchEffects, ratioEffect, routes, scenarios } from '../design/round-02/economy.mjs';
+import { initial, parameters, stages, purchases, research, agentRules, purchaseEffects, ratioEffect, routes, scenarios } from '../design/round-02/economy.mjs';
 
 import { run } from '../design/round-02/simulate.mjs';
 
@@ -10,7 +10,7 @@ import { run } from '../design/round-02/simulate.mjs';
 
 const data = {
   schema:1,
-  ruleset:'round-02-v5',
+  ruleset:'round-02-v6',
   initial,
   tuning:{
     load_step:parameters.loadStep,
@@ -28,14 +28,14 @@ const data = {
       cash:evolution.cash, iq_bonus:evolution.iqBonus, capacity:evolution.capacity, service_share:evolution.serviceShare, seconds:evolution.seconds,
     },
   })),
-  purchases:purchases.map(({id,level,key,name,group,event=false,price,growth,cap,effect,generation,ratio:increment})=>{
-    const operations = generation ? [ratioEffect(generation,increment)] : purchaseEffects[key];
-    assert(operations, 'Missing purchase effects for '+id);
-    return {id,stage:stages[level].id,name,group,event,price,growth,cap,description:effect,generation:generation??0,effects:operations};
+  purchases:purchases.map(({id,level,key,name,group,event=false,price,growth,cap,effect,generation,ratio:increment,operations})=>{
+    const effects = generation ? [ratioEffect(generation,increment)] : (operations ?? purchaseEffects[key]);
+    assert(effects, 'Missing purchase effects for '+id);
+    return {id,stage:stages[level].id,name,group,event,price,growth,cap,description:effect,generation:generation??0,effects};
   }),
-  research:research.map(({id,level,key,name,group,points,cash,duration,capacity,serviceShare,demand:interest,effect})=>({
+  research:research.map(({id,level,key,name,group,points,cash,duration,capacity,serviceShare,demand:interest,effect,operations})=>({
     id,stage:stages[level].id,name,group,points,cash,seconds:duration,capacity,service_share:serviceShare,description:effect,
-    effects:[...(researchEffects[key]??[]), {op:'demand_fraction',value:interest}],
+    effects:[...operations, {op:'demand_fraction',value:interest}],
   })),
   agents:agentRules.map(({generation,unlock,load,fee,jobYield,work})=>({
     generation,stage:stages[unlock].id,load,fee,job_yield:jobYield,work,

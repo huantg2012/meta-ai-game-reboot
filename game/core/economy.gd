@@ -141,7 +141,7 @@ func supports_save(document: Variant) -> bool:
 	var ruleset: Variant = document.get("ruleset")
 	if ruleset == _catalog.ruleset:
 		return true
-	var revisions := ["round-02-v1", "round-02-v2", "round-02-v3", "round-02-v4", "round-02-v5"]
+	var revisions := ["round-02-v1", "round-02-v2", "round-02-v3", "round-02-v4", "round-02-v5", "round-02-v6"]
 	var current := revisions.find(_catalog.ruleset)
 	var saved := revisions.find(ruleset)
 	return current >= 2 and saved >= 0 and saved < current
@@ -400,7 +400,11 @@ func _finish() -> void:
 		var item: Dictionary = _catalog.entries(int(_state["level"]), "research")[job["id"]]
 		_state["points"] = float(_state["points"]) + float(job["points"])
 		_state["learned"][job["id"]] = true
-		_effects(item["effects"])
+		# Use the efficiency gain booked by the project, including after a balance update.
+		_state["efficiency"] = float(_state["efficiency"]) * float(job["efficiency"])
+		var other_effects: Array = item["effects"].filter(func(effect: Dictionary) -> bool:
+			return effect.op != "multiply" or effect.field != "efficiency")
+		_effects(other_effects)
 		if _world != null:
 			_world.signal_change("research_finished")
 			_world.signal_change("research_finished", str(job.id).get_slice("/", 2))

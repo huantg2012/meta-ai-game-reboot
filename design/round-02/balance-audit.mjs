@@ -164,7 +164,7 @@ function purchaseAudit(catalog, simulator) {
   simulator.run(catalog.routes[0], active, {onLevelEntered:state => checkpoints.push(state)});
   return catalog.purchases.map(item => {
     const stage = catalog.stages[item.level];
-    const operations = item.generation ? [catalog.ratioEffect(item.generation, item.ratio)] : catalog.purchaseEffects[item.key];
+    const operations = item.generation ? [catalog.ratioEffect(item.generation, item.ratio)] : (item.operations ?? catalog.purchaseEffects[item.key]);
     function probe(context) {
       function prepare() {
         const game = simulator.createEconomy();

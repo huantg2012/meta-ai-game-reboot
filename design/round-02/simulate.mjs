@@ -75,7 +75,7 @@ export function createEconomy(loadStep = config.loadStep) {
     if(!item || !afford(item.cash)) return false;
     s.cash=Math.max(0,s.cash-item.cash);
     s.bought[key]=(s.bought[key]??0)+1;
-    applyEffects(item.generation ? [ratioEffect(item.generation,item.ratio)] : purchaseEffects[key]);
+    applyEffects(item.generation ? [ratioEffect(item.generation,item.ratio)] : (item.operations ?? purchaseEffects[key]));
     rebalance();
     return true;
   }
@@ -124,7 +124,7 @@ export function createEconomy(loadStep = config.loadStep) {
     }
     const item=researchByLevel[s.level].get(key);
     if(!item || s.learned.has(key)) return null;
-    const effects=researchEffects[key]??[];
+    const effects=item.operations ?? researchEffects[key] ?? [];
     const efficiency=effects.filter(effect=>effect.op==='multiply'&&effect.field==='efficiency').reduce((value,effect)=>value*effect.value,1);
     return {...item,minIQ:0,capacity:Math.ceil(Math.max(item.capacity, serviceLoad * item.serviceShare)),
       futureLoad:()=>load(s.level,s.points+item.points,s.efficiency*efficiency),

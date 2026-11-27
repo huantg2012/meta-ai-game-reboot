@@ -23,7 +23,7 @@ export const evolutionPermit = (current, discount) => Math.max(Math.min(current,
 export const purchaseEffects = {
   rack:[packs(1)], reserve:[packs(1.65)], market:[demand(.14)], civic:[demand(.24)],
   fee:[multiplier('fee',1.065)], compress:[multiplier('efficiency',.955)],
-  permit:[multiplier('permit',.89)], wholesale:[multiplier('human_fee',1.07)],
+  permit:[multiplier('permit',.89)], wholesale:[multiplier('human_fee',1.055)],
   egg:[{op:'recovery', fraction:1/3, seconds:parameters.recoverySeconds, steps:parameters.recoverySteps, fee:parameters.recoveryFee}],
   strike:[multiplier('human_fee',1.03),demand(.32)],
   meter:[multiplier('fee',1.045),multiplier('efficiency',.98)],
@@ -68,17 +68,19 @@ const stageDesign = [
 ];
 const iq = [10, 100, 1_300, 12_500, 170_000, 2_100_000, 42_000_000, 900_000_000, 26_000_000_000, 1_100_000_000_000];
 const fees = [3.2, 3.7, 4.15, 4.6, 5.1, 5.65, 6.3, 7.05, 8, 9.4];
-const researchSeconds = [35, 160, 660, 2_100, 5_400, 10_800, 21_600, 36_000, 57_600, 96_000];
-const evolutionSeconds = [180, 1_050, 3_300, 8_400, 18_000, 36_000, 64_800, 90_000, 115_200];
-const evolutionIQ = [.70, .72, .76, .79, .82, .85, .90, .98, 1.03];
-const evolutionPrice = [.75, 1.15, 1.55, 2.25, 3.6, 6.2, 10, 19, 34];
+const researchSeconds = [35, 180, 930, 3_250, 8_300, 16_500, 38_500, 66_000, 116_000, 96_000];
+const evolutionSeconds = [180, 1_150, 4_600, 15_400, 35_000, 68_000, 121_000, 154_500, 192_500];
+const evolutionIQ = [.70, .72, .97, 1.02, 1.06, 1.09, 1.12, 1.16, 1.19];
+const evolutionPrice = [.75, 1.15, 2.0, 4.5, 14.4, 38, 45, 64, 146];
+const researchBudgets = [1, 1, 1.5, 2.5, 5, 10, 18, 30, 50, 65];
+const advancedResearchIQ = {signal:.13, reason:.22, product:.27, engine:.23, value:.17, bridge:.21, mandate:.22};
 const budgetScales = [1_639, 110_000, 5_850_000, 256_000_000, 6_800_000_000, 102_000_000_000, 790_000_000_000, 3_650_000_000_000, 13_600_000_000_000, 24_000_000_000_000];
 const packSizes = [116, 3_400, 95_000, 1_650_000, 46_000_000, 640_000_000, 5_600_000_000, 42_000_000_000, 165_000_000_000, 240_000_000_000];
 const rackPrices = [.070, .072, .080, .100, .100, .090, .080, .070, .070, .070];
 const reservePrices = [.12, .12, .14, .19, .19, .16, .14, .12, .12, .12];
 const rackPriceGrowth = [1.27, 1.27, 1.25, 1.20, 1.18, 1.19, 1.20, 1.15, 1.15, 1.15];
 const reservePriceGrowth = [1.64, 1.64, 1.54, 1.40, 1.37, 1.38, 1.40, 1.22, 1.22, 1.22];
-const targetsHours = [[.08,.16],[.4,.8],[1.3,2.5],[3.25,6],[8,13],[16,26],[31,46],[51,76],[75,113]];
+const targetsHours = [[.08,.16],[.45,.85],[1.9,3.6],[7,11],[15,23],[34,48],[72,102],[123,158],[185,223]];
 const historicalAnchors = [
   'https://openai.com/index/language-models-are-few-shot-learners/',
   'https://openai.com/index/instruction-following/',
@@ -121,7 +123,7 @@ const upgradeRules = [
   ['fee', '订阅增收', .098, 1.95, 'FEE', '人类与 Agent 单客订阅费永久提高 6.5%。'],
   ['compress', '推理降耗', .071, 1.78, 'LOAD', '人类与 Agent 单客算力永久降低 4.5%。'],
   ['permit', '进化准备', .12, 2.10, 'EVO', '本代进化费用、临时算力和智能增幅门槛最多各减免 24%。'],
-  ['wholesale', '人类合同加价', .088, 1.87, 'FEE', '人类单客订阅费永久提高 7%。'],
+  ['wholesale', '人类合同加价', .088, 1.87, 'FEE', '人类单客订阅费永久提高 5.5%。'],
   ['reserve', '专用算力采购', .12, 1.64, 'CAP', '每次增加本代扩容量的 1.65 倍，签约前给研究或新用户留足余量。'],
   ['stellar', '算力扩容', .34, 1.55, 'CAP', '每次新增本代扩容量的 5 倍，用于承接多代订阅。'],
 ];
@@ -153,7 +155,10 @@ export const agentRules = [
 export const purchases = stages.flatMap((stage, level) => {
   const normal = upgradeRules.flatMap(([key, group, price, growth, target, effect]) => upgradeNames[key][level]
     ? [{ id: stage.id + '/BUY/' + key, key, level, name: upgradeNames[key][level], group, price: Math.ceil(stage.scale * (key === 'rack' ? rackPrices[level] : key === 'reserve' ? reservePrices[level] : price)),
-      growth: key === 'rack' ? rackPriceGrowth[level] : key === 'reserve' ? reservePriceGrowth[level] : key === 'stellar' ? 1.15 : growth, cap:null, target, effect }] : []);
+      growth: key === 'rack' ? rackPriceGrowth[level] : key === 'reserve' ? reservePriceGrowth[level] : key === 'stellar' ? 1.15 : growth, cap:null, target,
+      effect: level >= 2 && key === 'fee' ? '人类与 Agent 单客订阅费永久提高 5%。' : effect,
+      operations: level >= 2 && key === 'fee' ? [multiplier('fee',1.05)] : purchaseEffects[key],
+    }] : []);
   const special = events.filter(row => row[0] === level).map(([,key,name,effect,target,price,cap=1]) =>
     ({id:stage.id + '/BUY/' + key,key,level,name,group:'事件购买',event:true,price:Math.ceil(stage.scale * price),growth:1,cap,target,effect}));
   const marketForAgents = agentRules.filter(r => level >= r.unlock).map(r => ({
@@ -188,9 +193,11 @@ const researchNames = [
   ['观测边界反馈','复杂系统长程预测','行星级知识统合','全域思考分摊','存在性维护服务','文明工作流桥接','宇宙标准订阅公约'],
 ];
 export const research = stages.flatMap((stage, level) => tracks.map(([key,group,points,cost,time,load,demand,effect,target], i) => ({
-  id:stage.id + '/RES/' + key,key,level,name:researchNames[level][i],group,points,
-  cash:Math.ceil(stage.scale * .081 * cost), duration:Math.ceil(stage.researchSeconds * time),
-  capacity:Math.ceil(stage.pack * load), serviceShare:level === 0 ? 0 : researchShares[key], demand, effect,target,
+  id:stage.id + '/RES/' + key,key,level,name:researchNames[level][i],group,points:level >= 2 ? advancedResearchIQ[key] : points,
+  cash:Math.ceil(stage.scale * .081 * cost * researchBudgets[level]), duration:Math.ceil(stage.researchSeconds * time * (level >= 6 && level <= 8 && key !== "engine" && key !== "signal" ? 1.16 : 1)),
+  capacity:Math.ceil(stage.pack * load), serviceShare:level === 0 ? 0 : researchShares[key], demand, target,
+  effect:level >= 2 && key === 'engine' ? '提高智能，全体单客算力永久降低 13%。' : effect,
+  operations:level >= 2 && key === 'engine' ? [multiplier('efficiency',.87)] : researchEffects[key] ?? [],
 })));
 
 export const routes = [

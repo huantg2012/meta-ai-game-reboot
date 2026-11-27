@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {initial,parameters,stages,purchases,research,attributes,methods,relationships} from './economy.mjs';
 import {createEconomy,allRuns} from './simulate.mjs';
+import {rushStudy} from './balance-audit.mjs';
 
 assert.equal(stages.length,10);
 assert.equal(new Set([...purchases,...research].map(x=>x.id)).size,purchases.length+research.length);
@@ -99,4 +100,18 @@ for (const run of results) {
   }
   assert(run.events.every((e,i)=>!i||e.time>=run.events[i-1].time-1e-7));
 }
-console.log('通过：12 套路线情景、108 次进化、常规增益与派生协议可重复购买、招募接入、算力预约与政策恢复。');
+
+// Real-time route baselines pinned to the pre-rebalance v4 economy.
+const baselineHours = {standard:246.73, efficient:230.99, satire:244.25};
+function assertDouble(seconds, before, route) {
+  const ratio = seconds / 3600 / before;
+  assert(ratio >= 1.95 && ratio <= 2.05, route + ' 通关历时倍率为 ' + ratio.toFixed(3));
+}
+for (const result of results.filter(row => row.scenario === 'active')) {
+  assertDouble(result.ending.time, baselineHours[result.route], result.route);
+  assert(result.chapters[0].after.time < 8*60, 'ECHO 保持短节奏');
+}
+const rush = rushStudy();
+assertDouble(rush.fastest.ending.time, 195.66, 'rush');
+assert(rush.quickest.slice(2).every(chapter => chapter.studies >= 4), '满额减免后的中后期进化仍至少需要四项研究');
+console.log('通过：12 套路线情景、108 次进化、招募接入、算力预约、政策恢复及通关节奏。');

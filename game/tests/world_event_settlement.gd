@@ -112,7 +112,12 @@ func _agent_receipts() -> void:
 
 
 func _existing_research() -> void:
-	var company := _company(8, "expanded")
+	var company := _company(8)
+	var project := "L8/RES/mandate"
+	var result := company.command({"type":"research", "id":project})
+	_check(result.ok, "start the standard before its commission appears")
+	if not result.ok: return
+	company.advance_to(company.snapshot().job.ends, false)
 	var reward: float = ceilf(company._world_context().pack_price * 0.9)
 	var before: float = company.snapshot().cash
 	_sign(company, "double_audit")

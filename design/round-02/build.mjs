@@ -60,7 +60,7 @@ for(const [level,stage] of models.entries()) {
   const next=models[level+1];
   directory.push({id:evo.id,name:stage.name+' → '+next.name,level,kind:'进化',group:'主线进化',
     effect:'解锁 '+next.id+' '+next.name+'（'+next.meaning.gloss+'）。'+next.meaning.connection+' 获客基数 '+n(next.recruitmentBase)+'，智能基准 '+n(next.iq)+'，单客基础订阅费 '+n(next.fee)+' 钱/分。到账 '+n(Math.ceil(next.pack*catalog.tuning.release_capacity))+' 算力和 '+n(Math.floor(next.recruitmentBase*catalog.tuning.release_demand*next.acquisition+1e-7))+' 名候补，再按算力接入。',
-    values:'基础门槛 '+n(evo.cash)+' 钱 · '+computeLock(evo.capacity,evo.serviceShare)+' · '+n(stage.iq*(1+evo.iqBonus))+' 智能 · '+n(evo.seconds)+' 秒。进化准备影响实际报价，存量迁移量随负载计算。',
+    values:'基础门槛 '+n(evo.cash)+' 钱 · '+computeLock(evo.capacity,evo.service_share)+' · '+n(stage.iq*(1+evo.iqBonus))+' 智能 · '+n(evo.seconds)+' 秒。进化准备影响实际报价，存量迁移量随负载计算。',
     targets:['EVO','LV','IQ','MKT','CAP','FEE','LOAD','WAIT','LOCK'],
   });
 }

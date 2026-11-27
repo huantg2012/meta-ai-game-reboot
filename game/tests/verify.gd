@@ -278,6 +278,18 @@ func _verify_service_scaled_compute(catalog: Catalog) -> void:
 		"an in-flight job in a prior save retains its lock")
 	_check(economy.snapshot().job.ends == started.state.job.ends, "an in-flight job retains its deadline")
 
+	var prior_engine := Economy.new(catalog)
+	var old := prior_engine.export_state()
+	old.ruleset = "round-02-v5"
+	old.state.merge({"level": 3, "capacity": 30_000_000,
+		"job": {"id": "L4/RES/engine", "kind": "research", "name": "沙盘路径复用",
+			"started": 0.0, "ends": 1260.0, "capacity": 528_000, "points": 0.16, "efficiency": 0.92}}, true)
+	_check(prior_engine.restore(old), "old engineering project loads under the new rates")
+	prior_engine.advance_to(1260.0)
+	var settled: Dictionary = prior_engine.export_state().state
+	_check(is_equal_approx(settled.efficiency, 0.92) and is_equal_approx(settled.points, 0.16),
+		"old engineering project completes with its quoted intelligence and efficiency gains")
+
 
 func _verify_evolution_discounts(catalog: Catalog) -> void:
 	var economy := Economy.new(catalog)
@@ -461,6 +473,10 @@ func _playtest_flow(path: String) -> void:
 	var later := test_session.query()
 	_check(later["time"] - before["time"] >= 3600, "one real second advances at least one simulated hour at ×3600")
 	_check(later["cash"] > before["cash"] and normal.query()["time"] < 10, "accelerated income does not change normal time")
+	if not later.job.is_empty():
+		var remaining_seconds: float = float(later.job.ends) - float(later.time)
+		test_session._last_ticks -= ceili(remaining_seconds * 1_000_000.0 / 3600.0) + 1
+		later = test_session.query()
 	_check(later["job"].is_empty() and later["iq"] > before["iq"], "accelerated time completes research")
 	_check(test_session.flush() == OK, "playtest progress persists")
 	for slot in range(2):
