@@ -284,8 +284,12 @@ func _verify_term(event: Dictionary, term: Dictionary, choice := {}) -> void:
 		_: _check(false, "uncovered transaction modifier " + str(term.op))
 	if term.has("uses"):
 		var next := _quote(company, kind, id)
-		_check(not next.get("world_terms", []).any(func(item: Dictionary) -> bool:
-			return item.op == term.op and item.target == term.target), "single-use modifier consumed by " + id)
+		var terms: Array = next.get("world_terms", [])
+		var matching := terms.filter(func(item: Dictionary) -> bool:
+			return item.op == term.op and item.target == term.target)
+		var remaining := int(term.uses) - 1
+		_check(matching.is_empty() if remaining == 0 else matching.size() == 1 and matching[0].remaining == remaining,
+			"commit consumes exactly one use of the modifier for " + id)
 
 
 func _quote(company: Economy, kind: String, id: String) -> Dictionary:

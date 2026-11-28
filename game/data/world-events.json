@@ -1178,13 +1178,13 @@
       "id": "forum_failures",
       "title": "论坛在征集翻车记录",
       "story": "论坛正在写翻车合集。你的客服贡献了最多的截图。",
-      "summary": "接下来 8 分钟，商业招募涨价 10%。机构招募报价照常。",
+      "summary": "接下来 12 分钟，商业招募涨价 40%。机构招募报价照常。",
       "response": "可以先接入已有候补，等涨价结束再补队列。",
       "group": "users",
       "kind": "random",
       "first": 2,
       "last": 3,
-      "duration": 480,
+      "duration": 720,
       "when": [
         [
           "research_done",
@@ -1196,7 +1196,7 @@
         {
           "op": "price",
           "target": "market",
-          "value": 1.1
+          "value": 1.40
         }
       ],
       "conflict": "recruitment_price",
@@ -2562,20 +2562,20 @@
       "id": "disclaimer_attachment",
       "title": "合约夹了一张免责页",
       "story": "合同多了一页，写的是出了问题该由谁解释。",
-      "summary": "9 分钟内的首笔机构招募贵 13%。还可免费申请补助，本代标准研究通过验收后收到现金。",
+      "summary": "接下来 15 分钟，前两笔机构招募各涨价 50%。还可免费申请补助，本代标准研究通过验收后收到现金。",
       "response": "现金补助单独结算，机构招募仍按采购单报价。",
       "group": "contracts",
       "kind": "random",
       "first": 4,
       "last": 7,
-      "duration": 540,
+      "duration": 900,
       "when": [],
       "terms": [
         {
           "op": "price",
           "target": "civic",
-          "value": 1.13,
-          "uses": 1
+          "value": 1.50,
+          "uses": 2
         }
       ],
       "choices": [

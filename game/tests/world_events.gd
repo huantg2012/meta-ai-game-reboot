@@ -33,6 +33,7 @@ func _run() -> void:
 	problems.append_array(Dispatch.new().verify(catalog, definitions, checkpoints))
 	_catalog_coverage()
 	_quotes_and_restoration()
+	_recruitment_price_pressure()
 	_churn_and_offline()
 	_late_churn()
 	_saved_churn_terms()
@@ -103,6 +104,36 @@ func _quotes_and_restoration() -> void:
 	_check(discount.cash < ordinary.cash and restored.command({"type":"purchase","id":id,"quote":discount.world_quote}).ok,
 		"the one-use grid discount buys at the real quoted cost")
 	_check(not restored._purchase_quote(id).has("world_terms"), "a successful purchase consumes the discount")
+
+
+func _recruitment_price_pressure() -> void:
+	var forum := _company(2)
+	var market := "L2/BUY/market"
+	var civic := "L2/BUY/civic"
+	var original := forum._purchase_quote(market)
+	var other := forum._purchase_quote(civic)
+	forum._world.start(definitions.forum_failures,0.0)
+	_check(forum._purchase_quote(market).cash == ceilf(original.cash * 1.40)
+		and forum._purchase_quote(civic).cash == other.cash, "the forum increases only commercial recruitment by 40 percent")
+	forum.advance(719.0,false)
+	_check(forum._purchase_quote(market).cash > original.cash, "the market surcharge lasts until the 12-minute deadline")
+	forum.advance(1.0,false)
+	_check(forum._purchase_quote(market).cash == original.cash, "the market surcharge expires at 12 minutes")
+
+	var institution := _company(4)
+	civic = "L4/BUY/civic"
+	institution._world.start(definitions.disclaimer_attachment,0.0)
+	var quote := institution._purchase_quote(civic)
+	_check(quote.cash == ceilf(quote.base_cash * 1.50) and quote.world_terms[0].remaining == 2,
+		"the first institutional order is 50 percent more expensive")
+	_check(institution.command({"type":"purchase", "id":civic, "quote":quote.world_quote}).ok, "buy the first order")
+	var resumed := _company(4)
+	_check(resumed.restore(institution.export_state()), "reload between the two affected orders")
+	quote = resumed._purchase_quote(civic)
+	_check(quote.cash == ceilf(quote.base_cash * 1.50) and quote.world_terms[0].remaining == 1,
+		"the second order keeps its surcharge after a reload")
+	_check(resumed.command({"type":"purchase", "id":civic, "quote":quote.world_quote}).ok, "buy the second order")
+	_check(not resumed._purchase_quote(civic).has("world_terms"), "the third order returns to its ordinary price")
 
 
 func _churn_and_offline() -> void:

@@ -61,7 +61,10 @@ static func offer(term: Dictionary) -> String:
 			text = "%s 订阅收入%s %s" % [subscribers,direction,change]
 		"agent_yield": text = "%s 任务报酬%s %s" % [target,direction,change]
 		"split": text = "%s分批到货" % target
-	if term.has("uses"): text += "，可用 %d 次" % int(term.get("remaining",term.uses))
+	if term.has("uses"):
+		var remaining := int(term.get("remaining",term.uses))
+		var limited_surcharge: bool = term.op == "price" and float(term.value) > 1.0
+		text += ("，还有 %d 笔受影响" if limited_surcharge else "，可用 %d 次") % remaining
 	if term.get("within_window",false): text += "，须在窗口内完成"
 	return text
 

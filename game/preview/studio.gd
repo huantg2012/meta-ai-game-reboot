@@ -1171,6 +1171,8 @@ func _world_quote_note(item: Dictionary) -> String:
 	for term: Dictionary in item.get("world_terms", []):
 		var detail := "剩余 "+_duration(maxf(0.0,float(term.until)-float(live.time)))
 		if term.op == "delay": detail += " · 交付等待 "+_duration(term.value)
+		if term.op == "price" and float(term.value) > 1.0 and term.has("uses"):
+			detail += " · 还有 %d 笔加价" % int(term.remaining)
 		lines.append("受「%s」影响 · %s" % [term.title,detail])
 	if not lines.is_empty() and float(item.base_cash) != float(item.cash):
 		lines.append("原价 ¥%s · 当前 ¥%s" % [_n(item.base_cash),_n(item.cash)])
