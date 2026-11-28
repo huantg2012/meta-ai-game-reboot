@@ -34,6 +34,8 @@ func _run() -> void:
 	_catalog_coverage()
 	_quotes_and_restoration()
 	_churn_and_offline()
+	_late_churn()
+	_saved_churn_terms()
 	_deliveries_and_contracts()
 	_event_copy()
 	problems.append_array(preload("res://tests/world_event_settlement.gd").new().verify(catalog, definitions, checkpoints))
@@ -113,7 +115,7 @@ func _churn_and_offline() -> void:
 	_check(EventPalette.world_tone(company.view().world.active[0]) == EventPalette.Tone.WARNING,
 		"an upcoming impact keeps the warning accent")
 	company.advance(120)
-	_check(company.snapshot().humans == first - floori(first*.05), "competitive churn permanently removes the advertised number of seats")
+	_check(company.snapshot().humans == first - floori(first*.15), "competitive churn permanently removes the advertised number of seats")
 	_check(str(company.view().world.history[0].summary).contains("候补补位"), "competitive churn records replacement separately")
 	_check(EventPalette.world_tone(company.view().world.history[0]) == EventPalette.Tone.RISK,
 		"settled losses retain the risk accent in history")
@@ -123,7 +125,45 @@ func _churn_and_offline() -> void:
 	improved._state.learned["L2/RES/new_fixture_result"] = true
 	var humans: int = improved.snapshot().humans
 	improved.advance(120)
-	_check(improved.snapshot().humans == humans - floori(humans*.02), "finishing research limits the churn")
+	_check(improved.snapshot().humans == humans - floori(humans*.05), "finishing research limits the churn")
+
+
+func _late_churn() -> void:
+	var company := _company(8)
+	company._state.pending = 0
+	var before := company.snapshot()
+	company._world.start(definitions.offline_country, 0.0)
+	company.advance(480)
+	var after := company.snapshot()
+	_check(after.humans == before.humans - floori(before.humans * 0.20),
+		"the online deadline can remove the full 20% advertised for the late event")
+
+	var small := _company(8)
+	small._state.merge({"seats":20, "pending":0, "ratios":[0.06,4.0,2.0,0.0,0.0]}, true)
+	small._rebalance()
+	before = small.snapshot()
+	small._world.start(definitions.offline_country, 0.0)
+	small.advance(480)
+	after = small.snapshot()
+	_check(after.humans == 18 and after.revenue >= before.revenue * 0.75,
+		"the safety floor limits the cascade when churn would drop several generations of agents")
+
+
+func _saved_churn_terms() -> void:
+	var company := _company(2)
+	company._state.pending = 0
+	var legacy: Dictionary = definitions.hakimi.duplicate(true)
+	legacy.actions[0].value = 0.05
+	legacy.actions[0].mitigated = 0.02
+	legacy.warning_text = "2 分钟后最多 5% 的付费用户退订。"
+	company._world.start(legacy,0.0)
+	var before := company.snapshot()
+	var restored := _company(2)
+	_check(restored.restore(company.export_state()), "old churn warning restores with its stated terms")
+	_check(restored.view().world.active[0].summary == legacy.warning_text, "old churn warning keeps its shown percentage")
+	restored.advance(120)
+	_check(restored.snapshot().humans == before.humans - floori(before.humans * 0.05),
+		"the already active event settles at its original rate")
 
 
 func _deliveries_and_contracts() -> void:

@@ -5,6 +5,7 @@ const Catalog = preload("res://core/catalog.gd")
 const WorldEvents = preload("res://core/world_events.gd")
 const STATE_VERSION := 1
 const EVENTS_MAX := 16
+const MIN_REVENUE_AFTER_CHURN := 0.75
 
 var _catalog: Catalog
 var _load_step: float
@@ -902,7 +903,7 @@ func _world_action(action: Dictionary, amount: float, baseline: Dictionary) -> V
 				_state.pending = pending
 				_state.agents = agents.duplicate()
 				_rebalance()
-				if _revenue() + _epsilon(revenue) >= revenue * 0.90:
+				if _revenue() + _epsilon(revenue) >= revenue * MIN_REVENUE_AFTER_CHURN:
 					return "%s · 候补补位 %s 人" % [WorldEvents.Text.outcome("churn",lost),
 						WorldEvents.Text.quantity(pending-int(_state.pending))]
 				lost /= 2

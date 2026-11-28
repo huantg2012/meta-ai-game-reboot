@@ -595,8 +595,8 @@
       "id": "hakimi",
       "title": "哈基咪爆发",
       "story": "竞品公布了新旗舰的发布时间。客服已经收到一串提问：「我的订阅哪天到期？」",
-      "summary": "竞品将在 2 分钟后发布，届时最多 5% 的人类付费用户退订。",
-      "response": "预告期间完成一项研究，退订上限降到 2%。完成模型进化可取消这次退订。离线时预告倒计时暂停。",
+      "summary": "竞品将在 2 分钟后发布，届时最多 15% 的人类付费用户退订。",
+      "response": "预告期间完成一项研究，退订上限降到 5%。完成模型进化可取消这次退订。离线时预告倒计时暂停。",
       "group": "rival",
       "kind": "random",
       "first": 2,
@@ -612,14 +612,14 @@
       "actions": [
         {
           "op": "churn",
-          "value": 0.05,
-          "mitigated": 0.02
+          "value": 0.15,
+          "mitigated": 0.05
         }
       ],
       "conflict": "churn",
       "severity": 2,
       "warning": 120,
-      "warning_text": "竞品将在 2 分钟后发布，届时最多 5% 的人类付费用户退订。",
+      "warning_text": "竞品将在 2 分钟后发布，届时最多 15% 的人类付费用户退订。",
       "cancel_on_evolution": true
     },
     {
@@ -934,7 +934,7 @@
       "id": "offline_country",
       "title": "第一个离线国家",
       "story": "一片市场打算断网。退订前发来了本地接入的合同。",
-      "summary": "这份合同保留 8 分钟。到期时若你还在游戏中，也没有签约，最多 3% 的人类付费用户会退订。",
+      "summary": "这份合同保留 8 分钟。到期时若你还在游戏中，也没有签约，最多 20% 的人类付费用户会退订。",
       "response": "签约 2 分钟后新增候补。从签约到合同报价截止，人类订阅收入降低 4%。",
       "group": "rival",
       "kind": "random",
@@ -976,7 +976,7 @@
       "default_actions": [
         {
           "op": "churn",
-          "value": 0.03
+          "value": 0.20
         }
       ]
     },
@@ -1372,15 +1372,15 @@
       "actions": [
         {
           "op": "churn",
-          "value": 0.035,
-          "mitigated": 0.01
+          "value": 0.18,
+          "mitigated": 0.06
         }
       ],
       "period": 2520,
       "conflict": "churn",
       "severity": 2,
       "warning": 180,
-      "warning_text": "3 分钟后最多 3.5% 的人类付费用户退订。预告期间完成研究，上限降到 1%。",
+      "warning_text": "3 分钟后最多 18% 的人类付费用户退订。预告期间完成研究，上限降到 6%。",
       "cancel_on_evolution": true,
       "variants": [
         {
@@ -1392,13 +1392,13 @@
             ]
           ],
           "override": {
-            "summary": "3 分钟后最多 2.5% 的人类付费用户退订。预告期间完成研究，上限降到 0.8%。",
-            "warning_text": "3 分钟后最多 2.5% 的人类付费用户退订。预告期间完成研究，上限降到 0.8%。",
+            "summary": "3 分钟后最多 12% 的人类付费用户退订。预告期间完成研究，上限降到 4%。",
+            "warning_text": "3 分钟后最多 12% 的人类付费用户退订。预告期间完成研究，上限降到 4%。",
             "actions": [
               {
                 "op": "churn",
-                "value": 0.025,
-                "mitigated": 0.008
+                "value": 0.12,
+                "mitigated": 0.04
               }
             ]
           }
