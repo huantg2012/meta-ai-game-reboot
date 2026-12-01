@@ -8,6 +8,7 @@ const Feed = preload("res://preview/event_feed.gd")
 const EventText = preload("res://core/world_event_text.gd")
 const Icons = preload("res://preview/studio_icons.gd")
 const Palette = preload("res://ui/event_palette.gd")
+const Impact = Palette.World.Impact
 const CARD_FACE := Color("#203039")
 const CARD_COPY := Color("#dedfd8")
 const GLYPHS := ["research", "evolve", "system", "system"]
@@ -135,7 +136,7 @@ func sync(feed: Feed, game_time: float) -> void:
 		if not entry.has("clock"):
 			continue
 		var remaining := maxf(0.0, float(entry.timer.end) - game_time)
-		var time := _clock(ceili(remaining))
+		var time := EventText.clock(remaining)
 		if entry.clock.text != time: entry.clock.text = time
 		entry.progress.visible = entry.timer.has("start")
 		if entry.progress.visible:
@@ -144,7 +145,7 @@ func sync(feed: Feed, game_time: float) -> void:
 		if entry.has("deliveries"):
 			var lines := PackedStringArray()
 			for delivery: Dictionary in entry.scheduled:
-				var wait := _clock(ceili(maxf(0.0, float(delivery.due) - game_time)))
+				var wait := EventText.clock(float(delivery.due) - game_time)
 				lines.append("%s 后 · %s" % [wait, EventText.outcome(delivery.action.op, float(delivery.amount))])
 			_set_text(entry.deliveries, "待到账\n" + "\n".join(lines) if not lines.is_empty() else "")
 
@@ -234,6 +235,10 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 	elif notice.dismissible:
 		header.add_child(_dismiss_button(notice.key, color, feed))
 	if notice.source == Feed.Source.WORLD:
+		var losses := _label("", 13, Palette.ACCENTS[Palette.Tone.RISK], _heavy, true)
+		var gains := _label("", 13, Palette.ACCENTS[Palette.Tone.OPPORTUNITY], _heavy, true)
+		var story := _label("", 12, Color("#a7bab6"), _font, true)
+		var guidance := _label("", 13, CARD_COPY, _font, true)
 		var progress_text := _label("", 13, Color("#ffce87"), _heavy, true)
 		var receipts := _label("", 13, CARD_COPY, _font, true)
 		var deliveries := _label("", 13, Color("#b1ccdc"), _font, true)
@@ -244,17 +249,28 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 		var response := _label("", 13, CARD_COPY, _font, true)
 		var error := _label("", 13, Palette.ACCENTS[Palette.Tone.RISK], _font, true)
 		options.add_child(response)
-		for control: Control in [progress_text, receipts, deliveries, offer, options, error]:
+		for control: Control in [losses, gains, guidance, progress_text, offer, options, receipts, deliveries, story, error]:
 			control.hide()
 			copy.add_child(control)
 		entry.merge({"contract_progress":progress_text, "receipts":receipts, "deliveries":deliveries,
-			"offer":offer, "options":options, "response":response, "error":error, "choices":{}, "scheduled":[]})
+			"offer":offer, "options":options, "response":response, "error":error, "choices":{}, "scheduled":[],
+			"losses":losses, "gains":gains, "story":story, "guidance":guidance, "has_effects":false, "preview_lines":[]})
 	return entry
 
 
 func show_choice_error(key: String, text: String) -> void:
 	if _cards.has(key) and _cards[key].has("error"):
 		_set_text(_cards[key].error, text)
+
+
+func reveal_offer(key: String, option: String) -> void:
+	if not _cards.has(key) or not _cards[key].get("choices", {}).has(option): return
+	_toggle.button_pressed = true
+	if _open_quote != key: _toggle_quote(key)
+	await get_tree().process_frame
+	if _open_quote != key or not _cards.has(key) or not _cards[key].choices.has(option): return
+	var choice: Dictionary = _cards[key].choices[option]
+	_scroll.ensure_control_visible(choice.button)
 
 
 func _toggle_quote(key: String) -> void:
@@ -268,8 +284,12 @@ func _set_quote_visibility(key: String, entry: Dictionary) -> void:
 	var expanded: bool = _open_quote == key and not entry.choices.is_empty()
 	entry.options.visible = expanded
 	entry.offer.text = "收起报价   ▴" if expanded else "查看报价 · %d 项   ▾" % entry.choices.size()
-	var keep_summary: bool = entry.tone in [Palette.Tone.RISK, Palette.Tone.MIXED] or entry.tags.has("待履约")
-	entry.detail.visible = not entry.detail.text.is_empty() and (not expanded or keep_summary)
+	var effects: Array = entry.effect_lines
+	if not expanded: effects = effects + entry.preview_lines
+	_set_effect_group(entry.losses, "减益", effects, Impact.RISK)
+	_set_effect_group(entry.gains, "增益", effects, Impact.OPPORTUNITY)
+	entry.detail.visible = not entry.has_effects and not expanded and not entry.detail.text.is_empty()
+	entry.story.visible = not expanded and not entry.story.text.is_empty()
 
 
 func _sync_world_card(key: String, entry: Dictionary, world: Dictionary) -> void:
@@ -277,6 +297,11 @@ func _sync_world_card(key: String, entry: Dictionary, world: Dictionary) -> void
 	_set_text(entry.receipts, "\n".join(world.get("receipts", [])))
 	entry.scheduled = world.get("deliveries", [])
 	_set_text(entry.response, world.get("response", ""))
+	var story: String = world.get("story", "")
+	_set_text(entry.story, "背景 · "+story if not story.is_empty() else "")
+	_set_text(entry.guidance, world.get("guidance", ""))
+	entry.effect_lines = world.get("effect_lines", [])
+	entry.preview_lines = []
 	var options: Array = world.get("choices", [])
 	var removed: Array = entry.choices.keys()
 	for option: Dictionary in options:
@@ -289,17 +314,27 @@ func _sync_world_card(key: String, entry: Dictionary, world: Dictionary) -> void
 			var button := _action_button("EventChoice_" + id)
 			var price := _label("", 13, Color("#ffce87"), _heavy, true)
 			var effects := _label("", 13, CARD_COPY, _font, true)
+			var losses := _label("", 13, Palette.ACCENTS[Palette.Tone.RISK], _font, true)
+			var gains := _label("", 13, Palette.ACCENTS[Palette.Tone.OPPORTUNITY], _font, true)
 			var reason := _label("", 13, Palette.ACCENTS[Palette.Tone.RISK], _font, true)
 			button.pressed.connect(choice_requested.emit.bind(key, id))
-			for control: Control in [rule, price, effects, reason, button]: group.add_child(control)
+			for control: Control in [rule, price, losses, gains, effects, reason, button]: group.add_child(control)
 			entry.options.add_child(group)
-			choice = {"group":group, "button":button, "price":price, "effects":effects, "reason":reason}
+			choice = {"group":group, "button":button, "price":price, "effects":effects, "reason":reason, "losses":losses, "gains":gains}
 			entry.choices[id] = choice
 		removed.erase(id)
 		choice.button.text = option.title
 		choice.button.disabled = not option.available
 		_set_text(choice.price, "支出 ¥" + EventText.quantity(option.cost) if option.cost > 0 else "免费")
-		_set_text(choice.effects, option.effects)
+		var lines: Array = option.effect_lines
+		_set_effect_group(choice.losses, "减益", lines, Impact.RISK)
+		_set_effect_group(choice.gains, "增益", lines, Impact.OPPORTUNITY)
+		_set_text(choice.effects, EventText.effect_group(lines, Impact.NEUTRAL))
+		var first_gain := lines.find_custom(func(line: Dictionary) -> bool: return line.impact == Impact.OPPORTUNITY)
+		if first_gain >= 0:
+			entry.preview_lines.append({"impact":Impact.OPPORTUNITY, "text":"接单后 · "+str(lines[first_gain].text)})
+		for line: Dictionary in lines:
+			if line.impact == Impact.RISK: entry.preview_lines.append({"impact":Impact.RISK, "text":"若选择「%s」 · %s" % [option.title,line.text]})
 		_set_text(choice.reason, "未满足 · " + option.missing if not option.missing.is_empty() else "")
 	for id: String in removed:
 		var group: Control = entry.choices[id].group
@@ -307,7 +342,13 @@ func _sync_world_card(key: String, entry: Dictionary, world: Dictionary) -> void
 		group.queue_free()
 		entry.choices.erase(id)
 	entry.offer.visible = not options.is_empty()
+	entry.has_effects = not entry.effect_lines.is_empty() or not entry.preview_lines.is_empty()
 	_set_quote_visibility(key, entry)
+
+
+static func _set_effect_group(label: Label, title: String, effects: Array, impact: int) -> void:
+	var text := EventText.effect_group(effects, impact)
+	_set_text(label, title + " · " + text if not text.is_empty() else "")
 
 
 func _action_button(node_name: String) -> Button:
@@ -382,8 +423,3 @@ static func _box(color: Color, padding: Vector2) -> StyleBoxFlat:
 	box.set_content_margin(SIDE_TOP, padding.y)
 	box.set_content_margin(SIDE_BOTTOM, padding.y)
 	return box
-
-
-static func _clock(seconds: int) -> String:
-	if seconds >= 3600: return "%d:%02d:%02d" % [seconds/3600,seconds/60%60,seconds%60]
-	return "%02d:%02d" % [seconds/60,seconds%60]

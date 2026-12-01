@@ -811,17 +811,19 @@ func _notice_layout() -> void:
 	var toggle: Button = strip.find_child("EventListToggle",true,false)
 	feed.clear()
 	feed._post("brief",0,{"研究完成": EventPalette.Tone.COMPLETION},"短标题","智能 10 → 13",{})
-	feed._post("long",3,EventPalette.WORLD_TAGS[EventPalette.Tone.MIXED],"某个很长很长的世界事件标题需要显示完整",
+	feed._post("long",3,EventPalette.WORLD_TAGS[EventPalette.Tone.RISK],"某个很长很长的世界事件标题需要显示完整",
 		"这条事件通知包含一段很长的正文，换行后仍然可以阅读最后一句，采购报价也会在当前条件得到更新。",
-		{"start":0.0,"end":300.0},EventPalette.Tone.MIXED)
+		{"start":0.0,"end":300.0},EventPalette.Tone.RISK,"",
+		{"story":"这个测试背景应该与数值分开。","effect_lines":[
+			{"impact":EventPalette.World.Impact.RISK,"text":"人类订阅收入降低 6%"},
+			{"impact":EventPalette.World.Impact.OPPORTUNITY,"text":"工程研究价格降低 12%"},
+		]})
 	strip.sync(feed,0.0)
 	for frame in 4: await process_frame
-	var tag_colors := {}
-	for label: Label in strip._cards.long.panel.find_children("*","Label",true,false):
-		if label.text in ["机会","风险"]:
-			tag_colors[label.text] = label.get_theme_color("font_color")
-	_check(tag_colors == {"机会": EventPalette.ACCENTS[EventPalette.Tone.OPPORTUNITY],
-		"风险": EventPalette.ACCENTS[EventPalette.Tone.RISK]}, "a mixed notice draws separate opportunity and risk labels")
+	var mixed: Dictionary = strip._cards.long
+	_check(mixed.tags == {"风险":EventPalette.Tone.RISK} and mixed.losses.text.contains("降低 6%")
+		and mixed.gains.text.contains("降低 12%") and mixed.story.text.begins_with("背景"),
+		"mixed events keep their risk label and separate impacts from story")
 	_check(strip._cards.long.panel.size.y > strip._cards.brief.panel.size.y,
 		"long text wraps and increases the height of its own card")
 	_check(toggle.text.contains("2") and strip.occupied_rect().size.y > toggle.size.y, "expanded label counts both cards")

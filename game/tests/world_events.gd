@@ -360,9 +360,9 @@ func _notice_rules() -> void:
 	mixed._world.start(definitions.open_weights,0.0)
 	feed.clear()
 	feed.sync(mixed.view(),number)
-	var mixed_tags := {"机会": EventPalette.Tone.OPPORTUNITY, "风险": EventPalette.Tone.RISK}
+	var mixed_tags := {"风险": EventPalette.Tone.RISK}
 	_check(feed.notices.size() == 1 and feed.notices[0].tags == mixed_tags,
-		"concurrent loss and discount share one card with both colored tags")
+		"events with a loss are never labeled an opportunity, including mixed events")
 
 
 func _company(level: int, seed := 4321) -> Economy:

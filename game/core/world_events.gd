@@ -506,7 +506,9 @@ func start(event: Dictionary, time: float) -> void:
 			detail = " · ".join(outcome.lines)
 			if actions.any(func(action: Dictionary) -> bool: return action.op == "recruit"):
 				detail += "。营业中且算力够时自动接入。"
-		impact = _active_impact(item) if _has_ongoing_effect(item) else int(outcome.impact)
+		impact = int(outcome.impact)
+	if _has_ongoing_effect(item):
+		impact |= _effect_impact(_active_effects(item), _event_choices(item, context))
 	_record(event.title, detail, time, true, key, _has_ongoing_effect(item), impact)
 
 
@@ -603,15 +605,25 @@ func _run(actions: Array, item: Dictionary, time: float) -> Dictionary:
 
 func _describe_reward(contract: Dictionary, baseline: Dictionary, after := "") -> PackedStringArray:
 	var lines := PackedStringArray()
-	for action: Dictionary in contract.get("actions",[]):
+	for effect: Dictionary in _describe_effects(contract, baseline, after):
+		lines.append(effect.text)
+	return lines
+
+
+func _describe_effects(offer: Dictionary, baseline: Dictionary, after := "") -> Array[Dictionary]:
+	var effects: Array[Dictionary] = []
+	for action: Dictionary in offer.get("actions", []):
 		var delay := float(action.get("delay",0))
 		var prefix := "立即" if after.is_empty() else after+"即"
 		if delay > 0.0:
 			prefix = Text.duration(delay)+"后" if after.is_empty() else after+" "+Text.duration(delay)+"后"
-		lines.append(prefix+" "+Text.outcome(action.op,_apply.call(action,-1.0,baseline)))
-	for term: Dictionary in contract.get("terms",[]):
-		lines.append(Text.offer(term))
-	return lines
+		effects.append({"impact":_action_impact(action),
+			"text":prefix+" "+Text.outcome(action.op,_apply.call(action,-1.0,baseline))})
+	for term: Dictionary in offer.get("terms", []):
+		var impact := _term_impact(term)
+		if impact != Impact.NEUTRAL:
+			effects.append({"impact":impact, "text":Text.offer(term, true)})
+	return effects
 
 
 func _describe_requirements(rules: Array, context: Dictionary, only_unmet := false, research_names := {}) -> String:
@@ -639,30 +651,36 @@ func _contract_work(contract: Dictionary) -> float:
 func _choice_view(choice: Dictionary, baseline: Dictionary, context: Dictionary, window_duration: float) -> Dictionary:
 	var cost := ceilf(float(choice.get("cost",0))*float(baseline.pack_price))
 	var rules: Array = choice.get("when",[])
-	var effects := _describe_reward(choice,baseline)
+	var effects := _describe_effects(choice, baseline)
 	var projects: Dictionary = context.get("research_names", {})
 	var missing := _describe_requirements(rules,context,true,projects)
 	if choice.has("contract"):
 		var contract: Dictionary = choice.contract
 		if contract.has("confirm"):
 			var balance := ceilf(float(contract.get("cost",0))*float(baseline.pack_price))
-			effects.append("关窗前付尾款 ¥%s。" % Text.quantity(balance))
-			effects.append_array(_describe_reward(contract,baseline,"付清尾款"))
+			effects.append({"impact":Impact.NEUTRAL, "text":"关窗前付尾款 ¥%s。" % Text.quantity(balance)})
+			effects.append({"impact":Impact.RISK, "text":"逾期未付清尾款，定金不退"})
+			effects.append_array(_describe_effects(contract, baseline, "付清尾款"))
 		else:
 			var requirement := _describe_requirements(contract.when,context,false,projects)
 			var work := _contract_work(contract)
+			var condition := ""
 			if work < 0.0:
 				missing = "本代没有可交付的课题"
 			elif work > 0.0:
-				effects.append("%s。履约期限为 %s。" % [requirement, Text.duration(work + window_duration)])
+				condition = "%s。履约期限为 %s。" % [requirement, Text.duration(work + window_duration)]
 			elif _conditions(contract.when,context) and str(contract.when[0][0]).begins_with("signal/research_finished:"):
-				effects.append("已完成指定研究，签约即可验收。")
+				condition = "已完成指定研究，签约即可验收。"
 			else:
-				effects.append("关窗前%s。" % requirement)
-			effects.append_array(_describe_reward(contract,baseline,"达标"))
+				condition = "关窗前%s。" % requirement
+			if not condition.is_empty(): effects.append({"impact":Impact.NEUTRAL, "text":condition})
+			effects.append_array(_describe_effects(contract, baseline, "达标"))
 	if float(context.cash) < cost:
 		missing = "余额不足" if missing.is_empty() else missing+"、余额不足"
-	return {"id":choice.id,"title":choice.title,"cost":cost,"effects":"\n".join(effects),
+	var lines := PackedStringArray()
+	for effect: Dictionary in effects:
+		lines.append(effect.text)
+	return {"id":choice.id,"title":choice.title,"cost":cost,"effects":"\n".join(lines), "effect_lines":effects,
 		"missing":missing,"available":missing.is_empty() and _conditions(rules,context)}
 
 
@@ -670,23 +688,42 @@ static func _action_impact(action: Dictionary) -> int:
 	return Impact.RISK if action.op in ["churn", "queue_loss"] else Impact.OPPORTUNITY
 
 
-static func _active_impact(item: Dictionary) -> int:
+static func _term_impact(term: Dictionary) -> int:
+	match term.op:
+		"delay", "split": return Impact.RISK
+		"price", "duration", "lock":
+			if not is_equal_approx(float(term.value), 1.0):
+				return Impact.RISK if float(term.value) > 1.0 else Impact.OPPORTUNITY
+		"acquisition", "human_revenue", "agent_revenue", "agent_yield":
+			if not is_equal_approx(float(term.value), 1.0):
+				return Impact.OPPORTUNITY if float(term.value) > 1.0 else Impact.RISK
+	return Impact.NEUTRAL
+
+
+static func _effect_impact(effects: Array, choices: Array) -> int:
 	var impact := Impact.NEUTRAL
-	for term: Dictionary in item.terms:
-		if term.has("uses") and int(term.remaining) <= 0:
-			continue
-		match term.op:
-			"delay", "split":
-				impact = impact | Impact.RISK
-			"price", "duration", "lock":
-				if not is_equal_approx(float(term.value), 1.0):
-					impact = impact | (Impact.RISK if float(term.value) > 1.0 else Impact.OPPORTUNITY)
-			"acquisition", "human_revenue", "agent_revenue", "agent_yield":
-				if not is_equal_approx(float(term.value), 1.0):
-					impact = impact | (Impact.OPPORTUNITY if float(term.value) > 1.0 else Impact.RISK)
-	if impact == Impact.NEUTRAL and not item.claimed and not item.definition.get("choices", []).is_empty():
-		return Impact.OPPORTUNITY if item.definition.get("default_actions", []).is_empty() else Impact.MIXED
+	for effect: Dictionary in effects:
+		impact |= int(effect.impact)
+	for choice: Dictionary in choices:
+		for effect: Dictionary in choice.effect_lines:
+			impact |= int(effect.impact)
 	return impact
+
+
+func _active_effects(item: Dictionary) -> Array[Dictionary]:
+	var effects: Array[Dictionary] = []
+	for term: Dictionary in item.terms:
+		if term.has("uses") and int(term.remaining) <= 0: continue
+		var impact := _term_impact(term)
+		if impact != Impact.NEUTRAL:
+			effects.append({"impact":impact, "text":Text.offer(term, true)})
+	var actions: Array = item.definition.get("actions" if item.phase == "warning" else "default_actions", [])
+	for action: Dictionary in actions:
+		if item.claimed and item.phase != "warning": continue
+		var loss := Text.loss_preview(action, "到期未签约" if item.phase != "warning" else "预告结束时")
+		if not loss.is_empty():
+			effects.append({"impact":Impact.RISK, "text":loss})
+	return effects
 
 
 func schedule(title: String, action: Dictionary, amount: float, due: float, source := "") -> void:
@@ -838,22 +875,28 @@ func _complete_contract(item: Dictionary, time: float, payment := 0.0) -> void:
 		_record(item.definition.title, detail, time, true, item.key, false, result.impact, transaction, receipt)
 
 
+func _event_choices(item: Dictionary, context: Dictionary) -> Array[Dictionary]:
+	var event: Dictionary = item.definition
+	var choices: Array[Dictionary] = []
+	if not item.claimed and item.phase == "active":
+		for choice: Dictionary in event.get("choices", []):
+			var stage_rules: Array = choice.get("when", []).filter(func(rule: Array) -> bool: return rule[0] == "level")
+			if _conditions(stage_rules, context):
+				choices.append(_choice_view(choice, item.baseline, context, float(event.duration)))
+	elif item.armed and item.contract.has("confirm"):
+		var confirm := {"id":"complete","title":item.contract.confirm,"cost":item.contract.get("cost",0),
+			"actions":item.contract.actions}
+		choices.append(_choice_view(confirm, item.baseline, context, float(event.duration)))
+	return choices
+
+
 func view(time: float, context: Dictionary) -> Dictionary:
 	var active: Array[Dictionary] = []
 	var calendar: Array[Dictionary] = []
 	for item: Dictionary in state.active:
 		var event: Dictionary = item.definition
 		var clock := float(state.online) if item.phase == "warning" else time
-		var choices: Array[Dictionary] = []
-		if not item.claimed and item.phase == "active":
-			for choice: Dictionary in event.get("choices", []):
-				var stage_rules: Array = choice.get("when", []).filter(func(rule: Array) -> bool: return rule[0] == "level")
-				if not _conditions(stage_rules, context): continue
-				choices.append(_choice_view(choice,item.baseline,context,float(event.duration)))
-		elif item.armed and item.contract.has("confirm"):
-			var confirm := {"id":"complete","title":item.contract.confirm,"cost":item.contract.get("cost",0),
-				"actions":item.contract.actions}
-			choices.append(_choice_view(confirm,item.baseline,context,float(event.duration)))
+		var choices := _event_choices(item, context)
 		var summary: String = event.get("warning_text",event.summary) if item.phase == "warning" else event.summary
 		var ongoing := _has_ongoing_effect(item)
 		var result := ""
@@ -879,13 +922,23 @@ func view(time: float, context: Dictionary) -> Dictionary:
 				summary = summary+"。"+offer_text if item.armed else offer_text
 		var deadline := float(item.get("contract_end", item.end)) if item.armed else float(item.end)
 		var started := float(item.contract_baseline.time) if item.armed else float(item.start)
+		var effect_lines := _active_effects(item)
+		var guidance: String = event.response if not item.claimed and item.phase == "warning" else ""
+		if item.armed:
+			if item.contract.has("confirm"):
+				effect_lines.append({"impact":Impact.RISK, "text":"逾期未付清尾款，定金不退"})
+			else:
+				effect_lines.append_array(_describe_effects(item.contract, item.baseline, "达标"))
+				guidance = _describe_requirements(item.contract.when, item.contract_baseline, false, context.get("research_names", {}))
+		var impact := _effect_impact(effect_lines, choices)
 		active.append({"key": item.key, "id": event.id, "title": event.title, "story": event.story,
 			"summary": summary, "result":result, "response": event.response if not item.claimed else "",
 			"contract_progress": _contract_progress(item, context),
+			"effect_lines": effect_lines, "guidance":guidance,
 			"kind": event.kind, "group": event.group, "phase": item.phase,
 			"remaining": maxf(0.0, deadline - clock), "choices": choices,
 			"duration": deadline - started, "ongoing": ongoing,
-			"claimed":item.claimed,"contract_pending":item.armed,"impact":_active_impact(item)})
+			"claimed":item.claimed,"contract_pending":item.armed,"impact":impact})
 	for event: Dictionary in catalog.values():
 		if event.kind != "periodic" or context.level < event.first or context.level > event.last:
 			continue

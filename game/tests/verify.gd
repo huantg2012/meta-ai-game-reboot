@@ -617,11 +617,15 @@ func _world_order_flow(studio, session: PlaytestSession) -> void:
 		if row.is_empty() or not studio.event_strip._cards.has(row.key): return
 		var key: String = row.key
 		var entry: Dictionary = studio.event_strip._cards[key]
-		entry.offer.pressed.emit()
+		var first_order: Dictionary = studio.rows[0]
+		_check(first_order.get("event_key") == key and first_order.limited_until > studio.live.time
+			and studio._order_tooltip(Vector2.ZERO).contains("剩余"), "paid world offers are pinned with a countdown")
+		studio.buttons.row0.pressed.emit()
+		_check(not studio.model_menu.visible and entry.options.visible, "the pinned offer opens its original event card")
 		_check(entry.options.visible and entry.choices.has(scenario.choice), "expanding a card exposes its quotes")
 		if not entry.choices.has(scenario.choice): return
 		var choice: Dictionary = entry.choices[scenario.choice]
-		_check(choice.price.text.begins_with("支出") and not choice.effects.text.is_empty()
+		_check(choice.price.text.begins_with("支出") and not choice.gains.text.is_empty()
 			and not choice.button.disabled, "inline pricing and consequences match the available offer")
 		choice.button.pressed.emit()
 		_check(not studio.model_menu.visible and studio.event_strip._cards.has(key),
@@ -655,6 +659,21 @@ func _world_order_flow(studio, session: PlaytestSession) -> void:
 			studio._refresh()
 			_check(not studio.event_strip._cards[key].deliveries.visible
 				and studio.event_strip._cards[key].receipts.text.contains("算力到账"), "delivery replaces the countdown with an in-card receipt")
+
+	session.submit({"type":"playtest_jump", "id":"L2", "preset":"expanded"})
+	session.set_paused(true)
+	session.submit({"type":"playtest_world_event", "id":"customs"})
+	studio._reset_view()
+	studio._refresh()
+	var first: Dictionary = studio.rows[0]
+	_check(first.has("limited_until") and first.id == "L2/BUY/rack"
+		and float(first.limited_until) > float(studio.live.time), "a normal purchase with a temporary term is also pinned")
+	var last_pinned: int = studio.rows.find_custom(func(row: Dictionary) -> bool: return not row.has("limited_until"))
+	_check(last_pinned > 0 and studio.rows.slice(last_pinned).all(func(row: Dictionary) -> bool: return not row.has("limited_until")),
+		"every limited quote is grouped ahead of regular orders")
+	session._economy.advance(float(first.get("limited_until", studio.live.time)) - float(studio.live.time) + 1.0, false)
+	studio._refresh()
+	_check(not studio.rows[0].has("limited_until"), "expired temporary terms leave the pinned group")
 
 
 func _crowd_salute_flow(studio) -> void:

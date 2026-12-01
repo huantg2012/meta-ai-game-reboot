@@ -116,7 +116,9 @@ func _sync_world(world: Dictionary, time: float) -> void:
 		if row.has("transaction"): detail = ""
 		_post(key, Source.WORLD, Palette.world_tags(row, tone), row.title, detail, timer, tone, "",
 			{"choices":row.get("choices", []), "progress":row.get("contract_progress", ""),
-			"response":row.get("response", ""), "receipts":card.receipts, "deliveries":card.deliveries})
+			"response":row.get("response", ""), "receipts":card.receipts, "deliveries":card.deliveries,
+			"story":row.get("story", ""), "effect_lines":row.get("effect_lines", []),
+			"guidance":row.get("guidance", "")})
 	_active_world = ongoing
 
 	for news: Dictionary in messages:

@@ -23,6 +23,7 @@ const StartupFilter = preload("res://preview/workshop_startup.gdshader")
 const OrderSheet = preload("res://preview/order_sheet.gd")
 const EventFeed = preload("res://preview/event_feed.gd")
 const EventStrip = preload("res://preview/event_strip.gd")
+const EventText = preload("res://core/world_event_text.gd")
 const AdmissionText = preload("res://ui/admission_text.gd")
 const MenuPixels = preload("res://ui/menu_pixels.gd")
 
@@ -675,8 +676,12 @@ func _evolve() -> void:
 	if not live.evolution.is_empty() and live.evolution.available: _act(live.evolution,"evolve")
 
 func _order(index:int) -> void:
-	if index>=0 and index<current_order_count and rows[index].available:
-		_act(rows[index],"research" if research_tab else "purchase")
+	if index < 0 or index >= current_order_count: return
+	var item: Dictionary = rows[index]
+	if item.has("event_offer"):
+		event_strip.reveal_offer(item.event_key, item.event_offer.id)
+	elif item.available:
+		_act(item, "research" if research_tab else "purchase")
 
 func _order_level(item: Dictionary) -> int:
 	return int(item.learned) if research_tab else int(item.count)
@@ -1029,6 +1034,8 @@ func _refresh() -> void:
 			if str(row.id).ends_with("/"+key) and not rows.has(row): rows.append(row)
 	for row:Dictionary in source:
 		if not rows.has(row): rows.append(row)
+	if not research_tab:
+		_pin_limited_orders()
 	current_order_count = rows.size()
 	var locked_orders: Dictionary = live.get("locked_orders",{})
 	rows.append_array(locked_orders.get("research" if research_tab else "purchase",[]))
@@ -1134,10 +1141,34 @@ func _sync_release_effects() -> void:
 		world.queue_redraw()
 		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 
+func _pin_limited_orders() -> void:
+	var pinned: Array[Dictionary] = []
+	for event: Dictionary in live.get("world", {}).get("active", []):
+		for offer: Dictionary in event.choices:
+			if float(offer.cost) <= 0.0 or event.remaining <= 0.0: continue
+			pinned.append({"id":"event:%s/%s" % [event.key, offer.id], "name":offer.title,
+				"cash":offer.cost, "available":true, "event_offer":offer,
+				"event_key":event.key, "event_title":event.title, "limited_until":float(live.time)+float(event.remaining)})
+	var standard: Array = []
+	for row: Dictionary in rows:
+		if row.has("world_terms") and row.reason not in ["purchase_cap", "permit_floor", "evolution_started"]:
+			var until := INF
+			for term: Dictionary in row.world_terms:
+				until = minf(until, float(term.until))
+			if until > float(live.time):
+				var limited := row.duplicate()
+				limited.limited_until = until
+				pinned.append(limited)
+				continue
+		standard.append(row)
+	rows = pinned + standard
+
+
 func _sync_order_buttons() -> void:
 	for index in range(order_content.get_child_count(),current_order_count):
 		var area := Rect2(0,index*ROW_H,ORDER_CONTENT_WIDTH,ROW_H-5)
-		var button := _hit("row"+str(index),area,_order.bind(index),"",order_content)
+		var button := _hit("row"+str(index),area,_activate_order_row.bind(index),"",order_content)
+		button.button_down.connect(_capture_order_row.bind(index, button))
 		button.focus_entered.connect(order_content.queue_redraw)
 		button.focus_exited.connect(order_content.queue_redraw)
 	for index in order_content.get_child_count():
@@ -1150,10 +1181,29 @@ func _sync_order_buttons() -> void:
 	order_content.custom_minimum_size.y = rows.size()*ROW_H
 	order_content.queue_redraw()
 
+
+func _capture_order_row(index: int, button: Button) -> void:
+	if index < current_order_count:
+		button.set_meta("pressed_order", [rows[index].id, rows[index].get("world_quote", "")])
+
+
+func _activate_order_row(index: int) -> void:
+	var button: Button = buttons["row"+str(index)]
+	var pressed_order: Array = button.get_meta("pressed_order", [])
+	if button.has_meta("pressed_order"): button.remove_meta("pressed_order")
+	if index >= current_order_count: return
+	if not pressed_order.is_empty() and pressed_order != [rows[index].id, rows[index].get("world_quote", "")]:
+		show_notice("报价已更新，请重新选择")
+		return
+	_order(index)
+
 func _order_tooltip(at_position: Vector2) -> String:
 	var index := floori(at_position.y/ROW_H)
 	if index < 0 or index >= rows.size(): return ""
 	var item: Dictionary = rows[index]
+	if item.has("event_offer"):
+		return "%s\n%s · 剩余 %s\n支出 ¥%s\n%s" % [item.name, item.event_title,
+			EventText.clock(item.limited_until-float(live.time)), _n(item.cash), item.event_offer.effects]
 	var lines := PackedStringArray([str(item.description)])
 	var note := _reason(item)
 	if item.reason == "model_locked":
@@ -1637,13 +1687,19 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	var active:bool=item.available
 	var id:="row"+str(index)
 	var over := _button_highlighted(buttons[id])
+	if item.has("event_offer"):
+		_draw_event_order(item, over)
+		return
 	if active and over: order_content.draw_rect(Rect2(-ROW_INSET,Vector2(ORDER_CONTENT_WIDTH,ROW_H-5)),Color("#e6d6b5"))
+	var title_width := action.size.x
+	if item.has("limited_until"):
+		title_width -= _draw_limited_badge(item, action, over)
 	var kind:="research" if research_tab else _item_kind(item)
 	var tint:=Color("#88afa3") if kind=="rack" else (Color("#bc9cae") if kind in ["research","agent"] else Color("#d9a568"))
 	order_content.draw_rect(Rect2(1,9,36,35),Color("#b1a283"))
 	order_content.draw_rect(Rect2(3,7,34,34),tint)
 	Icons.stamp(order_content,Vector2(5,10),kind,2,PRINT,Color("#667770"),Color("#efe0bd"))
-	_text(action.position.x,24,item.name,18,PRINT,action.size.x,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(action.position.x,24,item.name,18,PRINT,title_width,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	if research_tab:
 		var info := "锁定 %s 算力 · %s" % [_n(item.capacity),_duration(item.duration)]
 		_text(action.position.x,44,info,15,DIM_INK,action.size.x,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
@@ -1660,7 +1716,7 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	_text(1,baseline,level_text,14,PRINT if level>0 else DIM_INK,action.position.x-6,
 		heavy,HORIZONTAL_ALIGNMENT_CENTER,order_content)
 	var amount:="¥ "+_n(item.cash)
-	if item.has("world_terms"): amount += "  ·  临时"
+	if research_tab and item.has("world_terms"): amount += "  ·  临时"
 	var fill:=PRINT if active else Color("#bdaf94")
 	var recommended:bool=active and not research_tab and ((kind=="rack" and live.pending>0 and not live.paused and live.pending_reason=="capacity") or (kind=="agent" and item.count==0))
 	if recommended: fill=Color("#f0bb72")
@@ -1672,6 +1728,29 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 		action.size.x-state_width-26,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	_text(action.end.x-8-state_width,baseline,state,DETAIL_PT,
 		PRINT if recommended else (MINT if active else DIM_INK),state_width,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
+
+
+func _draw_limited_badge(item: Dictionary, action: Rect2, over: bool) -> float:
+	var caption := "限时 " + EventText.clock(item.limited_until-float(live.time))
+	var width := ceilf(heavy.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x) + 12
+	order_content.draw_rect(Rect2(-2,0,ORDER_CONTENT_WIDTH,ROW_H-6),Color("#edcc96") if over else Color("#e5c692"))
+	order_content.draw_rect(Rect2(-2,0,3,ROW_H-6),Color("#9b5727"))
+	order_content.draw_rect(Rect2(action.end.x-width,7,width,21),Color("#77401f"))
+	_text(action.end.x-width+6,22,caption,13,Color("#fff0d0"),width-12,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	return width + 7
+
+
+func _draw_event_order(item: Dictionary, over: bool) -> void:
+	var action := PURCHASE_ACTION
+	var badge := _draw_limited_badge(item, action, over)
+	order_content.draw_rect(Rect2(3,7,34,34),Color("#b78752"))
+	Icons.stamp(order_content,Vector2(5,10),"system",2,PRINT,Color("#886c4f"),Color("#efe0bd"))
+	_text(action.position.x,24,item.event_title,14,DIM_INK,action.size.x-badge,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(action.position.x,47,item.name,18,PRINT,action.size.x,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	order_content.draw_rect(action,Color("#304a4d"))
+	var baseline := _center_baseline(action,18,heavy)
+	_text(action.position.x+8,baseline,"¥ "+_n(item.cash),18,PALE,action.size.x-60,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(action.end.x-44,baseline,"报价",DETAIL_PT,MINT,36,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
 
 func _draw_purchase_effects(item: Dictionary, locked: bool) -> void:
 	var effects := _purchase_effects(item)

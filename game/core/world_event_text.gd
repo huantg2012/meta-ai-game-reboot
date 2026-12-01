@@ -42,24 +42,48 @@ static func outcome(operation: String, amount: float) -> String:
 		_: return ""
 
 
-static func offer(term: Dictionary) -> String:
+static func loss_preview(action: Dictionary, when: String) -> String:
+	var text := ""
+	match action.op:
+		"churn": text = "%s，最多 %s 的人类付费用户退订" % [when, _percent(action.value)]
+		"queue_loss": text = "%s若仍拥堵，最多 %s 的候补离队" % [when, _percent(action.value)]
+	if not text.is_empty() and action.has("mitigated"):
+		text += "。期间完成研究，上限降至 %s" % _percent(action.mitigated)
+	return text
+
+
+static func effect_group(effects: Array, impact: int) -> String:
+	var lines := PackedStringArray()
+	for effect: Dictionary in effects:
+		if effect.impact == impact: lines.append(effect.text)
+	return "\n".join(lines)
+
+
+static func clock(seconds: float) -> String:
+	var total := maxi(0, ceili(seconds))
+	if total >= 3600: return "%d:%02d:%02d" % [total/3600,total/60%60,total%60]
+	return "%02d:%02d" % [total/60,total%60]
+
+
+static func offer(term: Dictionary, compact := false) -> String:
 	var target: String = TARGET.get(term.target, term.target)
-	var change := _percent(absf(float(term.value)-1.0))
-	var direction := "提高" if float(term.value) > 1.0 else "降低"
+	var raised := float(term.value) > 1.0
+	var percent := _percent(absf(float(term.value)-1.0))
+	var change := (" +" if raised else " −") + percent if compact else ("提高 " if raised else "降低 ") + percent
 	var text := ""
 	match term.op:
-		"price": text = "%s价格%s %s" % [target,direction,change]
+		"price": text = "%s价格%s" % [target,change]
 		"duration":
-			text = "%s工期%s %s" % [target,direction,change]
+			text = "%s工期%s" % [target,change]
 			if term.has("limit"): text += "，最多延长 "+duration(term.limit)
-		"lock": text = "%s锁定算力%s %s" % [target,direction,change]
-		"acquisition": text = "每笔%s获得的候补%s %s" % [target,direction,change]
+		"lock": text = "%s锁定算力%s" % [target,change]
+		"acquisition": text = "每笔%s候补%s" % [target,change] if compact else "每笔%s获得的候补%s" % [target,change]
 		"delay": text = "%s下单 %s后到货" % [target,duration(term.value)]
-		"human_revenue": text = "人类订阅收入%s %s" % [direction,change]
+		"human_revenue": text = "人类订阅收入%s" % change
 		"agent_revenue":
 			var subscribers := "Agent" if term.target == "revenue" else str(term.target)
-			text = "%s 订阅收入%s %s" % [subscribers,direction,change]
-		"agent_yield": text = "%s 任务报酬%s %s" % [target,direction,change]
+			text = "%s 订阅收入%s" % [subscribers,change]
+		"agent_yield": text = "%s 任务报酬%s" % [target,change]
 		"split": text = "%s分批到货" % target
 	if term.has("uses"):
 		var remaining := int(term.get("remaining",term.uses))
