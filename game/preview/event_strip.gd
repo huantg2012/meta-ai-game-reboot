@@ -9,13 +9,17 @@ const EventText = preload("res://core/world_event_text.gd")
 const Icons = preload("res://preview/studio_icons.gd")
 const Palette = preload("res://ui/event_palette.gd")
 const Impact = Palette.World.Impact
-const CARD_FACE := Color("#14252e")
+const CARD_FACE := Color("#1b3039")
 const CARD_COPY := Color("#dedfd8")
+const CARD_TITLE := Color("#f4ecd9")
+const CLOCK_INK := Color("#e0ded1")
+const INDICATOR_SIZE := 25
+const INDICATOR_GAP := 7
 const GLYPHS := ["research", "evolve", "system", "system"]
 const WORLD_GLYPHS := ["system", "income", "event_risk", "research", "event_clock"]
 const MARGIN := 12.0
 const TAG_SIZE := Vector2(136, 26)
-const CARD_GAP := 4.0
+const CARD_GAP := 6.0
 const URGENT_SECONDS := 45.0
 
 class CardFlash extends Control:
@@ -59,11 +63,13 @@ var _cards: Dictionary = {}
 var _open_card := ""
 var _ending: Array[PanelContainer] = []
 var _header_flash := CardFlash.new()
+var _effect_inset := StyleBoxEmpty.new()
 
 
 func build(font: Font, heavy: Font) -> void:
 	_font = _card_font(font)
 	_heavy = _card_font(heavy)
+	_effect_inset.set_content_margin(SIDE_LEFT, INDICATOR_SIZE+INDICATOR_GAP)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_toggle.name = "EventListToggle"
 	_toggle.text = "事件列表 0   ▾"
@@ -108,7 +114,7 @@ func build(font: Font, heavy: Font) -> void:
 func layout(field: Rect2) -> void:
 	position = field.position + Vector2.ONE * MARGIN
 	var available := (field.size - Vector2.ONE * MARGIN * 2.0).max(Vector2.ZERO)
-	size = Vector2(floorf(minf(clampf(field.size.x * 0.3, 186.0, 222.0), available.x)), available.y)
+	size = Vector2(floorf(minf(clampf(field.size.x * 0.3, 214.0, 222.0), available.x)), available.y)
 	_fit()
 
 
@@ -204,7 +210,7 @@ func sync(feed: Feed, game_time: float) -> void:
 		if entry.progress.visible:
 			var duration := maxf(0.001, float(entry.timer.end) - float(entry.timer.start))
 			entry.progress.value = clampf(remaining / duration, 0.0, 1.0)
-		var tint: Color = Palette.ACCENTS[entry.tone]
+		var tint := CLOCK_INK
 		if entry.clock.visible and remaining <= URGENT_SECONDS:
 			var pulse := 0.15 + 0.2 * (1.0 + sin(fmod(Time.get_ticks_msec(), 1200.0) * TAU / 1200.0))
 			tint = Palette.ACCENTS[Palette.Tone.WARNING].lerp(Color("#fff0cb"), pulse)
@@ -247,16 +253,23 @@ func _end_card(entry: Dictionary, index: int, on_screen: bool) -> void:
 	if not on_screen: return
 	var ending := PanelContainer.new()
 	ending.mouse_filter = MOUSE_FILTER_IGNORE
-	ending.add_theme_stylebox_override("panel", _card_face(ink))
-	var content := VBoxContainer.new()
-	content.mouse_filter = MOUSE_FILTER_IGNORE
-	content.add_theme_constant_override("separation", 1)
-	ending.add_child(content)
+	ending.add_theme_stylebox_override("panel", _card_face())
+	var content := _card_body(ending)
+	var heading := HBoxContainer.new()
+	heading.mouse_filter = MOUSE_FILTER_IGNORE
+	heading.add_theme_constant_override("separation", INDICATOR_GAP)
+	heading.add_child(_indicator(entry.glyph, ink))
+	content.add_child(heading)
+	var captions := VBoxContainer.new()
+	captions.mouse_filter = MOUSE_FILTER_IGNORE
+	captions.size_flags_horizontal = SIZE_EXPAND_FILL
+	captions.add_theme_constant_override("separation", 1)
+	heading.add_child(captions)
 	var status := _label("已结束", 11, ink, _heavy)
 	var title := _label(entry.title.text, 14, CARD_COPY, _heavy)
 	_limit(title, true)
-	content.add_child(status)
-	content.add_child(title)
+	captions.add_child(status)
+	captions.add_child(title)
 	var flash := _make_flash(ending)
 	_ending.append(ending)
 	_list.add_child(ending)
@@ -303,51 +316,58 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 	var color: Color = Palette.ACCENTS[notice.tone]
 	var card := PanelContainer.new()
 	card.mouse_filter = MOUSE_FILTER_PASS
-	card.add_theme_stylebox_override("panel", _card_face(color))
+	card.add_theme_stylebox_override("panel", _card_face())
 
-	var copy := VBoxContainer.new()
-	copy.mouse_filter = MOUSE_FILTER_IGNORE
-	copy.add_theme_constant_override("separation", 2)
-	card.add_child(copy)
+	var body := VBoxContainer.new()
+	body.mouse_filter = MOUSE_FILTER_IGNORE
+	body.add_theme_constant_override("separation", 0)
+	card.add_child(body)
+	var copy := _card_body(body)
+	var identity := HBoxContainer.new()
+	identity.mouse_filter = MOUSE_FILTER_IGNORE
+	identity.add_theme_constant_override("separation", INDICATOR_GAP)
+	copy.add_child(identity)
+	var glyph: String = WORLD_GLYPHS[notice.tone] if notice.source == Feed.Source.WORLD else GLYPHS[notice.source]
+	if notice.tags.has("待履约"): glyph = "lock"
+	identity.add_child(_indicator(glyph, color))
+	var captions := VBoxContainer.new()
+	captions.mouse_filter = MOUSE_FILTER_IGNORE
+	captions.size_flags_horizontal = SIZE_EXPAND_FILL
+	captions.add_theme_constant_override("separation", 1)
+	identity.add_child(captions)
 	var header := HBoxContainer.new()
 	header.mouse_filter = MOUSE_FILTER_IGNORE
 	header.add_theme_constant_override("separation", 4)
-	copy.add_child(header)
-
-	var symbol := Control.new()
-	symbol.custom_minimum_size = Vector2(19, 16)
-	symbol.mouse_filter = MOUSE_FILTER_IGNORE
-	var glyph: String = WORLD_GLYPHS[notice.tone] if notice.source == Feed.Source.WORLD else GLYPHS[notice.source]
-	if notice.tags.has("待履约"): glyph = "lock"
-	symbol.draw.connect(func() -> void:
-		symbol.draw_rect(Rect2(0, 0, 19, 15), Color("#0b1920").lerp(color, 0.23))
-		Icons.stamp(symbol, Vector2(1, 2), glyph, 1, color, color.darkened(0.42), color.lightened(0.19)))
-	header.add_child(symbol)
+	captions.add_child(header)
 
 	var tags := HBoxContainer.new()
+	tags.mouse_filter = MOUSE_FILTER_IGNORE
 	tags.size_flags_horizontal = SIZE_EXPAND_FILL
-	tags.add_theme_constant_override("separation", 3)
+	tags.add_theme_constant_override("separation", 2)
 	header.add_child(tags)
 	for caption: String in notice.tags:
-		var mark: Color = Palette.ACCENTS[notice.tags[caption]]
-		var chip := PanelContainer.new()
-		chip.mouse_filter = MOUSE_FILTER_IGNORE
-		chip.add_theme_stylebox_override("panel", _box(CARD_FACE.lerp(mark, 0.18), Vector2(3,0)))
-		chip.add_child(_label(caption, 11, mark, _heavy))
-		tags.add_child(chip)
-	var title := _label(notice.title, 14, Color("#f0e7d5"), _heavy)
+		if tags.get_child_count() > 0:
+			tags.add_child(_label("·", 11, Color("#8c9d9c"), _heavy))
+		tags.add_child(_label(caption, 11, Palette.ACCENTS[notice.tags[caption]], _heavy))
+	var headline := HBoxContainer.new()
+	headline.mouse_filter = MOUSE_FILTER_IGNORE
+	headline.add_theme_constant_override("separation", 4)
+	captions.add_child(headline)
+	var title := _label(notice.title, 14, CARD_TITLE, _heavy)
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	var detail := _label(notice.detail, 12, CARD_COPY, _font, true)
 	if notice.source == Feed.Source.WORLD:
 		_limit(title, true)
 		_limit(detail, true)
 	else:
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	copy.add_child(title)
+	headline.add_child(title)
 	copy.add_child(detail)
-	var entry := {"panel":card, "copy":copy, "tags":notice.tags, "title":title, "detail":detail, "tone":notice.tone}
+	var entry := {"panel":card, "copy":body, "tags":notice.tags, "title":title, "detail":detail,
+		"tone":notice.tone, "glyph":glyph}
 
 	if not notice.timer.is_empty():
-		var clock := _label("", 12, color, _heavy)
+		var clock := _label("", 12, CLOCK_INK, _heavy)
 		clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		header.add_child(clock)
 		var progress := ProgressBar.new()
@@ -356,9 +376,9 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 		progress.step = 0.0
 		progress.custom_minimum_size.y = 2.0
 		progress.mouse_filter = MOUSE_FILTER_IGNORE
-		progress.add_theme_stylebox_override("background", _box(Color(color, 0.16), Vector2.ZERO))
-		progress.add_theme_stylebox_override("fill", _box(Color(color, 0.84), Vector2.ZERO))
-		copy.add_child(progress)
+		progress.add_theme_stylebox_override("background", _box(Color("#344e54"), Vector2.ZERO))
+		progress.add_theme_stylebox_override("fill", _box(color, Vector2.ZERO))
+		body.add_child(progress)
 		entry.merge({"clock":clock, "progress":progress})
 	elif notice.dismissible:
 		header.add_child(_dismiss_button(notice.key, color, feed))
@@ -374,8 +394,8 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 		var brief_delivery := _label("", 12, Color("#b1ccdc"), _heavy)
 		var offer := _header_button("ViewEventOffer", _toggle_details.bind(notice.key))
 		var details := _header_button("ViewEventDetails", _toggle_details.bind(notice.key))
-		header.add_child(offer)
-		header.add_child(details)
+		headline.add_child(offer)
+		headline.add_child(details)
 		var options := VBoxContainer.new()
 		options.add_theme_constant_override("separation", 6)
 		var response := _label("", 13, CARD_COPY, _font, true)
@@ -387,7 +407,6 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 			"offer":offer, "details":details, "options":options, "response":response, "error":error, "choices":{}, "scheduled":[],
 			"losses":losses, "gains":gains, "story":story, "guidance":guidance, "preview_lines":[],
 			"brief_receipt":brief_receipt, "brief_delivery":brief_delivery})
-	if entry.has("progress"): copy.move_child(entry.progress, -1)
 	entry.flash = _make_flash(card)
 	return entry
 
@@ -419,6 +438,13 @@ func _set_card_visibility(key: String, entry: Dictionary) -> void:
 	_set_effect_group(entry.gains, "增益", effects, Impact.OPPORTUNITY, not expanded)
 	for label: Label in [entry.title, entry.detail, entry.losses, entry.gains, entry.contract_progress, entry.guidance]:
 		_limit(label, not expanded)
+	for effect: Label in [entry.losses, entry.gains, entry.contract_progress]:
+		if expanded:
+			effect.remove_theme_stylebox_override("normal")
+		else:
+			effect.add_theme_stylebox_override("normal", _effect_inset)
+	if not expanded and entry.contract_progress.visible:
+		entry.gains.hide()
 	entry.detail.visible = effects.is_empty() and entry.receipts.text.is_empty() and not entry.detail.text.is_empty() \
 		and (not expanded or not has_choices)
 	entry.guidance.visible = not entry.guidance.text.is_empty() and (expanded or entry.purchase_only)
@@ -526,19 +552,50 @@ func _header_button(node_name: String, action: Callable) -> Button:
 	button.custom_minimum_size.y = 16
 	button.autowrap_mode = TextServer.AUTOWRAP_OFF
 	button.add_theme_font_size_override("font_size", 11)
-	button.add_theme_stylebox_override("normal", _box(Color("#203941"), Vector2(4,0)))
-	button.add_theme_stylebox_override("hover", _box(Color("#36565d"), Vector2(4,0)))
-	button.add_theme_stylebox_override("pressed", _box(Color("#27434b"), Vector2(4,0)))
+	button.add_theme_color_override("font_color", Color("#acc2c1"))
+	button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("hover", _box(Color("#36565d"), Vector2.ZERO))
+	button.add_theme_stylebox_override("pressed", _box(Color("#27434b"), Vector2.ZERO))
 	button.pressed.connect(action)
 	return button
 
 
-static func _card_face(ink: Color) -> StyleBoxFlat:
-	var face := _box(CARD_FACE.lerp(ink, 0.042), Vector2(7,4))
-	face.border_color = CARD_FACE.lerp(ink, 0.42)
-	face.set_border_width_all(1)
-	face.border_width_left = 3
+static func _card_face() -> StyleBoxFlat:
+	var face := _box(CARD_FACE, Vector2.ZERO)
+	face.border_color = Color("#425960")
+	face.border_width_top = 1
+	face.shadow_color = Color("#071419a0")
+	face.shadow_size = 2
+	face.shadow_offset = Vector2(0,1)
 	return face
+
+
+static func _card_body(parent: Control) -> VBoxContainer:
+	var inset := MarginContainer.new()
+	inset.mouse_filter = MOUSE_FILTER_IGNORE
+	inset.add_theme_constant_override("margin_left", 8)
+	inset.add_theme_constant_override("margin_right", 8)
+	inset.add_theme_constant_override("margin_top", 5)
+	inset.add_theme_constant_override("margin_bottom", 5)
+	parent.add_child(inset)
+	var content := VBoxContainer.new()
+	content.mouse_filter = MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation", 2)
+	inset.add_child(content)
+	return content
+
+
+static func _indicator(glyph: String, tint: Color) -> Control:
+	var lamp := Control.new()
+	lamp.mouse_filter = MOUSE_FILTER_IGNORE
+	lamp.custom_minimum_size = Vector2(INDICATOR_SIZE,INDICATOR_SIZE)
+	lamp.size_flags_vertical = SIZE_SHRINK_CENTER
+	lamp.draw.connect(func() -> void:
+		lamp.draw_rect(Rect2(0,0,25,25), Color("#40565d"))
+		lamp.draw_rect(Rect2(1,1,23,23), Color("#0e1e25"))
+		lamp.draw_rect(Rect2(1,23,23,1), tint.darkened(0.15))
+		Icons.stamp(lamp, Vector2(4,6), glyph, 1, tint, tint.darkened(0.42), tint.lightened(0.19)))
+	return lamp
 
 
 static func _card_font(base: Font) -> FontVariation:
