@@ -336,6 +336,8 @@ func _notice_rules() -> void:
 		"an ongoing world adjustment is shown when the event list is first populated")
 	if feed.notices.is_empty(): return
 	_check(feed.notices[0].tone == EventPalette.Tone.RISK, "hardware surcharge is a visible risk")
+	_check(WorldEvents.Text.effect_group(feed.notices[0].world.effect_lines, WorldEvents.Impact.RISK)
+		.contains("提高 30%"), "surcharges spell out the direction of change")
 	feed.dismiss(feed.notices[0].key)
 	_check(feed.notices.size() == 1, "an active adjustment cannot be dismissed through the feed")
 	company._world.start(definitions.weekly_leaderboard,0.0)
@@ -363,6 +365,10 @@ func _notice_rules() -> void:
 	var mixed_tags := {"风险": EventPalette.Tone.RISK}
 	_check(feed.notices.size() == 1 and feed.notices[0].tags == mixed_tags,
 		"events with a loss are never labeled an opportunity, including mixed events")
+	var effects: Array = feed.notices[0].world.effect_lines
+	_check(WorldEvents.Text.effect_group(effects, WorldEvents.Impact.RISK).contains("人类订阅收入降低 6%")
+		and WorldEvents.Text.effect_group(effects, WorldEvents.Impact.OPPORTUNITY).contains("工程研究价格降低 12%"),
+		"world event cards spell out changes to income and research costs")
 
 
 func _company(level: int, seed := 4321) -> Economy:

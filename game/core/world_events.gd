@@ -622,7 +622,7 @@ func _describe_effects(offer: Dictionary, baseline: Dictionary, after := "") -> 
 	for term: Dictionary in offer.get("terms", []):
 		var impact := _term_impact(term)
 		if impact != Impact.NEUTRAL:
-			effects.append({"impact":impact, "text":Text.offer(term, true)})
+			effects.append({"impact":impact, "text":Text.offer(term)})
 	return effects
 
 
@@ -716,7 +716,7 @@ func _active_effects(item: Dictionary) -> Array[Dictionary]:
 		if term.has("uses") and int(term.remaining) <= 0: continue
 		var impact := _term_impact(term)
 		if impact != Impact.NEUTRAL:
-			effects.append({"impact":impact, "text":Text.offer(term, true)})
+			effects.append({"impact":impact, "text":Text.offer(term)})
 	var actions: Array = item.definition.get("actions" if item.phase == "warning" else "default_actions", [])
 	for action: Dictionary in actions:
 		if item.claimed and item.phase != "warning": continue
@@ -850,7 +850,11 @@ func _contract_progress(item: Dictionary, context: Dictionary) -> String:
 		var key: String = rule[0]
 		if LABELS.has(key):
 			var goal := _signal_value(current, rule[2]) if rule[2] is String else float(rule[2])
-			lines.append("%s %s / %s" % [LABELS[key], Text.quantity(current[key]), Text.quantity(goal)])
+			var count: float = current[key]
+			if count < 0.0:
+				lines.append("%s目标 %s · 当前较签约时减少 %s" % [LABELS[key], Text.quantity(goal), Text.quantity(-count)])
+			else:
+				lines.append("%s %s / %s" % [LABELS[key], Text.quantity(count), Text.quantity(goal)])
 		elif str(key).begins_with("signal/research_finished:") or key == "delta/level":
 			lines.append("交付进度 · " + ("已完成" if _conditions([rule], current) else "待完成"))
 	return "\n".join(lines)
@@ -911,8 +915,8 @@ func _purchase_summary(choice: Dictionary, baseline: Dictionary) -> String:
 		totals[action.op] += float(_apply.call(action, -1.0, baseline))
 		delivery_times[float(action.get("delay", 0))] = true
 	var parts := PackedStringArray()
-	if totals.capacity > 0: parts.append("算力 +"+Text.quantity(totals.capacity))
-	if totals.recruit > 0: parts.append("候补 +"+Text.quantity(totals.recruit))
+	if totals.capacity > 0: parts.append("增加算力 "+Text.quantity(totals.capacity))
+	if totals.recruit > 0: parts.append("新增候补 %s 人" % Text.quantity(totals.recruit))
 	if delivery_times.size() > 1:
 		parts.append("分批到账")
 	elif not delivery_times.has(0.0):

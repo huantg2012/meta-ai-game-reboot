@@ -326,7 +326,7 @@ func _purchase_layout() -> void:
 			var width: float = studio.heavy.get_string_size(effect[1],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
 			var title: float = studio.main_font.get_string_size(effect[0],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
 			_check(width+title+7 <= studio.PURCHASE_ACTION.size.x, "a purchase effect shows its entire label and value: "+item.id)
-			_check(not effect[1].contains("+") and not effect[1].contains("−"),
+			_check(not effect[1].contains("+") and not effect[1].contains("-") and not effect[1].contains("−"),
 				"purchase effects use words for the direction of change: "+item.id)
 	_check(covered > 100 and first_rows["L1/BUY/rack"] == [["扩容","116",false]]
 		and first_rows["L1/BUY/fee"] == [["全体单客订阅费","提高 6.5%",false]]

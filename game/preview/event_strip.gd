@@ -325,7 +325,9 @@ func _sync_world_card(key: String, entry: Dictionary, world: Dictionary) -> void
 		if first_gain >= 0:
 			entry.preview_lines.append({"impact":Impact.OPPORTUNITY, "text":"接单后 · "+str(lines[first_gain].text)})
 		for line: Dictionary in lines:
-			if line.impact == Impact.RISK: entry.preview_lines.append({"impact":Impact.RISK, "text":"若选择「%s」 · %s" % [option.title,line.text]})
+			if line.impact == Impact.RISK:
+				var condition := "接受报价后" if options.size() == 1 else "若选择「%s」" % option.title
+				entry.preview_lines.append({"impact":Impact.RISK, "text":condition+" · "+str(line.text)})
 		_set_text(choice.reason, "未满足 · " + option.missing if not option.missing.is_empty() else "")
 	for id: String in removed:
 		var group: Control = entry.choices[id].group

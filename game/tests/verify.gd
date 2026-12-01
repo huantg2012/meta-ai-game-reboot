@@ -637,6 +637,12 @@ func _world_order_flow(studio, session: PlaytestSession) -> void:
 		_check(entry.tags.has("待履约") and entry.receipts.text.begins_with("已接单"), "signed orders show their status and immediate receipt")
 		if scenario.event == "hospital_bundle":
 			_check(entry.contract_progress.text.begins_with("付费人类净增 0 / "), "the hospital card counts actual paid growth since signing")
+			var event_world := session._economy._world
+			var signed: Dictionary = event_world.state.active[0]
+			var context := session._economy._world_context()
+			context.humans = signed.contract_baseline.humans - 100
+			_check(event_world._contract_progress(signed, context).contains("当前较签约时减少 100"),
+				"a drop below the signing baseline is described in words")
 			session.submit({"type":"set_admission_paused", "paused":false})
 			studio._refresh()
 			_check(studio.event_strip._cards[key].receipts.text.contains("已结算"), "the hospital order settles on its original card")
@@ -689,6 +695,8 @@ func _direct_world_purchase(studio, session: PlaytestSession) -> void:
 	_check(item.has("event_purchase") and item.limited_until > studio.live.time
 		and studio._order_tooltip(Vector2.ZERO).contains("剩余"), "the direct purchase is pinned with its price and deadline")
 	if not item.has("event_purchase"): return
+	_check(item.event_purchase.summary.begins_with("增加算力 ") and item.event_purchase.summary.contains("分批到账"),
+		"the limited purchase names the increase and the delivery schedule")
 	var key: String = item.event_key
 	var entry: Dictionary = studio.event_strip._cards[key]
 	_check(not entry.offer.visible and not entry.clock.visible and entry.guidance.text.contains("采购单"),

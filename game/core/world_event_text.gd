@@ -65,11 +65,11 @@ static func clock(seconds: float) -> String:
 	return "%02d:%02d" % [total/60,total%60]
 
 
-static func offer(term: Dictionary, compact := false) -> String:
+static func offer(term: Dictionary) -> String:
 	var target: String = TARGET.get(term.target, term.target)
 	var raised := float(term.value) > 1.0
 	var percent := _percent(absf(float(term.value)-1.0))
-	var change := (" +" if raised else " −") + percent if compact else ("提高 " if raised else "降低 ") + percent
+	var change := ("提高 " if raised else "降低 ") + percent
 	var text := ""
 	match term.op:
 		"price": text = "%s价格%s" % [target,change]
@@ -77,7 +77,7 @@ static func offer(term: Dictionary, compact := false) -> String:
 			text = "%s工期%s" % [target,change]
 			if term.has("limit"): text += "，最多延长 "+duration(term.limit)
 		"lock": text = "%s锁定算力%s" % [target,change]
-		"acquisition": text = "每笔%s候补%s" % [target,change] if compact else "每笔%s获得的候补%s" % [target,change]
+		"acquisition": text = "每笔%s的候补人数%s" % [target,change]
 		"delay": text = "%s下单 %s后到货" % [target,duration(term.value)]
 		"human_revenue": text = "人类订阅收入%s" % change
 		"agent_revenue":
