@@ -617,11 +617,13 @@ func _world_order_flow(studio, session: PlaytestSession) -> void:
 		if row.is_empty() or not studio.event_strip._cards.has(row.key): return
 		var key: String = row.key
 		var entry: Dictionary = studio.event_strip._cards[key]
-		var first_order: Dictionary = studio.rows[0]
-		_check(first_order.get("event_key") == key and first_order.limited_until > studio.live.time
-			and studio._order_tooltip(Vector2.ZERO).contains("剩余"), "paid world offers are pinned with a countdown")
-		studio.buttons.row0.pressed.emit()
-		_check(not studio.model_menu.visible and entry.options.visible, "the pinned offer opens its original event card")
+		_check(studio.rows.all(func(item: Dictionary) -> bool: return item.get("event_key") != key),
+			"contracts and their alternatives never appear in the purchase list")
+		studio._show_world("active")
+		_check(studio.model_menu.find_children("Choose_*", "Button", true, false).is_empty(),
+			"the current-events archive has no duplicate transaction controls")
+		studio.model_menu.dismiss()
+		entry.offer.pressed.emit()
 		_check(entry.options.visible and entry.choices.has(scenario.choice), "expanding a card exposes its quotes")
 		if not entry.choices.has(scenario.choice): return
 		var choice: Dictionary = entry.choices[scenario.choice]
@@ -660,6 +662,7 @@ func _world_order_flow(studio, session: PlaytestSession) -> void:
 			_check(not studio.event_strip._cards[key].deliveries.visible
 				and studio.event_strip._cards[key].receipts.text.contains("算力到账"), "delivery replaces the countdown with an in-card receipt")
 
+	_direct_world_purchase(studio, session)
 	session.submit({"type":"playtest_jump", "id":"L2", "preset":"expanded"})
 	session.set_paused(true)
 	session.submit({"type":"playtest_world_event", "id":"customs"})
@@ -674,6 +677,47 @@ func _world_order_flow(studio, session: PlaytestSession) -> void:
 	session._economy.advance(float(first.get("limited_until", studio.live.time)) - float(studio.live.time) + 1.0, false)
 	studio._refresh()
 	_check(not studio.rows[0].has("limited_until"), "expired temporary terms leave the pinned group")
+
+
+func _direct_world_purchase(studio, session: PlaytestSession) -> void:
+	session.submit({"type":"playtest_jump", "id":"L8", "preset":"expanded"})
+	session.set_paused(true)
+	_check(session.submit({"type":"playtest_world_event", "id":"secondary_quote"}).ok, "open a direct limited purchase")
+	studio._reset_view()
+	studio._refresh()
+	var item: Dictionary = studio.rows[0]
+	_check(item.has("event_purchase") and item.limited_until > studio.live.time
+		and studio._order_tooltip(Vector2.ZERO).contains("剩余"), "the direct purchase is pinned with its price and deadline")
+	if not item.has("event_purchase"): return
+	var key: String = item.event_key
+	var entry: Dictionary = studio.event_strip._cards[key]
+	_check(not entry.offer.visible and not entry.clock.visible and entry.guidance.text.contains("采购单"),
+		"the corresponding world card only announces the direct purchase")
+	var before_cash: float = studio.live.cash
+	var before_capacity: float = studio.live.capacity
+	var amount := ceilf(float(studio.live.pack) * 0.5)
+	session._economy._state.cash = 0
+	studio._refresh()
+	_check(studio.buttons.row0.disabled and studio._order_tooltip(Vector2.ZERO).contains("余额不足"),
+		"an unaffordable direct purchase is unavailable and explains why")
+	session._economy._state.cash = before_cash
+	studio._refresh()
+	studio.buttons.row0.pressed.emit()
+	_check(studio.live.cash == before_cash-item.cash and studio.live.capacity == before_capacity+amount
+		and studio.rows.all(func(row: Dictionary) -> bool: return row.get("event_key") != key),
+		"one click buys and closes the quote, crediting the first part")
+	_check(not session.submit({"type":"world_choice", "id":key, "choice":item.event_purchase.id}).ok
+		and session.query().cash == before_cash-item.cash, "a stale repeat cannot charge the purchase twice")
+	entry = studio.event_strip._cards[key]
+	_check(entry.receipts.text.contains("已购入") and entry.deliveries.text.contains("待到账"),
+		"the existing event card shows the purchase receipt and delivery")
+	var deliveries: Array = studio.live.world.deliveries
+	_check(deliveries.size() == 1 and deliveries[0].source == key, "the second part belongs to the same event")
+	if deliveries.is_empty(): return
+	session._economy.advance(float(deliveries[0].due)-float(studio.live.time)+1.0, false)
+	studio._refresh()
+	_check(studio.live.capacity == before_capacity+amount*2 and not studio.event_strip._cards[key].deliveries.visible,
+		"the second part arrives automatically")
 
 
 func _crowd_salute_flow(studio) -> void:

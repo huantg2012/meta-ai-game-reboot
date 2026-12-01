@@ -138,7 +138,7 @@ func sync(feed: Feed, game_time: float) -> void:
 		var remaining := maxf(0.0, float(entry.timer.end) - game_time)
 		var time := EventText.clock(remaining)
 		if entry.clock.text != time: entry.clock.text = time
-		entry.progress.visible = entry.timer.has("start")
+		entry.progress.visible = entry.clock.visible and entry.timer.has("start")
 		if entry.progress.visible:
 			var duration := maxf(0.001, float(entry.timer.end) - float(entry.timer.start))
 			entry.progress.value = clampf(1.0 - remaining / duration, 0.0, 1.0)
@@ -263,16 +263,6 @@ func show_choice_error(key: String, text: String) -> void:
 		_set_text(_cards[key].error, text)
 
 
-func reveal_offer(key: String, option: String) -> void:
-	if not _cards.has(key) or not _cards[key].get("choices", {}).has(option): return
-	_toggle.button_pressed = true
-	if _open_quote != key: _toggle_quote(key)
-	await get_tree().process_frame
-	if _open_quote != key or not _cards.has(key) or not _cards[key].choices.has(option): return
-	var choice: Dictionary = _cards[key].choices[option]
-	_scroll.ensure_control_visible(choice.button)
-
-
 func _toggle_quote(key: String) -> void:
 	var previous := _open_quote
 	_open_quote = "" if previous == key else key
@@ -293,6 +283,7 @@ func _set_quote_visibility(key: String, entry: Dictionary) -> void:
 
 
 func _sync_world_card(key: String, entry: Dictionary, world: Dictionary) -> void:
+	if entry.has("clock"): entry.clock.visible = not world.get("purchase_only", false)
 	_set_text(entry.contract_progress, world.get("progress", ""))
 	_set_text(entry.receipts, "\n".join(world.get("receipts", [])))
 	entry.scheduled = world.get("deliveries", [])

@@ -320,7 +320,7 @@ func _ready() -> void:
 	move_child(event_strip,model_menu.get_index())
 	event_strip.build(main_font,heavy)
 	event_strip.layout_changed.connect(_notice_geometry_changed)
-	event_strip.choice_requested.connect(_world_choice.bind(true))
+	event_strip.choice_requested.connect(_world_choice)
 	resized.connect(_layout)
 	visibility_changed.connect(_sync_viewport_activity)
 	_layout()
@@ -538,20 +538,23 @@ func _show_world(tab: String) -> void:
 	world_tab = tab
 	world_revision = int(live.world.revision)
 	world_calendar_key = live.world.calendar_key
-	model_menu.show_world(live.world,tab,float(live.time),_show_world,_world_choice,_n)
+	model_menu.show_world(live.world,tab,float(live.time),_show_world,_trigger_test_event)
 
-func _world_choice(event: String, option: String, from_card := false) -> void:
-	var request := {"type":"world_choice","id":event,"choice":option}
-	if event.is_empty():
-		request = {"type":"playtest_world_event","id":option}
-	var result := _submit(request)
+func _trigger_test_event(id: String) -> void:
+	var result := _submit({"type":"playtest_world_event","id":id})
 	_refresh()
 	if result.ok:
-		if not from_card: _show_world("active")
+		_show_world("active")
 	else:
+		show_notice("事件操作未执行 · "+str(REASONS.get(result.reason,"条件尚未满足")))
+
+func _world_choice(event: String, option: String, from_purchase := false) -> void:
+	var result := _submit({"type":"world_choice","id":event,"choice":option})
+	_refresh()
+	if not result.ok:
 		var message := "事件操作未执行 · "+str(REASONS.get(result.reason,"条件尚未满足"))
 		show_notice(message)
-		if from_card: event_strip.show_choice_error(event, message)
+		if not from_purchase: event_strip.show_choice_error(event, message)
 
 func _replay_preview() -> void:
 	if is_visible_in_tree():
@@ -678,9 +681,10 @@ func _evolve() -> void:
 func _order(index:int) -> void:
 	if index < 0 or index >= current_order_count: return
 	var item: Dictionary = rows[index]
-	if item.has("event_offer"):
-		event_strip.reveal_offer(item.event_key, item.event_offer.id)
-	elif item.available:
+	if not item.available: return
+	if item.has("event_purchase"):
+		_world_choice(item.event_key, item.event_purchase.id, true)
+	else:
 		_act(item, "research" if research_tab else "purchase")
 
 func _order_level(item: Dictionary) -> int:
@@ -1144,11 +1148,11 @@ func _sync_release_effects() -> void:
 func _pin_limited_orders() -> void:
 	var pinned: Array[Dictionary] = []
 	for event: Dictionary in live.get("world", {}).get("active", []):
-		for offer: Dictionary in event.choices:
-			if float(offer.cost) <= 0.0 or event.remaining <= 0.0: continue
-			pinned.append({"id":"event:%s/%s" % [event.key, offer.id], "name":offer.title,
-				"cash":offer.cost, "available":true, "event_offer":offer,
-				"event_key":event.key, "event_title":event.title, "limited_until":float(live.time)+float(event.remaining)})
+		var purchase: Dictionary = event.purchase
+		if purchase.is_empty() or event.remaining <= 0.0: continue
+		pinned.append({"id":"event:%s/%s" % [event.key, purchase.id], "name":purchase.title,
+			"cash":purchase.cost, "available":purchase.available, "event_purchase":purchase,
+			"event_key":event.key, "event_title":event.title, "limited_until":float(live.time)+float(event.remaining)})
 	var standard: Array = []
 	for row: Dictionary in rows:
 		if row.has("world_terms") and row.reason not in ["purchase_cap", "permit_floor", "evolution_started"]:
@@ -1201,9 +1205,12 @@ func _order_tooltip(at_position: Vector2) -> String:
 	var index := floori(at_position.y/ROW_H)
 	if index < 0 or index >= rows.size(): return ""
 	var item: Dictionary = rows[index]
-	if item.has("event_offer"):
-		return "%s\n%s · 剩余 %s\n支出 ¥%s\n%s" % [item.name, item.event_title,
-			EventText.clock(item.limited_until-float(live.time)), _n(item.cash), item.event_offer.effects]
+	if item.has("event_purchase"):
+		var purchase: Dictionary = item.event_purchase
+		var tooltip := "%s\n%s · 剩余 %s\n支出 ¥%s\n%s" % [item.name, item.event_title,
+			EventText.clock(item.limited_until-float(live.time)), _n(item.cash), purchase.effects]
+		if not purchase.missing.is_empty(): tooltip += "\n未满足 · "+str(purchase.missing)
+		return tooltip
 	var lines := PackedStringArray([str(item.description)])
 	var note := _reason(item)
 	if item.reason == "model_locked":
@@ -1604,7 +1611,8 @@ func _playtest_plate(id: String, label: String, selected: bool) -> void:
 func _status_text() -> String:
 	var detail: String
 	if live.get("save_error",OK) != OK: detail="存档失败 · 游戏会定期重试"
-	elif receipt_life>0 and receipt.begins_with("存档失败"): detail=receipt
+	elif receipt_life>0 and (receipt.begins_with("存档失败") or receipt.begins_with("事件操作未执行")
+			or receipt.begins_with("报价已更新")): detail=receipt
 	elif live.pending>0:
 		detail="候补 "+_n(live.pending)+" 人"
 		detail+="  ·  现有订阅照常结算" if live.paused else "  ·  算力不足，扩容可接入"
@@ -1687,7 +1695,7 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	var active:bool=item.available
 	var id:="row"+str(index)
 	var over := _button_highlighted(buttons[id])
-	if item.has("event_offer"):
+	if item.has("event_purchase"):
 		_draw_event_order(item, over)
 		return
 	if active and over: order_content.draw_rect(Rect2(-ROW_INSET,Vector2(ORDER_CONTENT_WIDTH,ROW_H-5)),Color("#e6d6b5"))
@@ -1746,11 +1754,16 @@ func _draw_event_order(item: Dictionary, over: bool) -> void:
 	order_content.draw_rect(Rect2(3,7,34,34),Color("#b78752"))
 	Icons.stamp(order_content,Vector2(5,10),"system",2,PRINT,Color("#886c4f"),Color("#efe0bd"))
 	_text(action.position.x,24,item.event_title,14,DIM_INK,action.size.x-badge,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
-	_text(action.position.x,47,item.name,18,PRINT,action.size.x,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
-	order_content.draw_rect(action,Color("#304a4d"))
+	_text(action.position.x,40,item.name,16,PRINT,action.size.x,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(action.position.x,57,item.event_purchase.summary,14,BENEFIT_INK,action.size.x,main_font,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	var available: bool = item.available
+	order_content.draw_rect(action,Color("#304a4d") if available else Color("#bdaf94"))
 	var baseline := _center_baseline(action,18,heavy)
-	_text(action.position.x+8,baseline,"¥ "+_n(item.cash),18,PALE,action.size.x-60,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
-	_text(action.end.x-44,baseline,"报价",DETAIL_PT,MINT,36,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
+	var caption := "购入" if available else ("余额不足" if str(item.event_purchase.missing).contains("余额不足") else "条件未满足")
+	var width := ceilf(heavy.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,DETAIL_PT).x)
+	_text(action.position.x+8,baseline,"¥ "+_n(item.cash),18,PALE if available else DIM_INK,
+		action.size.x-width-25,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
+	_text(action.end.x-width-8,baseline,caption,DETAIL_PT,MINT if available else DIM_INK,width,heavy,HORIZONTAL_ALIGNMENT_RIGHT,order_content)
 
 func _draw_purchase_effects(item: Dictionary, locked: bool) -> void:
 	var effects := _purchase_effects(item)

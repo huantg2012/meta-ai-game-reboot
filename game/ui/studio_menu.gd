@@ -32,7 +32,6 @@ var _keys: Array[Button] = []
 var _return_focus: Control
 var _world_rows: Array[Label] = []
 var _world_items: Array[Label] = []
-var _world_choices: Dictionary = {}
 var _world_deliveries: Array[Label] = []
 
 func setup(typeface: Font, heading_font: Font) -> void:
@@ -78,7 +77,6 @@ func _begin(next_page: String, title: String, code: String = "") -> void:
 	_keys.clear()
 	_world_rows.clear()
 	_world_items.clear()
-	_world_choices.clear()
 	_world_deliveries.clear()
 	for box in [_models, _actions, _foot, _ledger]:
 		for child in box.get_children():
@@ -186,7 +184,7 @@ func _ledger_label(parent: Container, caption: String, points: int, color: Color
 	parent.add_child(label)
 
 
-func show_world(world: Dictionary, tab: String, now: float, view_tab: Callable, submit: Callable, number: Callable) -> void:
+func show_world(world: Dictionary, tab: String, now: float, view_tab: Callable, trigger_test_event: Callable) -> void:
 	var previous_scroll := _scroll.scroll_vertical if page == "world" else 0
 	_begin("world", "世界事件")
 	_text.hide()
@@ -216,9 +214,8 @@ func show_world(world: Dictionary, tab: String, now: float, view_tab: Callable, 
 		var accent: Color = EventPalette.ACCENTS[EventPalette.world_tone(row)]
 		_world_rows.append(_world_label(entry, _world_title(row,tab,now), 17, KeyCap.LIGHT))
 		var effect_lines: Array = row.get("effect_lines", [])
-		if not effect_lines.is_empty():
-			_set_effects({"losses":_world_label(entry, "", 15, EventPalette.ACCENTS[EventPalette.Tone.RISK]),
-				"gains":_world_label(entry, "", 15, EventPalette.ACCENTS[EventPalette.Tone.OPPORTUNITY])}, effect_lines)
+		_show_effect(entry, effect_lines, Impact.RISK, "减益", EventPalette.Tone.RISK)
+		_show_effect(entry, effect_lines, Impact.OPPORTUNITY, "增益", EventPalette.Tone.OPPORTUNITY)
 		if not str(row.get("result","")).is_empty():
 			_world_label(entry, "结果 · "+str(row.result), 15, KeyCap.PAPER.lerp(accent,0.62))
 		else:
@@ -231,21 +228,13 @@ func show_world(world: Dictionary, tab: String, now: float, view_tab: Callable, 
 			var items := _world_label(entry, "", 14, KeyCap.PAPER)
 			_set_world_items(items, row)
 			_world_items.append(items)
-		for option: Dictionary in row.get("choices", []):
-			var detail := "支出 ¥%s" % number.call(option.cost) if float(option.cost) > 0.0 else "免费"
-			var button := _key(entry, "Choose_"+str(option.id), "confirm", option.title, submit.bind(row.key, option.id), detail)
-			button.disabled = not option.available
-			var effects := {"losses":_world_label(entry,"",15,EventPalette.ACCENTS[EventPalette.Tone.RISK]),
-				"gains":_world_label(entry,"",15,EventPalette.ACCENTS[EventPalette.Tone.OPPORTUNITY]),
-				"conditions":_world_label(entry,"",14,KeyCap.PAPER)}
-			_set_effects(effects, option.effect_lines)
-			var reason := _world_label(entry, "", 14, Color("#edb29a"))
-			_set_world_choice_reason(reason,option.get("missing",""))
-			_world_choices[str(row.key)+"/"+str(option.id)] = {"button":button,"reason":reason,"effects":effects}
+		if not row.get("choices", []).is_empty():
+			var hint := "请在主场景左侧事件卡处理。" if row.get("purchase", {}).is_empty() else "请在主场景采购单购入。"
+			_world_label(entry, hint, 14, KeyCap.MINT)
 		if not str(row.get("story","")).is_empty():
 			_world_label(entry, "背景 · "+str(row.story), 14, Color("#a7bab6"))
 		if tab == "test_events":
-			_key(entry, "Fire", "playtest", "触发试玩事件", submit.bind("", row.id))
+			_key(entry, "Fire", "playtest", "触发试玩事件", trigger_test_event.bind(row.id))
 		var rule := ColorRect.new()
 		rule.color = Color("#415758").lerp(accent,0.25)
 		rule.custom_minimum_size.y = 1
@@ -267,12 +256,6 @@ func update_world(world: Dictionary, tab: String, now: float) -> void:
 		var title := _world_title(row,tab,now)
 		if label.text != title: label.text = title
 		if tab == "active": _set_world_items(_world_items[index], row)
-		for option: Dictionary in row.get("choices", []):
-			var choice: Dictionary = _world_choices.get(str(row.key)+"/"+str(option.id),{})
-			if not choice.is_empty():
-				choice.button.disabled = not option.available
-				_set_world_choice_reason(choice.reason,option.get("missing",""))
-				_set_effects(choice.effects, option.effect_lines)
 	if tab == "active":
 		var deliveries: Array = world.get("deliveries",[])
 		for index in mini(deliveries.size(),_world_deliveries.size()):
@@ -280,13 +263,10 @@ func update_world(world: Dictionary, tab: String, now: float) -> void:
 			if _world_deliveries[index].text != text: _world_deliveries[index].text = text
 
 
-func _set_effects(labels: Dictionary, lines: Array) -> void:
-	for key: String in labels:
-		var impact: int = {"losses":Impact.RISK, "gains":Impact.OPPORTUNITY, "conditions":Impact.NEUTRAL}[key]
-		var prefix: String = {"losses":"减益 · ", "gains":"增益 · ", "conditions":""}[key]
-		var text := EventText.effect_group(lines, impact)
-		labels[key].text = prefix + text if not text.is_empty() else ""
-		labels[key].visible = not text.is_empty()
+func _show_effect(parent: Container, lines: Array, impact: int, title: String, tone: int) -> void:
+	var text := EventText.effect_group(lines, impact)
+	if not text.is_empty():
+		_world_label(parent, title+" · "+text, 15, EventPalette.ACCENTS[tone])
 
 
 func _set_world_items(label: Label, row: Dictionary) -> void:
@@ -294,12 +274,6 @@ func _set_world_items(label: Label, row: Dictionary) -> void:
 	var caption := "影响项目　" + names if not names.is_empty() else ""
 	if label.text != caption: label.text = caption
 	label.visible = not names.is_empty()
-
-
-func _set_world_choice_reason(label: Label, reason: String) -> void:
-	var text := "" if reason.is_empty() else "未满足 · "+reason
-	if label.text != text: label.text = text
-	label.visible = not text.is_empty()
 
 
 func _world_delivery(delivery: Dictionary, now: float) -> String:

@@ -806,8 +806,9 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 					item.contract_end = maxf(item.end, time + work + float(item.definition.duration))
 			var receipt := " · ".join(result.immediate) if not result.immediate.is_empty() else str(choice.title)
 			if cost > 0.0: receipt = "支出 ¥%s · %s" % [Text.quantity(cost), receipt]
+			var transaction := "accepted" if _purchase_choice(item.definition).is_empty() else "purchased"
 			_record(item.definition.title, " · ".join(result.lines) if not result.lines.is_empty() else choice.title,
-				time, true, key, false, result.impact, "accepted", receipt)
+				time, true, key, false, result.impact, transaction, receipt)
 			check_contracts(time)
 			return {"ok": true}
 	return {"ok": false, "reason": "world_unavailable"}
@@ -890,6 +891,35 @@ func _event_choices(item: Dictionary, context: Dictionary) -> Array[Dictionary]:
 	return choices
 
 
+static func _purchase_choice(event: Dictionary) -> Dictionary:
+	var choices: Array = event.get("choices", [])
+	if choices.size() != 1 or not event.get("default_actions", []).is_empty(): return {}
+	var choice: Dictionary = choices[0]
+	if float(choice.get("cost", 0)) <= 0.0 or choice.has("contract") or choice.actions.is_empty(): return {}
+	# A purchase ends with payment and automatic delivery. Comparisons, commitments and adverse terms stay in the event card.
+	if not choice.actions.all(func(action: Dictionary) -> bool: return action.op in ["capacity", "recruit"]):
+		return {}
+	if choice.get("terms", []).any(func(term: Dictionary) -> bool: return _term_impact(term) == Impact.RISK):
+		return {}
+	return choice
+
+
+func _purchase_summary(choice: Dictionary, baseline: Dictionary) -> String:
+	var totals := {"capacity":0.0, "recruit":0.0}
+	var delivery_times := {}
+	for action: Dictionary in choice.actions:
+		totals[action.op] += float(_apply.call(action, -1.0, baseline))
+		delivery_times[float(action.get("delay", 0))] = true
+	var parts := PackedStringArray()
+	if totals.capacity > 0: parts.append("算力 +"+Text.quantity(totals.capacity))
+	if totals.recruit > 0: parts.append("候补 +"+Text.quantity(totals.recruit))
+	if delivery_times.size() > 1:
+		parts.append("分批到账")
+	elif not delivery_times.has(0.0):
+		parts.append("稍后到账")
+	return " · ".join(parts)
+
+
 func view(time: float, context: Dictionary) -> Dictionary:
 	var active: Array[Dictionary] = []
 	var calendar: Array[Dictionary] = []
@@ -897,6 +927,12 @@ func view(time: float, context: Dictionary) -> Dictionary:
 		var event: Dictionary = item.definition
 		var clock := float(state.online) if item.phase == "warning" else time
 		var choices := _event_choices(item, context)
+		var purchase := {}
+		if choices.size() == 1 and not item.claimed:
+			var direct := _purchase_choice(event)
+			if not direct.is_empty():
+				purchase = choices[0].duplicate()
+				purchase.summary = _purchase_summary(direct, item.baseline)
 		var summary: String = event.get("warning_text",event.summary) if item.phase == "warning" else event.summary
 		var ongoing := _has_ongoing_effect(item)
 		var result := ""
@@ -932,7 +968,7 @@ func view(time: float, context: Dictionary) -> Dictionary:
 				guidance = _describe_requirements(item.contract.when, item.contract_baseline, false, context.get("research_names", {}))
 		var impact := _effect_impact(effect_lines, choices)
 		active.append({"key": item.key, "id": event.id, "title": event.title, "story": event.story,
-			"summary": summary, "result":result, "response": event.response if not item.claimed else "",
+			"summary": summary, "result":result, "response": event.response if not item.claimed else "", "purchase":purchase,
 			"contract_progress": _contract_progress(item, context),
 			"effect_lines": effect_lines, "guidance":guidance,
 			"kind": event.kind, "group": event.group, "phase": item.phase,

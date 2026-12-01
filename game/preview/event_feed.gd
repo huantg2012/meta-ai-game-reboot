@@ -114,11 +114,20 @@ func _sync_world(world: Dictionary, time: float) -> void:
 		var tone := Palette.world_tone(row)
 		var detail: String = row.get("summary", "")
 		if row.has("transaction"): detail = ""
+		var purchase_only: bool = not row.get("purchase", {}).is_empty()
+		var guidance := PackedStringArray()
+		if purchase_only:
+			guidance.append("已限时上架，可在采购单顶部购入。")
+			detail = ""
+		elif not str(row.get("guidance", "")).is_empty():
+			guidance.append(row.guidance)
+		if not str(row.get("affected_items", "")).is_empty():
+			guidance.append("影响项目 · "+str(row.affected_items))
 		_post(key, Source.WORLD, Palette.world_tags(row, tone), row.title, detail, timer, tone, "",
-			{"choices":row.get("choices", []), "progress":row.get("contract_progress", ""),
+			{"choices":[] if purchase_only else row.get("choices", []), "progress":row.get("contract_progress", ""),
 			"response":row.get("response", ""), "receipts":card.receipts, "deliveries":card.deliveries,
 			"story":row.get("story", ""), "effect_lines":row.get("effect_lines", []),
-			"guidance":row.get("guidance", "")})
+			"guidance":"\n".join(guidance), "purchase_only":purchase_only})
 	_active_world = ongoing
 
 	for news: Dictionary in messages:
@@ -130,6 +139,7 @@ func _sync_world(world: Dictionary, time: float) -> void:
 static func _transaction_receipt(transaction: String, summary: String) -> String:
 	match transaction:
 		"accepted": return "已接单 · "+summary
+		"purchased": return "已购入 · "+summary
 		"settled": return "已结算 · "+summary
 		_: return summary
 
