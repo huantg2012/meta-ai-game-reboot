@@ -62,6 +62,7 @@ var current_grade := -1
 var human_meshes: Dictionary = {}
 var distant_count := 0
 var orbits := Orbits.new()
+var workshop_radius := Orbits.BASE_RADIUS
 var band_buffers: Array[PackedFloat32Array] = []
 var airborne := 0
 var offsets := PackedVector2Array()
@@ -202,6 +203,16 @@ static func sample(level: int, humans: int, a1: int, a2: int, pending: int) -> D
 func footprint() -> Vector2:
 	return Orbits.AXES*(orbits.base_radius+orbits.outer_band+1.8)
 
+func reserve_workshop(radius: float, immediate: bool) -> void:
+	workshop_radius = radius
+	if immediate: _move_procession(radius)
+
+func _move_procession(radius: float) -> void:
+	if is_equal_approx(radius,orbits.base_radius): return
+	orbits.base_radius = radius
+	var lanes := Vector4(radius,Orbits.AXES.y,Orbits.WALK_PACE,Orbits.LANE_ENCODING)
+	for shader in distant_materials: shader.set_shader_parameter("orbit",lanes)
+
 func update_count(level: int, actual_paid: int, a1: int, a2: int, actual_waiting: int, paused: bool, immediate: bool, fee := 0.0) -> void:
 	var next := sample(level,actual_paid,a1,a2,actual_waiting)
 	var counts := PackedInt32Array([next.near,next.far[0],next.far[1],next.far[2]])
@@ -340,6 +351,7 @@ func animate(time: float, dt: float, salute_age: float, variation: float, target
 	# Accumulate the motion phase so a live speed change never repositions the ring.
 	travel_time += dt*clampf(speed_scale,0.0,1.15)*(1.0-0.88*slow)
 	if live_sample.is_empty() or not visible: return
+	_move_procession(move_toward(orbits.base_radius,workshop_radius,dt*0.80))
 	var entrance_elapsed := time-entrance_started
 	var entering := entrance_started >= 0.0
 	arrivals.animate(time,travel_time,orbits)

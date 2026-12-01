@@ -41,6 +41,7 @@ func _run() -> void:
 	if failures.is_empty():
 		_scene_resize()
 		_rack_growth()
+		_prometheus_expansion()
 	_compute_banks()
 	_murmur_pool()
 	_idle_murmur()
@@ -591,13 +592,52 @@ func _rack_growth() -> void:
 	yard.advance(0.02)
 	_check(yard.active_slots == 6 and yard.tower_heights[4] > 0.0 and yard.rack_flashes[4] == 0.0,
 		"the new rear tier falls into place before its flash")
-	for i in 18: yard.advance(0.02)
+	for i in 35: yard.advance(0.02)
 	_check(yard.tower_heights[4] == 0.0 and yard.rack_flashes[4] > 0.0 and yard.rack_flashes[5] > 0.0
 		and yard.rack_flashes[0] == 0.0, "only the newly seated racks flash")
 	yard.advance(0.5)
 	_check(yard.rack_flashes[4] == 0.0 and yard.tower_loads[4].target == Vector2.ZERO,
 		"the seating flash fades back to real utilization")
 
+func _prometheus_expansion() -> void:
+	var yard = studio.argus
+	yard.use_live_resource_scale = true
+	yard.clear()
+	var view: Dictionary = studio.world_view.duplicate()
+	view.level = 3
+	view.capacity = 27_603_658.0
+	view.pack = 1_650_000.0
+	yard.apply(view)
+	var first_bounds: AABB = yard.rack_bounds
+	_check(yard.rack_drops.is_empty(), "loading a developed company keeps its installed racks on the ground")
+	for i in 9:
+		var before: int = yard.active_slots
+		yard.apply(view.duplicate())
+		_check(yard.rack_drops.is_empty(), "refreshing a quote alone does not stage a rack delivery")
+		view = view.duplicate()
+		view.capacity += view.pack
+		yard.apply(view)
+		_check(yard.active_slots > before and not yard.rack_drops.is_empty() and yard.tower_heights[before] >= 7.0,
+			"each standard PROMETHEUS expansion installs at least one rack with a high drop")
+		yard.advance(1.0)
+	_check(yard.rack_bounds.size.x > first_bounds.size.x or yard.rack_bounds.size.z > first_bounds.size.z,
+		"workshop expansion extends the ground footprint")
+	var flooded := view.duplicate()
+	flooded.capacity = 1e15
+	yard.apply(flooded)
+	_check(yard.active_slots == yard.TOWER_SLOTS and yard.rack_drops.size() == yard.RACK_WAVE_SIZE,
+		"large deliveries fill the expanded yard while bounding simultaneous animated drops")
+	_check(yard.towers[int(yard.rack_drops[0].x)].visible and not yard.towers.back().visible,
+		"the active delivery wave reveals its machines in flight order")
+	yard.advance(1.2)
+	var overflow := flooded.duplicate()
+	overflow.capacity += view.pack
+	yard.apply(overflow)
+	yard.advance(0.3)
+	_check(yard.rack_crown.visible and yard.rack_crown.position.y > yard.towers.back().position.y,
+		"once all sockets are occupied, new capacity still arrives as a hardware retrofit")
+	yard.clear()
+	yard.use_live_resource_scale = false
 
 func _compute_banks() -> void:
 	# L08's three grounds, L09's uneven ring and L10's two stellar tracks.

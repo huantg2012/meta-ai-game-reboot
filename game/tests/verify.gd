@@ -499,7 +499,7 @@ func _live_studio_flow(path: String) -> void:
 	root.add_child(studio)
 	studio.set_process(false)
 	_check(not studio.world.visible and studio.argus.hardware_level == 0 and studio.argus.active_slots == 1
-		and studio.argus.towers[0].visible and not studio.argus.towers[1].visible,
+		and studio.argus.towers.size() == 1 and studio.argus.towers[0].visible,
 		"normal pixel game begins with one ECHO cabinet")
 	_check(not studio.buttons.has("speed") and studio.models.is_empty(), "normal pixel game cannot change speed or jump")
 	_check(not studio.buttons.has("playtest_level_0") and not studio.buttons.has("playtest_preset_expanded"), "normal pixel game has no playtest shortcuts")

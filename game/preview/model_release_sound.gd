@@ -3,6 +3,7 @@ extends RefCounted
 
 const RATE := 22_050
 static var _streams: Dictionary = {}
+static var _rack_impact: AudioStreamWAV
 
 
 static func clip(startup: bool, orbital: bool) -> AudioStreamWAV:
@@ -32,3 +33,22 @@ static func clip(startup: bool, orbital: bool) -> AudioStreamWAV:
 	stream.data = samples
 	_streams[key] = stream
 	return stream
+
+
+static func rack_impact() -> AudioStreamWAV:
+	if _rack_impact != null: return _rack_impact
+	var samples := PackedByteArray()
+	samples.resize(ceili(0.44*RATE)*2)
+	for i in samples.size()/2:
+		var t := float(i)/RATE
+		var thump := sin(TAU*t*(96.0-70.0*t))*exp(-t*15.0)*0.55
+		var iron := (sin(TAU*t*417.0)+0.44*sin(TAU*t*662.0))*exp(-t*42.0)*0.31
+		var relay := maxf(0.0,t-0.075)
+		var crackle := sin(TAU*(1100.0*relay+2450.0*relay*relay))*sin(TAU*49.0*relay)
+		var charge := crackle*exp(-relay*20.0)*0.12
+		samples.encode_s16(i*2,roundi((thump+iron+charge)*minf(1.0,t*800.0)*32767.0))
+	_rack_impact = AudioStreamWAV.new()
+	_rack_impact.format = AudioStreamWAV.FORMAT_16_BITS
+	_rack_impact.mix_rate = RATE
+	_rack_impact.data = samples
+	return _rack_impact
