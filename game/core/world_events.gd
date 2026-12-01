@@ -177,7 +177,7 @@ func restore(saved: Variant, time: float) -> bool:
 	for delivery: Variant in saved.scheduled:
 		if not delivery is Dictionary or not _nonnegative(delivery.get("due")) or delivery.due <= time \
 				or not delivery.get("title") is String or not _valid_action(delivery.get("action")) \
-				or not _nonnegative(delivery.get("amount")):
+				or not _nonnegative(delivery.get("amount")) or not delivery.get("source", "") is String:
 			return false
 	for item: Variant in saved.history:
 		if not item is Dictionary or not item.get("key") is String or not item.get("title") is String \
@@ -296,7 +296,8 @@ func settle(time: float, online: bool) -> void:
 			state.scheduled.erase(delivery)
 			var description: String = _apply.call(delivery.action, delivery.amount, {})
 			if not description.is_empty():
-				_record(delivery.title, description, time, true, "", false, _action_impact(delivery.action))
+				var source: String = delivery.get("source", "")
+				_record(delivery.title, description, time, true, source, false, _action_impact(delivery.action), "delivered")
 	check_contracts(time)
 	for item: Dictionary in state.active.duplicate():
 		var clock := float(state.online) if item.phase == "warning" else time
@@ -309,11 +310,14 @@ func settle(time: float, online: bool) -> void:
 					item.terms.clear()
 					state.revision += 1
 			elif item.armed:
-				_close(item, time, "未在截止前完成，合同已到期。", true)
+				var detail := "未在截止前完成，合同已到期。"
+				if item.contract.has("confirm"):
+					detail = "未在截止前付清尾款，订单已取消，定金不退。"
+				_close(item, time, detail, true, Impact.RISK, "expired")
 			else:
 				var outcome := {"lines":PackedStringArray(), "impact":Impact.NEUTRAL}
 				if online and not item.claimed:
-					outcome = _run(item.definition.get("default_actions", []), item.definition.title, time, item.baseline)
+					outcome = _run(item.definition.get("default_actions", []), item, time)
 				var changed: bool = not outcome.lines.is_empty()
 				_close(item, time, " · ".join(outcome.lines) if changed else "影响结束", changed, outcome.impact)
 	if online and state.started and float(state.online) + 1e-6 >= float(state.next_check):
@@ -497,7 +501,7 @@ func start(event: Dictionary, time: float) -> void:
 	var impact := Impact.NEUTRAL
 	if item.phase == "active":
 		var actions: Array = event.get("actions",[])
-		var outcome := _run(actions, event.title, time, item.baseline)
+		var outcome := _run(actions, item, time)
 		if not outcome.lines.is_empty():
 			detail = " · ".join(outcome.lines)
 			if actions.any(func(action: Dictionary) -> bool: return action.op == "recruit"):
@@ -549,47 +553,52 @@ func _resolve_warning(item: Dictionary, time: float) -> void:
 		_close(item, time, "相关压力已解除", true)
 		return
 	item.published = true
-	var outcome := _run(item.definition.get("actions", []), item.definition.title, time, item.baseline)
+	var outcome := _run(item.definition.get("actions", []), item, time)
 	var detail := " · ".join(outcome.lines) if not outcome.lines.is_empty() else "本次影响已解除"
 	_close(item, time, detail, true, outcome.impact)
 
 
-func _close(item: Dictionary, time: float, detail: String, notify := false, impact := Impact.NEUTRAL) -> void:
+func _close(item: Dictionary, time: float, detail: String, notify := false, impact := Impact.NEUTRAL,
+		transaction := "", receipt := "") -> void:
 	state.active.erase(item)
 	state.memory[item.definition.id] = {"at": time,"followed":false,"claimed":item.claimed,
 		"completed":item.get("completed",false),"published":item.get("published",false)}
-	_record(item.definition.title, detail, time, notify, item.key, false, impact)
+	_record(item.definition.title, detail, time, notify, item.key, false, impact, transaction, receipt)
 
 
 func _record(title: String, summary: String, time: float, notify: bool, source := "", ongoing := false,
-		impact := Impact.NEUTRAL) -> void:
+		impact := Impact.NEUTRAL, transaction := "", receipt := "") -> void:
 	var row := {"key": "news:%d" % int(state.next_id), "title": title, "summary": summary,
 		"at": time, "source": source, "notify": notify, "ongoing": ongoing, "impact": impact}
+	if not transaction.is_empty(): row.transaction = transaction
+	if not receipt.is_empty(): row.receipt = receipt
 	state.next_id += 1
 	state.revision += 1
 	state.history.push_front(row)
 	if state.history.size() > HISTORY_LIMIT: state.history.pop_back()
 
 
-func _run(actions: Array, title: String, time: float, baseline: Dictionary) -> Dictionary:
+func _run(actions: Array, item: Dictionary, time: float) -> Dictionary:
 	var lines := PackedStringArray()
+	var immediate := PackedStringArray()
 	var impact := Impact.NEUTRAL
 	for action: Dictionary in actions:
 		var actual := action.duplicate(true)
 		var delay := float(actual.get("delay", 0.0))
 		actual.erase("delay")
-		var amount: float = _apply.call(actual, -1.0, baseline)
+		var amount: float = _apply.call(actual, -1.0, item.baseline)
 		if delay > 0.0:
-			schedule(title, actual, amount, time + delay)
+			schedule(item.definition.title, actual, amount, time + delay, item.key)
 			if amount > 0.0:
 				lines.append(Text.duration(delay)+"后 "+Text.outcome(action.op,amount))
 				impact = impact | _action_impact(action)
 		else:
-			var result: String = _apply.call(actual, amount, baseline)
+			var result: String = _apply.call(actual, amount, item.baseline)
 			if not result.is_empty():
 				lines.append(result)
+				immediate.append(result)
 				impact = impact | _action_impact(action)
-	return {"lines":lines, "impact":impact}
+	return {"lines":lines, "impact":impact, "immediate":immediate}
 
 
 func _describe_reward(contract: Dictionary, baseline: Dictionary, after := "") -> PackedStringArray:
@@ -680,9 +689,9 @@ static func _active_impact(item: Dictionary) -> int:
 	return impact
 
 
-func schedule(title: String, action: Dictionary, amount: float, due: float) -> void:
+func schedule(title: String, action: Dictionary, amount: float, due: float, source := "") -> void:
 	if amount > 0.0:
-		state.scheduled.append({"title": title, "action": action, "amount": amount, "due": due})
+		state.scheduled.append({"title": title, "action": action, "amount": amount, "due": due, "source":source})
 		state.revision += 1
 
 
@@ -732,7 +741,7 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 			var remaining_cost := ceilf(float(item.contract.get("cost", 0)) * float(item.baseline.pack_price))
 			if float(context.cash) < remaining_cost: return {"ok": false, "reason": "cash"}
 			_apply.call({"op": "debit"}, remaining_cost, {})
-			_complete_contract(item, time)
+			_complete_contract(item, time, remaining_cost)
 			return {"ok": true}
 		if item.key != key or item.claimed or item.phase != "active":
 			continue
@@ -750,7 +759,7 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 				var term := definition.duplicate(true)
 				term.remaining = int(term.get("uses", 0))
 				item.terms.append(term)
-			var result := _run(choice.actions, item.definition.title, time, item.baseline)
+			var result := _run(choice.actions, item, time)
 			if choice.has("contract"):
 				item.armed = true
 				item.contract = choice.contract
@@ -758,8 +767,10 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 				item.contract_baseline.total_research_finished = int(state.markers.get("research_finished", 0))
 				if work > 0.0:
 					item.contract_end = maxf(item.end, time + work + float(item.definition.duration))
+			var receipt := " · ".join(result.immediate) if not result.immediate.is_empty() else str(choice.title)
+			if cost > 0.0: receipt = "支出 ¥%s · %s" % [Text.quantity(cost), receipt]
 			_record(item.definition.title, " · ".join(result.lines) if not result.lines.is_empty() else choice.title,
-				time, true, key, false, result.impact)
+				time, true, key, false, result.impact, "accepted", receipt)
 			check_contracts(time)
 			return {"ok": true}
 	return {"ok": false, "reason": "world_unavailable"}
@@ -772,29 +783,59 @@ func check_contracts(time: float) -> void:
 		changed = false
 		for item: Dictionary in state.active.duplicate():
 			if not item.armed or item.contract.has("confirm"): continue
-			var current: Dictionary = _context.call()
-			for key: String in ["humans", "agents", "capacity", "revenue", "level"]:
-				current["delta/"+key] = float(current[key]) - float(item.contract_baseline[key])
-			current["delta/research_done"] = int(state.markers.get("research_finished", 0)) - int(item.contract_baseline.total_research_finished)
-			for key: String in ["contract_human_quota", "contract_agent_quota"]:
-				current[key] = float(item.contract_baseline[key])
+			var current := _contract_context(item, _context.call())
 			if current.level != item.contract_baseline.level and item.contract.when.any(func(rule: Array) -> bool:
 				return str(rule[0]).begins_with("signal/research_finished:")):
-				_close(item, time, "模型已换代，本代指定研究的委托结束。", true)
+				_close(item, time, "模型已换代，本代指定研究的委托结束。", true, Impact.RISK, "expired")
 			elif _conditions(item.contract.when, current):
 				_complete_contract(item, time)
 				changed = true
 
 
-func _complete_contract(item: Dictionary, time: float) -> void:
+func _contract_context(item: Dictionary, context: Dictionary) -> Dictionary:
+	var current := context.duplicate()
+	for key: String in ["humans", "agents", "capacity", "revenue", "level"]:
+		current["delta/"+key] = float(current[key]) - float(item.contract_baseline[key])
+	current["delta/research_done"] = int(state.markers.get("research_finished", 0)) - int(item.contract_baseline.total_research_finished)
+	for key: String in ["contract_human_quota", "contract_agent_quota"]:
+		current[key] = float(item.contract_baseline[key])
+	return current
+
+
+func _contract_progress(item: Dictionary, context: Dictionary) -> String:
+	if not item.armed or item.contract.has("confirm"): return ""
+	var current := _contract_context(item, context)
+	var lines := PackedStringArray()
+	const LABELS := {"delta/humans":"付费人类净增", "delta/agents":"付费 Agent 净增",
+		"delta/research_done":"签约后完成研究"}
+	for rule: Array in item.contract.when:
+		var key: String = rule[0]
+		if LABELS.has(key):
+			var goal := _signal_value(current, rule[2]) if rule[2] is String else float(rule[2])
+			lines.append("%s %s / %s" % [LABELS[key], Text.quantity(current[key]), Text.quantity(goal)])
+		elif str(key).begins_with("signal/research_finished:") or key == "delta/level":
+			lines.append("交付进度 · " + ("已完成" if _conditions([rule], current) else "待完成"))
+	return "\n".join(lines)
+
+
+func _complete_contract(item: Dictionary, time: float, payment := 0.0) -> void:
 	item.armed = false
 	item.completed = true
-	var result := _run(item.contract.actions, item.definition.title, time, item.baseline)
+	var result := _run(item.contract.actions, item, time)
 	var detail := " · ".join(result.lines) if not result.lines.is_empty() else "合同已结算"
+	var receipt := " · ".join(result.immediate)
+	var transaction := "settled"
+	if payment > 0.0:
+		var paid := "已付尾款 ¥%s" % Text.quantity(payment)
+		detail = paid + " · " + detail
+		receipt = paid if receipt.is_empty() else paid + " · " + receipt
+		transaction = "paid"
+	elif receipt.is_empty() and not result.lines.is_empty():
+		receipt = "交付已排期"
 	if item.get("market_closed", false):
-		_close(item, time, detail, true, result.impact)
+		_close(item, time, detail, true, result.impact, transaction, receipt)
 	else:
-		_record(item.definition.title, detail, time, true, item.key, false, result.impact)
+		_record(item.definition.title, detail, time, true, item.key, false, result.impact, transaction, receipt)
 
 
 func view(time: float, context: Dictionary) -> Dictionary:
@@ -840,6 +881,7 @@ func view(time: float, context: Dictionary) -> Dictionary:
 		var started := float(item.contract_baseline.time) if item.armed else float(item.start)
 		active.append({"key": item.key, "id": event.id, "title": event.title, "story": event.story,
 			"summary": summary, "result":result, "response": event.response if not item.claimed else "",
+			"contract_progress": _contract_progress(item, context),
 			"kind": event.kind, "group": event.group, "phase": item.phase,
 			"remaining": maxf(0.0, deadline - clock), "choices": choices,
 			"duration": deadline - started, "ongoing": ongoing,

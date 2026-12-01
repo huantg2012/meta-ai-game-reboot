@@ -338,7 +338,7 @@ func _notice_rules() -> void:
 	_check(feed.notices[0].tone == EventPalette.Tone.RISK, "hardware surcharge is a visible risk")
 	feed.dismiss(feed.notices[0].key)
 	_check(feed.notices.size() == 1, "an active adjustment cannot be dismissed through the feed")
-	company._world.start(definitions.trial_day,0.0)
+	company._world.start(definitions.weekly_leaderboard,0.0)
 	feed.sync(company.view(),number)
 	_check(feed.notices.size() == 2 and feed.notices[1].dismissible,
 		"an immediate recruitment announcement can be dismissed")

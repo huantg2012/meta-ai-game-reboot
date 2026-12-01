@@ -2,8 +2,10 @@ extends Control
 ## Collapsible event list within the workshop viewport.
 
 signal layout_changed
+signal choice_requested(event: String, choice: String)
 
 const Feed = preload("res://preview/event_feed.gd")
+const EventText = preload("res://core/world_event_text.gd")
 const Icons = preload("res://preview/studio_icons.gd")
 const Palette = preload("res://ui/event_palette.gd")
 const CARD_FACE := Color("#203039")
@@ -23,6 +25,7 @@ var _occupied := Rect2()
 var _revision := -1
 var _game_time := 0.0
 var _cards: Dictionary = {}
+var _open_quote := ""
 
 
 func build(font: Font, heavy: Font) -> void:
@@ -92,39 +95,58 @@ func sync(feed: Feed, game_time: float) -> void:
 		var following := _scroll.visible and bar.value >= bar.max_value - bar.page - 8.0
 		var removed := _cards.keys()
 		var added := false
+		var focus := get_viewport().gui_get_focus_owner()
+		var replaced_focus := false
 		for index in feed.notices.size():
 			var notice := feed.notices[index]
 			var key: String = notice.key
 			var entry: Dictionary = _cards.get(key, {})
 			var has_timer: bool = not notice.timer.is_empty()
 			if not entry.is_empty() and (entry.tone != notice.tone or entry.tags != notice.tags or entry.has("clock") != has_timer):
+				if is_instance_valid(focus) and entry.panel.is_ancestor_of(focus):
+					replaced_focus = true
 				_remove_card(key)
 				entry = {}
 			if entry.is_empty():
 				entry = _card(notice, feed)
 				_cards[key] = entry
 				_list.add_child(entry.panel)
-				added = true
+				added = added or not removed.has(key)
 			removed.erase(key)
 			if entry.title.text != notice.title: entry.title.text = notice.title
 			if entry.detail.text != notice.detail: entry.detail.text = notice.detail
+			entry.detail.visible = not notice.detail.is_empty()
 			entry.timer = notice.timer
+			if entry.has("offer"): _sync_world_card(key, entry, notice.world)
 			if entry.panel.get_index() != index:
 				_list.move_child(entry.panel, index)
 		for key: String in removed:
+			if is_instance_valid(focus) and _cards[key].panel.is_ancestor_of(focus):
+				replaced_focus = true
 			_remove_card(key)
+			if key == _open_quote: _open_quote = ""
 		_revision = feed.revision
 		_fit()
+		if replaced_focus and _toggle.is_visible_in_tree() and not is_instance_valid(get_viewport().gui_get_focus_owner()):
+			_toggle.grab_focus()
 		if added and following:
 			_follow_latest.call_deferred()
 	for entry: Dictionary in _cards.values():
 		if not entry.has("clock"):
 			continue
 		var remaining := maxf(0.0, float(entry.timer.end) - game_time)
-		var duration := maxf(0.001, float(entry.timer.end) - float(entry.timer.start))
 		var time := _clock(ceili(remaining))
 		if entry.clock.text != time: entry.clock.text = time
-		entry.progress.value = clampf(1.0 - remaining / duration, 0.0, 1.0)
+		entry.progress.visible = entry.timer.has("start")
+		if entry.progress.visible:
+			var duration := maxf(0.001, float(entry.timer.end) - float(entry.timer.start))
+			entry.progress.value = clampf(1.0 - remaining / duration, 0.0, 1.0)
+		if entry.has("deliveries"):
+			var lines := PackedStringArray()
+			for delivery: Dictionary in entry.scheduled:
+				var wait := _clock(ceili(maxf(0.0, float(delivery.due) - game_time)))
+				lines.append("%s 后 · %s" % [wait, EventText.outcome(delivery.action.op, float(delivery.amount))])
+			_set_text(entry.deliveries, "待到账\n" + "\n".join(lines) if not lines.is_empty() else "")
 
 
 func _remove_card(key: String) -> void:
@@ -211,7 +233,104 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 		entry.merge({"clock":clock, "progress":progress})
 	elif notice.dismissible:
 		header.add_child(_dismiss_button(notice.key, color, feed))
+	if notice.source == Feed.Source.WORLD:
+		var progress_text := _label("", 13, Color("#ffce87"), _heavy, true)
+		var receipts := _label("", 13, CARD_COPY, _font, true)
+		var deliveries := _label("", 13, Color("#b1ccdc"), _font, true)
+		var offer := _action_button("ViewEventOffer")
+		offer.pressed.connect(_toggle_quote.bind(notice.key))
+		var options := VBoxContainer.new()
+		options.add_theme_constant_override("separation", 6)
+		var response := _label("", 13, CARD_COPY, _font, true)
+		var error := _label("", 13, Palette.ACCENTS[Palette.Tone.RISK], _font, true)
+		options.add_child(response)
+		for control: Control in [progress_text, receipts, deliveries, offer, options, error]:
+			control.hide()
+			copy.add_child(control)
+		entry.merge({"contract_progress":progress_text, "receipts":receipts, "deliveries":deliveries,
+			"offer":offer, "options":options, "response":response, "error":error, "choices":{}, "scheduled":[]})
 	return entry
+
+
+func show_choice_error(key: String, text: String) -> void:
+	if _cards.has(key) and _cards[key].has("error"):
+		_set_text(_cards[key].error, text)
+
+
+func _toggle_quote(key: String) -> void:
+	var previous := _open_quote
+	_open_quote = "" if previous == key else key
+	for changed: String in [previous, _open_quote]:
+		if _cards.has(changed): _set_quote_visibility(changed, _cards[changed])
+
+
+func _set_quote_visibility(key: String, entry: Dictionary) -> void:
+	var expanded: bool = _open_quote == key and not entry.choices.is_empty()
+	entry.options.visible = expanded
+	entry.offer.text = "收起报价   ▴" if expanded else "查看报价 · %d 项   ▾" % entry.choices.size()
+	var keep_summary: bool = entry.tone in [Palette.Tone.RISK, Palette.Tone.MIXED] or entry.tags.has("待履约")
+	entry.detail.visible = not entry.detail.text.is_empty() and (not expanded or keep_summary)
+
+
+func _sync_world_card(key: String, entry: Dictionary, world: Dictionary) -> void:
+	_set_text(entry.contract_progress, world.get("progress", ""))
+	_set_text(entry.receipts, "\n".join(world.get("receipts", [])))
+	entry.scheduled = world.get("deliveries", [])
+	_set_text(entry.response, world.get("response", ""))
+	var options: Array = world.get("choices", [])
+	var removed: Array = entry.choices.keys()
+	for option: Dictionary in options:
+		var id: String = option.id
+		var choice: Dictionary = entry.choices.get(id, {})
+		if choice.is_empty():
+			var group := VBoxContainer.new()
+			group.add_theme_constant_override("separation", 3)
+			var rule := HSeparator.new()
+			var button := _action_button("EventChoice_" + id)
+			var price := _label("", 13, Color("#ffce87"), _heavy, true)
+			var effects := _label("", 13, CARD_COPY, _font, true)
+			var reason := _label("", 13, Palette.ACCENTS[Palette.Tone.RISK], _font, true)
+			button.pressed.connect(choice_requested.emit.bind(key, id))
+			for control: Control in [rule, price, effects, reason, button]: group.add_child(control)
+			entry.options.add_child(group)
+			choice = {"group":group, "button":button, "price":price, "effects":effects, "reason":reason}
+			entry.choices[id] = choice
+		removed.erase(id)
+		choice.button.text = option.title
+		choice.button.disabled = not option.available
+		_set_text(choice.price, "支出 ¥" + EventText.quantity(option.cost) if option.cost > 0 else "免费")
+		_set_text(choice.effects, option.effects)
+		_set_text(choice.reason, "未满足 · " + option.missing if not option.missing.is_empty() else "")
+	for id: String in removed:
+		var group: Control = entry.choices[id].group
+		entry.options.remove_child(group)
+		group.queue_free()
+		entry.choices.erase(id)
+	entry.offer.visible = not options.is_empty()
+	_set_quote_visibility(key, entry)
+
+
+func _action_button(node_name: String) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.custom_minimum_size.y = 26
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.add_theme_font_override("font", _heavy)
+	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_color_override("font_color", Color("#ceede2"))
+	button.add_theme_color_override("font_disabled_color", Color("#9faead"))
+	button.add_theme_stylebox_override("normal", _box(Color("#304a4d"), Vector2(6, 4)))
+	button.add_theme_stylebox_override("hover", _box(Color("#3c6061"), Vector2(6, 4)))
+	button.add_theme_stylebox_override("pressed", _box(Color("#264047"), Vector2(6, 4)))
+	button.add_theme_stylebox_override("disabled", _box(Color("#293b42"), Vector2(6, 4)))
+	button.add_theme_stylebox_override("focus", _focus_box(Color("#9bc7bb")))
+	return button
+
+
+static func _set_text(label: Label, text: String) -> void:
+	if label.text != text: label.text = text
+	label.visible = not text.is_empty()
 
 
 func _dismiss_button(key: String, color: Color, feed: Feed) -> Button:

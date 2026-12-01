@@ -55,29 +55,86 @@ func clear() -> void:
 
 
 func _sync_world(world: Dictionary, time: float) -> void:
+	var cards := {}
 	var ongoing := {}
 	for event: Dictionary in world.get("active", []):
 		if not event.ongoing: continue
+		cards[event.key] = {"row":event, "receipts":PackedStringArray(), "deliveries":[]}
 		ongoing[event.key] = true
-		var tone := Palette.world_tone(event)
-		var end := snappedf(time + float(event.remaining), 0.001)
-		_post(event.key, Source.WORLD, Palette.world_tags(event, tone), event.title, event.summary,
-			{"start":end-float(event.duration), "end":end}, tone)
-	for key: String in _active_world:
-		if not ongoing.has(key):
-			_remove(key)
-	_active_world = ongoing
+	for delivery: Dictionary in world.get("deliveries", []):
+		var key := _delivery_key(delivery)
+		if not cards.has(key):
+			cards[key] = {"row":delivery, "receipts":PackedStringArray(), "deliveries":[]}
+		cards[key].deliveries.append(delivery)
+		ongoing[key] = true
+
 	var latest := _world_seen
+	var messages: Array[Dictionary] = []
 	var history: Array = world.get("history", [])
+	for news: Dictionary in history:
+		if _world_seen < 0 or int(str(news.key).get_slice(":",1)) <= _world_seen: break
+		if not news.has("transaction"): continue
+		var key := _delivery_key(news)
+		if not cards.has(key):
+			cards[key] = {"row":news, "receipts":PackedStringArray(), "deliveries":[]}
 	for index in range(history.size()-1,-1,-1):
 		var news: Dictionary = history[index]
 		var sequence := int(str(news.key).get_slice(":",1))
 		latest = maxi(latest, sequence)
-		if _world_seen < 0 or sequence <= _world_seen or not news.get("notify", false) or news.get("ongoing", false):
+		if not news.get("notify", false) or news.get("ongoing", false): continue
+		var fresh := _world_seen >= 0 and sequence > _world_seen
+		var transaction: String = news.get("transaction", "")
+		var key := _delivery_key(news)
+		if transaction.is_empty():
+			if fresh and cards.has(key):
+				cards[key].receipts.append(news.summary)
+			elif fresh:
+				messages.append(news)
 			continue
+		if not cards.has(key): continue
+		if not fresh and not ongoing.has(key) and key.begins_with("delivery:"): continue
+		if not ongoing.has(key):
+			cards[key].row = news
+		var receipt := _transaction_receipt(transaction, news.get("receipt", news.summary))
+		cards[key].receipts.append(receipt)
+
+	for key: String in _active_world:
+		if not cards.has(key): _remove(key)
+	for key: String in cards:
+		var card: Dictionary = cards[key]
+		var row: Dictionary = card.row
+		if card.deliveries.size() > 1:
+			card.deliveries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.due < b.due)
+		var timer := {}
+		if row.has("remaining"):
+			var end := snappedf(time + float(row.remaining), 0.001)
+			timer = {"start":end-float(row.duration), "end":end}
+		elif not card.deliveries.is_empty():
+			timer = {"end":card.deliveries[0].due}
+		var tone := Palette.world_tone(row)
+		var detail: String = row.get("summary", "")
+		if row.has("transaction"): detail = ""
+		_post(key, Source.WORLD, Palette.world_tags(row, tone), row.title, detail, timer, tone, "",
+			{"choices":row.get("choices", []), "progress":row.get("contract_progress", ""),
+			"response":row.get("response", ""), "receipts":card.receipts, "deliveries":card.deliveries})
+	_active_world = ongoing
+
+	for news: Dictionary in messages:
 		var tone := Palette.world_tone(news)
 		_post(news.key, Source.WORLD, Palette.world_tags(news, tone), news.title, news.summary, {}, tone)
 	if not world.is_empty(): _world_seen = maxi(0,latest)
+
+
+static func _transaction_receipt(transaction: String, summary: String) -> String:
+	match transaction:
+		"accepted": return "已接单 · "+summary
+		"settled": return "已结算 · "+summary
+		_: return summary
+
+
+static func _delivery_key(delivery: Dictionary) -> String:
+	var source: String = delivery.get("source", "")
+	return "delivery:"+str(delivery.title) if source.is_empty() else source
 
 
 func dismiss(key: String) -> void:
@@ -98,9 +155,9 @@ func _sync_recovery(policy: Dictionary, number: Callable) -> void:
 
 
 func _post(key: String, source: Source, tags: Dictionary, title: String, detail: String,
-		timer: Dictionary, tone := Palette.Tone.NEWS, replaces := "") -> void:
+		timer: Dictionary, tone := Palette.Tone.NEWS, replaces := "", world := {}) -> void:
 	var notice := {"key":key, "source":source, "tags":tags, "title":title, "detail":detail,
-		"timer":timer, "dismissible":timer.is_empty(), "tone":tone}
+		"timer":timer, "dismissible":timer.is_empty(), "tone":tone, "world":world}
 	var index := _find(key if replaces.is_empty() else replaces)
 	if index >= 0:
 		if notices[index] == notice: return

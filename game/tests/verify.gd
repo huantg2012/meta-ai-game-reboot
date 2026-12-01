@@ -592,7 +592,69 @@ func _live_studio_flow(path: String) -> void:
 	_crowd_salute_flow(studio)
 	_payout_flow(studio,test_session)
 	_locked_order_flow(studio,test_session)
+	_world_order_flow(studio,test_session)
 	studio.free()
+
+
+func _world_order_flow(studio, session: PlaytestSession) -> void:
+	for scenario: Dictionary in [
+		{"stage":"L4", "event":"hospital_bundle", "choice":"1"},
+		{"stage":"L8", "event":"sun_auction", "choice":"2"},
+	]:
+		_check(session.submit({"type":"playtest_jump", "id":scenario.stage, "preset":"expanded"}).ok,
+			"load workshop for inline world orders")
+		session.submit({"type":"set_admission_paused", "paused":true})
+		studio._reset_view()
+		studio._refresh()
+		_check(session.submit({"type":"playtest_world_event", "id":scenario.event}).ok,
+			"send an order to the workshop")
+		studio._refresh()
+		var active: Array = studio.live.world.active
+		var row: Dictionary = {}
+		for event: Dictionary in active:
+			if event.id == scenario.event: row = event
+		_check(not row.is_empty() and studio.event_strip._cards.has(row.key), "offer appears in the workshop")
+		if row.is_empty() or not studio.event_strip._cards.has(row.key): return
+		var key: String = row.key
+		var entry: Dictionary = studio.event_strip._cards[key]
+		entry.offer.pressed.emit()
+		_check(entry.options.visible and entry.choices.has(scenario.choice), "expanding a card exposes its quotes")
+		if not entry.choices.has(scenario.choice): return
+		var choice: Dictionary = entry.choices[scenario.choice]
+		_check(choice.price.text.begins_with("支出") and not choice.effects.text.is_empty()
+			and not choice.button.disabled, "inline pricing and consequences match the available offer")
+		choice.button.pressed.emit()
+		_check(not studio.model_menu.visible and studio.event_strip._cards.has(key),
+			"accepting in the workshop keeps the same event card on screen")
+		if not studio.event_strip._cards.has(key): return
+		entry = studio.event_strip._cards[key]
+		_check(entry.tags.has("待履约") and entry.receipts.text.begins_with("已接单"), "signed orders show their status and immediate receipt")
+		if scenario.event == "hospital_bundle":
+			_check(entry.contract_progress.text.begins_with("付费人类净增 0 / "), "the hospital card counts actual paid growth since signing")
+			session.submit({"type":"set_admission_paused", "paused":false})
+			studio._refresh()
+			_check(studio.event_strip._cards[key].receipts.text.contains("已结算"), "the hospital order settles on its original card")
+		else:
+			_check(entry.options.visible and entry.choices.has("complete"), "the next payment is available in the expanded card")
+			if not entry.choices.has("complete"): return
+			session.set_paused(true)
+			var balance: float = session._economy._state.cash
+			session._economy._state.cash = 0
+			studio._refresh()
+			_check(entry.choices.complete.button.disabled and entry.choices.complete.reason.text.contains("余额不足"),
+				"the open quote immediately reflects insufficient cash")
+			session._economy._state.cash = balance
+			studio._refresh()
+			_check(not entry.choices.complete.button.disabled, "the same button becomes available when funds return")
+			entry.choices.complete.button.pressed.emit()
+			entry = studio.event_strip._cards[key]
+			_check(entry.clock.visible and entry.deliveries.text.begins_with("待到账"), "paid goods show scheduled delivery on the same card")
+			var deliveries: Array = studio.live.world.deliveries
+			var until := float(deliveries[0].due) - float(studio.live.time) if not deliveries.is_empty() else 0.0
+			session._economy.advance(until + 1.0, false)
+			studio._refresh()
+			_check(not studio.event_strip._cards[key].deliveries.visible
+				and studio.event_strip._cards[key].receipts.text.contains("算力到账"), "delivery replaces the countdown with an in-card receipt")
 
 
 func _crowd_salute_flow(studio) -> void:

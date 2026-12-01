@@ -319,6 +319,7 @@ func _ready() -> void:
 	move_child(event_strip,model_menu.get_index())
 	event_strip.build(main_font,heavy)
 	event_strip.layout_changed.connect(_notice_geometry_changed)
+	event_strip.choice_requested.connect(_world_choice.bind(true))
 	resized.connect(_layout)
 	visibility_changed.connect(_sync_viewport_activity)
 	_layout()
@@ -538,16 +539,18 @@ func _show_world(tab: String) -> void:
 	world_calendar_key = live.world.calendar_key
 	model_menu.show_world(live.world,tab,float(live.time),_show_world,_world_choice,_n)
 
-func _world_choice(event: String, option: String) -> void:
+func _world_choice(event: String, option: String, from_card := false) -> void:
 	var request := {"type":"world_choice","id":event,"choice":option}
 	if event.is_empty():
 		request = {"type":"playtest_world_event","id":option}
 	var result := _submit(request)
 	_refresh()
 	if result.ok:
-		_show_world("active")
+		if not from_card: _show_world("active")
 	else:
-		show_notice("事件操作未执行 · "+REASONS.get(result.reason,"条件尚未满足"))
+		var message := "事件操作未执行 · "+str(REASONS.get(result.reason,"条件尚未满足"))
+		show_notice(message)
+		if from_card: event_strip.show_choice_error(event, message)
 
 func _replay_preview() -> void:
 	if is_visible_in_tree():
