@@ -97,7 +97,7 @@ func sync(feed: Feed, game_time: float) -> void:
 			var key: String = notice.key
 			var entry: Dictionary = _cards.get(key, {})
 			var has_timer: bool = not notice.timer.is_empty()
-			if not entry.is_empty() and (entry.tone != notice.tone or entry.has("clock") != has_timer):
+			if not entry.is_empty() and (entry.tone != notice.tone or entry.tags != notice.tags or entry.has("clock") != has_timer):
 				_remove_card(key)
 				entry = {}
 			if entry.is_empty():
@@ -106,7 +106,6 @@ func sync(feed: Feed, game_time: float) -> void:
 				_list.add_child(entry.panel)
 				added = true
 			removed.erase(key)
-			if entry.caption.text != notice.caption: entry.caption.text = notice.caption
 			if entry.title.text != notice.title: entry.title.text = notice.title
 			if entry.detail.text != notice.detail: entry.detail.text = notice.detail
 			entry.timer = notice.timer
@@ -185,14 +184,17 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 		Icons.stamp(symbol, Vector2(3, 3), glyph, 1, color, color.darkened(0.46), color.lightened(0.16)))
 	header.add_child(symbol)
 
-	var caption := _label(notice.caption, 12, color, _heavy)
-	caption.size_flags_horizontal = SIZE_EXPAND_FILL
-	header.add_child(caption)
+	var tags := HBoxContainer.new()
+	tags.size_flags_horizontal = SIZE_EXPAND_FILL
+	tags.add_theme_constant_override("separation", 6)
+	header.add_child(tags)
+	for caption: String in notice.tags:
+		tags.add_child(_label(caption, 12, Palette.ACCENTS[notice.tags[caption]], _heavy))
 	var title := _label(notice.title, 15, Color("#f0e7d5"), _heavy, true)
 	var detail := _label(notice.detail, 14, CARD_COPY.lerp(color, 0.46), _font, true)
 	copy.add_child(title)
 	copy.add_child(detail)
-	var entry := {"panel":card, "caption":caption, "title":title, "detail":detail, "tone":notice.tone}
+	var entry := {"panel":card, "tags":notice.tags, "title":title, "detail":detail, "tone":notice.tone}
 
 	if not notice.timer.is_empty():
 		var clock := _label("", 13, color, _heavy)

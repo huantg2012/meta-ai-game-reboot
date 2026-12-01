@@ -358,8 +358,11 @@ func _notice_rules() -> void:
 		"an active per-purchase discount is an opportunity")
 	var mixed := _company(7)
 	mixed._world.start(definitions.open_weights,0.0)
-	_check(EventPalette.world_tone(mixed.view().world.active[0]) == EventPalette.Tone.MIXED,
-		"concurrent loss and discount have their own cue")
+	feed.clear()
+	feed.sync(mixed.view(),number)
+	var mixed_tags := {"机会": EventPalette.Tone.OPPORTUNITY, "风险": EventPalette.Tone.RISK}
+	_check(feed.notices.size() == 1 and feed.notices[0].tags == mixed_tags,
+		"concurrent loss and discount share one card with both colored tags")
 
 
 func _company(level: int, seed := 4321) -> Economy:

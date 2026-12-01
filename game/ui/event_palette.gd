@@ -6,7 +6,19 @@ const ACCENTS := [
 	Color("#b1ccdc"), Color("#97e3c4"), Color("#ffb39f"),
 	Color("#e5c7f4"), Color("#ffce87"), Color("#bdd0e2"),
 ]
-const CAPTIONS := ["行业", "机会", "风险", "", "预告", "利弊并存"]
+const WORLD_TAGS := {
+	Tone.NEWS: {"行业": Tone.NEWS},
+	Tone.OPPORTUNITY: {"机会": Tone.OPPORTUNITY},
+	Tone.RISK: {"风险": Tone.RISK},
+	Tone.MIXED: {"机会": Tone.OPPORTUNITY, "风险": Tone.RISK},
+	Tone.WARNING: {"预告": Tone.WARNING},
+}
+
+
+static func world_tags(row: Dictionary, tone: Tone) -> Dictionary:
+	if row.get("contract_pending", false):
+		return {"待履约": Tone.WARNING}
+	return WORLD_TAGS[tone]
 
 
 static func world_tone(row: Dictionary) -> Tone:

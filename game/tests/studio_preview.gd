@@ -1,5 +1,6 @@
 extends SceneTree
 ## Runs the presentation scene in memory, pressing the same controls used during a playtest.
+const EventPalette = preload("res://ui/event_palette.gd")
 const Scene := preload("res://preview/studio.tscn")
 const Crowd := preload("res://preview/argus/crowd.gd")
 const OrbitCamera := preload("res://preview/argus/orbit_camera.gd")
@@ -759,7 +760,7 @@ func _echo() -> void:
 	_check(studio._action_progress(studio.live.job) == 0.0, "the completed research clears its button fill")
 	_check(studio.live.iq == 13 and studio.live.humans == 132 and studio.live.pending == 12, "completion gives the actual workload and demand")
 	studio._refresh()
-	_check(notes.size() == 1 and notes[0].caption == "研究完成" and notes[0].title == "三句连续问答"
+	_check(notes.size() == 1 and notes[0].tags == {"研究完成": EventPalette.Tone.COMPLETION} and notes[0].title == "三句连续问答"
 		and notes[0].timer.is_empty() and notes[0].detail == "智能 10 → 13 · 释放算力 61",
 		"research posts one result at completion")
 	var dismiss: Button = studio.event_strip.find_child("Dismiss", true, false)
@@ -786,7 +787,7 @@ func _system_notice() -> void:
 		return
 	studio._act(egg,"purchase")
 	var notes: Array = studio.event_feed.notices
-	_check(notes.size() == 1 and notes[0].caption == "订阅恢复中"
+	_check(notes.size() == 1 and notes[0].tags == {"订阅恢复中": EventPalette.Tone.RISK}
 		and notes[0].timer.end-notes[0].timer.start == 180.0, "the system recovery has its own countdown")
 	_check(studio.event_strip.find_child("Dismiss", true, false) == null, "a live recovery cannot be closed")
 	studio.event_feed.dismiss("recovery")
@@ -797,7 +798,7 @@ func _system_notice() -> void:
 	_check(studio.event_strip.card_count() == 1 and not studio.live.policy.is_empty(), "closing the recovery cannot bypass the UI rule")
 	studio._process(90.0)
 	studio._refresh()
-	_check(notes.size() == 1 and notes[0].caption == "订阅已恢复" and notes[0].timer.is_empty()
+	_check(notes.size() == 1 and notes[0].tags == {"订阅已恢复": EventPalette.Tone.OPPORTUNITY} and notes[0].timer.is_empty()
 		and notes[0].detail == "全体单客订阅费提高 5%" and studio.event_strip.find_child("Dismiss",true,false) != null,
 		"the system settles the timer as a dismissible text notice")
 	studio._jump(2)
@@ -809,11 +810,18 @@ func _notice_layout() -> void:
 	var strip = studio.event_strip
 	var toggle: Button = strip.find_child("EventListToggle",true,false)
 	feed.clear()
-	feed._post("brief",0,"研究完成","短标题","智能 10 → 13",{})
-	feed._post("long",3,"行业","某个很长很长的世界事件标题需要显示完整",
-		"这条事件通知包含一段很长的正文，换行后仍然可以阅读最后一句，采购报价也会在当前条件得到更新。",{"start":0.0,"end":300.0})
+	feed._post("brief",0,{"研究完成": EventPalette.Tone.COMPLETION},"短标题","智能 10 → 13",{})
+	feed._post("long",3,EventPalette.WORLD_TAGS[EventPalette.Tone.MIXED],"某个很长很长的世界事件标题需要显示完整",
+		"这条事件通知包含一段很长的正文，换行后仍然可以阅读最后一句，采购报价也会在当前条件得到更新。",
+		{"start":0.0,"end":300.0},EventPalette.Tone.MIXED)
 	strip.sync(feed,0.0)
 	for frame in 4: await process_frame
+	var tag_colors := {}
+	for label: Label in strip._cards.long.panel.find_children("*","Label",true,false):
+		if label.text in ["机会","风险"]:
+			tag_colors[label.text] = label.get_theme_color("font_color")
+	_check(tag_colors == {"机会": EventPalette.ACCENTS[EventPalette.Tone.OPPORTUNITY],
+		"风险": EventPalette.ACCENTS[EventPalette.Tone.RISK]}, "a mixed notice draws separate opportunity and risk labels")
 	_check(strip._cards.long.panel.size.y > strip._cards.brief.panel.size.y,
 		"long text wraps and increases the height of its own card")
 	_check(toggle.text.contains("2") and strip.occupied_rect().size.y > toggle.size.y, "expanded label counts both cards")
@@ -824,7 +832,7 @@ func _notice_layout() -> void:
 	_check(toggle.text.contains("1") and strip.card_count() == 1, "closed notices leave the count even while collapsed")
 	toggle.button_pressed = true
 	for index in 12:
-		feed._post("stack:%d" % index,0,"研究完成","研究结果","智能 1300 → 1690 · 释放算力 8.12万",{})
+		feed._post("stack:%d" % index,0,{"研究完成": EventPalette.Tone.COMPLETION},"研究结果","智能 1300 → 1690 · 释放算力 8.12万",{})
 	strip.sync(feed,0.0)
 	for frame in 4: await process_frame
 	_check(is_equal_approx(strip.occupied_rect().end.y,studio.scene_area.end.y-12),
@@ -913,7 +921,7 @@ func _publish() -> void:
 	_check(cues.is_empty(), "starting evolution does not celebrate its completion")
 	if not _finish_job(): return
 	_check(notes.size() == completed_research.size() + 1 and notes.slice(0, -1) == completed_research
-		and notes.back().caption == "进化完成" and notes.back().timer.is_empty()
+		and notes.back().tags == {"进化完成": EventPalette.Tone.COMPLETION} and notes.back().timer.is_empty()
 		and str(notes.back().title).begins_with("HERMES"), "publication appends one notice at completion")
 	_check(notes.back().detail == "智能 %s → %s · 释放算力 %s" % [
 		studio._n(previous_iq), studio._n(studio.live.iq), studio._n(evolution.capacity),

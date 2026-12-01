@@ -28,8 +28,9 @@ func sync(view: Dictionary, number: Callable) -> Array[Dictionary]:
 				]
 				var title: String = data.job_name
 				if evolved: title = "%s · %s" % [data.model, data.meaning]
+				var caption := "进化完成" if evolved else "研究完成"
 				_post(key, Source.EVOLUTION if evolved else Source.RESEARCH,
-					"进化完成" if evolved else "研究完成", title, detail, {}, Palette.Tone.COMPLETION)
+					{caption: Palette.Tone.COMPLETION}, title, detail, {}, Palette.Tone.COMPLETION)
 				completions.append(event)
 			"recovery_finished":
 				var change := (float(data.fee_multiplier)-1.0)*100.0
@@ -39,7 +40,7 @@ func sync(view: Dictionary, number: Callable) -> Array[Dictionary]:
 				var tone := Palette.Tone.NEWS
 				if not is_zero_approx(change):
 					tone = Palette.Tone.OPPORTUNITY if change > 0.0 else Palette.Tone.RISK
-				_post(key, Source.SYSTEM, "订阅已恢复", "一粒蛋 CEO", detail, {}, tone, "recovery")
+				_post(key, Source.SYSTEM, {"订阅已恢复": tone}, "一粒蛋 CEO", detail, {}, tone, "recovery")
 	_sync_recovery(view.get("policy", {}), number)
 	_sync_world(view.get("world", {}), float(view.get("time", 0)))
 	return completions
@@ -59,9 +60,8 @@ func _sync_world(world: Dictionary, time: float) -> void:
 		if not event.ongoing: continue
 		ongoing[event.key] = true
 		var tone := Palette.world_tone(event)
-		var caption: String = "待履约" if event.contract_pending else Palette.CAPTIONS[tone]
 		var end := snappedf(time + float(event.remaining), 0.001)
-		_post(event.key, Source.WORLD, caption, event.title, event.summary,
+		_post(event.key, Source.WORLD, Palette.world_tags(event, tone), event.title, event.summary,
 			{"start":end-float(event.duration), "end":end}, tone)
 	for key: String in _active_world:
 		if not ongoing.has(key):
@@ -76,7 +76,7 @@ func _sync_world(world: Dictionary, time: float) -> void:
 		if _world_seen < 0 or sequence <= _world_seen or not news.get("notify", false) or news.get("ongoing", false):
 			continue
 		var tone := Palette.world_tone(news)
-		_post(news.key, Source.WORLD, Palette.CAPTIONS[tone], news.title, news.summary, {}, tone)
+		_post(news.key, Source.WORLD, Palette.world_tags(news, tone), news.title, news.summary, {}, tone)
 	if not world.is_empty(): _world_seen = maxi(0,latest)
 
 
@@ -92,14 +92,14 @@ func _sync_recovery(policy: Dictionary, number: Callable) -> void:
 	if policy.is_empty():
 		_remove("recovery")
 		return
-	_post("recovery", Source.SYSTEM, "订阅恢复中", "一粒蛋 CEO",
+	_post("recovery", Source.SYSTEM, {"订阅恢复中": Palette.Tone.RISK}, "一粒蛋 CEO",
 		"仍有 %s 人暂时停付" % number.call(policy.out),
 		{"start":policy.started, "end":float(policy.started)+float(policy.seconds)}, Palette.Tone.RISK)
 
 
-func _post(key: String, source: Source, caption: String, title: String, detail: String,
+func _post(key: String, source: Source, tags: Dictionary, title: String, detail: String,
 		timer: Dictionary, tone := Palette.Tone.NEWS, replaces := "") -> void:
-	var notice := {"key":key, "source":source, "caption":caption, "title":title, "detail":detail,
+	var notice := {"key":key, "source":source, "tags":tags, "title":title, "detail":detail,
 		"timer":timer, "dismissible":timer.is_empty(), "tone":tone}
 	var index := _find(key if replaces.is_empty() else replaces)
 	if index >= 0:
