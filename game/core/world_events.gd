@@ -617,12 +617,17 @@ func _describe_effects(offer: Dictionary, baseline: Dictionary, after := "") -> 
 		var prefix := "立即" if after.is_empty() else after+"即"
 		if delay > 0.0:
 			prefix = Text.duration(delay)+"后" if after.is_empty() else after+" "+Text.duration(delay)+"后"
-		effects.append({"impact":_action_impact(action),
-			"text":prefix+" "+Text.outcome(action.op,_apply.call(action,-1.0,baseline))})
+		var amount: float = _apply.call(action, -1.0, baseline)
+		var brief := Text.outcome_brief(action.op, amount)
+		if not after.is_empty():
+			brief = after + ("即" if delay <= 0.0 else "后") + brief
+		elif delay > 0.0:
+			brief = Text.duration(delay) + "后" + brief
+		effects.append({"impact":_action_impact(action), "text":prefix+" "+Text.outcome(action.op,amount), "brief":brief})
 	for term: Dictionary in offer.get("terms", []):
 		var impact := _term_impact(term)
 		if impact != Impact.NEUTRAL:
-			effects.append({"impact":impact, "text":Text.offer(term)})
+			effects.append({"impact":impact, "text":Text.offer(term), "brief":Text.offer_brief(term)})
 	return effects
 
 
@@ -716,13 +721,13 @@ func _active_effects(item: Dictionary) -> Array[Dictionary]:
 		if term.has("uses") and int(term.remaining) <= 0: continue
 		var impact := _term_impact(term)
 		if impact != Impact.NEUTRAL:
-			effects.append({"impact":impact, "text":Text.offer(term)})
+			effects.append({"impact":impact, "text":Text.offer(term), "brief":Text.offer_brief(term)})
 	var actions: Array = item.definition.get("actions" if item.phase == "warning" else "default_actions", [])
 	for action: Dictionary in actions:
 		if item.claimed and item.phase != "warning": continue
 		var loss := Text.loss_preview(action, "到期未签约" if item.phase != "warning" else "预告结束时")
 		if not loss.is_empty():
-			effects.append({"impact":Impact.RISK, "text":loss})
+			effects.append({"impact":Impact.RISK, "text":loss, "brief":Text.loss_brief(action)})
 	return effects
 
 

@@ -145,11 +145,20 @@ func _churn_and_offline() -> void:
 	_check(company.snapshot().humans == first and company.view().world.active[0].remaining == 120, "competitive warning waits for the player")
 	_check(EventPalette.world_tone(company.view().world.active[0]) == EventPalette.Tone.WARNING,
 		"an upcoming impact keeps the warning accent")
+	var feed := EventFeed.new()
+	var number := func(value: float) -> String: return str(value)
+	feed.sync(company.view(), number)
+	var notice_key: String = feed.notices[0].key
 	company.advance(120)
 	_check(company.snapshot().humans == first - floori(first*.15), "competitive churn permanently removes the advertised number of seats")
 	_check(str(company.view().world.history[0].summary).contains("候补补位"), "competitive churn records replacement separately")
 	_check(EventPalette.world_tone(company.view().world.history[0]) == EventPalette.Tone.RISK,
 		"settled losses retain the risk accent in history")
+	feed.sync(company.view(), number)
+	var outcomes := feed.notices.filter(func(notice: Dictionary) -> bool: return notice.title == definitions.hakimi.title)
+	_check(outcomes.size() == 1 and outcomes[0].key == notice_key
+		and outcomes[0].world.status == "已结束" and outcomes[0].dismissible,
+		"the warning turns into a result on the same card when it resolves")
 	var improved := _company(2)
 	improved._state.pending = 0
 	improved._world.start(definitions.hakimi, 0.0)

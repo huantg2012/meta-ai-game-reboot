@@ -824,8 +824,13 @@ func _notice_layout() -> void:
 	_check(mixed.tags == {"风险":EventPalette.Tone.RISK} and mixed.losses.text.contains("降低 6%")
 		and mixed.gains.text.contains("降低 12%") and mixed.story.text.begins_with("背景"),
 		"mixed events keep their risk label and separate impacts from story")
-	_check(strip._cards.long.panel.size.y > strip._cards.brief.panel.size.y,
-		"long text wraps and increases the height of its own card")
+	var compact_height: float = mixed.panel.size.y
+	_check(compact_height < 82 and not mixed.story.visible, "world events fit a compact row without story by default")
+	mixed.details.pressed.emit()
+	for frame in 4: await process_frame
+	_check(mixed.story.visible and mixed.panel.size.y > compact_height, "expansion reveals background and the full effects")
+	mixed.details.pressed.emit()
+	for frame in 4: await process_frame
 	_check(toggle.text.contains("2") and strip.occupied_rect().size.y > toggle.size.y, "expanded label counts both cards")
 	toggle.button_pressed = false
 	_check(toggle.text.contains("2") and strip.occupied_rect().size == toggle.size, "collapse keeps the count and just the label")
@@ -833,6 +838,17 @@ func _notice_layout() -> void:
 	strip.sync(feed,0.0)
 	_check(toggle.text.contains("1") and strip.card_count() == 1, "closed notices leave the count even while collapsed")
 	toggle.button_pressed = true
+	feed._post("closing",3,EventPalette.WORLD_TAGS[EventPalette.Tone.RISK],"限时事件","报价窗口",
+		{"start":0.0,"end":300.0},EventPalette.Tone.RISK)
+	strip.sync(feed,0.0)
+	_check(strip._header_flash.visible and strip._cards.closing.flash.visible, "new world events animate in the list and the header")
+	for frame in 4: await process_frame
+	feed._remove("closing")
+	strip.sync(feed,300.0)
+	_check(not strip._cards.has("closing") and strip._ending.size() == 1,
+		"expiry removes the interactive card and leaves a brief closing notice")
+	await create_timer(0.9).timeout
+	_check(strip._ending.is_empty(), "closing notices disappear after their animation")
 	for index in 12:
 		feed._post("stack:%d" % index,0,{"研究完成": EventPalette.Tone.COMPLETION},"研究结果","智能 1300 → 1690 · 释放算力 8.12万",{})
 	strip.sync(feed,0.0)

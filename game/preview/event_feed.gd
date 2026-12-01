@@ -7,6 +7,7 @@ const HISTORY_LIMIT := 40
 
 var notices: Array[Dictionary] = []
 var revision := 0
+var generation := 0
 var _last_sequence := 0
 var _world_seen := -1
 var _active_world := {}
@@ -51,6 +52,7 @@ func clear() -> void:
 	_last_sequence = 0
 	_world_seen = -1
 	_active_world.clear()
+	generation += 1
 	revision += 1
 
 
@@ -86,6 +88,9 @@ func _sync_world(world: Dictionary, time: float) -> void:
 		var transaction: String = news.get("transaction", "")
 		var key := _delivery_key(news)
 		if transaction.is_empty():
+			if fresh and _active_world.has(key) and not cards.has(key):
+				cards[key] = {"row":news, "receipts":PackedStringArray(), "deliveries":[],
+					"receipt_key":news.key, "status":"已结束"}
 			if fresh and cards.has(key):
 				cards[key].receipts.append(news.summary)
 			elif fresh:
@@ -97,6 +102,8 @@ func _sync_world(world: Dictionary, time: float) -> void:
 			cards[key].row = news
 		var receipt := _transaction_receipt(transaction, news.get("receipt", news.summary))
 		cards[key].receipts.append(receipt)
+		cards[key].receipt_key = news.key
+		cards[key].status = TRANSACTION_STATUS.get(transaction, "")
 
 	for key: String in _active_world:
 		if not cards.has(key): _remove(key)
@@ -127,7 +134,8 @@ func _sync_world(world: Dictionary, time: float) -> void:
 			{"choices":[] if purchase_only else row.get("choices", []), "progress":row.get("contract_progress", ""),
 			"response":row.get("response", ""), "receipts":card.receipts, "deliveries":card.deliveries,
 			"story":row.get("story", ""), "effect_lines":row.get("effect_lines", []),
-			"guidance":"\n".join(guidance), "purchase_only":purchase_only})
+			"guidance":"\n".join(guidance), "purchase_only":purchase_only,
+			"receipt_key":card.get("receipt_key", ""), "status":card.get("status", "")})
 	_active_world = ongoing
 
 	for news: Dictionary in messages:
@@ -136,12 +144,15 @@ func _sync_world(world: Dictionary, time: float) -> void:
 	if not world.is_empty(): _world_seen = maxi(0,latest)
 
 
+const TRANSACTION_STATUS := {
+	"accepted":"已接单", "purchased":"已购入", "paid":"尾款已付",
+	"settled":"已结算", "delivered":"已到账", "expired":"已到期",
+}
+
 static func _transaction_receipt(transaction: String, summary: String) -> String:
-	match transaction:
-		"accepted": return "已接单 · "+summary
-		"purchased": return "已购入 · "+summary
-		"settled": return "已结算 · "+summary
-		_: return summary
+	if transaction in ["accepted", "purchased", "settled"]:
+		return TRANSACTION_STATUS[transaction]+" · "+summary
+	return summary
 
 
 static func _delivery_key(delivery: Dictionary) -> String:

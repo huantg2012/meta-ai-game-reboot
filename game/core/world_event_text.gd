@@ -52,6 +52,18 @@ static func loss_preview(action: Dictionary, when: String) -> String:
 	return text
 
 
+static func loss_brief(action: Dictionary) -> String:
+	var limit := "付费退订上限" if action.op == "churn" else "候补离队上限"
+	return "%s %s" % [limit, _percent(action.value)]
+
+
+static func outcome_brief(operation: String, amount: float) -> String:
+	match operation:
+		"recruit": return "新增候补 %s 人" % quantity(amount)
+		"capacity": return "增加算力 %s" % quantity(amount)
+		_: return outcome(operation, amount)
+
+
 static func effect_group(effects: Array, impact: int) -> String:
 	var lines := PackedStringArray()
 	for effect: Dictionary in effects:
@@ -91,6 +103,22 @@ static func offer(term: Dictionary) -> String:
 		text += ("，还有 %d 笔受影响" if limited_surcharge else "，可用 %d 次") % remaining
 	if term.get("within_window",false): text += "，须在窗口内完成"
 	return text
+
+
+static func offer_brief(term: Dictionary) -> String:
+	var target: String = TARGET.get(term.target, term.target)
+	var amount := _percent(absf(float(term.value)-1.0))
+	var raised := float(term.value) > 1.0
+	var change := ("提高 " if raised else "降低 ") + amount
+	match term.op:
+		"price": return "%s%s %s" % [target, "涨价" if raised else "降价", amount]
+		"duration": return "%s工期%s %s" % [target, "延长" if raised else "缩短", amount]
+		"lock": return "锁定算力%s · %s" % [change, target]
+		"acquisition": return "候补%s · %s" % [change, target]
+		"human_revenue": return "人类收入%s" % change
+		"agent_revenue": return "%s收入%s" % ["Agent" if term.target == "revenue" else term.target, change]
+		"agent_yield": return "任务报酬%s" % change
+		_: return offer(term)
 
 
 static func requirement(rule: Array, required: float) -> String:
