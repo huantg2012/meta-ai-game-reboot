@@ -35,7 +35,6 @@ static func paint(p, level: int, view: Dictionary, t: float, pulse: float) -> vo
 		7: _well(p, view, t, pulse)
 		8: _atlas(p, view, t, pulse)
 		_: _lens(p, view, t, pulse)
-	p.installations.draw_horizon(p)
 
 static func _hash(x: int, y: int) -> int:
 	var bits := (x*1597333 + y*607483 + 2133497) & 0x7fffffff

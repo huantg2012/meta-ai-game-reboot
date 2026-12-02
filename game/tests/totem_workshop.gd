@@ -24,7 +24,7 @@ func run() -> void:
 		target = args[0]
 		capture = "--capture" in args and DisplayServer.get_name() != "headless"
 	DirAccess.make_dir_recursive_absolute(target)
-	for id in ["eye","black_hole"]: await _company(id)
+	await _company("eye")
 	for error in errors: push_error(error)
 	print("L04 totem construction: %d failure(s)" % errors.size())
 	quit(0 if errors.is_empty() else 1)
@@ -56,6 +56,7 @@ func _company(id: String) -> void:
 	check(yard.active_slots == core and desk.live.active_totem == "",id+" initial stock")
 	desk.buttons.totems.pressed.emit()
 	var menu = desk.totem_menu
+	check(menu._buttons.size() == 3 and menu._buttons.has("penguin") and menu._buttons.has("twin_towers"),"totem catalog in the main scene")
 	menu._buttons[id].pressed.emit()
 	for i in 4: menu._action.pressed.emit() # confirm acquisition, then confirm activation
 	check(desk.live.active_totem == id and not menu.visible,id+" activation")
@@ -64,7 +65,11 @@ func _company(id: String) -> void:
 		if capture and i%2 == 0: await _shot(desk,"%s-reform-%03d" % [id,i])
 	check(yard._seated_count() == core,id+" completed core")
 	var original := PackedVector3Array()
-	for i in core: original.append(yard._rack_position(i))
+	var right_corner := -INF
+	for i in core:
+		var berth: Vector3 = yard._rack_position(i)
+		original.append(berth)
+		right_corner = maxf(right_corner,(Layout.FRAME.inverse()*(berth-Layout.ORIGIN)).x)
 	if capture: await _shot(desk,id+"-before",true)
 	var order_index := -1
 	for i in desk.current_order_count:
@@ -74,7 +79,7 @@ func _company(id: String) -> void:
 		main.free()
 		return
 	desk._order(order_index)
-	var delta := 12 if id == "eye" else 14
+	const delta := 12
 	var total := core+delta
 	check(yard.active_slots == total and desk.live.compute_installations == total,id+" delivered count")
 	check(yard.rack_drops.size() == delta,id+" individual flight count")
@@ -87,7 +92,7 @@ func _company(id: String) -> void:
 		var at: Vector3 = yard._rack_position(cue.slot)
 		distinct[at] = true
 		var local := Layout.FRAME.inverse()*(at-Layout.ORIGIN)
-		check(local.x > 8.0*Layout.PITCH.x if id == "eye" else Vector2(local.x/Layout.PITCH.x,local.z/Layout.PITCH.z).length()>7.0,id+" new sockets on outer edge")
+		check(local.x > right_corner+0.25*Layout.PITCH.x,id+" new sockets extend the existing right corner")
 	check(launches.size() == delta and distinct.size() == delta,id+" disjoint sockets and departure times")
 	for frame in 108:
 		desk._advance_argus(1.0/24)

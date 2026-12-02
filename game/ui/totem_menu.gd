@@ -17,10 +17,6 @@ const BADGES := {
 		".............", "....#####....", "..##..#..##..", ".#...###...#.", "#....###....#",
 		".#...###...#.", "..##..#..##..", "....#####....", ".............",
 	],
-	"black_hole": [
-		".....###.....", "....#...#....", "...#.....#...", "....#.....#..", "......#######",
-		".######..#...", "###.#....#...", ".....####....", ".............",
-	],
 	"penguin": [
 		".....###.....", "....####....", "....#####....", "....##.......", "...#####.....",
 		".#######.#...", ".#.######....", "...######....", "...##..##....",
@@ -248,7 +244,9 @@ func sync(state: Dictionary) -> void:
 	var price := "¥%s" % _number.call(row.cash)
 	if row.active:
 		_action.text = "已激活"
-		_note.text = "可切换至其他已购图腾" if state.totem_switch_remaining <= 0 else "距离可切换还剩 %s" % _duration.call(state.totem_switch_remaining)
+		_note.text = "本图腾的增益与代价正在生效。"
+		if state.totems.any(func(other: Dictionary) -> bool: return other.owned and other.model_ready and not other.active):
+			_note.text = "可切换至其他已购图腾" if state.totem_switch_remaining <= 0 else "距离可切换还剩 %s" % _duration.call(state.totem_switch_remaining)
 	elif not row.model_ready:
 		_action.text = "待开放"
 		_note.text = "模型待交付，暂未开放购买。"

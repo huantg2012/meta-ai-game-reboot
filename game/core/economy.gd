@@ -8,6 +8,9 @@ const Totems = preload("res://core/totems.gd")
 const STATE_VERSION := 1
 const EVENTS_MAX := 16
 const MIN_REVENUE_AFTER_CHURN := 0.75
+# Previous releases sold this totem at one fixed price. Its saved ownership
+# is the receipt, removed together with the refund on the next save.
+const RETIRED_BLACK_HOLE_PRICE := 1_688_000_000.0
 
 var _catalog: Catalog
 var _load_step: float
@@ -172,6 +175,11 @@ func restore(document: Variant) -> bool:
 	_state = candidate.duplicate(true)
 	if not _state.has("owned_totems"):
 		_state.merge({"owned_totems": {}, "active_totem": "", "totem_switch_at": 0.0})
+	if _state.owned_totems.erase("black_hole"):
+		_state.cash += RETIRED_BLACK_HOLE_PRICE
+		if _state.active_totem == "black_hole":
+			_state.active_totem = ""
+			_state.totem_switch_at = 0.0
 	_restore_compute_installations()
 	# A missing optional art pack must not invalidate the company's economy or
 	# its permanent ownership. Restore the regular formation until it is available.
@@ -384,7 +392,7 @@ func _purchase_effect_quote(item: Dictionary, stage: Dictionary, live_quote: boo
 	for effect: Dictionary in effects:
 		match effect["op"]:
 			"capacity_packs":
-				effect["amount"] = _capacity_pack_amount(stage, float(effect["value"]), _totem_factor("hardware_amount") if live_quote else 1.0)
+				effect["amount"] = _capacity_pack_amount(stage, float(effect["value"]))
 			"demand_fraction":
 				if live_quote:
 					effect["amount"] = _recruitment_count(float(stage["recruitment_base"]) * float(effect["value"]) * acquired)
@@ -526,8 +534,7 @@ func _effects(operations: Array, purchase_tags := [], title := "") -> void:
 	for effect: Dictionary in operations:
 		match effect["op"]:
 			"capacity_packs":
-				var factor := _totem_factor("hardware_amount") if "hardware" in purchase_tags else 1.0
-				var amount := _capacity_pack_amount(_stage(), float(effect["value"]), factor)
+				var amount := _capacity_pack_amount(_stage(), float(effect["value"]))
 				if amount <= 0.0: continue
 				var delayed := _term_value("delay", purchase_tags, 0.0)
 				var split := _term_value("split", purchase_tags, 1.0)
@@ -583,8 +590,8 @@ func _policy_event() -> float:
 	return float(policy["started"]) + float(policy["seconds"]) * (float(policy["step"]) + 1.0) / float(policy["steps"])
 
 
-static func _capacity_pack_amount(stage: Dictionary, packs: float, factor := 1.0) -> float:
-	return ceilf(float(stage["pack"]) * packs * factor)
+static func _capacity_pack_amount(stage: Dictionary, packs: float) -> float:
+	return ceilf(float(stage["pack"]) * packs)
 
 func _restore_compute_installations() -> void:
 	if not _state.has("compute_installations"):
@@ -741,7 +748,7 @@ func _agent_receipts() -> float:
 
 
 static func _company_receipts(id: String, human: float, agent: float) -> float:
-	return (human * Totems.factor(id, "human_revenue") + agent) * Totems.factor(id, "revenue")
+	return human * Totems.factor(id, "human_revenue") + agent
 
 
 func _revenue() -> float:
@@ -829,7 +836,10 @@ func _valid_totems(state: Dictionary, level: int) -> bool:
 	if not Catalog._number(state.get("totem_switch_at"), 0.0): return false
 	if state.totem_switch_at > float(state.time) + Totems.SWITCH_SECONDS + _epsilon(state.time): return false
 	for id: Variant in state.owned_totems:
-		if not Totems.MODELS.has(id) or state.owned_totems[id] != true or int(Totems.MODELS[id].level) > level + 1:
+		if not id is String or not is_same(state.owned_totems[id], true): return false
+		if id == "black_hole":
+			if level + 1 < 4: return false
+		elif not Totems.MODELS.has(id) or int(Totems.MODELS[id].level) > level + 1:
 			return false
 	return state.active_totem.is_empty() or state.owned_totems.has(state.active_totem)
 

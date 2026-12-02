@@ -30,8 +30,6 @@ var sky := PackedByteArray()
 var moving_from := 0
 var zoom := 0.0
 var ink := PackedColorArray()
-var horizon_depth := PackedFloat32Array()
-var horizon_optics: ShaderMaterial
 var formed_at := INF
 var eye_opening := false
 
@@ -57,15 +55,8 @@ func apply(view: Dictionary) -> void:
 		multimesh = MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_2D
 		multimesh.use_colors = true
-		multimesh.use_custom_data = true
 	if refit or switched:
 		multimesh.mesh = _hardware(stage,not next_id.is_empty())
-		if next_id == "black_hole":
-			if not horizon_optics: horizon_optics = _horizon_material()
-			horizon_optics.set_shader_parameter("aperture",Vector4.ZERO)
-			material = horizon_optics
-		else:
-			material = null
 	if next_id != "":
 		_apply_totem(next_id,wanted,refit,switched)
 		return
@@ -121,7 +112,6 @@ func _apply_totem(id: String, total: int, refit: bool, switched: bool) -> void:
 	zoom = lens
 	positions.resize(total)
 	ink.resize(total)
-	horizon_depth.resize(total)
 	origins.resize(total)
 	starts.resize(total)
 	sky.resize(total)
@@ -136,7 +126,6 @@ func _apply_totem(id: String, total: int, refit: bool, switched: bool) -> void:
 		positions[i] = Transform2D(0,Vector2.ONE*zoom*0.215,0,_project(local))
 		var radial := local-local_focus
 		ink[i] = _hardware_ink(id,local,radial)
-		horizon_depth[i] = clampf(0.5+(radial.y*0.468+radial.z*0.884)/256.0,0.0,1.0)
 		if i < first: continue
 		var source := positions[i]
 		var dropping := refit or i >= old_total
@@ -162,9 +151,6 @@ func _apply_totem(id: String, total: int, refit: bool, switched: bool) -> void:
 	totem = id
 	multimesh.visible_instance_count = total
 	moving_from = mini(moving_from,first)
-	if id == "black_hole":
-		for i in range(0 if reallocated or reframe else first,total):
-			multimesh.set_instance_custom_data(i,Color(horizon_depth[i],0,0,1))
 	if reallocated or reframe:
 		for i in moving_from:
 			multimesh.set_instance_transform_2d(i,positions[i])
@@ -179,49 +165,12 @@ func _project(local: Vector3) -> Vector2:
 	return TOTEM_BASE+Vector2(local.x,local.z*0.45-local.y*0.85)*zoom
 
 func _hardware_ink(id: String, local: Vector3, radial: Vector3) -> Color:
-	if id == "black_hole":
-		return Color("#ff963e") if radial.y <= 4.0 else Color("#fff1ba")
 	if id == "eye":
 		var slit := absf(radial.x) < 3.2 and absf(radial.y) <= 6.8
 		if local.z > 0 and local.y >= 3.4 and absf(local.x) <= maxf(3.2,0.42*(local.y+local.z)): slit = true
 		if slit: return Color("#ffb946")
 		return Color("#a5f2df")
 	return Color.WHITE
-
-func draw_horizon(canvas: Node2D) -> void:
-	if totem != "black_hole" or age <= formed_at: return
-	var grown := smoothstep(0.0,0.54,age-formed_at)
-	var radius := 6.2*Layout.horizon_scale(count)*zoom*grown
-	if radius < 1.0: return
-	var local := Layout.FRAME.inverse()*(Layout.focal_point(totem)-Layout.ORIGIN)
-	var at := _project(local).round()
-	horizon_optics.set_shader_parameter("aperture",Vector4(at.x,at.y,radius,zoom))
-	canvas.draw_circle(at,radius,Color("#ec8954"))
-	canvas.draw_circle(at,maxf(0.5,radius-1.5),Color("#451f37"))
-	canvas.draw_circle(at,maxf(0.5,radius-2.7),Color("#090812"))
-
-func _horizon_material() -> ShaderMaterial:
-	# A circle drawn behind the batch supplies the silhouette. Clip each blade
-	# only where the sphere actually lies between it and the orbital camera.
-	var shader := Shader.new()
-	shader.code = """
-shader_type canvas_item;
-uniform vec4 aperture;
-varying vec2 scene_pixel;
-varying float depth;
-void vertex() {
-	scene_pixel = (MODEL_MATRIX * vec4(VERTEX,0.0,1.0)).xy;
-	depth = (INSTANCE_CUSTOM.r-0.5)*256.0;
-}
-void fragment() {
-	vec2 radial = scene_pixel-aperture.xy;
-	float square_depth = aperture.z*aperture.z-dot(radial,radial);
-	if (square_depth>0.0 && depth*aperture.w<sqrt(square_depth)) discard;
-}
-"""
-	var optics := ShaderMaterial.new()
-	optics.shader = shader
-	return optics
 
 func _advance_totem(dt: float, load: Vector2) -> bool:
 	if moving_from >= count and not eye_opening: return false
@@ -249,8 +198,6 @@ func _advance_totem(dt: float, load: Vector2) -> bool:
 			if not sky[i]:
 				at.origin.y -= sin(p*PI)*(15.0+float(i%5)*3.0)
 				at = Transform2D(sin(p*TAU)*0.22,at.get_scale(),0,at.origin)
-			elif totem == "black_hole":
-				at.origin.x += sin(p*TAU)*(1.0-p)*12.0
 		elif opening and i < Layout.core_count(totem):
 			at.origin.y = lerpf(at.origin.y,focus_y,closure)
 		multimesh.set_instance_transform_2d(i,at)

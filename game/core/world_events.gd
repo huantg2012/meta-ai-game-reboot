@@ -927,7 +927,7 @@ static func _purchase_choice(event: Dictionary, active_totem := "") -> Dictionar
 	for action: Dictionary in order.actions:
 		var category := "hardware" if action.op == "capacity" else "recruitment"
 		categories[category] = true
-		action.value *= Totems.factor(active_totem, category + "_amount")
+		if action.op == "recruit": action.value *= Totems.factor(active_totem, "recruitment_amount")
 	for category: String in categories:
 		order.cost *= Totems.factor(active_totem, category + "_price")
 	return order

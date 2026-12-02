@@ -8,7 +8,6 @@ const KnowledgeBay = preload("res://preview/argus/knowledge_bay.gd")
 const TotemLayout = preload("res://preview/totems/totem_layout.gd")
 const RackLayout = preload("res://preview/argus/rack_layout.gd")
 const ArrayStructure = preload("res://preview/argus/array_structure.gd")
-const EventHorizon = preload("res://preview/argus/event_horizon.gdshader")
 const Ground = preload("res://preview/argus/ground.gdshader")
 const Finish = preload("res://preview/argus/pixel_finish.gdshader")
 const ComputeLoad = preload("res://preview/compute_load.gd")
@@ -79,9 +78,6 @@ var rack_breakers: Array[MeshInstance3D] = []
 var rack_layout := RackLayout.new()
 var rack_cells: Array[Vector3i] = rack_layout.cells
 var active_totem := ""
-var horizon: MeshInstance3D
-var horizon_formed := -INF
-var horizon_radius_scale := 1.0
 var eye_formed := -INF
 var reform_sources: Array[Transform3D] = []
 var reform_started := -INF
@@ -177,16 +173,6 @@ func _build() -> void:
 	gate_arm = _piece(Art.admission_arm(),GATE+Vector3(-0.94,0.50,0))
 	gate_lamp = _block(Vector3(0.39,0.20,0.51),Art.JADE,GATE+Vector3(-0.94,0.96,0))
 	_build_storage()
-	var sphere := SphereMesh.new()
-	sphere.radius = 6.2
-	sphere.height = sphere.radius*2.0
-	sphere.radial_segments = 48
-	sphere.rings = 20
-	horizon = _piece(sphere,Vector3.ZERO)
-	var horizon_material := ShaderMaterial.new()
-	horizon_material.shader = EventHorizon
-	horizon.material_override = horizon_material
-	horizon.hide()
 	array_structure = _piece(null,Vector3.ZERO)
 	_install_power_material(array_structure,0.27)
 	array_structure.visible = false
@@ -392,11 +378,6 @@ func apply(next: Dictionary) -> void:
 		_set_totem_style(desired)
 	if switching or first:
 		eye_formed = -INF
-		horizon_formed = -INF
-		horizon.hide()
-		if active_totem == "black_hole" and desired >= TotemLayout.core_count(active_totem):
-			horizon_radius_scale = TotemLayout.horizon_scale(desired)
-			horizon_formed = time+1.35 if not first else -1.0
 		if active_totem == "eye" and not first and desired >= TotemLayout.core_count(active_totem):
 			eye_formed = time+REFORM_FLIGHT+REFORM_SPREAD-0.20
 	var has_new_extent := desired!=active_slots or first or switching
@@ -492,7 +473,7 @@ func apply(next: Dictionary) -> void:
 		_tickets()
 
 func _set_totem_style(count: int) -> void:
-	var mode := 1.0 if active_totem == "eye" else (2.0 if active_totem == "black_hole" else 0.0)
+	var mode := 1.0 if active_totem == "eye" else 0.0
 	var focus := TotemLayout.focal_point(active_totem) if mode > 0.0 else Vector3.ZERO
 	var eye_scale := 1.0
 	if active_totem == "eye":
@@ -502,15 +483,9 @@ func _set_totem_style(count: int) -> void:
 		machine.material_override.set_shader_parameter("eye_light_scale",eye_scale)
 		machine.material_override.set_shader_parameter("totem_style",Vector4(focus.x,focus.y,focus.z,mode))
 		machine.material_override.set_shader_parameter("eye_closure",0.0)
-	if active_totem == "black_hole": horizon.position = focus
 
-func _totem_formation(dt: float) -> void:
-	if active_totem == "black_hole":
-		var target := TotemLayout.horizon_scale(_seated_count())
-		horizon_radius_scale = lerpf(horizon_radius_scale,target,1.0-exp(-dt*4.8))
-		var grown := smoothstep(0.0,0.64,time-horizon_formed) if is_finite(horizon_formed) else 0.0
-		_pose_horizon(grown)
-	elif is_finite(eye_formed):
+func _animate_eye() -> void:
+	if is_finite(eye_formed):
 		var age := time-eye_formed
 		if age < 0.0: return
 		var closure := smoothstep(0.0,0.23,age)*(1.0-smoothstep(0.26,0.92,age))
@@ -520,12 +495,6 @@ func _totem_formation(dt: float) -> void:
 			towers[i].position.y = lerpf(y,focus_y,closure*0.89)
 		settled_racks.material_override.set_shader_parameter("eye_closure",closure)
 		if age >= 0.92: eye_formed = -INF
-
-func _pose_horizon(grown: float) -> void:
-	horizon.visible = grown > 0.005
-	if horizon.visible:
-		horizon.scale = Vector3.ONE*grown*horizon_radius_scale
-		horizon.position.y = TotemLayout.focal_point("black_hole").y+4.2*(horizon_radius_scale-1.0)
 
 func _rebuild_totem_footprint(count: int) -> void:
 	occupied_footings.clear()
@@ -900,10 +869,6 @@ func present_company_setup(previous: float, age: float) -> void:
 			start += group.spacing
 		if group.spacing == 0.0 and previous < start+Startup.DROP and age >= start+Startup.DROP:
 			_burst(group.contact,group.ink,24,0.38)
-	if active_totem == "black_hole":
-		var core := TotemLayout.core_count(active_totem)
-		var grown := smoothstep(0.0,0.64,age-Startup.rack_contact(core-1,active_slots)) if active_slots >= core else 0.0
-		_pose_horizon(grown)
 	var flight := Startup.rack_flight(active_slots)
 	var landed := Startup.rack_prefix(age,active_slots,flight)
 	var already_landed := Startup.rack_prefix(previous,active_slots,flight)
@@ -1205,9 +1170,6 @@ func _pose_flight(drop: RackCue,count: int) -> void:
 			drop.launch_captured = true
 		offset = drop.offset
 	offset *= remaining
-	if active_totem == "black_hole":
-		var radial := (target.origin-rack_bounds.get_center())*Vector3(1,0,1)
-		offset += Vector3.UP.cross(radial.normalized())*4.8*sin(PI*progress)
 	if is_finite(drop.redirect_at):
 		var duration := maxf(0.001,drop.at+drop.duration-drop.redirect_at)
 		var travel := clampf((time-drop.redirect_at)/duration,0.0,1.0)
@@ -1231,9 +1193,7 @@ func _advance_construction() -> void:
 func _rack_contact(index: int, contact: float) -> void:
 	if not active_totem.is_empty():
 		if delivery_first < 0 or contact-last_impact > 0.55: delivery_first = index
-		if index+1 == TotemLayout.core_count(active_totem):
-			if active_totem == "eye": eye_formed = contact
-			if active_totem == "black_hole": horizon_formed = contact
+		if active_totem == "eye" and index+1 == TotemLayout.core_count(active_totem): eye_formed = contact
 	last_impact = maxf(last_impact,contact)
 	rack_impacts.append(RackCue.new(index,contact))
 	_flash_rack(index)
@@ -1246,7 +1206,7 @@ func _rack_contact(index: int, contact: float) -> void:
 func _equipment(dt: float) -> void:
 	_advance_construction()
 	if not reform_sources.is_empty(): _advance_reform()
-	_totem_formation(dt)
+	_animate_eye()
 	if delivery_first >= 0:
 		var fade := 1.0-smoothstep(0.65,DELIVERY_GLOW,time-last_impact)
 		settled_racks.material_override.set_shader_parameter("delivery_trace",Vector3(delivery_first,_seated_count(),fade))

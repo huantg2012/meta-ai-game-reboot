@@ -20,7 +20,7 @@ uniform vec4 startup_skyline = vec4(0.0);
 uniform vec4 reform_wave = vec4(-1.0, 0.0, 1.0, 0.0);
 // First slot, exclusive last landed slot, intensity after a purchase.
 uniform vec3 delivery_trace = vec3(0.0);
-// World-space focal point and style (eye 1, accretion disk 2).
+// World-space focal point and style (eye 1).
 uniform vec4 totem_style = vec4(0.0);
 uniform float eye_closure = 0.0;
 uniform float eye_light_scale = 1.0;
@@ -43,9 +43,7 @@ void vertex() {
 	reform_crest = 0.0;
 	sacred_light = 0.0;
 	vec3 radial = MODEL_MATRIX[3].xyz - totem_style.xyz;
-	if (totem_style.w > 1.5) {
-		sacred_light = 1.0 - smoothstep(1.5, 6.8, radial.y);
-	} else if (totem_style.w > 0.5) {
+	if (totem_style.w > 0.5) {
 		float across = dot(radial.xz, vec2(0.848048, -0.529919));
 		sacred_light = (1.0 - smoothstep(2.55, 3.2, abs(across) / eye_light_scale)) * (1.0 - smoothstep(5.8, 6.8, abs(radial.y) / eye_light_scale));
 	}
@@ -128,7 +126,7 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, vec3(0.78, 1.0, 0.93), release_flash * max(laminate * 0.88, ridge * 0.58));
 	}
 	if (sacred_light > 0.0) {
-		vec3 hot = totem_style.w > 1.5 ? vec3(1.0, 0.50, 0.14) : vec3(1.0, 0.70, 0.27);
+		vec3 hot = vec3(1.0, 0.70, 0.27);
 		ALBEDO = mix(ALBEDO, hot, sacred_light * (0.16 + 0.73 * laminate));
 	}
 	if (reform_crest > 0.0) {

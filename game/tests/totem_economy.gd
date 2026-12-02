@@ -3,6 +3,7 @@ extends SceneTree
 const Catalog = preload("res://core/catalog.gd")
 const Economy = preload("res://core/economy.gd")
 const World = preload("res://core/world_events.gd")
+const Store = preload("res://local/save_store.gd")
 
 var catalog: Catalog
 var presets: Dictionary
@@ -16,9 +17,10 @@ func _initialize() -> void:
 	events = World.load_data()
 	_ownership_and_research()
 	_delivery()
+	_retired_black_hole()
 	_future_totem_effects()
 	if failures.is_empty():
-		print("通过：四尊图腾的购置与归属、现金与产量、分批交付、研究分段推进、退订保护和离线读档。")
+		print("通过：三尊图腾的购置与归属、分批交付、研究推进、退订保护、旧图腾退款和离线读档。")
 	for message: String in failures: push_error(message)
 	quit(0 if failures.is_empty() else 1)
 
@@ -43,7 +45,7 @@ func _act(company: Economy, type: String, id: String) -> Dictionary:
 func _ownership_and_research() -> void:
 	var company := _company(4)
 	var previous := company.view()
-	_check(previous.totems.size() == 4 and previous.active_totem == "", "exactly four catalog entries")
+	_check(previous.totems.map(func(row): return row.id) == ["eye","penguin","twin_towers"] and previous.active_totem == "", "remaining catalog entries")
 	_check(_act(_company(2), "buy_totem", "eye").get("reason") == "wrong_stage", "honor debut generation")
 	var poor := Economy.new(catalog)
 	var empty := company.export_state()
@@ -52,11 +54,14 @@ func _ownership_and_research() -> void:
 	for row: Dictionary in previous.totems:
 		if not row.model_ready:
 			_check(_act(company, "buy_totem", row.id).get("reason") == "model_pending", "missing art cannot be sold")
+	_check(not _act(company,"buy_totem","black_hole").ok and not _act(company,"activate_totem","black_hole").ok, "retired totem cannot be bought or activated")
+	var with_penguin: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")), ["penguin"])
+	company = _company(4, false, with_penguin)
 	_check(_act(company, "activate_totem", "eye").get("reason") == "not_owned", "ownership required")
 	var price := float(previous.totems[0].cash)
 	_check(_act(company, "buy_totem", "eye").ok and company.snapshot().cash == previous.cash - price, "exact permanent purchase debit")
 	_check(_act(company, "buy_totem", "eye").get("reason") == "already_owned" and company.snapshot().cash == previous.cash - price, "retry cannot charge twice")
-	_check(company.snapshot().active_totem == "" and _act(company, "buy_totem", "black_hole").ok, "buying alone does not activate")
+	_check(company.snapshot().active_totem == "" and _act(company, "buy_totem", "penguin").ok, "buying alone does not activate")
 	var id := "L4/RES/product"
 	var regular := company._job_quote("research", id)
 	var evolve := company._job_quote("evolve", "L4/EVO/L5")
@@ -71,36 +76,38 @@ func _ownership_and_research() -> void:
 	_check(not company.command({"type":"research","id":id,"quote":regular.world_quote}).ok, "reject stale price")
 	_check(_act(company,"research",id).ok, "start ordinary research")
 	company.advance(479, false)
-	_check(_act(company,"activate_totem","black_hole").get("reason") == "totem_cooldown", "cooldown spans offline accrual")
+	_check(_act(company,"activate_totem","penguin").get("reason") == "totem_cooldown", "cooldown spans offline accrual")
 	company.advance(1, false)
 	var mid := company.snapshot()
 	var preview: Dictionary = company.view().totems[1]
 	var normal_work := float(regular.duration) - 480.0 * 1.35
 	_check(is_equal_approx(preview.research_remaining, normal_work), "preview precisely projects remaining work")
-	_check(_act(company,"activate_totem","black_hole").ok, "switch at eight minutes")
+	_check(_act(company,"activate_totem","penguin").ok, "switch at eight minutes")
 	var switched := company.snapshot()
 	_check(is_equal_approx(switched.job.ends - switched.time, normal_work) and is_equal_approx(switched.job.progress, mid.job.progress)
 		and switched.locked == mid.locked and switched.cash == mid.cash, "switch preserves completed research, signed lock and paid price")
-	_check(is_equal_approx(switched.revenue, preview.revenue) and is_equal_approx(switched.revenue, previous.revenue * 0.78),
+	_check(is_equal_approx(switched.revenue, preview.revenue) and switched.revenue < previous.revenue,
 		"activation matches forecast")
-	var copy := _company(4)
+	var copy := _company(4, false, with_penguin)
 	_check(copy.restore(JSON.parse_string(JSON.stringify(company.export_state(), "", false, true))), "active formation and project persist")
-	_check(is_equal_approx(copy.snapshot().job.progress, switched.job.progress) and copy.snapshot().active_totem == "black_hole", "reload preserves active progress")
+	_check(is_equal_approx(copy.snapshot().job.progress, switched.job.progress) and copy.snapshot().active_totem == "penguin", "reload preserves active progress")
 	copy.advance_to(switched.job.ends - 1, false)
 	_check(not copy.snapshot().job.is_empty(), "offline job cannot finish early")
 	copy.advance(1, false)
 	_check(copy.snapshot().job.is_empty() and copy.export_state().state.learned.has(id), "offline research settles on time")
 	var faulty := copy.export_state()
 	faulty.state.active_totem = "unknown"
-	_check(not copy.restore(faulty) and copy.snapshot().active_totem == "black_hole", "reject invalid ownership atomically")
+	_check(not copy.restore(faulty) and copy.snapshot().active_totem == "penguin", "reject invalid ownership atomically")
 
 
 func _delivery() -> void:
-	var company := _company(4, true)
-	var rack := "L4/BUY/rack"
+	# Exercise both shop entry points with a real hardware price modifier.
+	var imported: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")), ["twin_towers"])
+	var company := _company(5, true, imported)
+	var rack := "L5/BUY/rack"
 	var original := company._purchase_quote(rack)
-	for id in ["eye", "black_hole"]: _check(_act(company,"buy_totem",id).ok, "own "+id)
-	_check(_act(company,"activate_totem","black_hole").ok, "activate black hole")
+	for id in ["eye","twin_towers"]: _check(_act(company,"buy_totem",id).ok, "own "+id)
+	_check(_act(company,"activate_totem","twin_towers").ok, "activate towers")
 	company.advance(480, false)
 	var delay: Dictionary = events.coolant.duplicate(true)
 	delay.terms.append({"op":"split", "target":"rack", "value":0.45})
@@ -108,34 +115,74 @@ func _delivery() -> void:
 	var quote := company._purchase_quote(rack)
 	var start := company.view()
 	var credited := float(quote.effects[0].amount)
-	_check(quote.cash == ceilf(original.cash * 0.75) and credited == ceilf(float(original.effects[0].amount) * 1.20), "one boosted order, matching price and amount")
+	_check(quote.cash == ceilf(original.cash * 1.2) and credited == original.effects[0].amount, "signed pack price and amount")
 	var shop: Dictionary = start.world.active.back().purchase
 	var base_offer: Dictionary = delay.choices[0]
 	var baseline: Dictionary = company._world.state.active.back().baseline
-	_check(shop.cost == ceilf(float(base_offer.cost) * 0.75 * float(baseline.pack_price)), "event shop order shows same totem discount")
+	_check(shop.cost == ceilf(float(base_offer.cost) * 1.2 * float(baseline.pack_price)), "event shop quotes the hardware surcharge")
 	_check(_act(company,"purchase",rack).ok and company.snapshot().capacity == start.capacity + floorf(credited * 0.45), "first shipment is booked")
 	_check(company.view().compute_installations > start.compute_installations, "first shipment physically lands")
 	var action := {"type":"world_choice", "id":company._world.state.active.back().key, "choice":"1"}
 	var capacity := float(company.snapshot().capacity)
 	var cash := float(company.snapshot().cash)
-	_check(company.command(action).ok and company.snapshot().capacity == capacity + ceilf(float(baseline.pack) * 1.20)
-		and company.snapshot().cash == cash - float(shop.cost), "event shop actually debits and delivers its offer")
+	_check(company.command(action).ok and company.snapshot().capacity == capacity + ceilf(float(baseline.pack))
+		and company.snapshot().cash == cash - float(shop.cost), "event shop debits and delivers exactly its offer")
 	_check(_act(company,"activate_totem","eye").ok, "switch away before second shipment")
-	var copy := _company(4,true)
+	var copy := _company(5, true, imported)
 	_check(copy.restore(company.export_state()), "queued shipment persists")
 	copy.advance(120, false)
-	_check(copy.snapshot().capacity == start.capacity + credited + ceilf(float(baseline.pack) * 1.20), "deferred amount frozen before switch")
-	_check(copy.view().compute_installations == int(start.compute_installations) + 28, "two boosted packs deliver all 28 modules once")
-	var initial := copy.view()
-	_check(_act(copy,"purchase",rack).ok, "buy a standard pack with the eye active")
-	copy.advance(120, false)
-	_check(copy.view().compute_installations == int(initial.compute_installations) + 12, "L04 ordinary pack still delivers exactly twelve cylinders")
+	_check(copy.snapshot().capacity == start.capacity + credited + ceilf(float(baseline.pack)), "deferred amount frozen before switch")
+
+
+func _retired_black_hole() -> void:
+	var company := _company(4, true)
+	var rack := "L4/BUY/rack"
+	var standard := company._purchase_quote(rack)
+	var baseline := company.snapshot()
+	var legacy := company.export_state()
+	# A signed L04 pack in a previous release delivered six cylinders up
+	# front and eight with the second shipment. Keep the receipt as saved.
+	var order_amount := ceilf(float(standard.effects[0].amount) * 1.20)
+	var first_amount := floorf(order_amount * 0.45)
+	legacy.state.capacity += first_amount
+	legacy.state.compute_installations += 6
+	legacy.state.owned_totems = {"black_hole":true,"eye":true}
+	legacy.state.active_totem = "black_hole"
+	legacy.state.totem_switch_at = legacy.state.time + 300.0
+	legacy.world.scheduled.append({"action":{"op":"capacity","value":1.0,"installations":8}, "due":legacy.state.time+120.0,
+		"title":"预言机总线", "amount":order_amount-first_amount, "source":""})
+	var temp := DirAccess.create_temp("retired-totem-save")
+	var store := Store.new(temp.get_current_dir().path_join("company"))
+	_check(store.save(legacy,1.0) == OK and store.load_into(company).ok, "legacy ownership loads through the rotating save store")
+	var migrated := company.export_state()
+	_check(migrated.state.cash == baseline.cash + 1_688_000_000.0 and migrated.state.owned_totems == {"eye":true},
+		"refund the recorded acquisition at its original price")
+	_check(migrated.state.active_totem == "" and migrated.state.totem_switch_at == 0.0, "retired active formation releases its cooldown")
+	_check(company.snapshot().revenue == baseline.revenue and company._purchase_quote(rack).cash == standard.cash,
+		"ordinary operating terms restored")
+	var signed_shipments: Array = JSON.parse_string(JSON.stringify(legacy.world.scheduled, "", false, true))
+	_check(migrated.state.compute_installations == legacy.state.compute_installations and migrated.world.scheduled == signed_shipments,
+		"preserve installed equipment and already signed shipment")
+	_check(store.save(migrated,2.0) == OK and store.load_into(company).ok and company.snapshot().cash == migrated.state.cash,
+		"rotating save round-trip cannot refund twice")
+	_check(_act(company,"activate_totem","eye").ok, "player may immediately choose a replacement")
+	company.advance(120,false)
+	_check(company.view().compute_installations == legacy.state.compute_installations + 8 and company.snapshot().capacity == baseline.capacity + order_amount,
+		"honor signed second shipment offline")
+	var after := company.view()
+	_check(_act(company,"purchase",rack).ok and company.view().compute_installations == after.compute_installations + 12,
+		"new L04 order delivers the standard twelve modules")
+	legacy.state.active_totem = "eye"
+	_check(company.restore(legacy) and company.snapshot().active_totem == "eye" and company.snapshot().totem_switch_remaining == 300.0,
+		"retire an inactive acquisition without resetting the active totem's cooldown")
+	legacy.state.owned_totems.black_hole = false
+	_check(not company.restore(legacy), "invalid legacy receipt cannot receive the refund")
 
 
 func _future_totem_effects() -> void:
 	# Use the same two available-template IDs supplied by the asset loader on import.
-	var four := Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")), ["penguin", "twin_towers"]) as Catalog
-	var company := _company(5, true, four)
+	var imported := Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")), ["penguin", "twin_towers"]) as Catalog
+	var company := _company(5, true, imported)
 	company.command({"type":"set_admission_paused","paused":true})
 	var original := company.snapshot()
 	var regular := company._purchase_quote("L5/BUY/market")
@@ -145,7 +192,7 @@ func _future_totem_effects() -> void:
 		"penguin price and recruitment")
 	_check(_act(company,"purchase","L5/BUY/market").ok and company.snapshot().pending == original.pending + recruited.effects[0].amount,
 		"penguin candidates enter the real queue")
-	company = _company(5, true, four)
+	company = _company(5, true, imported)
 	company.command({"type":"set_admission_paused","paused":true})
 	var standard := company._purchase_quote("L5/BUY/rack")
 	var humans := int(company.snapshot().humans)

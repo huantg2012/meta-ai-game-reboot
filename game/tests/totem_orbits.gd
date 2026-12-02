@@ -13,10 +13,10 @@ func _check(condition: bool, message: String) -> void:
 	if not condition: failures.append(message)
 
 func _verify() -> void:
-	var catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")))
+	var catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")),Layout.imported_ids())
 	var saves = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json"))
 	for stage in range(8,11):
-		for id in ["eye","black_hole"]:
+		for id in ["eye"]+Layout.imported_ids():
 			var code := "L%d" % stage
 			var save: Dictionary = saves.presets.release[code].duplicate(true)
 			var core := Layout.core_count(id)
@@ -43,7 +43,7 @@ func _verify() -> void:
 			for index in range(core,next):
 				_check(fleet.sky[index] and fleet.origins[index].origin.y < -10,prefix+"starts beyond upper edge")
 				_check(index == core or fleet.starts[index] > fleet.starts[index-1],prefix+"individual launch times")
-				_check(fleet.positions[index].origin.x > Fleet.TOTEM_BASE.x,prefix+"first order extends right rim")
+				if id == "eye": _check(fleet.positions[index].origin.x > Fleet.TOTEM_BASE.x,prefix+"first order extends right canthus")
 			fleet.advance(4.0,Vector2.ONE)
 			var stable: Array = fleet.positions.duplicate()
 			fleet.free()
@@ -55,11 +55,10 @@ func _verify() -> void:
 			_check(fleet.count == next and not fleet.sky.has(0),prefix+"re-entry rebuilds all equipment from the sky")
 			fleet.advance(5.0,Vector2.ONE)
 			_check(stable == fleet.positions,prefix+"same formation after reload")
-			var other := "black_hole" if id == "eye" else "eye"
-			restored.advance(480)
-			_check(restored.command({"type":"buy_totem","id":other}).ok and restored.command({"type":"activate_totem","id":other}).ok,prefix+"switch after cooldown")
-			fleet.apply(restored.view())
-			_check(not fleet.sky.has(1) and fleet.count == next and fleet.totem == other,prefix+"reform every existing unit once")
+			var inactive: Dictionary = restored.view().duplicate()
+			inactive.active_totem = ""
+			fleet.apply(inactive)
+			_check(fleet.totem.is_empty() and fleet.count == next-Fleet.FOREGROUND[stage-8],prefix+"restores the ordinary fleet")
 			fleet.free()
 	for problem in failures: printerr(problem)
 	print("Orbital totem checks: ",failures.size()," failure(s).")

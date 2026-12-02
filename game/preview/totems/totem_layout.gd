@@ -29,7 +29,7 @@ static func imported_ids() -> Array:
 	return IMPORTED.filter(available)
 
 static func available(id: String) -> bool:
-	if id not in ["eye","black_hole"] and id not in IMPORTED: return false
+	if id != "eye" and id not in IMPORTED: return false
 	return _shape(id).core > 0
 
 static func focal_point(id: String) -> Vector3:
@@ -48,10 +48,6 @@ static func eye_focus(count: int) -> Vector3:
 	focus.y += (eye_light_scale(count)-1.0)*5.5*PITCH.y
 	return focus
 
-static func horizon_scale(count: int) -> float:
-	var excess := maxi(0,count-core_count("black_hole")-14)
-	return pow(1.0+excess/135.0,0.31)
-
 static func core_count(id: String) -> int:
 	return _shape(id).core
 
@@ -69,7 +65,6 @@ static func _shape(id: String) -> Shape:
 	layouts[id] = shape
 	match id:
 		"eye": _eye_core(shape)
-		"black_hole": _hole_core(shape)
 		"penguin","twin_towers":
 			var path := "res://data/totems/%s.json" % id
 			if FileAccess.file_exists(path):
@@ -88,7 +83,6 @@ static func _ensure(id: String, count: int) -> Shape:
 		shape.layer += 1
 		match id:
 			"eye": _eye_layer(shape,shape.layer)
-			"black_hole": _hole_layer(shape,shape.layer)
 			_:
 				for cell in shape.extension: shape.add(cell+shape.repeat_step*(shape.layer-1))
 	return shape
@@ -151,53 +145,6 @@ static func _eye_layer(shape: Shape, layer: int) -> void:
 				if x > half: continue
 				for thick in thickness:
 					shape.add(Vector3i(side*x,middle+y,layer+2-thick))
-
-static func _hole_core(shape: Shape) -> void:
-	# Four stepped shoulders connect the lensed rear arc to the accretion plane.
-	_halo(shape,5,5,1)
-	for r in [6,7]: _disk(shape,r,r-1,true)
-
-static func _hole_layer(shape: Shape, layer: int) -> void:
-	var radius := roundi(8.0*pow(1.36,layer-1))
-	_disk(shape,radius,radius-1,false)
-	var halo_width := maxi(5,roundi(radius*0.64))
-	_halo(shape,halo_width,roundi(halo_width*1.04),maxi(1,radius/10))
-	if layer >= 3: _disk(shape,radius-1,radius-2,false)
-
-static func _halo(shape: Shape, width: int, height: int, thickness: int) -> void:
-	var previous := 0
-	for x in range(width,-1,-1):
-		var rise := roundi(height*sqrt(maxf(0.0,1.0-pow(float(x)/width,2))))
-		for y in range(previous,rise+2):
-			for side: int in [1,-1]:
-				for z in range(-thickness,1):
-					shape.add(Vector3i(side*x,3+y,z-1-roundi(width*0.15)))
-		previous = rise
-
-static func _disk(shape: Shape, radius: int, inner: int, seed_ring: bool) -> void:
-	var annulus: Array[Vector3i] = []
-	for x in range(-radius,radius+1):
-		var outer_z := floori(sqrt(radius*radius-x*x))
-		var inner_z := 0 if absi(x)>inner else floori(sqrt(inner*inner-x*x))+1
-		for distance in range(inner_z,outer_z+1):
-			var rise := clampi(roundi(distance*0.18),0,3)
-			annulus.append(Vector3i(x,3+rise,distance))
-			if distance > 0: annulus.append(Vector3i(x,3-rise,-distance))
-	# Begin on the near, right-hand rim. The next delivery extends one
-	# continuous crescent; it never distributes fresh hardware around a circle.
-	annulus.sort_custom(func(a: Vector3i,b: Vector3i) -> bool:
-		var aa := fposmod(atan2(a.z,a.x)-0.18,TAU)
-		var bb := fposmod(atan2(b.z,b.x)-0.18,TAU)
-		if is_equal_approx(aa,bb): return a.length_squared() < b.length_squared()
-		return aa < bb)
-	if seed_ring:
-		var stride := ceili(annulus.size()/4.0)
-		for j in stride:
-			for quadrant in 4:
-				var index := j+quadrant*stride
-				if index < annulus.size(): shape.add(annulus[index])
-	else:
-		for cell in annulus: shape.add(cell)
 
 static func valid_template(doc: Variant, id: String) -> bool:
 	if not doc is Dictionary or doc.get("schema") != 1 or doc.get("id") != id: return false
