@@ -14,7 +14,8 @@ uniform float installed_units = 1.0;
 uniform vec3 refit_scale = vec3(1.0);
 // The instance's slot orders the launch, while the resting transform is always kept intact.
 uniform vec4 startup_rack_timing = vec4(-1.0, 0.0, 1.0, 1.0);
-uniform float startup_rack_height = 0.0;
+// World-space plane just above the camera's upper edge, with mesh clearance.
+uniform vec4 startup_skyline = vec4(0.0);
 varying vec3 equipment_position;
 varying flat vec4 device_load;
 varying flat float device_phase;
@@ -38,9 +39,14 @@ void vertex() {
 			float elapsed = startup_rack_timing.x - startup_rack_timing.y - slot * startup_rack_timing.z;
 			float flight = startup_rack_timing.w;
 			float progress = clamp(elapsed / flight, 0.0, 1.0);
-			float lift = 1.0 - progress * progress;
-			float sway = 2.0 * device_phase - 1.0;
-			VERTEX += vec3(1.35 * sway, startup_rack_height, 0.48) * lift;
+			if (progress < 1.0) {
+				float lift = 1.0 - progress * progress;
+				vec3 drift = vec3(1.35 * (2.0 * device_phase - 1.0), 0.0, 0.48);
+				vec3 origin = (MODEL_MATRIX * vec4(drift, 1.0)).xyz;
+				float rise = dot(startup_skyline.xyz, MODEL_MATRIX[1].xyz);
+				drift.y = max(0.0, (startup_skyline.w - dot(startup_skyline.xyz, origin)) / rise);
+				VERTEX += drift * lift;
+			}
 			if (elapsed >= flight) {
 				startup_rack_flash = 1.0 - smoothstep(0.025, 0.19, elapsed - flight);
 			}

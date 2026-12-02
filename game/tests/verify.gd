@@ -830,7 +830,7 @@ func _title_flow(path: String) -> void:
 		== ["继续", "保存", "返回", "退出"], "the pause menu contains exactly four actions in order")
 	_button(menu, "继续").pressed.emit()
 	_check(main._session._clock_paused, "resuming the presentation leaves the economy paused")
-	_advance_setup(desk, Startup.RACK+Startup.DROP+0.04)
+	_advance_setup(desk, Startup.rack_contact(0,desk.argus.active_slots)+0.04)
 	_check(desk.argus.towers[0].visible and desk.argus.rack_flashes[0] > 0.0 and desk.argus.crowd.payer_count() == 0,
 		"the first rack seats with an impact before any users arrive")
 	_advance_setup(desk, Startup.CUSTOMERS+0.22)
@@ -954,11 +954,33 @@ func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
 		_advance_setup(desk,Startup.RACK+interval*0.45)
 		_check(yard.towers[0].visible and not yard.towers[1].visible and yard.tower_heights[0] > 3.0,
 			"%s launches its first main device before revealing its second" % model)
+		_check(_rack_bottom_on_screen(yard,yard.towers[0].position) < 0.0,
+			"%s starts its first main device completely above the viewport" % model)
 		if racks > yard.DETAILED_RACKS+1:
 			var batch_launch := Startup.RACK+interval*float(yard.DETAILED_RACKS)
 			_advance_setup(desk,batch_launch+interval*0.45)
 			_check(yard.settled_racks.multimesh.visible_instance_count == 1 and yard.settled_racks.position == Vector3.ZERO,
 				"%s streams individual devices through the stationary render batch" % model)
+			var projection: Vector4 = yard.settled_racks.material_override.get_shader_parameter("startup_skyline")
+			var skyline := Plane(Vector3(projection.x,projection.y,projection.z),projection.w)
+			var highest := 0
+			for index in racks:
+				if yard.rack_cells[index].y > yard.rack_cells[highest].y: highest = index
+			for index in [yard.DETAILED_RACKS,highest,racks-1]:
+				var rest: Vector3 = yard._rack_position(index)
+				var rise: Vector3 = yard._startup_rack_offset(index,skyline)
+				var launch_y := _rack_bottom_on_screen(yard,rest+rise)
+				var landing_y := _rack_bottom_on_screen(yard,rest)
+				_check(launch_y < 0.0 and landing_y-launch_y > yard.render_size.y*0.20,
+					"%s starts device %d out of sight and gives it a visible approach" % [model,index])
+			if level in [4,7]:
+				var all_above_frame := true
+				for index in racks:
+					var at: Vector3 = yard._rack_position(index)+yard._startup_rack_offset(index,skyline)
+					if _rack_bottom_on_screen(yard,at) < 0.0: continue
+					all_above_frame = false
+					break
+				_check(all_above_frame, "%s starts every installed device above the viewport" % model)
 		var last_contact := Startup.rack_contact(racks-1,racks)
 		var array_start := Startup.array_start(int(yard.array_anchor),racks)
 		_advance_setup(desk,maxf(last_contact+0.20,array_start+Startup.DROP+0.05))
@@ -991,6 +1013,15 @@ func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
 			and desk.live.cash == saved.cash and desk.live.job == saved.job,
 			"%s hands the exact loaded state to a running workshop" % model)
 		main.free()
+
+func _rack_bottom_on_screen(yard, position: Vector3) -> float:
+	var bounds: AABB = yard.towers[0].mesh.get_aabb()
+	var bottom := -INF
+	for i in 8:
+		var at: Vector3 = yard.to_global(position+bounds.get_endpoint(i))
+		if yard.camera.is_position_behind(at): return INF
+		bottom = maxf(bottom,yard.camera.unproject_position(at).y)
+	return bottom
 
 func _advance_setup(desk, to: float) -> void:
 	while desk.company_starting() and desk.startup_age < to:

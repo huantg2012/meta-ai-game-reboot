@@ -24,8 +24,8 @@ const COUNTERS := CUSTOMERS + Crowd.ENTRANCE_DURATION
 const CONSOLE_REVEAL := COUNTERS + 0.12
 const COUNTERS_SETTLED := COUNTERS + 0.80
 const READY := COUNTERS + 0.98
-const RACK_INTERVAL := 0.096
-const MAX_RACK_HEIGHT := 10.0
+const RACK_INTERVAL := 0.077
+const RACK_SKY_MARGIN := 0.075
 
 static func supports_level(level: int) -> bool:
 	return level >= 0 and level < 7
@@ -35,14 +35,11 @@ static func lift(age: float, start: float, height: float) -> float:
 	return height*(1.0-progress*progress)
 
 static func rack_interval(count: int) -> float:
-	var span := lerpf(0.86,2.22,smoothstep(16.0,1200.0,float(count)))
+	var span := lerpf(0.70,2.0,smoothstep(16.0,1200.0,float(count)))
 	return minf(RACK_INTERVAL,span/float(maxi(1,count-1)))
 
 static func rack_flight(count: int) -> float:
-	return lerpf(DROP,0.53,smoothstep(1.0,72.0,float(count)))
-
-static func rack_height(count: int) -> float:
-	return lerpf(5.2,MAX_RACK_HEIGHT,smoothstep(6.0,360.0,float(count)))
+	return lerpf(0.53,0.75,smoothstep(1.0,72.0,float(count)))
 
 static func rack_contact(slot: int, count: int) -> float:
 	return RACK+float(slot)*rack_interval(count)+rack_flight(count)

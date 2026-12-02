@@ -461,7 +461,7 @@ func _prepare_settled_racks(count: int) -> void:
 	var start := 0 if resized else maxi(0,active_slots-DETAILED_RACKS)
 	for i in range(start,wanted):
 		batch.set_instance_transform(i,Transform3D(Basis.IDENTITY,_rack_position(i+DETAILED_RACKS)))
-	batch.custom_aabb = rack_bounds.grow(1.5).expand(rack_bounds.end+Vector3.UP*Startup.MAX_RACK_HEIGHT)
+	batch.custom_aabb = rack_bounds.grow(1.5)
 
 func _use_batch_mesh(count: int) -> void:
 	var bank: Dictionary = hardware[hardware_level]
@@ -700,8 +700,16 @@ func present_company_setup(previous: float, age: float) -> void:
 		_install_group([gate_lane,gate_arm,gate_lamp],Startup.GATE,3.8,GATE,Art.JADE,0.054)
 		crowd.stage_entrance()
 		_update_camera(1.0)
-	_present_startup_racks(age)
 	var first_contact := Startup.rack_contact(0,active_slots)
+	var scene_age := age-Startup.customer_delay(active_slots)
+	var impact := age-first_contact
+	var kick := 0.0
+	if impact >= 0.0 and impact < 0.24:
+		kick = sin(impact*45.0)*exp(-impact*16.0)*0.42
+	var intro_zoom := lerpf(0.80,1.0,smoothstep(2.0,9.0,rack_bounds.size.y))
+	var framing := lerpf(intro_zoom,1.0,smoothstep(Startup.LAB,Startup.CUSTOMERS+0.19,scene_age))
+	OrbitCamera.place(camera,camera_focus+Vector3.UP*kick,orbit,distance*framing)
+	_present_startup_racks(age)
 	var foundation_contact := Startup.FOUNDATIONS + Startup.DROP
 	var deck_contact := Startup.DECK + Startup.DROP
 	floor_material.set_shader_parameter("contact_weight", Vector2(
@@ -724,7 +732,6 @@ func present_company_setup(previous: float, age: float) -> void:
 	if landed > already_landed:
 		_flash_rack(already_landed)
 		if landed > already_landed+1: _flash_rack(landed-1)
-	var scene_age := age-Startup.customer_delay(active_slots)
 	var power := smoothstep(Startup.CUSTOMERS-0.24,Startup.CUSTOMERS,scene_age)
 	for i in mini(active_slots,towers.size()):
 		towers[i].material_override.set_shader_parameter("release_power",power)
@@ -737,35 +744,59 @@ func present_company_setup(previous: float, age: float) -> void:
 	contract.visible = age >= Startup.TILL+Startup.DROP and (_bought("strike") or _bought("permit"))
 	var stock := ceili(visible_stock*Startup.count_fraction(scene_age))
 	for i in visible_stock: inventory[i].visible = i < stock
-	var impact := age-first_contact
-	var kick := 0.0
-	if impact >= 0.0 and impact < 0.24:
-		kick = sin(impact*45.0)*exp(-impact*16.0)*0.42
-	var intro_zoom := lerpf(0.80,1.0,smoothstep(2.0,9.0,rack_bounds.size.y))
-	var framing := lerpf(intro_zoom,1.0,smoothstep(Startup.LAB,Startup.CUSTOMERS+0.19,scene_age))
-	OrbitCamera.place(camera,camera_focus+Vector3.UP*kick,orbit,distance*framing)
 	if scene_age >= Startup.READY-0.000001:
 		startup_installation.clear()
 
 func _present_startup_racks(age: float) -> void:
 	var interval := Startup.rack_interval(active_slots)
 	var flight := Startup.rack_flight(active_slots)
-	var height := Startup.rack_height(active_slots)
+	var ended := age >= Startup.rack_contact(maxi(0,active_slots-1),active_slots)+0.19
+	var skyline := _startup_skyline() if active_slots > 0 and not ended else Plane()
 	var launched := Startup.rack_prefix(age,active_slots)
 	for i in mini(active_slots,towers.size()):
 		var progress := clampf((age-Startup.RACK-float(i)*interval)/flight,0.0,1.0)
-		var lift := 1.0-progress*progress
-		var sway := 2.0*fposmod(float(i)*0.618,1.0)-1.0
+		var offset := _startup_rack_offset(i,skyline)*(1.0-progress*progress) if progress < 1.0 else Vector3.ZERO
 		var tower := towers[i]
 		tower.visible = i < launched
-		tower.position = _rack_position(i)+Vector3(1.35*sway,height,0.48)*lift
-		tower_heights[i] = height*lift
+		tower.position = _rack_position(i)+offset
+		tower_heights[i] = offset.y
 	var batch := settled_racks.multimesh
 	batch.visible_instance_count = maxi(0,launched-DETAILED_RACKS)
 	var material := settled_racks.material_override as ShaderMaterial
-	var ended := age >= Startup.rack_contact(maxi(0,active_slots-1),active_slots)+0.19
 	material.set_shader_parameter("startup_rack_timing",Vector4(-1.0 if ended else age,Startup.RACK,interval,flight))
-	material.set_shader_parameter("startup_rack_height",height)
+	if active_slots <= DETAILED_RACKS: return
+	var bounds := rack_bounds.grow(1.5)
+	if not ended:
+		var normal := global_transform.basis.transposed()*skyline.normal
+		var raise := _startup_rise(_back_corner(bounds,normal),skyline)
+		bounds = bounds.expand(bounds.end+Vector3.UP*raise)
+		var world_normal := skyline.normal
+		material.set_shader_parameter("startup_skyline",Vector4(world_normal.x,world_normal.y,world_normal.z,skyline.d))
+	if batch.custom_aabb != bounds: batch.custom_aabb = bounds
+
+func _startup_skyline() -> Plane:
+	# The upper camera ray and the camera's right axis form a plane through the lens.
+	var viewport_size := camera.get_viewport().get_visible_rect().size
+	var upper_ray := camera.project_ray_normal(Vector2(viewport_size.x*0.5,-viewport_size.y*Startup.RACK_SKY_MARGIN))
+	var normal := camera.global_transform.basis.x.cross(upper_ray).normalized()
+	var mesh: Mesh = hardware[hardware_level].rack
+	var local_normal := global_transform.basis.transposed()*normal
+	var clearance := local_normal.dot(_back_corner(mesh.get_aabb(),local_normal))
+	return Plane(normal,normal.dot(camera.global_position)-clearance)
+
+func _back_corner(bounds: AABB, normal: Vector3) -> Vector3:
+	return Vector3(bounds.position.x if normal.x >= 0.0 else bounds.end.x,
+		bounds.position.y if normal.y >= 0.0 else bounds.end.y,
+		bounds.position.z if normal.z >= 0.0 else bounds.end.z)
+
+func _startup_rise(at: Vector3, skyline: Plane) -> float:
+	return maxf(0.0,(skyline.d-skyline.normal.dot(to_global(at)))/skyline.normal.dot(global_transform.basis.y))
+
+func _startup_rack_offset(slot: int, skyline: Plane) -> Vector3:
+	var sway := 2.0*fposmod(float(slot)*0.618,1.0)-1.0
+	var drift := Vector3(1.35*sway,0,0.48)
+	drift.y = _startup_rise(_rack_position(slot)+drift,skyline)
+	return drift
 
 func _install_group(nodes: Array, start: float, height: float, contact: Vector3, ink: Color, spacing := 0.0) -> void:
 	var rest := {}
