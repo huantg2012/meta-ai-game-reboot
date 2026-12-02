@@ -1213,7 +1213,15 @@ func _order_tooltip(at_position: Vector2) -> String:
 	var note := _reason(item)
 	if item.reason == "model_locked":
 		note = "需 L%02d %s 解锁" % [item.required_level,item.required_model]
-	elif not research_tab and item.reason != "purchase_cap":
+	elif research_tab:
+		lines.append("锁定 %s 算力 · %s" % [_n(item.capacity),_duration(item.duration)])
+		lines.append("项目期间总占用 %s · 完工后现有订阅占用 %s" % [
+			_n(item.running_capacity),_n(item.migration_capacity),
+		])
+		if item.reason == "capacity":
+			lines.append(_job_capacity_requirement(item))
+			note = "当前总算力 %s · 还差 %s 算力" % [_n(live.capacity),_job_capacity_gap(item)]
+	elif item.reason != "purchase_cap":
 		var capacity_gain := 0.0
 		for effect: Dictionary in item.effects:
 			if effect.op == "capacity_packs": capacity_gain += float(effect.amount)
@@ -1714,6 +1722,7 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	_text(action.position.x,24,item.name,18,PRINT,title_width,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	if research_tab:
 		var info := "锁定 %s 算力 · %s" % [_n(item.capacity),_duration(item.duration)]
+		if item.reason == "capacity": info = _job_capacity_requirement(item)
 		_text(action.position.x,44,info,15,DIM_INK,action.size.x,null,HORIZONTAL_ALIGNMENT_LEFT,order_content)
 	else:
 		_draw_purchase_effects(item,false)
@@ -1735,6 +1744,7 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	order_content.draw_rect(action,fill)
 	order_content.draw_rect(Rect2(action.position.x,action.end.y-2,action.size.x,2),GOLD if active and over else Color("#867c66"))
 	var state := ("研究" if research_tab else "购入") if active else _reason(item)
+	if research_tab and item.reason == "capacity": state = "还差 %s 算力" % _job_capacity_gap(item)
 	var state_width := ceilf(heavy.get_string_size(state,HORIZONTAL_ALIGNMENT_LEFT,-1,DETAIL_PT).x)
 	_text(action.position.x+8,baseline,amount,18,PRINT if recommended else (PALE if active else DIM_INK),
 		action.size.x-state_width-26,heavy,HORIZONTAL_ALIGNMENT_LEFT,order_content)
@@ -1859,8 +1869,15 @@ func _draw_scene_action(id: String, quote: Dictionary, job: Dictionary, accent: 
 func _scene_action_blocker(quote: Dictionary) -> String:
 	match quote.reason:
 		"intelligence": return "智能不足 · 需 %s" % _n(quote.min_iq)
-		"capacity": return "总算力不足 · 需 %s" % _n(quote.required_capacity)
+		"capacity": return "%s · 差 %s" % [_job_capacity_requirement(quote),_job_capacity_gap(quote)]
 	return _reason(quote)
+
+func _job_capacity_requirement(quote: Dictionary) -> String:
+	var phase := "完工" if quote.migration_capacity > quote.running_capacity else "开工"
+	return "%s需总算力 %s" % [phase,_n(quote.required_capacity)]
+
+func _job_capacity_gap(quote: Dictionary) -> String:
+	return _n(ceilf(maxf(0.0,float(quote.required_capacity)-float(live.capacity))))
 
 func _action_progress(job: Dictionary) -> float:
 	if job.is_empty(): return 0.0

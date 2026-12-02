@@ -338,8 +338,9 @@ func _job_quote(kind: String, id: String) -> Dictionary:
 		"points": float(item.get("points", 0.0)), "efficiency": _efficiency_factor(item.get("effects", [])),
 		"min_iq": float(_stage()["iq"]) * (1.0 + float(item["iq_bonus"]) * modifier) if is_evolution else 0.0,
 	}
+	quote["running_capacity"] = ceilf(occupancy + float(quote["capacity"]))
 	quote["migration_capacity"] = ceilf(weighted * _future_load(quote))
-	quote["required_capacity"] = ceilf(maxf(occupancy + float(quote["capacity"]), weighted * _future_load(quote)))
+	quote["required_capacity"] = maxf(quote["running_capacity"], quote["migration_capacity"])
 	quote["learned"] = _state["learned"].has(id)
 	var reason := ""
 	if quote["learned"]:

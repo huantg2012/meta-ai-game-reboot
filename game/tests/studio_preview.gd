@@ -30,6 +30,7 @@ func _run() -> void:
 	studio.set_process(false)
 	_capacity_scale()
 	_echo()
+	_research_capacity_threshold()
 	if failures.is_empty():
 		_combined_expansion()
 	if failures.is_empty():
@@ -655,6 +656,38 @@ func _prometheus_expansion() -> void:
 		"deliveries still add complete main devices to a campus already containing thousands")
 	yard.clear()
 	yard.use_live_resource_scale = false
+
+func _research_capacity_threshold() -> void:
+	var desk = Scene.instantiate()
+	root.add_child(desk)
+	desk.set_process(false)
+	var economy: Economy = desk.session.economy
+	var save := economy.export_state()
+	save.state.merge({"seats":1356,"capacity":1432,"cash":900.0,"pending":0,"paused":true},true)
+	_check(economy.restore(save), "the reported ECHO capacity state is a valid save")
+	desk.buttons.labtab.pressed.emit()
+	var product: Dictionary = desk.rows[0]
+	_check(desk.live.free == 76 and product.capacity == 61 and product.running_capacity == 1417
+		and product.migration_capacity == 1601 and product.required_capacity == 1601 and desk.buttons.row0.disabled,
+		"the product is blocked by post-research subscription load despite idle capacity covering its lock")
+	_check(desk._scene_action_blocker(product) == "完工需总算力 1601 · 差 169"
+		and desk.buttons.row0.tooltip_text.contains("锁定 61 算力")
+		and desk.buttons.row0.tooltip_text.contains("当前总算力 1432 · 还差 169 算力"),
+		"both research entry points explain the missing compute")
+	save.state.seats = 1410
+	_check(economy.restore(save), "the running-capacity fixture restores")
+	desk._refresh()
+	var engine := economy._job_quote("research","L1/RES/engine")
+	_check(desk._scene_action_blocker(engine) == "开工需总算力 1448 · 差 16",
+		"the UI distinguishes a lock that does not fit from the post-research requirement")
+	save.state.seats = 1356
+	for capacity in [1600,1601]:
+		save.state.capacity = capacity
+		_check(economy.restore(save), "the capacity-boundary fixture restores")
+		desk._refresh()
+		_check(desk.buttons.row0.disabled == (capacity == 1600),
+			"the minimum total capacity is enforced without changing the lock")
+	desk.free()
 
 func _orbital_installations() -> void:
 	var fleet := preload("res://preview/orbital_installations.gd").new()
