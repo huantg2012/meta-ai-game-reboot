@@ -35,6 +35,7 @@ static func paint(p, level: int, view: Dictionary, t: float, pulse: float) -> vo
 		7: _well(p, view, t, pulse)
 		8: _atlas(p, view, t, pulse)
 		_: _lens(p, view, t, pulse)
+	p.installations.draw_horizon(p)
 
 static func _hash(x: int, y: int) -> int:
 	var bits := (x*1597333 + y*607483 + 2133497) & 0x7fffffff
@@ -266,8 +267,12 @@ static func _apparition(p,level: int, bounds: Rect2,v: Dictionary,t: float,pulse
 		var r := 8.0+24.0*(1.0-pulse)
 		_arc(p,eye,Vector2(r,r*0.53),0.15,2.7,-0.18,bright,2)
 
+static func _hardware_index(banks: Vector3i, bank: int, slot: int) -> int:
+	return slot + (banks.x if bank >= 1 else 0) + (banks.y if bank >= 2 else 0)
+
 static func _server(p, at: Vector2, size: float, index: int, banks: Vector3i, bank: int, t: float) -> void:
 	# Unshrouded, upright backplane. Each blade casts its own shadow against the rail.
+	if p.installations.totem != "": return
 	var slots := banks[bank]/3
 	var total := banks.x+banks.y+banks.z
 	var x := roundi(at.x)
@@ -280,6 +285,7 @@ static func _server(p, at: Vector2, size: float, index: int, banks: Vector3i, ba
 		p.line(x,y-1,x+w,y-1,BLUE)
 		return
 	for blade in 3:
+		if _hardware_index(banks,bank,index*3+blade) >= p.installations.installed: continue
 		var sx := x+blade*maxi(2,roundi(w/3.0))
 		var sy := y-blade
 		var channel := ComputeLoad.bank_index(banks,bank,index*3+blade)
@@ -585,6 +591,7 @@ static func _ring(p,center:Vector2,axes:Vector2,tilt:float,start:float,end:float
 	_arc(p,center+Vector2(0,width),axes,start,end,tilt,DEEP,width+2)
 	_arc(p,center,axes,start,end,tilt,STEEL,width)
 	_arc(p,center-Vector2(0,2),axes,start,end,tilt,Color("#b4b6a4") if front else BLUE)
+	if p.installations.totem != "": return
 	var bank := 0 if front else 1
 	var installed := banks[bank]
 	var total := banks.x+banks.y+banks.z
@@ -597,7 +604,7 @@ static func _ring(p,center:Vector2,axes:Vector2,tilt:float,start:float,end:float
 		var slot := (k*7+5)%n if front else (k*3+1)%n
 		var reach := (15.0+5*sin(a)) if front else 6.0
 		var w := 4.6 if front else 2.6
-		if slot>=installed:
+		if slot>=installed or _hardware_index(banks,bank,slot) >= p.installations.installed:
 			p.line(at.x,at.y,at.x+outside.x*3,at.y+outside.y*3,BLUE,2)
 			continue
 		# Pair of exposed cooling wings and central register. Rails visibly recede behind the globe.
@@ -692,13 +699,14 @@ static func _stellar_blades(p,banks:Vector3i,t:float) -> void:
 		var axes := Vector2(157+track*17,68+track*17)
 		_arc(p,center,axes,-0.8,2.4,tilt,BLUE,3)
 		_arc(p,center+Vector2(0,2),axes,-0.8,2.4,tilt,STEEL)
+		if p.installations.totem != "": continue
 		for j in 14:
 			var a := -0.49+2.15*j/13.0
 			var loc := _orbit_pos(center,axes,a,tilt)
 			var f := (_orbit_pos(center,axes,a+0.015,tilt)-loc).normalized()
 			var normal := Vector2(-f.y,f.x)
 			var socket := (5*j+4)%14
-			if socket>=cells:
+			if socket>=cells or _hardware_index(banks,track,socket) >= p.installations.installed:
 				p.rect(loc.x-1,loc.y,3,2,STEEL)
 				continue
 			var w := 3.5+track

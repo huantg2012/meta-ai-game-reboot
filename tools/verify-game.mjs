@@ -48,9 +48,14 @@ try {
   if (result.status !== 0) {
     process.exitCode=result.status??1;
   } else {
-    const events=spawnSync(godot,['--headless','--path',game,'--script','res://tests/world_events.gd'],{stdio:'inherit',timeout:30000});
-    if(events.error) throw events.error;
-    process.exitCode=events.status??1;
+    for (const suite of ['world_events', 'totem_economy', 'totem_orbits', 'totem_workshop']) {
+      const run = spawnSync(godot, ['--headless', '--path', game, '--script', 'res://tests/'+suite+'.gd'], {stdio:'inherit', timeout:30000});
+      if (run.error) throw run.error;
+      if (run.status !== 0) {
+        process.exitCode = run.status ?? 1;
+        break;
+      }
+    }
   }
 } finally {
   rmSync(temp,{recursive:true,force:true});

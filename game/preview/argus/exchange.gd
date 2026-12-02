@@ -5,8 +5,10 @@ const Crowd = preload("res://preview/argus/crowd.gd")
 const OrbitCamera = preload("res://preview/argus/orbit_camera.gd")
 const Models = preload("res://preview/objects/models.gd")
 const KnowledgeBay = preload("res://preview/argus/knowledge_bay.gd")
+const TotemLayout = preload("res://preview/totems/totem_layout.gd")
 const RackLayout = preload("res://preview/argus/rack_layout.gd")
 const ArrayStructure = preload("res://preview/argus/array_structure.gd")
+const EventHorizon = preload("res://preview/argus/event_horizon.gdshader")
 const Ground = preload("res://preview/argus/ground.gdshader")
 const Finish = preload("res://preview/argus/pixel_finish.gdshader")
 const ComputeLoad = preload("res://preview/compute_load.gd")
@@ -24,6 +26,11 @@ const RACK_FLASH_SECONDS := 0.28
 const RACK_FALL := 0.64
 const RACK_WAVE_SIZE := 24
 const RACK_STAGGER := 0.046
+const TOTEM_FALL := 1.05
+const TOTEM_STAGGER := 0.12
+const REFORM_FLIGHT := 1.45
+const REFORM_SPREAD := 0.98
+const DELIVERY_GLOW := 2.4
 const BREAKER_SOCKETS := [Vector3i(4,0,2),Vector3i(-1,0,3),Vector3i(1,0,5)]
 const BREAKER_ANGLES := [0.0,PI,PI*0.5]
 const VAULT_BAYS := 8
@@ -71,6 +78,14 @@ var rack_conduits: MultiMeshInstance3D
 var rack_breakers: Array[MeshInstance3D] = []
 var rack_layout := RackLayout.new()
 var rack_cells: Array[Vector3i] = rack_layout.cells
+var active_totem := ""
+var horizon: MeshInstance3D
+var horizon_formed := -INF
+var horizon_radius_scale := 1.0
+var eye_formed := -INF
+var reform_sources: Array[Transform3D] = []
+var reform_started := -INF
+var delivery_first := -1
 var occupied_footings: Dictionary[Vector2i,int] = {}
 var rack_bounds := AABB()
 var required_procession_radius := Crowd.Orbits.BASE_RADIUS
@@ -82,6 +97,11 @@ var rack_flashes := PackedFloat32Array()
 class RackCue:
 	var slot: int
 	var at: float
+	var offset := Vector3.ZERO
+	var duration := RACK_FALL
+	var launch_captured := false
+	var redirect_at := -INF
+	var redirect_from := Vector3.ZERO
 
 	func _init(index: int, timestamp: float) -> void:
 		slot = index
@@ -157,6 +177,16 @@ func _build() -> void:
 	gate_arm = _piece(Art.admission_arm(),GATE+Vector3(-0.94,0.50,0))
 	gate_lamp = _block(Vector3(0.39,0.20,0.51),Art.JADE,GATE+Vector3(-0.94,0.96,0))
 	_build_storage()
+	var sphere := SphereMesh.new()
+	sphere.radius = 6.2
+	sphere.height = sphere.radius*2.0
+	sphere.radial_segments = 48
+	sphere.rings = 20
+	horizon = _piece(sphere,Vector3.ZERO)
+	var horizon_material := ShaderMaterial.new()
+	horizon_material.shader = EventHorizon
+	horizon.material_override = horizon_material
+	horizon.hide()
 	array_structure = _piece(null,Vector3.ZERO)
 	_install_power_material(array_structure,0.27)
 	array_structure.visible = false
@@ -178,7 +208,7 @@ func _build_storage() -> void:
 	foundation_meshes = [Art.rack_base(),Art.rack_base(true)]
 	foundations = _batch_mesh(foundation_meshes[0],32)
 	rack_conduits = _batch_mesh(Art.rack_conduit(),64)
-	settled_racks = _batch_mesh(null,32)
+	settled_racks = _batch_mesh(null,32,true)
 	var batch_material := ShaderMaterial.new()
 	batch_material.shader = ComputePower
 	batch_material.set_shader_parameter("first_batched_slot",float(DETAILED_RACKS))
@@ -209,10 +239,12 @@ func _build_storage() -> void:
 		for j in BONDS_PER_BAY:
 			inventory.append(_piece(null,origin))
 
-func _batch_mesh(mesh: Mesh, capacity: int) -> MultiMeshInstance3D:
+func _batch_mesh(mesh: Mesh, capacity: int, reform_data := false) -> MultiMeshInstance3D:
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = MultiMesh.new()
 	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	batch.multimesh.use_colors = reform_data
+	batch.multimesh.use_custom_data = reform_data
 	batch.multimesh.mesh = mesh
 	batch.multimesh.instance_count = capacity
 	batch.multimesh.visible_instance_count = 0
@@ -277,7 +309,11 @@ func _build_sparks() -> MultiMeshInstance3D:
 	return particles
 
 func _rack_position(index: int) -> Vector3:
-	return _slot_position(rack_cells[index])
+	return _rack_transform(index).origin
+
+func _rack_transform(index: int) -> Transform3D:
+	if not active_totem.is_empty(): return TotemLayout.socket(active_totem,index)
+	return Transform3D(Basis.IDENTITY,_slot_position(rack_cells[index]))
 
 func _equip_generation(level: int) -> void:
 	if level == hardware_level: return
@@ -337,17 +373,47 @@ func apply(next: Dictionary) -> void:
 	knowledge.show_count(_plate_count(next))
 	var visible_volume := float(next.get("compute_installations",_visible_rack_volume(float(next.capacity))))
 	var desired := ceili(visible_volume)
-	rack_layout.ensure(desired)
+	var next_totem := str(next.get("active_totem",""))
+	if not next_totem.is_empty() and not TotemLayout.available(next_totem): next_totem = ""
+	var switching := next_totem != active_totem
+	if switching and not first and not changing_level:
+		for drop in rack_drops:
+			if drop.at <= time:
+				drop.redirect_at = time
+				drop.redirect_from = _flight_rack(drop.slot).position
+		_begin_reform(mini(_seated_count(),desired))
+	elif first or changing_level:
+		_end_reform()
+	active_totem = next_totem
+	if active_totem.is_empty(): rack_layout.ensure(desired)
+	var detailed_before := towers.size()
 	_allocate_racks(desired)
-	var has_new_extent := desired!=active_slots or first
+	if switching or first or detailed_before != towers.size() or (active_totem == "eye" and desired != active_slots):
+		_set_totem_style(desired)
+	if switching or first:
+		eye_formed = -INF
+		horizon_formed = -INF
+		horizon.hide()
+		if active_totem == "black_hole" and desired >= TotemLayout.core_count(active_totem):
+			horizon_radius_scale = TotemLayout.horizon_scale(desired)
+			horizon_formed = time+1.35 if not first else -1.0
+		if active_totem == "eye" and not first and desired >= TotemLayout.core_count(active_totem):
+			eye_formed = time+REFORM_FLIGHT+REFORM_SPREAD-0.20
+	var has_new_extent := desired!=active_slots or first or switching
 	var old_stock := visible_stock
 	visible_stock = _stock_count(float(next.cash))
 	if has_new_extent or changing_level:
-		_rebuild_footprint(desired)
+		if active_totem.is_empty():
+			_rebuild_footprint(desired)
+		else:
+			_rebuild_totem_footprint(desired)
 		_use_batch_mesh(desired)
-		_prepare_settled_racks(desired)
+		_prepare_settled_racks(desired,switching or first)
+		if switching or first:
+			for i in mini(desired,towers.size()):
+				towers[i].transform = _rack_transform(i)
 		crowd.reserve_workshop(required_procession_radius,first or changing_level)
-		if desired > 0 and hardware_level >= 4:
+		if desired > 0 and hardware_level >= 4 and active_totem.is_empty():
 			var array_width := minf(6.0,rack_bounds.size.x)
 			var array_half_width := array_width*0.5+0.75
 			if changing_level or not is_equal_approx(array_width,array_mesh_width):
@@ -404,6 +470,7 @@ func apply(next: Dictionary) -> void:
 	if has_new_extent and active_slots > 0 and active_slots <= towers.size():
 		towers[active_slots-1].scale.y = 1.0
 	active_slots = desired
+	if switching and not reform_sources.is_empty(): _advance_reform()
 	if has_new_extent or changing_level: _sync_seated_racks()
 	tip_scale = clampf(visible_volume-active_slots+1,0.15,1.0)
 	if active_slots > 0 and active_slots <= towers.size() and not release_pose_applied:
@@ -423,6 +490,56 @@ func apply(next: Dictionary) -> void:
 	if first:
 		_equipment(0.0)
 		_tickets()
+
+func _set_totem_style(count: int) -> void:
+	var mode := 1.0 if active_totem == "eye" else (2.0 if active_totem == "black_hole" else 0.0)
+	var focus := TotemLayout.focal_point(active_totem) if mode > 0.0 else Vector3.ZERO
+	var eye_scale := 1.0
+	if active_totem == "eye":
+		focus = TotemLayout.eye_focus(count)
+		eye_scale = TotemLayout.eye_light_scale(count)
+	for machine in [settled_racks]+towers+flight_towers:
+		machine.material_override.set_shader_parameter("eye_light_scale",eye_scale)
+		machine.material_override.set_shader_parameter("totem_style",Vector4(focus.x,focus.y,focus.z,mode))
+		machine.material_override.set_shader_parameter("eye_closure",0.0)
+	if active_totem == "black_hole": horizon.position = focus
+
+func _totem_formation(dt: float) -> void:
+	if active_totem == "black_hole":
+		var target := TotemLayout.horizon_scale(_seated_count())
+		horizon_radius_scale = lerpf(horizon_radius_scale,target,1.0-exp(-dt*4.8))
+		var grown := smoothstep(0.0,0.64,time-horizon_formed) if is_finite(horizon_formed) else 0.0
+		_pose_horizon(grown)
+	elif is_finite(eye_formed):
+		var age := time-eye_formed
+		if age < 0.0: return
+		var closure := smoothstep(0.0,0.23,age)*(1.0-smoothstep(0.26,0.92,age))
+		var focus_y := TotemLayout.eye_focus(active_slots).y
+		for i in mini(towers.size(),_seated_count()):
+			var y := _reform_pose(i).origin.y if i < reform_sources.size() else _rack_position(i).y
+			towers[i].position.y = lerpf(y,focus_y,closure*0.89)
+		settled_racks.material_override.set_shader_parameter("eye_closure",closure)
+		if age >= 0.92: eye_formed = -INF
+
+func _pose_horizon(grown: float) -> void:
+	horizon.visible = grown > 0.005
+	if horizon.visible:
+		horizon.scale = Vector3.ONE*grown*horizon_radius_scale
+		horizon.position.y = TotemLayout.focal_point("black_hole").y+4.2*(horizon_radius_scale-1.0)
+
+func _rebuild_totem_footprint(count: int) -> void:
+	occupied_footings.clear()
+	foundations.multimesh.visible_instance_count = 0
+	rack_conduits.multimesh.visible_instance_count = 0
+	for breaker in rack_breakers: breaker.hide()
+	rack_bounds = TotemLayout.bounds(active_totem,count)
+	required_procession_radius = Crowd.Orbits.BASE_RADIUS
+	for i in 8:
+		var point := rack_bounds.get_endpoint(i)
+		_reserve_corner(Vector2(absf(point.x),absf(point.z)))
+	var center := rack_bounds.get_center()
+	floor_material.set_shader_parameter("suspended_racks",true)
+	floor_material.set_shader_parameter("rack_shadow",Vector4(center.x,center.z,rack_bounds.size.x*0.39,rack_bounds.size.z*0.38))
 
 func _rebuild_footprint(active: int) -> void:
 	occupied_footings.clear()
@@ -445,6 +562,7 @@ func _rebuild_footprint(active: int) -> void:
 			maxf(absf(bounds.position.z),absf(bounds.end.z))))
 	var center := rack_bounds.get_center()
 	var extent := rack_bounds.size
+	floor_material.set_shader_parameter("suspended_racks",false)
 	floor_material.set_shader_parameter("rack_shadow", Vector4(center.x,center.z,extent.x*0.49,extent.z*0.53))
 
 func _reserve_instances(batch: MultiMesh, wanted: int) -> bool:
@@ -453,15 +571,68 @@ func _reserve_instances(batch: MultiMesh, wanted: int) -> bool:
 	batch.visible_instance_count = 0
 	return true
 
-func _prepare_settled_racks(count: int) -> void:
+func _prepare_settled_racks(count: int, relayout: bool) -> void:
 	var batch := settled_racks.multimesh
 	var wanted := maxi(0,count-DETAILED_RACKS)
 	if wanted == 0: return
 	var resized := _reserve_instances(batch,wanted)
-	var start := 0 if resized else maxi(0,active_slots-DETAILED_RACKS)
+	var start := 0 if resized or relayout else maxi(0,active_slots-DETAILED_RACKS)
 	for i in range(start,wanted):
-		batch.set_instance_transform(i,Transform3D(Basis.IDENTITY,_rack_position(i+DETAILED_RACKS)))
-	batch.custom_aabb = rack_bounds.grow(1.5)
+		var index := i + DETAILED_RACKS
+		var target := _rack_transform(index)
+		batch.set_instance_transform(i,target)
+		batch.set_instance_color(i,Color.WHITE)
+		if index < reform_sources.size():
+			var previous := reform_sources[index]
+			var local_offset := target.basis.inverse()*(previous.origin-target.origin)
+			var yaw := wrapf(previous.basis.get_euler().y-target.basis.get_euler().y,-PI,PI)
+			batch.set_instance_custom_data(i,Color(local_offset.x,local_offset.y,local_offset.z,yaw))
+	var bounds := rack_bounds.grow(1.5)
+	if not reform_sources.is_empty():
+		for source in reform_sources: bounds = bounds.expand(source.origin)
+		bounds = bounds.grow(11.0)
+	batch.custom_aabb = bounds
+
+# The first few detailed devices use these same wave and arc equations as the GPU bank.
+# Only a switch needs the previous transforms; ordinary play retains no second fleet.
+func _begin_reform(count: int) -> void:
+	var sources: Array[Transform3D] = []
+	sources.resize(count)
+	for i in count:
+		sources[i] = _reform_pose(i) if i < reform_sources.size() else _rack_transform(i)
+	reform_sources = sources
+	reform_started = time
+	delivery_first = -1
+	settled_racks.material_override.set_shader_parameter("delivery_trace",Vector3.ZERO)
+
+func _reform_pose(index: int) -> Transform3D:
+	var target := _rack_transform(index)
+	var previous := reform_sources[index]
+	var seed := fposmod(index*0.618,1.0)
+	var delay := REFORM_SPREAD*(seed*0.65+0.35*float(index)/reform_sources.size())
+	var t := clampf((time-reform_started-delay)/REFORM_FLIGHT,0.0,1.0)
+	var eased := smoothstep(0.0,1.0,t)
+	var arc := sin(PI*t)
+	var pose := previous.interpolate_with(target,eased)
+	var sweep := Vector3((seed-0.5)*6.0,4.0+4.0*seed,2.1*(0.5-seed))
+	pose.origin += target.basis*sweep*arc
+	pose.basis = pose.basis.rotated(Vector3.UP,arc*(seed-0.5)*2.8)
+	return pose
+
+func _advance_reform() -> void:
+	var elapsed := time-reform_started
+	for i in mini(towers.size(),reform_sources.size()): towers[i].transform = _reform_pose(i)
+	if elapsed >= REFORM_SPREAD+REFORM_FLIGHT:
+		_end_reform()
+	else:
+		settled_racks.material_override.set_shader_parameter("reform_wave",
+			Vector4(elapsed,REFORM_SPREAD,REFORM_FLIGHT,reform_sources.size()))
+
+func _end_reform() -> void:
+	reform_sources.clear()
+	reform_started = -INF
+	settled_racks.material_override.set_shader_parameter("reform_wave",Vector4(-1,0,1,0))
+	if active_slots > DETAILED_RACKS: settled_racks.multimesh.custom_aabb = rack_bounds.grow(1.5)
 
 func _use_batch_mesh(count: int) -> void:
 	var bank: Dictionary = hardware[hardware_level]
@@ -556,6 +727,7 @@ func _burst(at: Vector3, color: Color, particles: int, duration: float) -> void:
 	pulses.append({"at":at,"color":color,"n":particles,"until":time+duration,"length":duration})
 
 func clear() -> void:
+	_end_reform()
 	if not startup_installation.is_empty():
 		_present_startup_racks(Startup.rack_contact(maxi(0,active_slots-1),active_slots)+0.2)
 	for group in startup_installation:
@@ -652,8 +824,10 @@ func set_release_pose(at: float, flash: float) -> void:
 func _apply_release_pose() -> void:
 	var assembling := release_age >= 0.0
 	for i in mini(active_slots,towers.size()):
-		var cell := rack_cells[i]
-		var delay := 0.027*cell.z+0.014*cell.y+0.012*absf(cell.x)
+		var delay := 0.18*fposmod(i*0.618,1.0)
+		if active_totem.is_empty():
+			var cell := rack_cells[i]
+			delay = 0.027*cell.z+0.014*cell.y+0.012*absf(cell.x)
 		var amount := Release.workshop_shape(release_age,delay) if assembling else Vector3.ONE
 		var tower := towers[i]
 		tower.scale = amount*Vector3(1.0,lerpf(0.86,1.0,tip_scale) if i == active_slots-1 else 1.0,1.0)
@@ -726,6 +900,10 @@ func present_company_setup(previous: float, age: float) -> void:
 			start += group.spacing
 		if group.spacing == 0.0 and previous < start+Startup.DROP and age >= start+Startup.DROP:
 			_burst(group.contact,group.ink,24,0.38)
+	if active_totem == "black_hole":
+		var core := TotemLayout.core_count(active_totem)
+		var grown := smoothstep(0.0,0.64,age-Startup.rack_contact(core-1,active_slots)) if active_slots >= core else 0.0
+		_pose_horizon(grown)
 	var flight := Startup.rack_flight(active_slots)
 	var landed := Startup.rack_prefix(age,active_slots,flight)
 	var already_landed := Startup.rack_prefix(previous,active_slots,flight)
@@ -923,8 +1101,10 @@ func _update_compute_load(load: Vector2, volume: float, slots: int, first: bool,
 		var next := ComputeLoad.slice(load,i,volume)
 		if not first and (refit or i>=active_slots):
 			_retarget_power(towers[i],motion,Vector2.ZERO,true,0.0)
-		var cell := rack_cells[i]
-		var delay := cell.y*0.024+absf(cell.x)*0.020
+		var delay := 0.17*fposmod(i*0.618,1.0)
+		if active_totem.is_empty():
+			var cell := rack_cells[i]
+			delay = cell.y*0.024+absf(cell.x)*0.020
 		if next.y < motion.target.y: delay = 0.18-delay
 		_retarget_power(towers[i],motion,next,first,delay)
 	var batch := settled_racks.material_override as ShaderMaterial
@@ -954,6 +1134,9 @@ func _flight_rack(index: int) -> MeshInstance3D:
 	return flight_towers[index%RACK_WAVE_SIZE]
 
 func _schedule_racks(desired: int) -> void:
+	if not active_totem.is_empty():
+		_queue_totem_racks(active_slots,desired)
+		return
 	var first_drop := maxi(active_slots,desired-RACK_WAVE_SIZE)
 	while rack_drops.size() > RACK_WAVE_SIZE-(desired-first_drop):
 		_finish_flight(rack_drops.pop_front().slot)
@@ -969,21 +1152,38 @@ func _schedule_racks(desired: int) -> void:
 		if i >= DETAILED_RACKS: _retarget_power(_flight_rack(i),ComputeLoad.new(),Vector2.ZERO,true,0.0)
 		_pose_flight(drop,desired)
 
+func _queue_totem_racks(first: int, desired: int) -> void:
+	var launch := time
+	if not rack_drops.is_empty():
+		first = rack_drops.back().slot+1
+		launch = maxf(time,rack_drops.back().at+TOTEM_STAGGER)
+	var interval := TOTEM_STAGGER if desired-first <= RACK_WAVE_SIZE else TOTEM_STAGGER*0.5
+	for index in range(first,mini(desired,first+RACK_WAVE_SIZE-rack_drops.size())):
+		var drop := RackCue.new(index,launch)
+		drop.duration = TOTEM_FALL
+		rack_drops.append(drop)
+		if index >= DETAILED_RACKS: _retarget_power(_flight_rack(index),ComputeLoad.new(),Vector2.ZERO,true,0.0)
+		_pose_flight(drop,desired)
+		launch += interval
+
 func _drop_height(index: int) -> float:
 	return 7.2+fposmod(index*0.618,1.0)*1.8
 
 func _finish_flight(index: int) -> void:
 	var rack := _flight_rack(index)
-	rack.position = _rack_position(index)
-	rack.rotation = Vector3.ZERO
+	rack.transform = _rack_transform(index)
 	rack.hide()
 	if index < DETAILED_RACKS: tower_heights[index] = 0.0
 
 func _reset_construction() -> void:
-	for drop in rack_drops: _finish_flight(drop.slot)
+	for drop in rack_drops: _flight_rack(drop.slot).hide()
 	rack_drops.clear()
+	for i in mini(towers.size(),mini(active_slots,rack_cells.size())):
+		towers[i].transform = _rack_transform(i)
 	rack_impacts.clear()
 	last_impact = -INF
+	delivery_first = -1
+	settled_racks.material_override.set_shader_parameter("delivery_trace",Vector3.ZERO)
 	last_install_sound = -INF
 	if install_sound != null: install_sound.stop()
 	tower_heights.fill(0.0)
@@ -992,29 +1192,48 @@ func _reset_construction() -> void:
 
 func _pose_flight(drop: RackCue,count: int) -> void:
 	var index := drop.slot
-	var progress := clampf((time-drop.at)/RACK_FALL,0.0,1.0)
+	var progress := clampf((time-drop.at)/drop.duration,0.0,1.0)
 	var remaining := 1.0-progress*progress
-	var lift := _drop_height(index)*remaining
 	var lean := -1.0 if index%2 == 0 else 1.0
 	var rack := _flight_rack(index)
+	var target := _rack_transform(index)
 	rack.visible = time >= drop.at and index < count
-	rack.position = _rack_position(index)+Vector3(lean*0.95*remaining,lift,0.55*remaining)
-	rack.rotation = Vector3(0.11,-lean*0.20,lean*0.15)*remaining
-	if index < DETAILED_RACKS: tower_heights[index] = lift
+	var offset := Vector3(lean*0.95,_drop_height(index),0.55)
+	if not active_totem.is_empty() and rack.visible:
+		if not drop.launch_captured:
+			drop.offset = _startup_rack_offset(index,_startup_skyline())+Vector3.UP*2.0
+			drop.launch_captured = true
+		offset = drop.offset
+	offset *= remaining
+	if active_totem == "black_hole":
+		var radial := (target.origin-rack_bounds.get_center())*Vector3(1,0,1)
+		offset += Vector3.UP.cross(radial.normalized())*4.8*sin(PI*progress)
+	if is_finite(drop.redirect_at):
+		var duration := maxf(0.001,drop.at+drop.duration-drop.redirect_at)
+		var travel := clampf((time-drop.redirect_at)/duration,0.0,1.0)
+		offset = (drop.redirect_from-target.origin)*(1.0-smoothstep(0.0,1.0,travel))+Vector3.UP*sin(PI*travel)
+	rack.transform = Transform3D(target.basis*Basis.from_euler(Vector3(0.11,-lean*0.20,lean*0.15)*remaining),target.origin+offset)
+	if index < DETAILED_RACKS: tower_heights[index] = offset.y
 
 func _advance_construction() -> void:
 	var touched := false
-	while not rack_drops.is_empty() and time-rack_drops[0].at >= RACK_FALL:
+	while not rack_drops.is_empty() and time-rack_drops[0].at >= rack_drops[0].duration:
 		var drop: RackCue = rack_drops.pop_front()
 		var index := drop.slot
 		_finish_flight(index)
-		if index < active_slots: _rack_contact(index,drop.at+RACK_FALL)
+		if index < active_slots: _rack_contact(index,drop.at+drop.duration)
+		if not active_totem.is_empty(): _queue_totem_racks(index+1,active_slots)
 		touched = true
 	if touched: _sync_seated_racks()
 	for drop in rack_drops: _pose_flight(drop,active_slots)
 	while not rack_impacts.is_empty() and time-rack_impacts[0].at > 0.73: rack_impacts.pop_front()
 
 func _rack_contact(index: int, contact: float) -> void:
+	if not active_totem.is_empty():
+		if delivery_first < 0 or contact-last_impact > 0.55: delivery_first = index
+		if index+1 == TotemLayout.core_count(active_totem):
+			if active_totem == "eye": eye_formed = contact
+			if active_totem == "black_hole": horizon_formed = contact
 	last_impact = maxf(last_impact,contact)
 	rack_impacts.append(RackCue.new(index,contact))
 	_flash_rack(index)
@@ -1026,7 +1245,13 @@ func _rack_contact(index: int, contact: float) -> void:
 
 func _equipment(dt: float) -> void:
 	_advance_construction()
-	if hardware_level >= 4 and active_slots > 0:
+	if not reform_sources.is_empty(): _advance_reform()
+	_totem_formation(dt)
+	if delivery_first >= 0:
+		var fade := 1.0-smoothstep(0.65,DELIVERY_GLOW,time-last_impact)
+		settled_racks.material_override.set_shader_parameter("delivery_trace",Vector3(delivery_first,_seated_count(),fade))
+		if fade == 0.0: delivery_first = -1
+	if hardware_level >= 4 and active_slots > 0 and active_totem.is_empty():
 		if array_load.advance(dt):
 			array_structure.material_override.set_shader_parameter("transfer",array_load.progress())
 		array_structure.visible = array_anchor < _seated_count()
@@ -1039,7 +1264,7 @@ func _equipment(dt: float) -> void:
 			towers[i].material_override.set_shader_parameter("transfer",tower_loads[i].progress())
 	var progress := 0.0
 	if state.running:
-		progress = clampf((state.time-state.job.started)/(state.job.ends-state.job.started),0,1)
+		progress = float(state.job.progress) if state.job.has("progress") else clampf((state.time-state.job.started)/(state.job.ends-state.job.started),0,1)
 	research_progress.visible = state.running
 	research_progress.scale.x = maxf(0.015,progress)
 	research_progress.position.x = WELL.x-0.625+progress*0.625
@@ -1122,7 +1347,7 @@ func _construction_lights() -> int:
 					var x: float = side*(1.13+(rung%2)*0.28+age*1.1)
 					count = _spark_box(count,at+Vector3(x,y,0.70),
 						Vector3(0.15*flare,0.50,0.15*flare),Art.LIGHT)
-		if hardware_level >= 3:
+		if hardware_level >= 3 and active_totem.is_empty():
 			var cell := rack_cells[index]
 			var base := _slot_position(Vector3i(cell.x,0,cell.z))
 			var tail := Vector3(1.32,0.06,1.12)*(1.0+age*0.58)

@@ -4,6 +4,7 @@ extends RefCounted
 const MULTIPLIERS := ["fee", "human_fee", "agent_fee", "audit_load", "audit_fee", "efficiency", "permit"]
 const EFFECTS := ["capacity_packs", "demand_fraction", "demand_batch", "multiply", "agent_ratio", "recovery"]
 
+var available_totems: Array[String] = ["eye","black_hole"]
 var ruleset: String
 var initial: Dictionary
 var tuning: Dictionary
@@ -14,10 +15,11 @@ var _research: Dictionary = {}
 var _levels: Dictionary = {}
 
 
-static func from_document(document: Variant):
+static func from_document(document: Variant, imported_totems: Array = []):
 	var result = new()
 	if not result._load_document(document):
 		return null
+	result.available_totems.append_array(imported_totems)
 	return result
 
 

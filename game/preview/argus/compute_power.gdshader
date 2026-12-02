@@ -16,6 +16,17 @@ uniform vec3 refit_scale = vec3(1.0);
 uniform vec4 startup_rack_timing = vec4(-1.0, 0.0, 1.0, 1.0);
 // World-space plane just above the camera's upper edge, with mesh clearance.
 uniform vec4 startup_skyline = vec4(0.0);
+// elapsed, launch spread, arc duration, number of existing devices
+uniform vec4 reform_wave = vec4(-1.0, 0.0, 1.0, 0.0);
+// First slot, exclusive last landed slot, intensity after a purchase.
+uniform vec3 delivery_trace = vec3(0.0);
+// World-space focal point and style (eye 1, accretion disk 2).
+uniform vec4 totem_style = vec4(0.0);
+uniform float eye_closure = 0.0;
+uniform float eye_light_scale = 1.0;
+varying flat float sacred_light;
+varying flat float delivery_glow;
+varying flat float reform_crest;
 varying vec3 equipment_position;
 varying flat vec4 device_load;
 varying flat float device_phase;
@@ -28,6 +39,16 @@ void vertex() {
 	device_phase = phase_offset;
 	bank_shade = 1.0;
 	startup_rack_flash = 0.0;
+	delivery_glow = 0.0;
+	reform_crest = 0.0;
+	sacred_light = 0.0;
+	vec3 radial = MODEL_MATRIX[3].xyz - totem_style.xyz;
+	if (totem_style.w > 1.5) {
+		sacred_light = 1.0 - smoothstep(1.5, 6.8, radial.y);
+	} else if (totem_style.w > 0.5) {
+		float across = dot(radial.xz, vec2(0.848048, -0.529919));
+		sacred_light = (1.0 - smoothstep(2.55, 3.2, abs(across) / eye_light_scale)) * (1.0 - smoothstep(5.8, 6.8, abs(radial.y) / eye_light_scale));
+	}
 	if (first_batched_slot >= 0.0) {
 		float slot = float(INSTANCE_ID) + first_batched_slot;
 		device_load = clamp(load_profile * installed_units - slot, vec4(0.0), vec4(1.0));
@@ -35,6 +56,22 @@ void vertex() {
 		vec2 district = floor((MODEL_MATRIX[3].xz + vec2(5.5, 2.0)) / vec2(11.8, 8.9));
 		bank_shade = 0.86 + 0.14 * fract(district.x * 0.38 - district.y * 0.73);
 		VERTEX *= refit_scale;
+		VERTEX.y -= radial.y * eye_closure * 0.89;
+		if (slot >= delivery_trace.x && slot < delivery_trace.y) {
+			delivery_glow = delivery_trace.z;
+		}
+		if (reform_wave.x >= 0.0 && slot < reform_wave.w) {
+			float seed = device_phase;
+			float delay = reform_wave.y * (seed * 0.65 + 0.35 * slot / reform_wave.w);
+			float t = clamp((reform_wave.x - delay) / reform_wave.z, 0.0, 1.0);
+			float prior = 1.0 - smoothstep(0.0, 1.0, t);
+			float arc = sin(PI * t);
+			float yaw = INSTANCE_CUSTOM.w * prior + arc * (seed - 0.5) * 2.8;
+			VERTEX.xz = mat2(vec2(cos(yaw), -sin(yaw)), vec2(sin(yaw), cos(yaw))) * VERTEX.xz;
+			VERTEX += INSTANCE_CUSTOM.xyz * prior;
+			VERTEX += vec3((seed - 0.5) * 6.0, 4.0 + 4.0 * seed, 2.1 * (0.5 - seed)) * arc;
+			reform_crest = arc * arc;
+		}
 		if (startup_rack_timing.x >= 0.0) {
 			float elapsed = startup_rack_timing.x - startup_rack_timing.y - slot * startup_rack_timing.z;
 			float flight = startup_rack_timing.w;
@@ -42,10 +79,9 @@ void vertex() {
 			if (progress < 1.0) {
 				float lift = 1.0 - progress * progress;
 				vec3 drift = vec3(1.35 * (2.0 * device_phase - 1.0), 0.0, 0.48);
-				vec3 origin = (MODEL_MATRIX * vec4(drift, 1.0)).xyz;
-				float rise = dot(startup_skyline.xyz, MODEL_MATRIX[1].xyz);
-				drift.y = max(0.0, (startup_skyline.w - dot(startup_skyline.xyz, origin)) / rise);
-				VERTEX += drift * lift;
+				vec3 origin = MODEL_MATRIX[3].xyz + drift;
+				drift.y = max(0.0, (startup_skyline.w - dot(startup_skyline.xyz, origin)) / startup_skyline.y);
+				VERTEX += (transpose(mat3(MODEL_MATRIX)) * drift) * lift;
 			}
 			if (elapsed >= flight) {
 				startup_rack_flash = 1.0 - smoothstep(0.025, 0.19, elapsed - flight);
@@ -90,6 +126,18 @@ void fragment() {
 	if (release_flash > 0.0) {
 		float ridge = smoothstep(rack_top - 0.38, rack_top - 0.04, equipment_position.y);
 		ALBEDO = mix(ALBEDO, vec3(0.78, 1.0, 0.93), release_flash * max(laminate * 0.88, ridge * 0.58));
+	}
+	if (sacred_light > 0.0) {
+		vec3 hot = totem_style.w > 1.5 ? vec3(1.0, 0.50, 0.14) : vec3(1.0, 0.70, 0.27);
+		ALBEDO = mix(ALBEDO, hot, sacred_light * (0.16 + 0.73 * laminate));
+	}
+	if (reform_crest > 0.0) {
+		vec3 current = mix(vec3(0.43, 0.94, 0.86), vec3(1.0, 0.76, 0.35), device_phase);
+		ALBEDO = mix(ALBEDO, current, reform_crest * (0.12 + 0.62 * laminate));
+	}
+	if (delivery_glow > 0.0) {
+		float rim = smoothstep(rack_top - 0.42, rack_top - 0.06, equipment_position.y);
+		ALBEDO = mix(ALBEDO, vec3(1.0, 0.67, 0.19), delivery_glow * (0.23 + 0.68 * max(rim, laminate)));
 	}
 	ALBEDO *= bank_shade;
 }

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Local command/query adapter. The client is independent of economy, content IO and persistence.
 
+const TotemLayout = preload("res://preview/totems/totem_layout.gd")
 const Catalog = preload("res://core/catalog.gd")
 const Economy = preload("res://core/economy.gd")
 const SaveStore = preload("res://local/save_store.gd")
@@ -36,13 +37,13 @@ static func _slot_path(id: int, base: String) -> String:
 	return base if id == 1 else "%s-%d" % [base, id]
 
 static func initial_view() -> Dictionary:
-	var catalog: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH)))
+	var catalog: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH)),TotemLayout.imported_ids())
 	return Economy.new(catalog).view() if catalog != null else {}
 
 
 static func list_slots(base: String = SAVE_PATH) -> Array[Dictionary]:
 	var slots: Array[Dictionary] = []
-	var catalog: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH)))
+	var catalog: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH)),TotemLayout.imported_ids())
 	var events := WorldEvents.load_data()
 	for id in range(1, SLOT_COUNT + 1):
 		var store := SaveStore.new(_slot_path(id, base))
@@ -93,7 +94,7 @@ func _open_profile(data_path: String, path: String, mode: OpenMode, expected_rev
 	if content == null:
 		return {"ok": false, "reason": "content_unavailable"}
 	var rules := content.get_as_text()
-	var catalog: Catalog = Catalog.from_document(JSON.parse_string(rules))
+	var catalog: Catalog = Catalog.from_document(JSON.parse_string(rules),TotemLayout.imported_ids())
 	if catalog == null:
 		return {"ok": false, "reason": "content_invalid"}
 	_world_events = WorldEvents.load_data() if data_path == DATA_PATH else {}

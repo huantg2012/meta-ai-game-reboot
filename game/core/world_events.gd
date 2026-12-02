@@ -3,6 +3,7 @@ extends RefCounted
 
 const DATA_PATH := "res://data/world-events.json"
 const Text = preload("res://core/world_event_text.gd")
+const Totems = preload("res://core/totems.gd")
 const PREVIOUS_TITLES := {"试用第七天":"trial_day"}
 const STEP := 20.0
 const WELCOME_DISPATCH_GAP := 45.0
@@ -179,6 +180,10 @@ func restore(saved: Variant, time: float) -> bool:
 				or not delivery.get("title") is String or not _valid_action(delivery.get("action")) \
 				or not _nonnegative(delivery.get("amount")) or not delivery.get("source", "") is String:
 			return false
+		if delivery.action.has("installations"):
+			var units: Variant = delivery.action.installations
+			if delivery.action.op != "capacity" or not _nonnegative(units) or units > 9e15 or float(units) != floorf(units):
+				return false
 	for item: Variant in saved.history:
 		if not item is Dictionary or not item.get("key") is String or not item.get("title") is String \
 				or not item.get("summary") is String or not _nonnegative(item.get("at")):
@@ -787,7 +792,9 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 			return {"ok": true}
 		if item.key != key or item.claimed or item.phase != "active":
 			continue
+		var purchase := _purchase_choice(item.definition, context.get("active_totem", ""))
 		for choice: Dictionary in item.definition.get("choices", []):
+			if not purchase.is_empty(): choice = purchase
 			if choice.id != option:
 				continue
 			var cost := ceilf(float(choice.get("cost", 0)) * float(item.baseline.pack_price))
@@ -811,7 +818,7 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 					item.contract_end = maxf(item.end, time + work + float(item.definition.duration))
 			var receipt := " · ".join(result.immediate) if not result.immediate.is_empty() else str(choice.title)
 			if cost > 0.0: receipt = "支出 ¥%s · %s" % [Text.quantity(cost), receipt]
-			var transaction := "accepted" if _purchase_choice(item.definition).is_empty() else "purchased"
+			var transaction := "accepted" if purchase.is_empty() else "purchased"
 			_record(item.definition.title, " · ".join(result.lines) if not result.lines.is_empty() else choice.title,
 				time, true, key, false, result.impact, transaction, receipt)
 			check_contracts(time)
@@ -889,7 +896,9 @@ func _event_choices(item: Dictionary, context: Dictionary) -> Array[Dictionary]:
 	var event: Dictionary = item.definition
 	var choices: Array[Dictionary] = []
 	if not item.claimed and item.phase == "active":
+		var purchase := _purchase_choice(event, context.get("active_totem", ""))
 		for choice: Dictionary in event.get("choices", []):
+			if not purchase.is_empty(): choice = purchase
 			var stage_rules: Array = choice.get("when", []).filter(func(rule: Array) -> bool: return rule[0] == "level")
 			if _conditions(stage_rules, context):
 				choices.append(_choice_view(choice, item.baseline, context, float(event.duration)))
@@ -900,7 +909,7 @@ func _event_choices(item: Dictionary, context: Dictionary) -> Array[Dictionary]:
 	return choices
 
 
-static func _purchase_choice(event: Dictionary) -> Dictionary:
+static func _purchase_choice(event: Dictionary, active_totem := "") -> Dictionary:
 	var choices: Array = event.get("choices", [])
 	if choices.size() != 1 or not event.get("default_actions", []).is_empty(): return {}
 	var choice: Dictionary = choices[0]
@@ -910,7 +919,18 @@ static func _purchase_choice(event: Dictionary) -> Dictionary:
 		return {}
 	if choice.get("terms", []).any(func(term: Dictionary) -> bool: return _term_impact(term) == Impact.RISK):
 		return {}
-	return choice
+	if active_totem.is_empty(): return choice
+	# Only an actual shop order takes hardware/recruitment purchase modifiers.
+	# Quotes, the shop summary and the signed delivery share these terms.
+	var order := choice.duplicate(true)
+	var categories := {}
+	for action: Dictionary in order.actions:
+		var category := "hardware" if action.op == "capacity" else "recruitment"
+		categories[category] = true
+		action.value *= Totems.factor(active_totem, category + "_amount")
+	for category: String in categories:
+		order.cost *= Totems.factor(active_totem, category + "_price")
+	return order
 
 
 func _purchase_summary(choice: Dictionary, baseline: Dictionary) -> String:
@@ -938,7 +958,7 @@ func view(time: float, context: Dictionary) -> Dictionary:
 		var choices := _event_choices(item, context)
 		var purchase := {}
 		if choices.size() == 1 and not item.claimed:
-			var direct := _purchase_choice(event)
+			var direct := _purchase_choice(event, context.get("active_totem", ""))
 			if not direct.is_empty():
 				purchase = choices[0].duplicate()
 				purchase.summary = _purchase_summary(direct, item.baseline)

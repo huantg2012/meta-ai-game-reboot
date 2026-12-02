@@ -4,6 +4,7 @@ extends RefCounted
 const Catalog = preload("res://core/catalog.gd")
 const WorldEvents = preload("res://core/world_events.gd")
 const ComputeInstallations = preload("res://core/compute_installations.gd")
+const Totems = preload("res://core/totems.gd")
 const STATE_VERSION := 1
 const EVENTS_MAX := 16
 const MIN_REVENUE_AFTER_CHURN := 0.75
@@ -29,6 +30,7 @@ func _init(catalog: Catalog, load_override: float = 0.0, world_events := {}, see
 		"seats": int(catalog.initial["humans"]), "capacity": float(catalog.initial["capacity"]),
 		"pending": 0, "agents": zeroes.duplicate(), "ratios": zeroes.duplicate(), "points": 0.0,
 		"fee": 1.0, "human_fee": 1.0, "agent_fee": 1.0, "audit_load": 1.0, "audit_fee": 1.0,
+		"owned_totems": {}, "active_totem": "", "totem_switch_at": 0.0,
 		"efficiency": 1.0, "permit": 1.0, "policy": {}, "paused": false, "bought": {}, "learned": {}, "job": {},
 	}
 	_restore_compute_installations()
@@ -41,6 +43,8 @@ func command(request: Dictionary) -> Dictionary:
 	if not identifier is String:
 		return _error("invalid_command")
 	match request.get("type"):
+		"buy_totem", "activate_totem":
+			return _totem_command(str(request.type), identifier)
 		"purchase":
 			return _purchase(identifier, request.get("quote"))
 		"research", "evolve":
@@ -74,6 +78,7 @@ func view() -> Dictionary:
 	result["pending_reason"] = ""
 	if result["pending"] > 0:
 		result["pending_reason"] = "paused" if result["paused"] else "capacity"
+	result["totems"] = _totem_rows()
 	result["purchases"] = _rows("purchase")
 	result["research"] = _rows("research")
 	result["locked_orders"] = _future_orders(int(result["level"]))
@@ -105,6 +110,10 @@ func view() -> Dictionary:
 
 func snapshot() -> Dictionary:
 	var job: Dictionary = _state["job"]
+	var displayed_job := job.duplicate(true)
+	if not job.is_empty():
+		var work := _project_work(job)
+		displayed_job.progress = clampf(1.0 - _remaining_work(job) / work, 0.0, 1.0)
 	var policy: Dictionary = _state["policy"]
 	var humans := _humans()
 	var per_seat := _current_load()
@@ -128,7 +137,8 @@ func snapshot() -> Dictionary:
 		"agents": agents, "subscribers": subscribers, "revenue": _revenue(), "iq": _iq(),
 		"fee": _human_fee(), "capacity": _state["capacity"], "used": used, "locked": locked,
 		"free": maxf(0, float(_state["capacity"]) - used - locked), "unit": per_seat,
-		"paused": _state["paused"], "job": job.duplicate(true), "policy": policy.duplicate(true),
+		"paused": _state["paused"], "job": displayed_job, "policy": policy.duplicate(true),
+		"active_totem": _state.active_totem, "totem_switch_remaining": maxf(0.0, _state.totem_switch_at - _state.time),
 	}
 
 
@@ -160,7 +170,17 @@ func restore(document: Variant) -> bool:
 	var old := _state
 	var previous_world := _world.state if _world != null else {}
 	_state = candidate.duplicate(true)
+	if not _state.has("owned_totems"):
+		_state.merge({"owned_totems": {}, "active_totem": "", "totem_switch_at": 0.0})
 	_restore_compute_installations()
+	# A missing optional art pack must not invalidate the company's economy or
+	# its permanent ownership. Restore the regular formation until it is available.
+	if not _state.active_totem.is_empty() and not _catalog.available_totems.has(_state.active_totem):
+		if _state.job.get("kind") == "research":
+			_state.job.work = _project_work(_state.job)
+			_state.job.ends = float(_state.time) + _remaining_work(_state.job)
+		_state.active_totem = ""
+		_state.totem_switch_at = 0.0
 	if _world != null:
 		if not document.has("world"):
 			_world.reset(int(_world.state.seed), float(_state.time))
@@ -233,6 +253,76 @@ func advance_to(end: float, online := true) -> void:
 	_accrue(end, online)
 
 
+func _totem_factor(key: String) -> float:
+	return Totems.factor(_state.active_totem, key)
+
+
+func _totem_reason(id: String, buying: bool) -> String:
+	if not Totems.MODELS.has(id): return "invalid_command"
+	var owned: bool = _state.owned_totems.has(id)
+	if buying and owned: return "already_owned"
+	if not _catalog.available_totems.has(id): return "model_pending"
+	if int(_state.level) + 1 < int(Totems.MODELS[id].level): return "wrong_stage"
+	if buying: return "" if _afford(Totems.MODELS[id].cash) else "cash"
+	if not owned: return "not_owned"
+	if _state.active_totem == id: return "already_active"
+	if _state.time < _state.totem_switch_at: return "totem_cooldown"
+	return ""
+
+
+func _totem_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var human_revenue := _human_receipts()
+	var agent_revenue := _agent_receipts()
+	var job: Dictionary = _state.job
+	for id: String in Totems.MODELS:
+		var definition: Dictionary = Totems.MODELS[id]
+		var buy := _totem_reason(id, true)
+		var activate := _totem_reason(id, false)
+		var remaining := -1.0
+		if job.get("kind") == "research":
+			remaining = _remaining_work(job) / Totems.factor(id, "research_speed")
+		rows.append({
+			"id": id, "name": definition.name, "intent": definition.intent, "effects": Totems.effects(id),
+			"cash": definition.cash, "level": definition.level, "model_ready": _catalog.available_totems.has(id),
+			"owned": _state.owned_totems.has(id), "active": _state.active_totem == id,
+			"can_buy": buy.is_empty(), "can_activate": activate.is_empty(), "buy_reason": buy, "activate_reason": activate,
+			"research_remaining": remaining, "revenue": _company_receipts(id, human_revenue, agent_revenue),
+		})
+	return rows
+
+
+func _totem_command(kind: String, id: String) -> Dictionary:
+	var buying := kind == "buy_totem"
+	var reason := _totem_reason(id, buying)
+	if not reason.is_empty(): return _error(reason)
+	if buying:
+		_debit(Totems.MODELS[id].cash)
+		_state.owned_totems[id] = true
+	else:
+		var job: Dictionary = _state.job
+		if job.get("kind") == "research":
+			# The purchase price and locked capacity were signed at the start.
+			# Only the remaining work takes on the new totem's speed.
+			job.work = _project_work(job)
+			job.ends = float(_state.time) + _remaining_work(job) / Totems.factor(id, "research_speed")
+		_state.active_totem = id
+		_state.totem_switch_at = float(_state.time) + Totems.SWITCH_SECONDS
+	_log(kind, id, Totems.MODELS[id].name)
+	if _world != null: _world.check_contracts(float(_state.time))
+	return {"ok": true}
+
+
+func _remaining_work(job: Dictionary) -> float:
+	var remaining := maxf(0.0, float(job.ends) - float(_state.time))
+	return remaining * _totem_factor("research_speed") if job.kind == "research" else remaining
+
+
+func _project_work(job: Dictionary) -> float:
+	# Before variable speed was introduced, every second represented one unit of work.
+	return float(job.get("work", float(job.ends) - float(job.started)))
+
+
 func _purchase(id: String, expected_quote: Variant) -> Dictionary:
 	var quote := _purchase_quote(id)
 	if expected_quote != null and expected_quote != quote.get("world_quote", ""):
@@ -262,7 +352,10 @@ func _purchase_quote(id: String) -> Dictionary:
 	var base_cost := ceilf(float(item["price"]) * pow(float(item["growth"]), count))
 	var tags := _purchase_tags(item)
 	var terms := _world_terms(["price","acquisition","delay","split"], tags)
-	var cost := ceilf(base_cost * float(terms.get("price", {}).get("value", 1.0)))
+	var totem_price := 1.0
+	if "hardware" in tags: totem_price *= _totem_factor("hardware_price")
+	if "recruitment" in tags: totem_price *= _totem_factor("recruitment_price")
+	var cost := ceilf(base_cost * totem_price * float(terms.get("price", {}).get("value", 1.0)))
 	var cap: Variant = item.get("cap")
 	var reason := ""
 	if cap != null and count >= int(cap):
@@ -281,21 +374,22 @@ func _purchase_quote(id: String) -> Dictionary:
 		"effects": _purchase_effect_quote(item, _stage(), true, terms),
 		"count": count, "cap": cap, "cash": cost if is_finite(cost) else 0.0, "available": reason.is_empty(), "reason": reason,
 	}
-	_project_terms(quote, terms, ceilf(base_cost))
+	_project_terms(quote, terms, ceilf(base_cost * totem_price))
 	return quote
 
 
 func _purchase_effect_quote(item: Dictionary, stage: Dictionary, live_quote: bool, terms := {}) -> Array:
 	var effects: Array = item["effects"].duplicate(true)
+	var acquired := _totem_factor("recruitment_amount") * float(terms.get("acquisition", {}).get("value", 1.0)) if live_quote else 1.0
 	for effect: Dictionary in effects:
 		match effect["op"]:
 			"capacity_packs":
-				effect["amount"] = _capacity_pack_amount(stage, float(effect["value"]))
+				effect["amount"] = _capacity_pack_amount(stage, float(effect["value"]), _totem_factor("hardware_amount") if live_quote else 1.0)
 			"demand_fraction":
 				if live_quote:
-					effect["amount"] = _recruitment_count(float(stage["recruitment_base"]) * float(effect["value"]) * float(terms.get("acquisition", {}).get("value", 1.0)))
+					effect["amount"] = _recruitment_count(float(stage["recruitment_base"]) * float(effect["value"]) * acquired)
 			"demand_batch":
-				if live_quote: effect["value"] = floori(float(effect.value) * float(terms.get("acquisition", {}).get("value", 1.0)))
+				if live_quote: effect["value"] = floori(float(effect.value) * acquired + 1e-7)
 			"multiply":
 				if live_quote and effect["field"] == "permit":
 					effect["value"] = _next_permit(float(effect["value"])) / float(_state["permit"])
@@ -318,7 +412,10 @@ func _job_quote(kind: String, id: String) -> Dictionary:
 	var tags := ["evolution"] if is_evolution else ["research", id.get_slice("/", 2)]
 	var terms := _world_terms(["price","duration","lock"], tags)
 	var base_cost := ceilf(float(item["cash"]) * modifier)
-	var duration := _project_duration(float(item.seconds), terms.get("duration", {}))
+	var speed := 1.0 if is_evolution else _totem_factor("research_speed")
+	var price_factor := 1.0 if is_evolution else _totem_factor("research_price")
+	var lock_factor := 1.0 if is_evolution else _totem_factor("research_lock")
+	var duration := _project_duration(float(item.seconds), terms.get("duration", {})) / speed
 	if terms.has("lock") and terms.lock.get("within_window", false) and float(_state.time) + duration > float(terms.lock.until):
 		terms.erase("lock")
 	var name: String = item.get("name", "")
@@ -333,8 +430,8 @@ func _job_quote(kind: String, id: String) -> Dictionary:
 	var base_lock := ceilf(service_lock * modifier)
 	var quote := {
 		"id": id, "kind": kind, "name": name, "next": next_model, "group": item.get("group", ""),
-		"description": item.get("description", ""), "cash": ceilf(base_cost * float(terms.get("price", {}).get("value", 1.0))),
-		"capacity": ceilf(base_lock * float(terms.get("lock", {}).get("value", 1.0))), "duration": duration,
+		"description": item.get("description", ""), "cash": ceilf(base_cost * price_factor * float(terms.get("price", {}).get("value", 1.0))),
+		"capacity": ceilf(base_lock * lock_factor * float(terms.get("lock", {}).get("value", 1.0))), "duration": duration,
 		"points": float(item.get("points", 0.0)), "efficiency": _efficiency_factor(item.get("effects", [])),
 		"min_iq": float(_stage()["iq"]) * (1.0 + float(item["iq_bonus"]) * modifier) if is_evolution else 0.0,
 	}
@@ -355,7 +452,7 @@ func _job_quote(kind: String, id: String) -> Dictionary:
 		reason = "cash"
 	quote["reason"] = reason
 	quote["available"] = reason.is_empty()
-	_project_terms(quote, terms, ceilf(base_cost))
+	_project_terms(quote, terms, ceilf(base_cost * price_factor))
 	return quote
 
 
@@ -377,6 +474,7 @@ func _start(kind: String, id: String, expected_quote: Variant) -> Dictionary:
 	_state["job"] = {
 		"id": id, "kind": kind, "name": quote["name"], "started": _state["time"],
 		"ends": float(_state["time"]) + float(quote["duration"]), "capacity": quote["capacity"],
+		"work": float(quote.duration) * (_totem_factor("research_speed") if kind == "research" else 1.0),
 		"points": quote["points"], "efficiency": quote["efficiency"],
 	}
 	_state["paused"] = false
@@ -423,22 +521,29 @@ func _finish() -> void:
 
 
 func _effects(operations: Array, purchase_tags := [], title := "") -> void:
+	var acquired := _term_value("acquisition", purchase_tags)
+	if "recruitment" in purchase_tags: acquired *= _totem_factor("recruitment_amount")
 	for effect: Dictionary in operations:
 		match effect["op"]:
 			"capacity_packs":
-				var amount := _capacity_pack_amount(_stage(), float(effect["value"]))
+				var factor := _totem_factor("hardware_amount") if "hardware" in purchase_tags else 1.0
+				var amount := _capacity_pack_amount(_stage(), float(effect["value"]), factor)
+				if amount <= 0.0: continue
 				var delayed := _term_value("delay", purchase_tags, 0.0)
 				var split := _term_value("split", purchase_tags, 1.0)
 				if delayed > 0.0:
 					var immediate := floorf(amount * split) if split < 1.0 else 0.0
-					_credit_capacity(immediate)
-					_world.schedule(title, {"op":"capacity","value":1.0}, amount-immediate, float(_state.time)+delayed)
+					var modules := ComputeInstallations.delivered(amount, int(_state.level), float(_stage().pack))
+					var first_modules := roundi(modules * immediate / amount)
+					_credit_capacity(immediate, first_modules)
+					var delivery := {"op": "capacity", "value": 1.0, "installations": modules - first_modules}
+					_world.schedule(title, delivery, amount-immediate, float(_state.time)+delayed)
 				else:
 					_credit_capacity(amount)
 			"demand_fraction":
-				_recruit(float(_stage()["recruitment_base"]) * float(effect["value"]) * _term_value("acquisition", purchase_tags))
+				_recruit(float(_stage()["recruitment_base"]) * float(effect["value"]) * acquired)
 			"demand_batch":
-				_state["pending"] += floori(float(effect["value"]) * _term_value("acquisition", purchase_tags))
+				_state["pending"] += floori(float(effect["value"]) * acquired + 1e-7)
 			"multiply":
 				if effect["field"] == "permit":
 					_state["permit"] = _next_permit(float(effect["value"]))
@@ -478,18 +583,18 @@ func _policy_event() -> float:
 	return float(policy["started"]) + float(policy["seconds"]) * (float(policy["step"]) + 1.0) / float(policy["steps"])
 
 
-static func _capacity_pack_amount(stage: Dictionary, packs: float) -> float:
-	return ceilf(float(stage["pack"]) * packs)
+static func _capacity_pack_amount(stage: Dictionary, packs: float, factor := 1.0) -> float:
+	return ceilf(float(stage["pack"]) * packs * factor)
 
 func _restore_compute_installations() -> void:
 	if not _state.has("compute_installations"):
 		_state.compute_installations = ComputeInstallations.from_legacy(
 			float(_state.capacity),int(_state.level),float(_stage().pack))
 
-func _credit_capacity(amount: float) -> void:
+func _credit_capacity(amount: float, installations := -1) -> void:
 	if amount <= 0.0: return
 	_state.capacity += amount
-	_state.compute_installations += ComputeInstallations.delivered(amount,int(_state.level),float(_stage().pack))
+	_state.compute_installations += installations if installations >= 0 else ComputeInstallations.delivered(amount,int(_state.level),float(_stage().pack))
 
 
 func _recruitment_count(base: float) -> int:
@@ -623,12 +728,24 @@ func _work(i: int) -> Dictionary:
 	return {"earnings": earnings, "operating": operating, "subscription": subscription, "retained": earnings - operating - subscription}
 
 
-func _revenue() -> float:
-	var amount := float(_humans()) * _human_fee() * _term_value("human_revenue", ["revenue"])
+func _human_receipts() -> float:
+	return float(_humans()) * _human_fee() * _term_value("human_revenue", ["revenue"])
+
+
+func _agent_receipts() -> float:
+	var amount := 0.0
 	for i in range(_catalog.agents.size()):
 		if int(_state.agents[i]) == 0: continue
 		amount += float(_state["agents"][i]) * float(_work(i)["subscription"]) * _term_value("agent_revenue", ["revenue", "A%d" % (i+1)])
 	return amount
+
+
+static func _company_receipts(id: String, human: float, agent: float) -> float:
+	return (human * Totems.factor(id, "human_revenue") + agent) * Totems.factor(id, "revenue")
+
+
+func _revenue() -> float:
+	return _company_receipts(_state.active_totem, _human_receipts(), _agent_receipts())
 
 
 func _accrue(until: float, online: bool) -> void:
@@ -668,6 +785,7 @@ func _valid_state(state: Dictionary) -> bool:
 	if state.has("compute_installations") and not _integer(state.compute_installations):
 		return false
 	var level := int(state["level"])
+	if not _valid_totems(state, level): return false
 	if level >= _catalog.stages.size():
 		return false
 	if not state.get("paused") is bool:
@@ -704,12 +822,26 @@ func _valid_state(state: Dictionary) -> bool:
 	return _valid_job(state["job"], level, state["time"])
 
 
+func _valid_totems(state: Dictionary, level: int) -> bool:
+	if not state.has("owned_totems"):
+		return not state.has("active_totem") and not state.has("totem_switch_at")
+	if not state.owned_totems is Dictionary or not state.get("active_totem") is String: return false
+	if not Catalog._number(state.get("totem_switch_at"), 0.0): return false
+	if state.totem_switch_at > float(state.time) + Totems.SWITCH_SECONDS + _epsilon(state.time): return false
+	for id: Variant in state.owned_totems:
+		if not Totems.MODELS.has(id) or state.owned_totems[id] != true or int(Totems.MODELS[id].level) > level + 1:
+			return false
+	return state.active_totem.is_empty() or state.owned_totems.has(state.active_totem)
+
+
 func _valid_job(job: Dictionary, level: int, time: float) -> bool:
 	if job.is_empty():
 		return true
 	for key in ["started", "ends", "capacity", "points", "efficiency"]:
 		if not Catalog._number(job.get(key), 0):
 			return false
+	if job.has("work") and (not Catalog._number(job.work, 0.0) or job.work <= 0.0):
+		return false
 	if not job.get("name") is String or job["started"] > time or job["ends"] <= time or job["efficiency"] <= 0:
 		return false
 	if job.get("kind") == "research":
@@ -774,14 +906,13 @@ func _term_value(operation: String, tags: Array, fallback := 1.0) -> float:
 
 
 func _project_terms(quote: Dictionary, terms: Dictionary, base_cost: float) -> void:
-	if _world == null: return
 	var data := []
 	var sources: Array = []
 	for term: Dictionary in terms.values():
 		for source: Dictionary in term.get("sources", [term]):
 			data.append([source.key, source.op, source.target, source.value])
 			sources.append(source)
-	quote.world_quote = JSON.stringify([quote.cash, quote.get("capacity", 0), quote.get("duration", 0), data])
+	quote.world_quote = JSON.stringify([quote.cash, quote.get("capacity", 0), quote.get("duration", 0), _state.active_totem, data])
 	if not terms.is_empty():
 		quote.world_terms = sources
 		quote.base_cash = base_cost
@@ -800,7 +931,7 @@ func _world_context(for_dispatch := false) -> Dictionary:
 	for item: Dictionary in _catalog.entries(level, "purchase").values():
 		if "hardware" in _purchase_tags(item):
 			pack_price = float(item.price)
-			next_pack_price = ceilf(pack_price * pow(float(item.growth), int(_state.bought.get(item.id, 0))))
+			next_pack_price = ceilf(pack_price * pow(float(item.growth), int(_state.bought.get(item.id, 0))) * _totem_factor("hardware_price"))
 			break
 	var load := _weighted() * _current_load() + float(_state.job.get("capacity", 0.0))
 	var humans := _humans()
@@ -820,7 +951,7 @@ func _world_context(for_dispatch := false) -> Dictionary:
 	var recruitment_base := float(stage.recruitment_base) * float(stage.acquisition) \
 		* pow(1.0 + float(_state.points), float(_catalog.tuning.acquisition_power))
 	const RESIDENCE := [0, 2700, 9000, 21600, 46800, 93600, 165600, 273600, 406800, 0]
-	var context := {"time": _state.time, "level": level + 1, "cash": _state.cash, "pack_price": maxf(1.0, pack_price),
+	var context := {"time": _state.time, "active_totem": _state.active_totem, "level": level + 1, "cash": _state.cash, "pack_price": maxf(1.0, pack_price),
 		"humans": humans, "pending": _state.pending, "load_ratio": load / maxf(1.0, _state.capacity),
 		"pending_ratio": float(_state.pending) / maxf(1.0, humans), "free_ratio": maxf(0.0, 1.0-load/maxf(1.0,_state.capacity)),
 		"recovery": not _state.policy.is_empty(), "paused": int(_state.paused), "agents": agents,
@@ -868,7 +999,7 @@ func _world_contract_work(rule: String) -> float:
 			longest = maxf(longest, waiting)
 		else:
 			var terms := _world.term("duration", ["research", str(project.id).get_slice("/", 2)])
-			longest = maxf(longest, waiting + _project_duration(project.seconds, terms))
+			longest = maxf(longest, waiting + _project_duration(project.seconds, terms) / _totem_factor("research_speed"))
 	return longest
 
 
@@ -898,7 +1029,7 @@ func _world_action(action: Dictionary, amount: float, baseline: Dictionary) -> V
 			_rebalance()
 			return WorldEvents.Text.outcome(action.op,amount)
 		"capacity":
-			_credit_capacity(amount)
+			_credit_capacity(amount, int(action.get("installations", -1)))
 			_rebalance()
 			return WorldEvents.Text.outcome(action.op,amount)
 		"cash":
@@ -921,6 +1052,14 @@ func _world_action(action: Dictionary, amount: float, baseline: Dictionary) -> V
 				_state.agents = agents.duplicate()
 				_rebalance()
 				if _revenue() + _epsilon(revenue) >= revenue * MIN_REVENUE_AFTER_CHURN:
+					# Mitigate the actual loss after applying the normal revenue floor.
+					var protected_loss := floori(lost * _totem_factor("event_churn") + 1e-7)
+					if protected_loss != lost:
+						lost = protected_loss
+						_state.seats = seats - lost
+						_state.pending = pending
+						_state.agents = agents.duplicate()
+						_rebalance()
 					return "%s · 候补补位 %s 人" % [WorldEvents.Text.outcome("churn",lost),
 						WorldEvents.Text.quantity(pending-int(_state.pending))]
 				lost /= 2

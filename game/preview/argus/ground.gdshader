@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, blend_mix;
 
 uniform vec2 footprint = vec2(15.0, 10.0);
 uniform vec4 rack_shadow;
+uniform bool suspended_racks = false;
 uniform vec2 contact_weight = vec2(1.0);
 varying vec2 location;
 
@@ -24,7 +25,10 @@ void fragment() {
 	float ruled = step(0.489, max(tile.x, tile.y));
 	vec3 color = mix(vec3(0.085, 0.134, 0.169), vec3(0.052, 0.081, 0.112), contact);
 	color += ruled * 0.42 * vec3(0.024, 0.044, 0.052);
-	float rack = foot_shadow(rack_shadow.xy, rack_shadow.zw) * contact_weight.x;
+	float rack = suspended_racks
+		? (1.0 - smoothstep(0.0, 1.1, length((location - rack_shadow.xy) / max(rack_shadow.zw, vec2(1.0))))) * 0.58
+		: foot_shadow(rack_shadow.xy, rack_shadow.zw);
+	rack *= contact_weight.x;
 	float deck = foot_shadow(vec2(0.48, 1.51), vec2(4.25, 0.56)) * contact_weight.y;
 	color = mix(color, vec3(0.020, 0.038, 0.062), max(rack, deck * 0.8) * 0.64);
 	// Transparent cutaway in front of the descending purple spindles.

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Memory-only review session. All commands, admission and elapsed income use the shipping rules.
+const TotemLayout = preload("res://preview/totems/totem_layout.gd")
 const Catalog = preload("res://core/catalog.gd")
 const Economy = preload("res://core/economy.gd")
 
@@ -10,7 +11,7 @@ var _visited: Dictionary = {}
 
 
 func open() -> bool:
-	catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")))
+	catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")),TotemLayout.imported_ids())
 	var document = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json"))
 	if catalog == null or not document is Dictionary or document.get("ruleset") != catalog.ruleset:
 		return false

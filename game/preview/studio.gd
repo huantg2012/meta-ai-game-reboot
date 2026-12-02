@@ -7,6 +7,7 @@ signal company_setup_finished
 const Session = preload("res://preview/studio_session.gd")
 const Opening = preload("res://opening/opening.gd")
 const StudioMenu = preload("res://ui/studio_menu.gd")
+const TotemMenu = preload("res://ui/totem_menu.gd")
 const Argus = preload("res://preview/argus/exchange.gd")
 const ArgusCapture = preload("res://preview/argus/replay.gd")
 const World = preload("res://preview/studio_world.gd")
@@ -139,6 +140,7 @@ var is_capturing := false
 var keyboard_navigation := false
 var buttons: Dictionary = {}
 var model_menu := StudioMenu.new()
+var totem_menu := TotemMenu.new()
 var main_font := SystemFont.new()
 var heavy := SystemFont.new()
 var jump_font := FontVariation.new()
@@ -379,6 +381,7 @@ func _controls() -> void:
 	else:
 		_hit("speed",Rect2(),_change_speed,"切换本次试演的时间倍率")
 	_hit("admission",Rect2(),_admission,"")
+	_hit("totems",Rect2(),_show_totems,"查看公司图腾，购买或激活其经营效果。")
 	_hit("research",Rect2(),_quick_research,"")
 	_hit("evolve",Rect2(),_evolve,"")
 	for id in ["research","evolve"]:
@@ -387,6 +390,9 @@ func _controls() -> void:
 	add_child(model_menu)
 	model_menu.setup(main_font, heavy)
 	model_menu.selected.connect(_select_menu_item)
+	add_child(totem_menu)
+	totem_menu.build(main_font,heavy,_n,_duration)
+	totem_menu.ordered.connect(_totem_order)
 
 func _build_order_scroll() -> void:
 	order_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -499,6 +505,7 @@ func _layout() -> void:
 	if buttons.has("speed"):
 		button_areas.speed = Rect2(shop_x,status_area.position.y if preview_only else BODY_TOP,SHOP_WIDTH,UTILITY_HEIGHT)
 	button_areas.admission = Rect2(status_area.end.x-112,status_area.position.y,112,UTILITY_HEIGHT)
+	button_areas.totems = Rect2(button_areas.admission.position.x-144,status_area.position.y,139,UTILITY_HEIGHT)
 	_layout_playtest_row()
 	for id: String in button_areas:
 		var area: Rect2 = button_areas[id]
@@ -534,6 +541,17 @@ func _select_model() -> void:
 		mode_caption = "试玩测试" if playtest_stages.is_empty() else "返回正常玩法"
 	var origin := Vector2(header_panel.position.x,header_panel.end.y+PANEL_GAP)
 	model_menu.show_models(live.model.name,int(live.level),models,origin,game_query.is_valid(),mode_caption,live.has("world"))
+
+func _show_totems() -> void:
+	if not company_starting(): totem_menu.open(live,buttons.totems)
+
+func _totem_order(kind: String, id: String) -> void:
+	var result := _submit({"type":kind,"id":id})
+	if result.ok and kind == "activate_totem":
+		totem_menu.dismiss()
+	_refresh()
+	if not result.ok:
+		totem_menu.show_error(str(result.get("reason","")))
 
 func _show_world(tab: String) -> void:
 	if company_starting() or not live.has("world"): return
@@ -602,6 +620,7 @@ func _load_playtest_level(level: int, preset: String) -> void:
 	_refresh()
 
 func _reset_view() -> void:
+	if totem_menu.visible: totem_menu.dismiss()
 	event_feed.clear()
 	event_strip.sync(event_feed,float(live.get("time",0.0)))
 	world.salute.clear()
@@ -732,6 +751,9 @@ func _act(item:Dictionary,kind:String) -> void:
 	if absf(change)>0.01:
 		income_text = "订阅收入%s ¥%s/分" % ["增加" if change>0 else "减少",_n(absf(change))]
 	var details := PackedStringArray(["支出 ¥%s" % _n(item.cash)])
+	var delivered := int(live.compute_installations)-int(before.compute_installations)
+	if delivered > 0 and not str(live.active_totem).is_empty():
+		details.append("图腾交付 %d 台主设备" % delivered)
 	for text in [capacity_text,user_text,pending_text,agent_text,income_text]:
 		if not text.is_empty(): details.append(text)
 	if kind!="purchase": details.append("锁定 %s 算力" % _n(live.locked))
@@ -990,6 +1012,7 @@ func _scene_pixel(source: Variant) -> Vector2:
 func _refresh() -> void:
 	var previous := live
 	live=game_query.call() if game_query.is_valid() else session.query()
+	if totem_menu.visible: totem_menu.sync(live)
 	if model_menu.page == "world" and live.has("world"):
 		if int(live.world.revision) != world_revision or world_tab == "calendar" and live.world.calendar_key != world_calendar_key:
 			_show_world(world_tab)
@@ -1297,7 +1320,7 @@ func _sync_company_controls() -> void:
 	var ready := not company_starting()
 	order_scroll.visible = ready
 	order_scroll.process_mode = Node.PROCESS_MODE_INHERIT if ready else Node.PROCESS_MODE_DISABLED
-	for id in ["model","buytab","labtab","admission"]:
+	for id in ["model","buytab","labtab","admission","totems"]:
 		if buttons.has(id): buttons[id].visible = ready
 
 func _setup_panel_offset() -> Vector2:
@@ -1498,7 +1521,7 @@ func _reason(q:Dictionary) -> String:
 	return str(REASONS.get(q.get("reason",""),""))
 
 func handles_menu_escape() -> bool:
-	return model_menu.is_visible_in_tree()
+	return model_menu.is_visible_in_tree() or totem_menu.is_visible_in_tree()
 
 func _input(event:InputEvent) -> void:
 	var from_key: bool = event is InputEventKey and event.pressed and not event.echo
@@ -1636,6 +1659,8 @@ func _status_text() -> String:
 func _status(offset: float) -> void:
 	var admission: Rect2 = button_areas.admission
 	admission.position.x += offset
+	var totems: Rect2 = button_areas.totems
+	totems.position.x += offset
 	var baseline := _center_baseline(status_area,DETAIL_PT,main_font)
 	var status_color := MINT
 	if live.get("save_error",OK) != OK or live.paused: status_color = CLAY
@@ -1643,7 +1668,13 @@ func _status(offset: float) -> void:
 	_p(status_area.position.x+9,floorf(status_area.get_center().y)-2,5,5,status_color)
 	var detail_x := status_area.position.x+21
 	var detail_ink := GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT)
-	_text(detail_x,baseline,_status_text(),DETAIL_PT,detail_ink,admission.position.x-detail_x-9)
+	_text(detail_x,baseline,_status_text(),DETAIL_PT,detail_ink,totems.position.x-detail_x-9)
+	var caption := "公司图腾  ▸"
+	for row: Dictionary in live.get("totems",[]):
+		if row.active:
+			caption = "图腾 · "+str(row.name)
+			break
+	_plate("totems",totems,caption,15,Color("#443f36"),GOLD)
 	var fill := Color("#50443b") if live.paused else Color("#37494a")
 	var ink := Color("#ecd0a6") if live.paused else Color("#d6dfd7")
 	_plate("admission",admission,AdmissionText.action(live.paused),15,fill,ink)
@@ -1881,6 +1912,7 @@ func _job_capacity_gap(quote: Dictionary) -> String:
 
 func _action_progress(job: Dictionary) -> float:
 	if job.is_empty(): return 0.0
+	if job.has("progress"): return float(job.progress)
 	return clampf(inverse_lerp(float(job.started),float(job.ends),float(live.time)),0.0,1.0)
 
 func _draw_scene_button(id: String, label: String, accent: Color, progress: float) -> void:
