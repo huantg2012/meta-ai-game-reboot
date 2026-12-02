@@ -3,6 +3,7 @@ extends RefCounted
 
 const Crowd = preload("res://preview/argus/crowd.gd")
 const DECK := 0.27
+const FOUNDATIONS := 0.32
 const RACK := 0.47
 const ARRAY := 0.84
 const ARCHIVE := 0.71
@@ -23,6 +24,8 @@ const COUNTERS := CUSTOMERS + Crowd.ENTRANCE_DURATION
 const CONSOLE_REVEAL := COUNTERS + 0.12
 const COUNTERS_SETTLED := COUNTERS + 0.80
 const READY := COUNTERS + 0.98
+const RACK_INTERVAL := 0.096
+const MAX_RACK_HEIGHT := 10.0
 
 static func supports_level(level: int) -> bool:
 	return level >= 0 and level < 7
@@ -30,6 +33,28 @@ static func supports_level(level: int) -> bool:
 static func lift(age: float, start: float, height: float) -> float:
 	var progress := clampf((age-start)/DROP,0.0,1.0)
 	return height*(1.0-progress*progress)
+
+static func rack_interval(count: int) -> float:
+	var span := lerpf(0.86,2.22,smoothstep(16.0,1200.0,float(count)))
+	return minf(RACK_INTERVAL,span/float(maxi(1,count-1)))
+
+static func rack_flight(count: int) -> float:
+	return lerpf(DROP,0.53,smoothstep(1.0,72.0,float(count)))
+
+static func rack_height(count: int) -> float:
+	return lerpf(5.2,MAX_RACK_HEIGHT,smoothstep(6.0,360.0,float(count)))
+
+static func rack_contact(slot: int, count: int) -> float:
+	return RACK+float(slot)*rack_interval(count)+rack_flight(count)
+
+static func rack_prefix(age: float, count: int, flight := 0.0) -> int:
+	return clampi(floori((age-RACK-flight+0.000001)/rack_interval(count))+1,0,count)
+
+static func array_start(anchor: int, count: int) -> float:
+	return maxf(ARRAY,rack_contact(anchor,count))
+
+static func customer_delay(count: int) -> float:
+	return maxf(0.0,rack_contact(maxi(0,count-1),count)+0.54-CUSTOMERS)
 
 static func count_fraction(age: float) -> float:
 	return smoothstep(COUNTERS,COUNTERS_SETTLED,age)

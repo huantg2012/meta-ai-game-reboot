@@ -164,6 +164,7 @@ var release_filter := ShaderMaterial.new()
 var release_sound := AudioStreamPlayer.new()
 var release_source := Vector2.ZERO
 var startup_age := -1.0
+var startup_delay := 0.0
 var startup_filter := ShaderMaterial.new()
 var entrance_lines: Array[String] = []
 var entrance_line: Dictionary = {}
@@ -228,6 +229,7 @@ func _submit(request: Dictionary) -> Dictionary:
 
 func begin_company_setup() -> void:
 	startup_age = 0.0
+	startup_delay = 0.0
 	entrance_line.clear()
 	entrance_lines.clear()
 	entrance_speaker = -1
@@ -1266,7 +1268,9 @@ func _refresh_argus() -> void:
 			frame.add_child(argus)
 		argus.apply(world.view)
 		argus.resize_view(render_size)
-		if company_starting(): argus.present_company_setup(startup_age,startup_age)
+		if company_starting():
+			startup_delay = Startup.customer_delay(argus.active_slots)
+			argus.present_company_setup(startup_age,startup_age)
 		argus.show_view(true)
 	elif argus != null and argus.visible:
 		argus.show_view(false)
@@ -1290,7 +1294,7 @@ func _sync_company_controls() -> void:
 
 func _setup_panel_offset() -> Vector2:
 	var travel := Vector2(shop_area.end.x-scene_panel.end.x,size.floor().y-status_panel.position.y)
-	return (travel*(1.0-Startup.console_fraction(startup_age))).round()
+	return (travel*(1.0-Startup.console_fraction(startup_age-startup_delay))).round()
 
 func _setup_scene_growth(offset: Vector2) -> Vector2:
 	return Vector2(offset.x,minf(offset.y,status_panel.end.y-scene_panel.end.y))
@@ -1302,29 +1306,32 @@ func _position_setup_view() -> void:
 	image.position = scene_area.position+(growth*0.5).round()
 	overlay.position = image.position
 	order_scroll.position.x = shop_area.position.x+ORDER_INSET.x+offset.x
-	order_scroll.visible = startup_age > Startup.CONSOLE_REVEAL
+	order_scroll.visible = startup_age > Startup.CONSOLE_REVEAL+startup_delay
 	# Blend both axes while the fixed render is surrounded by a wider frame.
 	startup_filter.set_shader_parameter("feather",Vector2(smoothstep(0.0,16.0,growth.x),smoothstep(0.0,12.0,growth.y)))
 
 func _advance_company_setup(delta: float) -> void:
 	if argus == null or not argus.visible: return
 	var previous := startup_age
-	startup_age = minf(Startup.READY,startup_age+delta)
-	if previous < Startup.CUSTOMERS and startup_age >= Startup.CUSTOMERS:
-		argus.crowd.start_entrance(argus.time+Startup.CUSTOMERS-previous)
+	var ready := Startup.READY+startup_delay
+	var customers := Startup.CUSTOMERS+startup_delay
+	startup_age = minf(ready,startup_age+delta)
+	if previous < customers and startup_age >= customers:
+		argus.crowd.start_entrance(argus.time+customers-previous)
 		var total: int = argus.crowd.live_sample.paid
 		if total > 0:
 			entrance_lines.assign(Startup.REACTIONS)
 			entrance_lines.shuffle()
 			entrance_lines.resize(1 if total <= 3 else (2 if total < 100 else 3))
-			entrance_next_line = Startup.CUSTOMERS+Startup.REACTION_DELAY
+			entrance_next_line = customers+Startup.REACTION_DELAY
 	argus.advance(delta,-1.0,0.0,crowd_speed_scale)
 	argus.present_company_setup(previous,startup_age)
 	_position_setup_view()
 	_advance_entrance_speech()
-	if previous < Startup.RACK+Startup.DROP and startup_age >= Startup.RACK+Startup.DROP:
+	var first_contact := Startup.rack_contact(0,argus.active_slots)
+	if previous < first_contact and startup_age >= first_contact:
 		_play_release_sound(true)
-	if startup_age >= Startup.READY:
+	if startup_age >= ready:
 		startup_age = -1.0
 		entrance_line.clear()
 		entrance_lines.clear()
@@ -1344,7 +1351,7 @@ func _advance_entrance_speech() -> void:
 		else:
 			entrance_line.head = speaker.head
 		overlay.queue_redraw()
-	if not entrance_lines.is_empty() and startup_age >= entrance_next_line and startup_age < Startup.COUNTERS:
+	if not entrance_lines.is_empty() and startup_age >= entrance_next_line and startup_age < Startup.COUNTERS+startup_delay:
 		entrance_next_line = startup_age+0.12
 		var candidates: Array[Dictionary] = argus.speech_payers(-1,true,true)
 		if candidates.is_empty(): return
@@ -1543,7 +1550,7 @@ func _draw() -> void:
 	var offset := _setup_panel_offset() if opening else Vector2.ZERO
 	var field := Rect2(scene_panel.position,scene_panel.size+_setup_scene_growth(offset))
 	_draw_console_panel(field,Color("#14202b") if opening else Color("#122027"))
-	if not opening or startup_age > Startup.CONSOLE_REVEAL:
+	if not opening or startup_age > Startup.CONSOLE_REVEAL+startup_delay:
 		draw_set_transform(Vector2(0,offset.y),0.0)
 		_draw_console_rail(status_panel.grow_side(SIDE_RIGHT,offset.x),Vector2(0.84,0.11))
 		_status(offset.x)
@@ -1563,7 +1570,7 @@ func _header() -> void:
 	for index in 10:
 		var color := MINT if index == rank else (MINT.darkened(0.42) if index < rank else EDGE.darkened(0.23))
 		_p(left+index*14,top+57,11,2,color)
-	var fraction := Startup.count_fraction(startup_age) if company_starting() else 1.0
+	var fraction := Startup.count_fraction(startup_age-startup_delay) if company_starting() else 1.0
 	var columns: Array = [
 		[128,"账户余额",[floorf(live.cash)],PALE,"wallet",GOLD],
 		[133,"订阅收入 / 分",[live.revenue],GOLD,"income",GOLD],

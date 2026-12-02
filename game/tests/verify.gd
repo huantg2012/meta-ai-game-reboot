@@ -907,8 +907,11 @@ func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
 		var model := "L%d" % level
 		var preset := "release" if level == 7 else "expanded"
 		var start: Dictionary = checkpoints[preset][model].duplicate(true)
+		if level == 4:
+			start.state.capacity = 90_000_000.0
 		if level == 7:
 			start.state.capacity += 2_000_000_000
+			start.state.compute_installations = 2_400
 		var economy := Economy.new(catalog)
 		_check(economy.restore(start), "%s saved workshop fixture restores" % model)
 		if level == 7:
@@ -944,12 +947,29 @@ func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
 			"%s starts with the simulation and controls paused" % model)
 		_check(yard.hardware_level == level-1 and yard.active_slots > 0 and not yard.service_deck.visible
 			and not yard.towers[0].visible and not yard.array_structure.visible and not yard.research_progress.visible
-			and not yard.crowd.visible and yard.crowd.payer_count() == 0,
+			and yard.settled_racks.multimesh.visible_instance_count == 0 and not yard.crowd.visible and yard.crowd.payer_count() == 0,
 			"%s selects its equipment but starts visually empty" % model)
-		_advance_setup(desk,Startup.ARRAY+Startup.DROP+0.05)
+		var racks: int = yard.active_slots
+		var interval := Startup.rack_interval(racks)
+		_advance_setup(desk,Startup.RACK+interval*0.45)
+		_check(yard.towers[0].visible and not yard.towers[1].visible and yard.tower_heights[0] > 3.0,
+			"%s launches its first main device before revealing its second" % model)
+		if racks > yard.DETAILED_RACKS+1:
+			var batch_launch := Startup.RACK+interval*float(yard.DETAILED_RACKS)
+			_advance_setup(desk,batch_launch+interval*0.45)
+			_check(yard.settled_racks.multimesh.visible_instance_count == 1 and yard.settled_racks.position == Vector3.ZERO,
+				"%s streams individual devices through the stationary render batch" % model)
+		var last_contact := Startup.rack_contact(racks-1,racks)
+		var array_start := Startup.array_start(int(yard.array_anchor),racks)
+		_advance_setup(desk,maxf(last_contact+0.20,array_start+Startup.DROP+0.05))
 		_check(yard.towers[0].visible and yard.array_structure.visible == (level >= 5) and yard.crowd.payer_count() == 0,
 			"%s lands the actual racks and optional array before arrivals" % model)
-		_advance_setup(desk,Startup.CUSTOMERS+0.22)
+		_check(yard.tower_heights[0] == 0.0
+			and yard.settled_racks.multimesh.visible_instance_count == maxi(0,racks-yard.DETAILED_RACKS),
+			"%s leaves all delivered devices installed at their own sockets" % model)
+		var delay: float = desk.startup_delay
+		_check(delay <= 1.85 and Startup.CUSTOMERS+delay > last_contact, "%s bounds the hardware arrival window" % model)
+		_advance_setup(desk,Startup.CUSTOMERS+delay+0.22)
 		var first_wave: int = yard.crowd.payer_count()
 		_check(yard.crowd.airborne > 0 and first_wave > 0 and first_wave < yard.crowd.live_sample.paid,
 			"%s reveals only its earliest arrivals" % model)
@@ -961,12 +981,12 @@ func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
 		if level == 7:
 			_check(not saved.job.is_empty() and yard.research_progress.visible and yard.crowd.displayed_waiting > 0
 				and yard.crowd.live_sample.far[2] > 0, "L07 presents running research, waiting users and both Agent cohorts")
-		_advance_setup(desk,Startup.COUNTERS+0.30)
+		_advance_setup(desk,Startup.COUNTERS+delay+0.30)
 		_check(yard.crowd.airborne == 0 and yard.crowd.entrance_started < 0.0
 			and yard.crowd.payer_count() == yard.crowd.live_sample.paid
 			and main._session.query().time == saved.time,
 			"%s visitors all land before the counters rise, with the economy still paused" % model)
-		_advance_setup(desk,Startup.READY)
+		_advance_setup(desk,Startup.READY+delay)
 		_check(not desk.company_starting() and not main._session._clock_paused and desk.order_scroll.visible
 			and desk.live.cash == saved.cash and desk.live.job == saved.job,
 			"%s hands the exact loaded state to a running workshop" % model)

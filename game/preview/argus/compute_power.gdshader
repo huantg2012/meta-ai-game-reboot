@@ -12,16 +12,21 @@ uniform float release_flash = 0.0;
 uniform float first_batched_slot = -1.0;
 uniform float installed_units = 1.0;
 uniform vec3 refit_scale = vec3(1.0);
+// The instance's slot orders the launch, while the resting transform is always kept intact.
+uniform vec4 startup_rack_timing = vec4(-1.0, 0.0, 1.0, 1.0);
+uniform float startup_rack_height = 0.0;
 varying vec3 equipment_position;
 varying flat vec4 device_load;
 varying flat float device_phase;
 varying flat float bank_shade;
+varying flat float startup_rack_flash;
 
 void vertex() {
 	equipment_position = VERTEX;
 	device_load = load_profile;
 	device_phase = phase_offset;
 	bank_shade = 1.0;
+	startup_rack_flash = 0.0;
 	if (first_batched_slot >= 0.0) {
 		float slot = float(INSTANCE_ID) + first_batched_slot;
 		device_load = clamp(load_profile * installed_units - slot, vec4(0.0), vec4(1.0));
@@ -29,6 +34,17 @@ void vertex() {
 		vec2 district = floor((MODEL_MATRIX[3].xz + vec2(5.5, 2.0)) / vec2(11.8, 8.9));
 		bank_shade = 0.86 + 0.14 * fract(district.x * 0.38 - district.y * 0.73);
 		VERTEX *= refit_scale;
+		if (startup_rack_timing.x >= 0.0) {
+			float elapsed = startup_rack_timing.x - startup_rack_timing.y - slot * startup_rack_timing.z;
+			float flight = startup_rack_timing.w;
+			float progress = clamp(elapsed / flight, 0.0, 1.0);
+			float lift = 1.0 - progress * progress;
+			float sway = 2.0 * device_phase - 1.0;
+			VERTEX += vec3(1.35 * sway, startup_rack_height, 0.48) * lift;
+			if (elapsed >= flight) {
+				startup_rack_flash = 1.0 - smoothstep(0.025, 0.19, elapsed - flight);
+			}
+		}
 	}
 }
 
@@ -60,9 +76,10 @@ void fragment() {
 		ALBEDO = mix(off, enamel * 0.32, lit.y) + charge * (0.82 + 0.20*ripple) + glare * crest * 0.59;
 		ALBEDO = mix(off, ALBEDO, release_power);
 	}
-	if (seating_flash > 0.0) {
+	float contact = max(seating_flash, startup_rack_flash);
+	if (contact > 0.0) {
 		float rim = smoothstep(rack_top - 0.28, rack_top - 0.06, equipment_position.y);
-		ALBEDO = mix(ALBEDO, vec3(0.85, 1.0, 0.97), rim * seating_flash * seating_flash);
+		ALBEDO = mix(ALBEDO, vec3(0.85, 1.0, 0.97), rim * contact * contact);
 	}
 	if (release_flash > 0.0) {
 		float ridge = smoothstep(rack_top - 0.38, rack_top - 0.04, equipment_position.y);

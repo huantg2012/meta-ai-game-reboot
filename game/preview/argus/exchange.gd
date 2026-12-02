@@ -461,7 +461,7 @@ func _prepare_settled_racks(count: int) -> void:
 	var start := 0 if resized else maxi(0,active_slots-DETAILED_RACKS)
 	for i in range(start,wanted):
 		batch.set_instance_transform(i,Transform3D(Basis.IDENTITY,_rack_position(i+DETAILED_RACKS)))
-	batch.custom_aabb = rack_bounds.grow(7.0)
+	batch.custom_aabb = rack_bounds.grow(1.5).expand(rack_bounds.end+Vector3.UP*Startup.MAX_RACK_HEIGHT)
 
 func _use_batch_mesh(count: int) -> void:
 	var bank: Dictionary = hardware[hardware_level]
@@ -556,6 +556,8 @@ func _burst(at: Vector3, color: Color, particles: int, duration: float) -> void:
 	pulses.append({"at":at,"color":color,"n":particles,"until":time+duration,"length":duration})
 
 func clear() -> void:
+	if not startup_installation.is_empty():
+		_present_startup_racks(Startup.rack_contact(maxi(0,active_slots-1),active_slots)+0.2)
 	for group in startup_installation:
 		for part: Node3D in group.rest:
 			part.position = group.rest[part]
@@ -687,33 +689,43 @@ func _release_power(machine: GeometryInstance3D, delay: float) -> void:
 func present_company_setup(previous: float, age: float) -> void:
 	if startup_installation.is_empty():
 		_install_group([service_deck],Startup.DECK,3.0,Vector3(0,-1.4,1.4),Art.STEEL)
-		_install_group([foundations,rack_conduits,settled_racks]+rack_breakers+towers,Startup.RACK,5.2,_rack_position(0),Art.ICE)
+		_install_group([foundations,rack_conduits],Startup.FOUNDATIONS,3.8,_rack_position(0),Art.STEEL)
+		_install_group(rack_breakers,Startup.RACK+0.16,4.2,_rack_position(0),Art.BRASS,0.12)
 		if array_structure.visible:
-			_install_group([array_structure],Startup.ARRAY,5.2,array_structure.position,Art.ICE)
+			_install_group([array_structure],Startup.array_start(array_anchor,active_slots),5.2,array_structure.position,Art.ICE)
 		_install_group([knowledge],Startup.ARCHIVE,4.4,INTELLIGENCE,Art.LILAC)
 		_install_group([well_body],Startup.LAB,4.8,well_body.position,Art.LILAC)
-		_install_group(vaults,Startup.VAULT,4.1,VAULT,Art.GOLD)
+		_install_group(vaults,Startup.VAULT,4.1,VAULT,Art.GOLD,0.061)
 		_install_group([cashier_body],Startup.TILL,4.6,cashier_body.position,Art.GOLD)
-		_install_group([gate_lane,gate_arm,gate_lamp],Startup.GATE,3.8,GATE,Art.JADE)
+		_install_group([gate_lane,gate_arm,gate_lamp],Startup.GATE,3.8,GATE,Art.JADE,0.054)
 		crowd.stage_entrance()
 		_update_camera(1.0)
-	var rack_contact := Startup.RACK + Startup.DROP
+	_present_startup_racks(age)
+	var first_contact := Startup.rack_contact(0,active_slots)
+	var foundation_contact := Startup.FOUNDATIONS + Startup.DROP
 	var deck_contact := Startup.DECK + Startup.DROP
 	floor_material.set_shader_parameter("contact_weight", Vector2(
-		smoothstep(rack_contact-0.10,rack_contact+0.08,age),
+		smoothstep(foundation_contact-0.10,foundation_contact+0.08,age),
 		smoothstep(deck_contact-0.10,deck_contact+0.08,age)))
 	for group in startup_installation:
 		var start: float = group.start
-		var height := Startup.lift(age,start,group.height)
 		for part: Node3D in group.rest:
+			var lift := Startup.lift(age,start,group.height)
 			part.visible = age >= start
-			part.position = group.rest[part] + Vector3.UP*height
-		if previous < start+Startup.DROP and age >= start+Startup.DROP:
-			if start == Startup.RACK:
-				for i in mini(active_slots,4): _flash_rack(i)
-			else:
-				_burst(group.contact,group.ink,24,0.38)
-	var power := smoothstep(Startup.CUSTOMERS-0.24,Startup.CUSTOMERS,age)
+			part.position = group.rest[part] + Vector3.UP*lift
+			if group.spacing > 0.0 and previous < start+Startup.DROP and age >= start+Startup.DROP:
+				_burst(part.position,group.ink,14,0.34)
+			start += group.spacing
+		if group.spacing == 0.0 and previous < start+Startup.DROP and age >= start+Startup.DROP:
+			_burst(group.contact,group.ink,24,0.38)
+	var flight := Startup.rack_flight(active_slots)
+	var landed := Startup.rack_prefix(age,active_slots,flight)
+	var already_landed := Startup.rack_prefix(previous,active_slots,flight)
+	if landed > already_landed:
+		_flash_rack(already_landed)
+		if landed > already_landed+1: _flash_rack(landed-1)
+	var scene_age := age-Startup.customer_delay(active_slots)
+	var power := smoothstep(Startup.CUSTOMERS-0.24,Startup.CUSTOMERS,scene_age)
 	for i in mini(active_slots,towers.size()):
 		towers[i].material_override.set_shader_parameter("release_power",power)
 	settled_racks.material_override.set_shader_parameter("release_power",power)
@@ -723,23 +735,43 @@ func present_company_setup(previous: float, age: float) -> void:
 	clamp_head.visible = research_ready
 	for bead in research_trace: bead.visible = research_ready
 	contract.visible = age >= Startup.TILL+Startup.DROP and (_bought("strike") or _bought("permit"))
-	var stock := ceili(visible_stock*Startup.count_fraction(age))
+	var stock := ceili(visible_stock*Startup.count_fraction(scene_age))
 	for i in visible_stock: inventory[i].visible = i < stock
-	var impact := age-(Startup.RACK+Startup.DROP)
+	var impact := age-first_contact
 	var kick := 0.0
 	if impact >= 0.0 and impact < 0.24:
 		kick = sin(impact*45.0)*exp(-impact*16.0)*0.42
 	var intro_zoom := lerpf(0.80,1.0,smoothstep(2.0,9.0,rack_bounds.size.y))
-	var framing := lerpf(intro_zoom,1.0,smoothstep(Startup.LAB,Startup.CUSTOMERS+0.19,age))
+	var framing := lerpf(intro_zoom,1.0,smoothstep(Startup.LAB,Startup.CUSTOMERS+0.19,scene_age))
 	OrbitCamera.place(camera,camera_focus+Vector3.UP*kick,orbit,distance*framing)
-	if age >= Startup.READY:
+	if scene_age >= Startup.READY-0.000001:
 		startup_installation.clear()
 
-func _install_group(nodes: Array, start: float, height: float, contact: Vector3, ink: Color) -> void:
+func _present_startup_racks(age: float) -> void:
+	var interval := Startup.rack_interval(active_slots)
+	var flight := Startup.rack_flight(active_slots)
+	var height := Startup.rack_height(active_slots)
+	var launched := Startup.rack_prefix(age,active_slots)
+	for i in mini(active_slots,towers.size()):
+		var progress := clampf((age-Startup.RACK-float(i)*interval)/flight,0.0,1.0)
+		var lift := 1.0-progress*progress
+		var sway := 2.0*fposmod(float(i)*0.618,1.0)-1.0
+		var tower := towers[i]
+		tower.visible = i < launched
+		tower.position = _rack_position(i)+Vector3(1.35*sway,height,0.48)*lift
+		tower_heights[i] = height*lift
+	var batch := settled_racks.multimesh
+	batch.visible_instance_count = maxi(0,launched-DETAILED_RACKS)
+	var material := settled_racks.material_override as ShaderMaterial
+	var ended := age >= Startup.rack_contact(maxi(0,active_slots-1),active_slots)+0.19
+	material.set_shader_parameter("startup_rack_timing",Vector4(-1.0 if ended else age,Startup.RACK,interval,flight))
+	material.set_shader_parameter("startup_rack_height",height)
+
+func _install_group(nodes: Array, start: float, height: float, contact: Vector3, ink: Color, spacing := 0.0) -> void:
 	var rest := {}
 	for node: Node3D in nodes:
 		if node.visible: rest[node] = node.position
-	startup_installation.append({"rest":rest,"start":start,"height":height,"contact":contact,"ink":ink})
+	startup_installation.append({"rest":rest,"start":start,"height":height,"contact":contact,"ink":ink,"spacing":spacing})
 
 func pick_payer(previous: int) -> Dictionary:
 	var count := crowd.payer_count()
