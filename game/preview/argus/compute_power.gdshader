@@ -20,11 +20,6 @@ uniform vec4 startup_skyline = vec4(0.0);
 uniform vec4 reform_wave = vec4(-1.0, 0.0, 1.0, 0.0);
 // First slot, exclusive last landed slot, intensity after a purchase.
 uniform vec3 delivery_trace = vec3(0.0);
-// World-space focal point and style (eye 1).
-uniform vec4 totem_style = vec4(0.0);
-uniform float eye_closure = 0.0;
-uniform float eye_light_scale = 1.0;
-varying flat float sacred_light;
 varying flat float delivery_glow;
 varying flat float reform_crest;
 varying vec3 equipment_position;
@@ -41,12 +36,6 @@ void vertex() {
 	startup_rack_flash = 0.0;
 	delivery_glow = 0.0;
 	reform_crest = 0.0;
-	sacred_light = 0.0;
-	vec3 radial = MODEL_MATRIX[3].xyz - totem_style.xyz;
-	if (totem_style.w > 0.5) {
-		float across = dot(radial.xz, vec2(0.848048, -0.529919));
-		sacred_light = (1.0 - smoothstep(2.55, 3.2, abs(across) / eye_light_scale)) * (1.0 - smoothstep(5.8, 6.8, abs(radial.y) / eye_light_scale));
-	}
 	if (first_batched_slot >= 0.0) {
 		float slot = float(INSTANCE_ID) + first_batched_slot;
 		device_load = clamp(load_profile * installed_units - slot, vec4(0.0), vec4(1.0));
@@ -54,7 +43,6 @@ void vertex() {
 		vec2 district = floor((MODEL_MATRIX[3].xz + vec2(5.5, 2.0)) / vec2(11.8, 8.9));
 		bank_shade = 0.86 + 0.14 * fract(district.x * 0.38 - district.y * 0.73);
 		VERTEX *= refit_scale;
-		VERTEX.y -= radial.y * eye_closure * 0.89;
 		if (slot >= delivery_trace.x && slot < delivery_trace.y) {
 			delivery_glow = delivery_trace.z;
 		}
@@ -124,10 +112,6 @@ void fragment() {
 	if (release_flash > 0.0) {
 		float ridge = smoothstep(rack_top - 0.38, rack_top - 0.04, equipment_position.y);
 		ALBEDO = mix(ALBEDO, vec3(0.78, 1.0, 0.93), release_flash * max(laminate * 0.88, ridge * 0.58));
-	}
-	if (sacred_light > 0.0) {
-		vec3 hot = vec3(1.0, 0.70, 0.27);
-		ALBEDO = mix(ALBEDO, hot, sacred_light * (0.16 + 0.73 * laminate));
 	}
 	if (reform_crest > 0.0) {
 		vec3 current = mix(vec3(0.43, 0.94, 0.86), vec3(1.0, 0.76, 0.35), device_phase);

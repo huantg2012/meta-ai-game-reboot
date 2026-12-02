@@ -13,10 +13,6 @@ const MINT := Color("#8ce1c5")
 const GOLD := Color("#efc685")
 const RISK := Color("#f0a090")
 const BADGES := {
-	"eye": [
-		".............", "....#####....", "..##..#..##..", ".#...###...#.", "#....###....#",
-		".#...###...#.", "..##..#..##..", "....#####....", ".............",
-	],
 	"penguin": [
 		".....###.....", "....####....", "....#####....", "....##.......", "...#####.....",
 		".#######.#...", ".#.######....", "...######....", "...##..##....",
@@ -180,7 +176,7 @@ func open(state: Dictionary, return_focus: Control) -> void:
 			_catalogue.add_child(button)
 			_buttons[row.id] = button
 	_selected = str(state.active_totem)
-	if _selected.is_empty(): _selected = "eye"
+	if _selected.is_empty(): _selected = state.totems[0].id
 	_confirm = ""
 	_error = ""
 	show()
@@ -224,10 +220,6 @@ func sync(state: Dictionary) -> void:
 	var projected := "订阅收入　¥%s / 分" % _number.call(state.revenue)
 	if not row.active:
 		projected += "　→　¥%s / 分" % _number.call(row.revenue)
-	if float(row.research_remaining) >= 0.0:
-		var left := maxf(0.0, float(state.job.ends) - float(state.time))
-		projected += "\n在研剩余　%s" % _duration.call(left)
-		if not row.active: projected += "　→　%s" % _duration.call(row.research_remaining)
 	if row.model_ready:
 		var count := int(state.compute_installations)
 		var needed := Layout.core_count(row.id)

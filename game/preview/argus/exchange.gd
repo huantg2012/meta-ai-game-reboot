@@ -78,7 +78,6 @@ var rack_breakers: Array[MeshInstance3D] = []
 var rack_layout := RackLayout.new()
 var rack_cells: Array[Vector3i] = rack_layout.cells
 var active_totem := ""
-var eye_formed := -INF
 var reform_sources: Array[Transform3D] = []
 var reform_started := -INF
 var delivery_first := -1
@@ -372,14 +371,7 @@ func apply(next: Dictionary) -> void:
 		_end_reform()
 	active_totem = next_totem
 	if active_totem.is_empty(): rack_layout.ensure(desired)
-	var detailed_before := towers.size()
 	_allocate_racks(desired)
-	if switching or first or detailed_before != towers.size() or (active_totem == "eye" and desired != active_slots):
-		_set_totem_style(desired)
-	if switching or first:
-		eye_formed = -INF
-		if active_totem == "eye" and not first and desired >= TotemLayout.core_count(active_totem):
-			eye_formed = time+REFORM_FLIGHT+REFORM_SPREAD-0.20
 	var has_new_extent := desired!=active_slots or first or switching
 	var old_stock := visible_stock
 	visible_stock = _stock_count(float(next.cash))
@@ -471,30 +463,6 @@ func apply(next: Dictionary) -> void:
 	if first:
 		_equipment(0.0)
 		_tickets()
-
-func _set_totem_style(count: int) -> void:
-	var mode := 1.0 if active_totem == "eye" else 0.0
-	var focus := TotemLayout.focal_point(active_totem) if mode > 0.0 else Vector3.ZERO
-	var eye_scale := 1.0
-	if active_totem == "eye":
-		focus = TotemLayout.eye_focus(count)
-		eye_scale = TotemLayout.eye_light_scale(count)
-	for machine in [settled_racks]+towers+flight_towers:
-		machine.material_override.set_shader_parameter("eye_light_scale",eye_scale)
-		machine.material_override.set_shader_parameter("totem_style",Vector4(focus.x,focus.y,focus.z,mode))
-		machine.material_override.set_shader_parameter("eye_closure",0.0)
-
-func _animate_eye() -> void:
-	if is_finite(eye_formed):
-		var age := time-eye_formed
-		if age < 0.0: return
-		var closure := smoothstep(0.0,0.23,age)*(1.0-smoothstep(0.26,0.92,age))
-		var focus_y := TotemLayout.eye_focus(active_slots).y
-		for i in mini(towers.size(),_seated_count()):
-			var y := _reform_pose(i).origin.y if i < reform_sources.size() else _rack_position(i).y
-			towers[i].position.y = lerpf(y,focus_y,closure*0.89)
-		settled_racks.material_override.set_shader_parameter("eye_closure",closure)
-		if age >= 0.92: eye_formed = -INF
 
 func _rebuild_totem_footprint(count: int) -> void:
 	occupied_footings.clear()
@@ -1193,7 +1161,6 @@ func _advance_construction() -> void:
 func _rack_contact(index: int, contact: float) -> void:
 	if not active_totem.is_empty():
 		if delivery_first < 0 or contact-last_impact > 0.55: delivery_first = index
-		if active_totem == "eye" and index+1 == TotemLayout.core_count(active_totem): eye_formed = contact
 	last_impact = maxf(last_impact,contact)
 	rack_impacts.append(RackCue.new(index,contact))
 	_flash_rack(index)
@@ -1206,7 +1173,6 @@ func _rack_contact(index: int, contact: float) -> void:
 func _equipment(dt: float) -> void:
 	_advance_construction()
 	if not reform_sources.is_empty(): _advance_reform()
-	_animate_eye()
 	if delivery_first >= 0:
 		var fade := 1.0-smoothstep(0.65,DELIVERY_GLOW,time-last_impact)
 		settled_racks.material_override.set_shader_parameter("delivery_trace",Vector3(delivery_first,_seated_count(),fade))

@@ -29,9 +29,6 @@ var starts := PackedFloat32Array()
 var sky := PackedByteArray()
 var moving_from := 0
 var zoom := 0.0
-var ink := PackedColorArray()
-var formed_at := INF
-var eye_opening := false
 
 func apply(view: Dictionary) -> void:
 	var stage := int(view.get("level",-1))-7
@@ -111,12 +108,10 @@ func _apply_totem(id: String, total: int, refit: bool, switched: bool) -> void:
 	var reframe := refit or switched or not is_equal_approx(zoom,lens)
 	zoom = lens
 	positions.resize(total)
-	ink.resize(total)
 	origins.resize(total)
 	starts.resize(total)
 	sky.resize(total)
 	var inverse := Layout.FRAME.inverse()
-	var local_focus := inverse*(Layout.focal_point(id)-Layout.ORIGIN)
 	var interval := minf(0.12,1.8/maxi(1,total-first-1))
 	var start := age
 	if not refit and not switched and first > moving_from:
@@ -124,8 +119,6 @@ func _apply_totem(id: String, total: int, refit: bool, switched: bool) -> void:
 	for i in range(0 if reframe else first,total):
 		var local := inverse*(Layout.socket(id,i).origin-Layout.ORIGIN)
 		positions[i] = Transform2D(0,Vector2.ONE*zoom*0.215,0,_project(local))
-		var radial := local-local_focus
-		ink[i] = _hardware_ink(id,local,radial)
 		if i < first: continue
 		var source := positions[i]
 		var dropping := refit or i >= old_total
@@ -140,10 +133,6 @@ func _apply_totem(id: String, total: int, refit: bool, switched: bool) -> void:
 		origins[i] = source
 		sky[i] = int(dropping)
 		starts[i] = start+(i-first)*interval
-	var core := Layout.core_count(id)
-	if refit or switched or first < core:
-		formed_at = starts[core-1]+TOTEM_FLIGHT if total >= core else INF
-		eye_opening = id == "eye" and is_finite(formed_at)
 	var reallocated := total > multimesh.instance_count
 	if reallocated: multimesh.instance_count = nearest_po2(total)
 	count = total
@@ -154,39 +143,19 @@ func _apply_totem(id: String, total: int, refit: bool, switched: bool) -> void:
 	if reallocated or reframe:
 		for i in moving_from:
 			multimesh.set_instance_transform_2d(i,positions[i])
-			multimesh.set_instance_color(i,ink[i])
+			multimesh.set_instance_color(i,Color.WHITE)
 	for i in range(moving_from if reallocated else first,total):
 		multimesh.set_instance_transform_2d(i,origins[i])
-		multimesh.set_instance_color(i,ink[i])
+		multimesh.set_instance_color(i,Color.WHITE)
 	visible = count > 0
 	_advance_totem(0.0,Vector2.ZERO)
 
 func _project(local: Vector3) -> Vector2:
 	return TOTEM_BASE+Vector2(local.x,local.z*0.45-local.y*0.85)*zoom
 
-func _hardware_ink(id: String, local: Vector3, radial: Vector3) -> Color:
-	if id == "eye":
-		var slit := absf(radial.x) < 3.2 and absf(radial.y) <= 6.8
-		if local.z > 0 and local.y >= 3.4 and absf(local.x) <= maxf(3.2,0.42*(local.y+local.z)): slit = true
-		if slit: return Color("#ffb946")
-		return Color("#a5f2df")
-	return Color.WHITE
-
 func _advance_totem(dt: float, load: Vector2) -> bool:
-	if moving_from >= count and not eye_opening: return false
+	if moving_from >= count: return false
 	age += dt
-	var opening := eye_opening and age >= formed_at
-	var focus_y := 0.0
-	var closure := 0.0
-	if opening:
-		var since := age-formed_at
-		closure = smoothstep(0.0,0.23,since)*(1.0-smoothstep(0.26,0.92,since))*0.89
-		focus_y = _project(Layout.FRAME.inverse()*(Layout.focal_point(totem)-Layout.ORIGIN)).y
-		for i in mini(moving_from,Layout.core_count(totem)):
-			var at := positions[i]
-			at.origin.y = lerpf(at.origin.y,focus_y,closure)
-			multimesh.set_instance_transform_2d(i,at)
-		if since >= 0.92: eye_opening = false
 	for i in range(moving_from,count):
 		var t := age-starts[i]
 		if t < 0: break
@@ -198,11 +167,9 @@ func _advance_totem(dt: float, load: Vector2) -> bool:
 			if not sky[i]:
 				at.origin.y -= sin(p*PI)*(15.0+float(i%5)*3.0)
 				at = Transform2D(sin(p*TAU)*0.22,at.get_scale(),0,at.origin)
-		elif opening and i < Layout.core_count(totem):
-			at.origin.y = lerpf(at.origin.y,focus_y,closure)
 		multimesh.set_instance_transform_2d(i,at)
 		var flash := 1.0-smoothstep(TOTEM_FLIGHT,TOTEM_FLIGHT+SETTLE,t) if t >= TOTEM_FLIGHT else 0.0
-		multimesh.set_instance_color(i,ink[i].darkened(0.07*(1.0-load.y)).lerp(HOT,flash*0.90))
+		multimesh.set_instance_color(i,Color.WHITE.darkened(0.07*(1.0-load.y)).lerp(HOT,flash*0.90))
 		if i == moving_from and t >= TOTEM_FLIGHT+SETTLE: moving_from += 1
 	return true
 

@@ -8,9 +8,12 @@ const Totems = preload("res://core/totems.gd")
 const STATE_VERSION := 1
 const EVENTS_MAX := 16
 const MIN_REVENUE_AFTER_CHURN := 0.75
-# Previous releases sold this totem at one fixed price. Its saved ownership
-# is the receipt, removed together with the refund on the next save.
-const RETIRED_BLACK_HOLE_PRICE := 1_688_000_000.0
+# Only save migration reads these retired receipts.
+const LEGACY_EYE_RESEARCH_SPEED := 1.35
+const RETIRED_TOTEMS := {
+	"eye": {"level": 3, "cash": 64_000_000.0},
+	"black_hole": {"level": 4, "cash": 1_688_000_000.0},
+}
 
 var _catalog: Catalog
 var _load_step: float
@@ -115,8 +118,8 @@ func snapshot() -> Dictionary:
 	var job: Dictionary = _state["job"]
 	var displayed_job := job.duplicate(true)
 	if not job.is_empty():
-		var work := _project_work(job)
-		displayed_job.progress = clampf(1.0 - _remaining_work(job) / work, 0.0, 1.0)
+		var work := float(job.get("work", float(job.ends) - float(job.started)))
+		displayed_job.progress = clampf(1.0 - (float(job.ends) - float(_state.time)) / work, 0.0, 1.0)
 	var policy: Dictionary = _state["policy"]
 	var humans := _humans()
 	var per_seat := _current_load()
@@ -175,18 +178,17 @@ func restore(document: Variant) -> bool:
 	_state = candidate.duplicate(true)
 	if not _state.has("owned_totems"):
 		_state.merge({"owned_totems": {}, "active_totem": "", "totem_switch_at": 0.0})
-	if _state.owned_totems.erase("black_hole"):
-		_state.cash += RETIRED_BLACK_HOLE_PRICE
-		if _state.active_totem == "black_hole":
-			_state.active_totem = ""
-			_state.totem_switch_at = 0.0
+	for id: String in RETIRED_TOTEMS:
+		if _state.owned_totems.erase(id):
+			_state.cash += float(RETIRED_TOTEMS[id].cash)
 	_restore_compute_installations()
-	# A missing optional art pack must not invalidate the company's economy or
-	# its permanent ownership. Restore the regular formation until it is available.
-	if not _state.active_totem.is_empty() and not _catalog.available_totems.has(_state.active_totem):
-		if _state.job.get("kind") == "research":
-			_state.job.work = _project_work(_state.job)
-			_state.job.ends = float(_state.time) + _remaining_work(_state.job)
+	# An imported model can also be missing from the current installation.
+	if not _state.active_totem.is_empty() and (RETIRED_TOTEMS.has(_state.active_totem) or not _catalog.available_totems.has(_state.active_totem)):
+		if _state.active_totem == "eye" and _state.job.get("kind") == "research":
+			# Convert the old accelerated clock back to ordinary work seconds.
+			var job: Dictionary = _state.job
+			job.work = job.get("work", (float(job.ends) - float(job.started)) * LEGACY_EYE_RESEARCH_SPEED)
+			job.ends = float(_state.time) + (float(job.ends) - float(_state.time)) * LEGACY_EYE_RESEARCH_SPEED
 		_state.active_totem = ""
 		_state.totem_switch_at = 0.0
 	if _world != null:
@@ -282,20 +284,16 @@ func _totem_rows() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var human_revenue := _human_receipts()
 	var agent_revenue := _agent_receipts()
-	var job: Dictionary = _state.job
 	for id: String in Totems.MODELS:
 		var definition: Dictionary = Totems.MODELS[id]
 		var buy := _totem_reason(id, true)
 		var activate := _totem_reason(id, false)
-		var remaining := -1.0
-		if job.get("kind") == "research":
-			remaining = _remaining_work(job) / Totems.factor(id, "research_speed")
 		rows.append({
 			"id": id, "name": definition.name, "intent": definition.intent, "effects": Totems.effects(id),
 			"cash": definition.cash, "level": definition.level, "model_ready": _catalog.available_totems.has(id),
 			"owned": _state.owned_totems.has(id), "active": _state.active_totem == id,
 			"can_buy": buy.is_empty(), "can_activate": activate.is_empty(), "buy_reason": buy, "activate_reason": activate,
-			"research_remaining": remaining, "revenue": _company_receipts(id, human_revenue, agent_revenue),
+			"revenue": _company_receipts(id, human_revenue, agent_revenue),
 		})
 	return rows
 
@@ -308,27 +306,11 @@ func _totem_command(kind: String, id: String) -> Dictionary:
 		_debit(Totems.MODELS[id].cash)
 		_state.owned_totems[id] = true
 	else:
-		var job: Dictionary = _state.job
-		if job.get("kind") == "research":
-			# The purchase price and locked capacity were signed at the start.
-			# Only the remaining work takes on the new totem's speed.
-			job.work = _project_work(job)
-			job.ends = float(_state.time) + _remaining_work(job) / Totems.factor(id, "research_speed")
 		_state.active_totem = id
 		_state.totem_switch_at = float(_state.time) + Totems.SWITCH_SECONDS
 	_log(kind, id, Totems.MODELS[id].name)
 	if _world != null: _world.check_contracts(float(_state.time))
 	return {"ok": true}
-
-
-func _remaining_work(job: Dictionary) -> float:
-	var remaining := maxf(0.0, float(job.ends) - float(_state.time))
-	return remaining * _totem_factor("research_speed") if job.kind == "research" else remaining
-
-
-func _project_work(job: Dictionary) -> float:
-	# Before variable speed was introduced, every second represented one unit of work.
-	return float(job.get("work", float(job.ends) - float(job.started)))
 
 
 func _purchase(id: String, expected_quote: Variant) -> Dictionary:
@@ -420,10 +402,7 @@ func _job_quote(kind: String, id: String) -> Dictionary:
 	var tags := ["evolution"] if is_evolution else ["research", id.get_slice("/", 2)]
 	var terms := _world_terms(["price","duration","lock"], tags)
 	var base_cost := ceilf(float(item["cash"]) * modifier)
-	var speed := 1.0 if is_evolution else _totem_factor("research_speed")
-	var price_factor := 1.0 if is_evolution else _totem_factor("research_price")
-	var lock_factor := 1.0 if is_evolution else _totem_factor("research_lock")
-	var duration := _project_duration(float(item.seconds), terms.get("duration", {})) / speed
+	var duration := _project_duration(float(item.seconds), terms.get("duration", {}))
 	if terms.has("lock") and terms.lock.get("within_window", false) and float(_state.time) + duration > float(terms.lock.until):
 		terms.erase("lock")
 	var name: String = item.get("name", "")
@@ -438,8 +417,8 @@ func _job_quote(kind: String, id: String) -> Dictionary:
 	var base_lock := ceilf(service_lock * modifier)
 	var quote := {
 		"id": id, "kind": kind, "name": name, "next": next_model, "group": item.get("group", ""),
-		"description": item.get("description", ""), "cash": ceilf(base_cost * price_factor * float(terms.get("price", {}).get("value", 1.0))),
-		"capacity": ceilf(base_lock * lock_factor * float(terms.get("lock", {}).get("value", 1.0))), "duration": duration,
+		"description": item.get("description", ""), "cash": ceilf(base_cost * float(terms.get("price", {}).get("value", 1.0))),
+		"capacity": ceilf(base_lock * float(terms.get("lock", {}).get("value", 1.0))), "duration": duration,
 		"points": float(item.get("points", 0.0)), "efficiency": _efficiency_factor(item.get("effects", [])),
 		"min_iq": float(_stage()["iq"]) * (1.0 + float(item["iq_bonus"]) * modifier) if is_evolution else 0.0,
 	}
@@ -460,7 +439,7 @@ func _job_quote(kind: String, id: String) -> Dictionary:
 		reason = "cash"
 	quote["reason"] = reason
 	quote["available"] = reason.is_empty()
-	_project_terms(quote, terms, ceilf(base_cost * price_factor))
+	_project_terms(quote, terms, base_cost)
 	return quote
 
 
@@ -482,7 +461,6 @@ func _start(kind: String, id: String, expected_quote: Variant) -> Dictionary:
 	_state["job"] = {
 		"id": id, "kind": kind, "name": quote["name"], "started": _state["time"],
 		"ends": float(_state["time"]) + float(quote["duration"]), "capacity": quote["capacity"],
-		"work": float(quote.duration) * (_totem_factor("research_speed") if kind == "research" else 1.0),
 		"points": quote["points"], "efficiency": quote["efficiency"],
 	}
 	_state["paused"] = false
@@ -837,8 +815,8 @@ func _valid_totems(state: Dictionary, level: int) -> bool:
 	if state.totem_switch_at > float(state.time) + Totems.SWITCH_SECONDS + _epsilon(state.time): return false
 	for id: Variant in state.owned_totems:
 		if not id is String or not is_same(state.owned_totems[id], true): return false
-		if id == "black_hole":
-			if level + 1 < 4: return false
+		if RETIRED_TOTEMS.has(id):
+			if level + 1 < int(RETIRED_TOTEMS[id].level): return false
 		elif not Totems.MODELS.has(id) or int(Totems.MODELS[id].level) > level + 1:
 			return false
 	return state.active_totem.is_empty() or state.owned_totems.has(state.active_totem)
@@ -1009,7 +987,7 @@ func _world_contract_work(rule: String) -> float:
 			longest = maxf(longest, waiting)
 		else:
 			var terms := _world.term("duration", ["research", str(project.id).get_slice("/", 2)])
-			longest = maxf(longest, waiting + _project_duration(project.seconds, terms) / _totem_factor("research_speed"))
+			longest = maxf(longest, waiting + _project_duration(project.seconds, terms))
 	return longest
 
 
