@@ -51,7 +51,6 @@ func _build() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("eye_focus", focus)
-	material.set_shader_parameter("eye_scale", float(data.eye_light_scale))
 	material.set_shader_parameter("shell_center", local_bounds.get_center())
 	material.set_shader_parameter("shell_extent", extent)
 	var machine_size := rack_bounds.size
