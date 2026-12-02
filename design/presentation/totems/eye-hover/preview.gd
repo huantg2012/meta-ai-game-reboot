@@ -1,6 +1,6 @@
 extends SceneTree
 ## Run from the repository root with Godot 4:
-## godot --path game --script ../design/presentation/totems/eye-hover/preview.gd
+## godot --path game --script ../design/presentation/totems/eye-hover/preview.gd -- --level 4
 
 const Models = preload("res://preview/objects/models.gd")
 const Orbit = preload("res://preview/argus/orbit_camera.gd")
@@ -18,6 +18,15 @@ func _initialize() -> void:
 
 
 func _build() -> void:
+	var generation := 4
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty():
+		if args.size() != 2 or args[0] != "--level" or args[1] not in ["1", "2", "3", "4", "5", "6", "7", "8"]:
+			printerr("使用 --level 1 到 --level 8 选择主算力设备。")
+			quit(1)
+			return
+		generation = int(args[1])
+
 	var directory: String = get_script().resource_path.get_base_dir()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("l04-sockets.json")))
 	var shader_source := FileAccess.get_file_as_string(directory.path_join("preview.gdshader"))
@@ -34,7 +43,20 @@ func _build() -> void:
 	focus = _vector(data.eye_focus_xyz)
 	var hardware := MultiMesh.new()
 	hardware.transform_format = MultiMesh.TRANSFORM_3D
-	hardware.mesh = Models.fit_socket(Models.compute(4), _vector(data.machine_aabb.size))
+	var device: ArrayMesh
+	if generation == 8:
+		var mimir := load(directory.path_join("mimir_compute.gd")) as GDScript
+		if mimir == null:
+			push_error("无法载入 MIMIR 刀片模型。")
+			quit(1)
+			return
+		device = mimir.build()
+	else:
+		device = Models.compute(generation)
+	var socket_size := _vector(data.machine_aabb.size)
+	if generation not in [1, 2, 4]:
+		socket_size.y = 1.6
+	hardware.mesh = Models.fit_socket(device, socket_size)
 	hardware.instance_count = int(data.base_device_count)
 	var rack_bounds := hardware.mesh.get_aabb()
 	var inverse := frame.inverse()
@@ -74,7 +96,7 @@ func _build() -> void:
 	camera.current = true
 	var front: Array = data.comparison_camera.views_yaw_pitch_degrees["low-front"]
 	orbit = Vector2(front[0], front[1])
-	root.title = "L04 巨瞳  ·  拖动或按左右方向键转动"
+	root.title = "L%02d 巨瞳  ·  拖动或按左右方向键转动" % generation
 	root.window_input.connect(_orbit_input)
 	root.size_changed.connect(_place_camera)
 	ready_to_orbit = true

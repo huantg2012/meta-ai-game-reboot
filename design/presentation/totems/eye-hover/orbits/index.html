@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>八代巨瞳 · 工场绕行实拍</title>
+  <style>
+    :root { color-scheme: dark; background: #111a20; color: #e6ebea; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(1180px, 100%); margin: auto; padding: clamp(18px, 4vw, 48px); }
+    h1 { margin: 0 0 .4rem; font-size: clamp(1.6rem, 4vw, 2.35rem); font-weight: 650; }
+    p { margin: 0; color: #b5c3c5; line-height: 1.65; }
+    nav { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1.4rem 0 .8rem; }
+    nav a { padding: .53rem .63rem; border: 1px solid #405159; border-radius: 3px; color: #d7e2e2; text-decoration: none; font: 550 .85rem/1.3 ui-monospace, monospace; }
+    nav a:hover, nav a:focus-visible { border-color: #edc077; }
+    nav a[aria-current] { color: #171c1e; background: #efc779; border-color: #efc779; }
+    .screen { display: grid; place-items: center; background: #0d151b; border: 1px solid #36464d; overflow: hidden; }
+    video { display: block; width: 100%; max-height: 66vh; aspect-ratio: 16/9; object-fit: contain; }
+    footer { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem 1rem; justify-content: space-between; margin-top: .85rem; }
+    footer p, footer a { font-size: .86rem; }
+    footer a { color: #efc779; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>八代巨瞳</h1>
+  <p>每只巨瞳由 2,400 台同代主算力设备搭成。每段绕行 8 秒，切换等级可对照同一角度。</p>
+  <nav aria-label="选择绕行实拍">
+    <a href="overview.mp4" aria-current="true">八代同屏</a>
+    <a href="L01.mp4">L01 ECHO</a>
+    <a href="L02.mp4">L02 HERMES</a>
+    <a href="L03.mp4">L03 ARGUS</a>
+    <a href="L04.mp4">L04 PROMETHEUS</a>
+    <a href="L05.mp4">L05 TALOS</a>
+    <a href="L06.mp4">L06 HYDRA</a>
+    <a href="L07.mp4">L07 THEMIS</a>
+    <a href="L08.mp4">L08 MIMIR</a>
+  </nav>
+  <div class="screen">
+    <video src="overview.mp4" poster="overview.webp" aria-label="八代同屏绕行" controls loop muted playsinline preload="metadata"></video>
+  </div>
+  <footer>
+    <p>L08 的露天算力刀片在游戏中采用二维投影。本次为绕行补全了刀片的厚度与背面。</p>
+    <a id="original" href="overview.mp4">打开当前 MP4</a>
+  </footer>
+</main>
+<script>
+  const player = document.querySelector('video');
+  const chooser = document.querySelector('nav');
+  const original = document.getElementById('original');
+  let active = chooser.querySelector('[aria-current]');
+  let pending = null;
+
+  chooser.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (link === active) return;
+    pending ??= { time: player.currentTime, playing: !player.paused };
+    active.removeAttribute('aria-current');
+    active = link;
+    active.setAttribute('aria-current', 'true');
+    player.removeAttribute('poster');
+    player.setAttribute('aria-label', active.textContent + '绕行');
+    player.src = active.href;
+    original.href = active.href;
+  });
+
+  player.addEventListener('loadedmetadata', () => {
+    if (!pending || player.currentSrc !== active.href) return;
+    const { time, playing } = pending;
+    pending = null;
+    player.currentTime = Math.min(time, Math.max(0, player.duration - 1 / 15));
+    if (playing) player.play().catch(() => {});
+  });
+</script>
+</body>
+</html>
