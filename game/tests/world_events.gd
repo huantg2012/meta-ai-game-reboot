@@ -211,10 +211,13 @@ func _deliveries_and_contracts() -> void:
 	company._world.start(definitions.coolant, 0.0)
 	var rack := "L2/BUY/rack"
 	var capacity: float = company.snapshot().capacity
+	var installed: int = company.view().compute_installations
 	var amount: float = company._purchase_quote(rack).effects[0].amount
 	_check(company.command({"type":"purchase","id":rack}).ok and company.snapshot().capacity == capacity, "hardware is paid now and delivered later")
+	_check(company.view().compute_installations == installed, "hardware in transit does not install a main device")
 	company.advance(120, false)
 	_check(company.snapshot().capacity == capacity+amount and company.view().world.deliveries.is_empty(), "offline delivery arrives exactly once")
+	_check(company.view().compute_installations == installed+3, "the offline delivery installs exactly one HERMES pack")
 	var late := _company(8)
 	late._world.start(definitions.sun_auction, 0.0)
 	var event: Dictionary = late.view().world.active[0]

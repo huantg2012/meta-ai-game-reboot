@@ -10,6 +10,7 @@ const ComputeLoad := preload("res://preview/compute_load.gd")
 const Salute := preload("res://preview/crowd_salute.gd")
 const Murmurs := preload("res://preview/crowd_murmurs.gd")
 const Dialogue := preload("res://preview/crowd_dialogue.gd")
+const Economy := preload("res://core/economy.gd")
 
 var studio
 var failures: Array[String] = []
@@ -43,6 +44,7 @@ func _run() -> void:
 		_rack_growth()
 		_prometheus_expansion()
 	_compute_banks()
+	_orbital_installations()
 	_murmur_pool()
 	_idle_murmur()
 	_jump_text_layout()
@@ -567,6 +569,7 @@ func _scene_resize() -> void:
 
 func _rack_growth() -> void:
 	var yard = studio.argus
+	yard.rack_layout.ensure(1_200)
 	var layout: Array[Vector3i] = yard.rack_cells
 	_check(layout.slice(0,6) == [Vector3i(1,0,1),Vector3i(2,0,1),Vector3i(1,0,2),Vector3i(2,0,2),Vector3i(1,1,2),Vector3i(2,1,2)],
 		"compute growth opens a central square and raises its far row first")
@@ -574,13 +577,14 @@ func _rack_growth() -> void:
 	for cell in layout:
 		_check(cell.y == 0 or occupied.has(cell-Vector3i.UP), "an upper rack only arrives once its support is installed")
 		occupied[cell] = true
-	_check(occupied.size() == yard.TOWER_SLOTS, "full rack layout uses every socket once")
+	_check(occupied.size() == layout.size(), "the expanding campus uses every socket once")
 	for cell in layout.slice(0,24):
 		_check(cell.z > 0, "early growth leaves the service edge clear")
 
 	yard.use_live_resource_scale = true
 	yard.clear()
 	var view: Dictionary = studio.world_view.duplicate()
+	view.erase("compute_installations")
 	view.capacity = 400.0
 	view.used = 0.0
 	view.locked = 0.0
@@ -601,43 +605,74 @@ func _rack_growth() -> void:
 
 func _prometheus_expansion() -> void:
 	var yard = studio.argus
-	yard.use_live_resource_scale = true
 	yard.clear()
+	var economy := Economy.new(studio.session.catalog)
+	var example: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json")).presets.expanded.L4
+	example.state.cash = 1e15
+	example.state.capacity = 90_000_000.0
+	_check(economy.restore(example), "the PROMETHEUS campus opens a save from before installations were counted")
 	var view: Dictionary = studio.world_view.duplicate()
-	view.level = 3
-	view.capacity = 27_603_658.0
-	view.pack = 1_650_000.0
+	view.merge(economy.view(),true)
 	yard.apply(view)
 	var first_bounds: AABB = yard.rack_bounds
+	var first_count: int = yard.active_slots
 	_check(yard.rack_drops.is_empty(), "loading a developed company keeps its installed racks on the ground")
 	for i in 9:
 		var before: int = yard.active_slots
 		yard.apply(view.duplicate())
 		_check(yard.rack_drops.is_empty(), "refreshing a quote alone does not stage a rack delivery")
+		_check(economy.command({"type":"purchase","id":"L4/BUY/rack"}).ok, "the benchmark purchases a real capacity pack")
 		view = view.duplicate()
-		view.capacity += view.pack
+		view.merge(economy.view(),true)
 		yard.apply(view)
-		_check(yard.active_slots > before and not yard.rack_drops.is_empty() and yard.tower_heights[before] >= 7.0,
-			"each standard PROMETHEUS expansion installs at least one rack with a high drop")
-		yard.advance(1.0)
-	_check(yard.rack_bounds.size.x > first_bounds.size.x or yard.rack_bounds.size.z > first_bounds.size.z,
-		"workshop expansion extends the ground footprint")
+		var flight: MeshInstance3D = yard._flight_rack(before)
+		_check(yard.active_slots-before == 12 and yard.rack_drops.size() == 12
+			and flight.mesh == yard.towers[0].mesh and flight.visible
+			and flight.position.y-yard._rack_position(before).y > 7.0,
+			"each real PROMETHEUS delivery launches twelve of the same complete cylinders")
+		yard.advance(1.3)
+		_check(yard.settled_racks.multimesh.visible_instance_count == yard.active_slots-yard.DETAILED_RACKS,
+			"all twelve cylinders become part of the permanent campus")
+	_check(yard.active_slots == first_count+108, "nine purchases accumulate 108 permanent main devices")
+	var reopened := Economy.new(studio.session.catalog)
+	_check(reopened.restore(economy.export_state()) and reopened.view().compute_installations == yard.active_slots,
+		"loading the save restores the installed fleet without replaying deliveries")
 	var flooded := view.duplicate()
-	flooded.capacity = 1e15
+	flooded.compute_installations = 2_400
 	yard.apply(flooded)
-	_check(yard.active_slots == yard.TOWER_SLOTS and yard.rack_drops.size() == yard.RACK_WAVE_SIZE,
-		"large deliveries fill the expanded yard while bounding simultaneous animated drops")
-	_check(yard.towers[int(yard.rack_drops[0].x)].visible and not yard.towers.back().visible,
-		"the active delivery wave reveals its machines in flight order")
-	yard.advance(1.2)
-	var overflow := flooded.duplicate()
-	overflow.capacity += view.pack
-	yard.apply(overflow)
-	yard.advance(0.3)
-	_check(yard.rack_crown.visible and yard.rack_crown.position.y > yard.towers.back().position.y,
-		"once all sockets are occupied, new capacity still arrives as a hardware retrofit")
+	_check(yard.active_slots == 2_400 and yard.rack_drops.size() == yard.RACK_WAVE_SIZE,
+		"the campus grows past the former limit while bounding simultaneous flights")
+	_check(yard.rack_bounds.size.x > first_bounds.size.x and yard.rack_bounds.size.y > first_bounds.size.y
+		and yard.rack_bounds.size.z > first_bounds.size.z, "large campuses expand along all three dimensions")
+	var first_drop := int(yard.rack_drops[0].slot)
+	_check(yard._flight_rack(first_drop).visible and not yard._flight_rack(yard.active_slots-1).visible,
+		"the active delivery wave reveals its cylinders in flight order")
+	yard.advance(2.0)
+	var further := flooded.duplicate()
+	further.compute_installations += 12
+	yard.apply(further)
+	_check(yard.active_slots == 2_412 and yard._flight_rack(2_400).mesh == yard.towers[0].mesh,
+		"deliveries still add complete main devices to a campus already containing thousands")
 	yard.clear()
 	yard.use_live_resource_scale = false
+
+func _orbital_installations() -> void:
+	var fleet := preload("res://preview/orbital_installations.gd").new()
+	root.add_child(fleet)
+	for level in range(7,10):
+		var standard := [5,6,8][level-7] as int
+		fleet.apply({"level":level,"compute_installations":260})
+		var before: int = fleet.multimesh.visible_instance_count
+		fleet.apply({"level":level,"compute_installations":260+standard})
+		_check(fleet.multimesh.visible_instance_count == before, "orbital orders reveal new devices in flight order")
+		fleet.advance(0.01,Vector2.ONE)
+		var pose: Transform2D = fleet._flight_pose(before,0.01/fleet.FLIGHT)
+		_check(fleet.multimesh.visible_instance_count > before and pose.origin.y < fleet.positions[before].origin.y-40.0,
+			"the actual new orbital device enters well above its berth")
+		fleet.advance(2.0,Vector2.ONE)
+		_check(fleet.multimesh.visible_instance_count == before+standard and fleet.seated == before+standard,
+			"all delivered orbital devices remain in their permanent banks")
+	fleet.free()
 
 func _compute_banks() -> void:
 	# L08's three grounds, L09's uneven ring and L10's two stellar tracks.
@@ -906,9 +941,9 @@ func _combined_expansion() -> void:
 		if not str(item.id).ends_with("/escrow"): continue
 		if not _fund(item.cash): return
 		var capacity: float = studio.live.capacity
-		var installed: int = studio.world_view.racks
+		var installed: int = studio.argus.active_slots
 		if not _press("row" + str(idx)): return
-		_check(studio.live.capacity > capacity and studio.world_view.racks == installed + 1, "combined capacity order installs visible equipment")
+		_check(studio.live.capacity > capacity and studio.argus.active_slots > installed, "combined capacity order installs visible equipment")
 		studio._jump(0)
 		return
 	failures.append("Missing TALOS combined capacity order")

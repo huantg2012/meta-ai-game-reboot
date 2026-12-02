@@ -5,6 +5,7 @@ const Crowd = preload("res://preview/argus/crowd.gd")
 const OrbitCamera = preload("res://preview/argus/orbit_camera.gd")
 const Models = preload("res://preview/objects/models.gd")
 const KnowledgeBay = preload("res://preview/argus/knowledge_bay.gd")
+const RackLayout = preload("res://preview/argus/rack_layout.gd")
 const ArrayStructure = preload("res://preview/argus/array_structure.gd")
 const Ground = preload("res://preview/argus/ground.gdshader")
 const Finish = preload("res://preview/argus/pixel_finish.gdshader")
@@ -18,27 +19,13 @@ const CAMERA_REFERENCE := Vector2(400,230)
 const PAYER_VIEW := Rect2(27,24,346,180)
 const DEFAULT_CROWD_SPEED_SCALE := 0.60
 const RACK_PITCH_Y := 1.64
-const RACK_COLUMNS := 8
-# Preserve the opening four columns, then fork the yard around the service floor.
-const RACK_ROW_SPANS := [Vector2i(0,3),Vector2i(-1,4),Vector2i(-2,5),
-	Vector2i(-2,5),Vector2i(-1,4),Vector2i(0,3)]
-const TOWER_SLOTS := 176 # 36 four-storey sockets, with two additional tiers on the 16 core sockets.
-const RACK_OPENING: Array[Vector3i] = [
-	Vector3i(1,0,1), Vector3i(2,0,1), Vector3i(1,0,2), Vector3i(2,0,2),
-	Vector3i(1,1,2), Vector3i(2,1,2),
-	Vector3i(0,0,1), Vector3i(3,0,1), Vector3i(0,0,2), Vector3i(3,0,2),
-]
+const DETAILED_RACKS := 24
 const RACK_FLASH_SECONDS := 0.28
 const RACK_FALL := 0.64
-const RACK_WAVE_SIZE := 8
-const RACK_STAGGER := 0.068
-const RACK_CABLE_LIMIT := RACK_COLUMNS * 6 * 2
+const RACK_WAVE_SIZE := 24
+const RACK_STAGGER := 0.046
 const BREAKER_SOCKETS := [Vector3i(4,0,2),Vector3i(-1,0,3),Vector3i(1,0,5)]
 const BREAKER_ANGLES := [0.0,PI,PI*0.5]
-# Capacity never resets on evolution. Use continuous bands so the footprint does not reset either.
-# The L04 band covers up to fifty standard packs, with at least one new socket per complete pack.
-const RACK_CAPACITY_BANDS := [1_650_000.0,82_500_000.0,640_000_000.0,5_600_000_000.0,56_000_000_000.0]
-const CAPACITY_PER_RACK := [1_320_000.0,32_850_000.0,355_550_000.0,2_285_700_000.0]
 const VAULT_BAYS := 8
 const BONDS_PER_BAY := 10
 const INTELLIGENCE := Vector3(2.35,-0.02,3.26)
@@ -64,6 +51,9 @@ var ground := MeshInstance3D.new()
 var time := 0.0
 var state: Dictionary = {}
 var towers: Array[MeshInstance3D] = []
+var flight_towers: Array[MeshInstance3D] = []
+var settled_racks: MultiMeshInstance3D
+var batch_load := ComputeLoad.new()
 var hardware_level := -1
 var hardware: Dictionary = {}
 var knowledge := KnowledgeBay.new()
@@ -79,8 +69,9 @@ var foundations: MultiMeshInstance3D
 var foundation_meshes: Array[Mesh] = []
 var rack_conduits: MultiMeshInstance3D
 var rack_breakers: Array[MeshInstance3D] = []
-var rack_cells: Array[Vector3i] = []
-var occupied_footings := PackedByteArray()
+var rack_layout := RackLayout.new()
+var rack_cells: Array[Vector3i] = rack_layout.cells
+var occupied_footings: Dictionary[Vector2i,int] = {}
 var rack_bounds := AABB()
 var required_procession_radius := Crowd.Orbits.BASE_RADIUS
 var vaults: Array[MeshInstance3D] = []
@@ -88,12 +79,16 @@ var visible_stock := 0
 var tower_loads: Array[ComputeLoad] = []
 var tower_heights := PackedFloat32Array()
 var rack_flashes := PackedFloat32Array()
-var rack_drops: Array[Vector2] = [] # x is the slot; y is its scheduled release time.
-var rack_impacts: Array[Vector2] = [] # x is the slot; y is its contact time.
-var rack_crown: MeshInstance3D
-var crown_slot := -1
-var crown_start := -1.0
-var crown_seated := false
+class RackCue:
+	var slot: int
+	var at: float
+
+	func _init(index: int, timestamp: float) -> void:
+		slot = index
+		at = timestamp
+
+var rack_drops: Array[RackCue] = []
+var rack_impacts: Array[RackCue] = []
 var last_impact := -INF
 var last_install_sound := -INF
 var install_sound: AudioStreamPlayer
@@ -179,32 +174,33 @@ func _build() -> void:
 	spark_pool = _build_sparks()
 
 func _build_storage() -> void:
-	for row in RACK_ROW_SPANS.size():
-		var span: Vector2i = RACK_ROW_SPANS[row]
-		for col in range(span.x,span.y+1):
-			var floors := 6 if row < 4 and col >= 0 and col < 4 else 4
-			for lift in floors:
-				rack_cells.append(Vector3i(col,lift,row))
-	rack_cells.sort_custom(func(a: Vector3i,b: Vector3i) -> bool: return _rack_priority(a)<_rack_priority(b))
-	occupied_footings.resize(RACK_COLUMNS*RACK_ROW_SPANS.size())
+	rack_layout.ensure(DETAILED_RACKS)
 	foundation_meshes = [Art.rack_base(),Art.rack_base(true)]
-	foundations = _batch_mesh(foundation_meshes[0],occupied_footings.size())
-	rack_conduits = _batch_mesh(Art.rack_conduit(),RACK_CABLE_LIMIT)
+	foundations = _batch_mesh(foundation_meshes[0],32)
+	rack_conduits = _batch_mesh(Art.rack_conduit(),64)
+	settled_racks = _batch_mesh(null,32)
+	var batch_material := ShaderMaterial.new()
+	batch_material.shader = ComputePower
+	batch_material.set_shader_parameter("first_batched_slot",float(DETAILED_RACKS))
+	settled_racks.material_override = batch_material
+	for i in RACK_WAVE_SIZE:
+		var rack := _piece(null,Vector3.ZERO)
+		_install_power_material(rack,fposmod(i*0.618,1.0))
+		rack.hide()
+		flight_towers.append(rack)
 	var breaker := Art.rack_breaker()
 	for i in BREAKER_SOCKETS.size():
 		var item := _piece(breaker,_slot_position(BREAKER_SOCKETS[i])+Vector3(0,-0.04,0))
 		item.rotation.y = BREAKER_ANGLES[i]
 		item.visible = false
 		rack_breakers.append(item)
-	rack_crown = _piece(Art.rack_crown(),Vector3.ZERO)
-	rack_crown.visible = false
 	if DisplayServer.get_name() != "headless":
 		install_sound = AudioStreamPlayer.new()
 		install_sound.stream = ReleaseSound.rack_impact()
 		install_sound.volume_db = -16.0
 		add_child(install_sound)
-	tower_heights.resize(TOWER_SLOTS)
-	rack_flashes.resize(TOWER_SLOTS)
+	tower_heights.resize(DETAILED_RACKS)
+	rack_flashes.resize(DETAILED_RACKS)
 	knowledge.position = INTELLIGENCE
 	add_child(knowledge)
 	for i in VAULT_BAYS:
@@ -227,21 +223,11 @@ func _batch_mesh(mesh: Mesh, capacity: int) -> MultiMeshInstance3D:
 func _vault_origin(index: int) -> Vector3:
 	return VAULT+Vector3((index/2)*1.86,0.04*(index%2),(index%2)*1.65)
 
-func _rack_priority(cell: Vector3i) -> int:
-	var opening := RACK_OPENING.find(cell)
-	if opening >= 0: return opening
-	# Cross-shaped industrial terraces. The irregular elevation and wing costs
-	# leave room for machinery to read in profile as the footprint grows.
-	var depth := [24,5,0,4,14,26]
-	var across := [31,13,2,0,1,3,12,24]
-	var tier_cost := 9 if cell.z in [0,5] else 5+(absi(cell.x+cell.z)%3)
-	var band: int = depth[cell.z]+across[cell.x+2]+cell.y*tier_cost
-	var tie := (cell.y*RACK_ROW_SPANS.size()+cell.z)*RACK_COLUMNS+cell.x+2
-	return RACK_OPENING.size()+band*(RACK_COLUMNS*RACK_ROW_SPANS.size()*6)+tie
-
 func _slot_position(cell: Vector3i) -> Vector3:
-	return Vector3(-4.25+cell.x*2.36,-0.825+cell.y*RACK_PITCH_Y,
-		-0.90-cell.z*2.22-0.48*maxi(0,cell.z-3))
+	var wings := floorf((cell.x+1.0)/5.0)
+	var aisles := floorf(float(cell.z)/4.0)
+	return Vector3(-4.25+cell.x*2.36+0.82*wings,-0.825+cell.y*RACK_PITCH_Y,
+		-0.90-cell.z*2.22-0.48*maxi(0,cell.z-3)-0.58*aisles)
 
 func _block(extent: Vector3, color: Color, at: Vector3) -> MeshInstance3D:
 	var box := BoxMesh.new()
@@ -285,7 +271,7 @@ func _build_sparks() -> MultiMeshInstance3D:
 	particles.multimesh.instance_count = 240
 	particles.multimesh.mesh = mesh
 	particles.multimesh.visible_instance_count = 0
-	particles.multimesh.custom_aabb = AABB(Vector3(-30,-8,-30),Vector3(60,38,60))
+	particles.multimesh.custom_aabb = AABB(Vector3(-200,-8,-200),Vector3(400,130,400))
 	particles.material_override = matte
 	add_child(particles)
 	return particles
@@ -298,8 +284,10 @@ func _equip_generation(level: int) -> void:
 	var gen := level+1
 	if not hardware.has(level):
 		var rack_height := RACK_PITCH_Y if gen in [1,2,4] else 1.6
+		var main_rack := Models.fit_socket(Models.compute(gen),Vector3(2.18,rack_height,1.87))
 		hardware[level] = {
-			"rack":Models.fit_socket(Models.compute(gen),Vector3(2.18,rack_height,1.87)),
+			"rack":main_rack,
+			"distant":Models.distant_compute(gen,main_rack,4),
 			"well":Models.fit_socket(Models.fixture(gen),Vector3(1.90,1.4,1.80)),
 			"cashier":Models.fit_socket(Models.register(gen),Vector3(1.75,1.7,1.37)),
 			"vault":Models.fit_socket(Models.storage(gen,false),Vector3(1.75,1.13,1.25)),
@@ -308,9 +296,11 @@ func _equip_generation(level: int) -> void:
 	var parts: Dictionary = hardware[level]
 	var rack: ArrayMesh = parts.rack
 	var top := rack.get_aabb().end.y
-	for tower in towers:
+	for tower in towers+flight_towers:
 		tower.mesh = rack
 		tower.material_override.set_shader_parameter("rack_top",top)
+	settled_racks.multimesh.mesh = rack
+	settled_racks.material_override.set_shader_parameter("rack_top",top)
 	install_archive_generation(gen)
 	for vault in vaults: vault.mesh = parts.vault
 	for index in inventory.size():
@@ -326,7 +316,7 @@ func _equip_generation(level: int) -> void:
 func _allocate_racks(count: int) -> void:
 	var rack: Mesh = hardware[hardware_level].rack
 	var top := rack.get_aabb().end.y
-	for i in range(towers.size(),count):
+	for i in range(towers.size(),mini(count,DETAILED_RACKS)):
 		var tower := _piece(rack,_rack_position(i))
 		_install_power_material(tower,fposmod(i*0.618,1.0))
 		tower.material_override.set_shader_parameter("rack_top",top)
@@ -345,14 +335,17 @@ func apply(next: Dictionary) -> void:
 	var changing_level := level != hardware_level
 	_equip_generation(clampi(level,0,6))
 	knowledge.show_count(_plate_count(next))
-	var visible_volume := _visible_rack_volume(float(next.capacity))
+	var visible_volume := float(next.get("compute_installations",_visible_rack_volume(float(next.capacity))))
 	var desired := ceili(visible_volume)
+	rack_layout.ensure(desired)
 	_allocate_racks(desired)
 	var has_new_extent := desired!=active_slots or first
 	var old_stock := visible_stock
 	visible_stock = _stock_count(float(next.cash))
 	if has_new_extent or changing_level:
 		_rebuild_footprint(desired)
+		_use_batch_mesh(desired)
+		_prepare_settled_racks(desired)
 		crowd.reserve_workshop(required_procession_radius,first or changing_level)
 		if desired > 0 and hardware_level >= 4:
 			var array_width := minf(6.0,rack_bounds.size.x)
@@ -377,10 +370,6 @@ func apply(next: Dictionary) -> void:
 	var a2 := int(agent_counts[1]) if agent_counts.size() > 1 else 0
 	var humans := int(next.humans)
 	var vault_end := _vault_origin(maxi(0,ceili(float(visible_stock)/BONDS_PER_BAY)-1))
-	if first or desired < active_slots:
-		for i in towers.size(): towers[i].visible = i < desired
-	else:
-		for i in range(active_slots,desired): towers[i].visible = true
 	if first:
 		time = 0.0
 		pulses.clear()
@@ -392,10 +381,6 @@ func apply(next: Dictionary) -> void:
 	elif release_age < 0.0:
 		if desired > active_slots:
 			_schedule_racks(desired)
-		elif desired > 0 and float(next.capacity) > float(old.capacity):
-			crown_slot = desired-1
-			crown_start = time
-			crown_seated = false
 	if not first and changing_level and release_age < 0.0:
 		_burst(knowledge.frames[0].to_global(Vector3(0,-0.85,0)),Art.LILAC,64,1.1)
 		_burst(vault_end+Vector3(0,0.55,0),Art.GOLD,64,1.1)
@@ -416,11 +401,12 @@ func apply(next: Dictionary) -> void:
 		_perform(str(next.get("pulse_kind","")),str(next.get("visual_item","")))
 		last_event = event
 	_update_compute_load(ComputeLoad.fractions(next),visible_volume,desired,first,changing_level)
-	if has_new_extent:
-		if active_slots > 0 and active_slots <= towers.size(): towers[active_slots-1].scale.y = 1.0
+	if has_new_extent and active_slots > 0 and active_slots <= towers.size():
+		towers[active_slots-1].scale.y = 1.0
 	active_slots = desired
+	if has_new_extent or changing_level: _sync_seated_racks()
 	tip_scale = clampf(visible_volume-active_slots+1,0.15,1.0)
-	if active_slots > 0 and not release_pose_applied:
+	if active_slots > 0 and active_slots <= towers.size() and not release_pose_applied:
 		towers[active_slots-1].scale.y = lerpf(0.86,1.0,tip_scale)
 	# Capacity pressure is reported by the same snapshot as the admission HUD.
 	var waiting_for_capacity: bool = next.get("pending_reason", "") == "capacity"
@@ -439,11 +425,11 @@ func apply(next: Dictionary) -> void:
 		_tickets()
 
 func _rebuild_footprint(active: int) -> void:
-	occupied_footings.fill(0)
+	occupied_footings.clear()
 	rack_bounds = AABB(_rack_position(0)-Vector3(1.125,0.875,1.0),Vector3(2.25,0.875,2.0))
 	for i in active:
 		var cell := rack_cells[i]
-		occupied_footings[_footing_index(cell.x,cell.z)] = 1
+		occupied_footings[Vector2i(cell.x,cell.z)] = cell.y+1
 		var at := _rack_position(i)
 		rack_bounds = rack_bounds.expand(at-Vector3(1.27,0,1.13))
 		rack_bounds = rack_bounds.expand(at+Vector3(1.27,1.65,1.13))
@@ -451,7 +437,7 @@ func _rebuild_footprint(active: int) -> void:
 	for i in rack_breakers.size():
 		var socket: Vector3i = BREAKER_SOCKETS[i]
 		var breaker := rack_breakers[i]
-		breaker.visible = hardware_level >= 3 and occupied_footings[_footing_index(socket.x,socket.z)] != 0
+		breaker.visible = hardware_level >= 3 and occupied_footings.has(Vector2i(socket.x,socket.z)) and not occupied_footings.has(Vector2i(socket.x+1,socket.z))
 		if not breaker.visible: continue
 		var bounds := breaker.transform*breaker.get_aabb()
 		rack_bounds = rack_bounds.merge(bounds)
@@ -461,34 +447,66 @@ func _rebuild_footprint(active: int) -> void:
 	var extent := rack_bounds.size
 	floor_material.set_shader_parameter("rack_shadow", Vector4(center.x,center.z,extent.x*0.49,extent.z*0.53))
 
-func _footing_index(column: int, row: int) -> int:
-	return row*RACK_COLUMNS+column+2
+func _reserve_instances(batch: MultiMesh, wanted: int) -> bool:
+	if wanted <= batch.instance_count: return false
+	batch.instance_count = nearest_po2(wanted)
+	batch.visible_instance_count = 0
+	return true
+
+func _prepare_settled_racks(count: int) -> void:
+	var batch := settled_racks.multimesh
+	var wanted := maxi(0,count-DETAILED_RACKS)
+	if wanted == 0: return
+	var resized := _reserve_instances(batch,wanted)
+	var start := 0 if resized else maxi(0,active_slots-DETAILED_RACKS)
+	for i in range(start,wanted):
+		batch.set_instance_transform(i,Transform3D(Basis.IDENTITY,_rack_position(i+DETAILED_RACKS)))
+	batch.custom_aabb = rack_bounds.grow(7.0)
+
+func _use_batch_mesh(count: int) -> void:
+	var bank: Dictionary = hardware[hardware_level]
+	var mesh: Mesh = bank.distant if count >= 160 else bank.rack
+	if count >= 1_200:
+		if not bank.has("skyline"): bank.skyline = Models.distant_compute(hardware_level+1,bank.rack,6)
+		mesh = bank.skyline
+	if mesh != settled_racks.multimesh.mesh: settled_racks.multimesh.mesh = mesh
+
+func _seated_count() -> int:
+	return active_slots if rack_drops.is_empty() else mini(active_slots,rack_drops[0].slot)
+
+func _sync_seated_racks() -> void:
+	var seated := _seated_count()
+	for i in towers.size():
+		towers[i].visible = i < seated
+	settled_racks.multimesh.visible_instance_count = maxi(0,seated-DETAILED_RACKS)
+	for drop in rack_drops:
+		_flight_rack(drop.slot).visible = time >= drop.at
 
 func _layout_foundations() -> void:
 	var extended := hardware_level >= 3
 	var pads := foundations.multimesh
 	var links := rack_conduits.multimesh
 	pads.mesh = foundation_meshes[int(extended)]
+	_reserve_instances(pads,occupied_footings.size())
+	_reserve_instances(links,occupied_footings.size()*2)
 	var pad_count := 0
 	var link_count := 0
 	required_procession_radius = Crowd.Orbits.BASE_RADIUS
-	for row in RACK_ROW_SPANS.size():
-		var span: Vector2i = RACK_ROW_SPANS[row]
-		for col in range(span.x,span.y+1):
-			if occupied_footings[_footing_index(col,row)] == 0: continue
-			var at := _slot_position(Vector3i(col,0,row))
-			pads.set_instance_transform(pad_count,Transform3D(Basis.IDENTITY,at))
-			pad_count += 1
-			_reserve_corner(Vector2(absf(at.x),absf(at.z))+Vector2(1.27,1.13))
-			if not extended: continue
-			if row > 0 and occupied_footings[_footing_index(col,row-1)] != 0:
-				var near := _slot_position(Vector3i(col,0,row-1))
-				links.set_instance_transform(link_count,Transform3D(Basis.IDENTITY,at.lerp(near,0.5)))
-				link_count += 1
-			if col < span.y and occupied_footings[_footing_index(col+1,row)] != 0 and (row+col)%3 == 0:
-				var across := Basis(Vector3.UP,PI*0.5)
-				links.set_instance_transform(link_count,Transform3D(across,at+Vector3(1.18,0,0)))
-				link_count += 1
+	for socket in occupied_footings:
+		var at := _slot_position(Vector3i(socket.x,0,socket.y))
+		pads.set_instance_transform(pad_count,Transform3D(Basis.IDENTITY,at))
+		pad_count += 1
+		_reserve_corner(Vector2(absf(at.x),absf(at.z))+Vector2(1.27,1.13))
+		if not extended: continue
+		if occupied_footings.has(socket-Vector2i(0,1)):
+			var near := _slot_position(Vector3i(socket.x,0,socket.y-1))
+			links.set_instance_transform(link_count,Transform3D(Basis.IDENTITY,at.lerp(near,0.5)))
+			link_count += 1
+		if (socket.x+socket.y)%3 == 0 and occupied_footings.has(socket+Vector2i(1,0)):
+			var across := Basis(Vector3.UP,PI*0.5)
+			var across_pad := _slot_position(Vector3i(socket.x+1,0,socket.y))
+			links.set_instance_transform(link_count,Transform3D(across,at.lerp(across_pad,0.5)))
+			link_count += 1
 	pads.visible_instance_count = pad_count
 	links.visible_instance_count = link_count
 
@@ -499,19 +517,10 @@ func _plate_count(view: Dictionary) -> int:
 	var grown := float(view.iq) / maxf(1,float(view.base_iq)) - 1
 	return clampi(3+ceili(grown*16.0),3,KnowledgeBay.LIMIT)
 
-func _bay_units(value: float) -> float:
-	if use_live_resource_scale:
-		var volume := 0.55+4.3*log(1.0+clampf(value,0.0,RACK_CAPACITY_BANDS[0])/400.0)
-		for i in CAPACITY_PER_RACK.size():
-			var low: float = RACK_CAPACITY_BANDS[i]
-			var high: float = RACK_CAPACITY_BANDS[i+1]
-			volume += (clampf(value,low,high)-low)/CAPACITY_PER_RACK[i]
-		var last: float = RACK_CAPACITY_BANDS.back()
-		return volume+9.0*log(maxf(last,value)/last)
-	return 1.0+13.0*log(1.0+maxf(0,value)/210_000.0)
-
 func _visible_rack_volume(value: float) -> float:
-	return minf(TOWER_SLOTS,_bay_units(value)) if value > 0 else 0.0
+	if value <= 0.0: return 0.0
+	if use_live_resource_scale: return 0.55+4.3*log(1.0+value/400.0)
+	return 1.0+13.0*log(1.0+value/210_000.0)
 
 func _bay_count(value: float) -> int:
 	return ceili(_visible_rack_volume(value))
@@ -577,7 +586,7 @@ func home() -> void:
 
 func _operation_position(kind: String) -> Vector3:
 	match kind:
-		"rack": return _rack_position(maxi(0,_bay_count(state.capacity)-1))+Vector3(0,0.7,0)
+		"rack": return _rack_position(maxi(0,int(state.get("compute_installations",_bay_count(state.capacity)))-1))+Vector3(0,0.7,0)
 		"research": return WELL+Vector3(0,-0.65,0.45)
 		"market","agent": return GATE+Vector3(0,0.7,0)
 	return CASH+Vector3(0,0.35,0)
@@ -594,9 +603,10 @@ func action_anchor(research: bool) -> Vector2:
 	var point := Vector3(center.x,bounds.end.y+0.16,center.z)
 	if camera.is_position_behind(point): return Vector2.INF
 	if research and (global_transform*rack_bounds).intersects_segment(camera.global_position,point) != null:
-		for i in active_slots:
-			var tower := towers[i]
-			if (tower.global_transform*tower.get_aabb()).intersects_segment(camera.global_position,point) != null:
+		for socket in occupied_footings:
+			var base := _slot_position(Vector3i(socket.x,0,socket.y))
+			var column := AABB(base-Vector3(0.83,0,0.81),Vector3(1.66,RACK_PITCH_Y*occupied_footings[socket],1.62))
+			if (global_transform*column).intersects_segment(camera.global_position,point) != null:
 				return Vector2.INF
 	if research:
 		point.y = bounds.position.y
@@ -639,13 +649,16 @@ func set_release_pose(at: float, flash: float) -> void:
 
 func _apply_release_pose() -> void:
 	var assembling := release_age >= 0.0
-	for i in active_slots:
+	for i in mini(active_slots,towers.size()):
 		var cell := rack_cells[i]
 		var delay := 0.027*cell.z+0.014*cell.y+0.012*absf(cell.x)
 		var amount := Release.workshop_shape(release_age,delay) if assembling else Vector3.ONE
 		var tower := towers[i]
 		tower.scale = amount*Vector3(1.0,lerpf(0.86,1.0,tip_scale) if i == active_slots-1 else 1.0,1.0)
 		_release_power(tower,delay)
+	var batch_scale := Release.workshop_shape(release_age,0.12) if assembling else Vector3.ONE
+	settled_racks.material_override.set_shader_parameter("refit_scale",batch_scale)
+	_release_power(settled_racks,0.12)
 	array_structure.scale = Release.workshop_shape(release_age,0.15) if assembling else Vector3.ONE
 	_release_power(array_structure,0.12)
 	var lab := Release.workshop_shape(release_age,0.03) if assembling else Vector3.ONE
@@ -659,7 +672,7 @@ func _apply_release_pose() -> void:
 	if not assembling:
 		for i in range(visible_stock,inventory.size()): inventory[i].scale = Vector3.ONE
 
-func _release_power(machine: MeshInstance3D, delay: float) -> void:
+func _release_power(machine: GeometryInstance3D, delay: float) -> void:
 	var power := 1.0
 	var flash := release_flash
 	if release_age >= 0.0:
@@ -674,7 +687,7 @@ func _release_power(machine: MeshInstance3D, delay: float) -> void:
 func present_company_setup(previous: float, age: float) -> void:
 	if startup_installation.is_empty():
 		_install_group([service_deck],Startup.DECK,3.0,Vector3(0,-1.4,1.4),Art.STEEL)
-		_install_group([foundations,rack_conduits]+rack_breakers+towers,Startup.RACK,5.2,_rack_position(0),Art.ICE)
+		_install_group([foundations,rack_conduits,settled_racks]+rack_breakers+towers,Startup.RACK,5.2,_rack_position(0),Art.ICE)
 		if array_structure.visible:
 			_install_group([array_structure],Startup.ARRAY,5.2,array_structure.position,Art.ICE)
 		_install_group([knowledge],Startup.ARCHIVE,4.4,INTELLIGENCE,Art.LILAC)
@@ -697,12 +710,13 @@ func present_company_setup(previous: float, age: float) -> void:
 			part.position = group.rest[part] + Vector3.UP*height
 		if previous < start+Startup.DROP and age >= start+Startup.DROP:
 			if start == Startup.RACK:
-				for i in active_slots: _flash_rack(i)
+				for i in mini(active_slots,4): _flash_rack(i)
 			else:
 				_burst(group.contact,group.ink,24,0.38)
 	var power := smoothstep(Startup.CUSTOMERS-0.24,Startup.CUSTOMERS,age)
-	for i in active_slots:
+	for i in mini(active_slots,towers.size()):
 		towers[i].material_override.set_shader_parameter("release_power",power)
+	settled_racks.material_override.set_shader_parameter("release_power",power)
 	array_structure.material_override.set_shader_parameter("release_power",power)
 	var research_ready: bool = state.running and age >= Startup.LAB+Startup.DROP
 	research_progress.visible = research_ready
@@ -820,6 +834,7 @@ func _update_camera(weight: float) -> void:
 	for box: AABB in fitting_boxes:
 		for i in 8:
 			required = _distance_for(box.get_endpoint(i)-desired_focus,direction,right,up,width,height,required)
+	camera.far = maxf(OrbitCamera.FAR,required*2.6)
 	fit_distance = required
 	camera_focus = camera_focus.lerp(desired_focus,weight)
 	distance = lerpf(distance,required*target_zoom,weight)
@@ -840,7 +855,7 @@ func _install_power_material(machine: MeshInstance3D, phase_offset: float) -> vo
 	machine.material_override = material
 
 func _update_compute_load(load: Vector2, volume: float, slots: int, first: bool, refit: bool) -> void:
-	for i in slots:
+	for i in mini(slots,towers.size()):
 		var motion := tower_loads[i]
 		var next := ComputeLoad.slice(load,i,volume)
 		if not first and (refit or i>=active_slots):
@@ -849,11 +864,14 @@ func _update_compute_load(load: Vector2, volume: float, slots: int, first: bool,
 		var delay := cell.y*0.024+absf(cell.x)*0.020
 		if next.y < motion.target.y: delay = 0.18-delay
 		_retarget_power(towers[i],motion,next,first,delay)
+	var batch := settled_racks.material_override as ShaderMaterial
+	batch.set_shader_parameter("installed_units",volume)
+	_retarget_power(settled_racks,batch_load,load,first or refit,0.02)
 	if array_structure.visible:
 		if refit and not first: _retarget_power(array_structure,array_load,Vector2.ZERO,true,0.0)
 		_retarget_power(array_structure,array_load,load,first,0.10)
 
-func _retarget_power(machine: MeshInstance3D, motion: ComputeLoad, next: Vector2, immediate: bool, delay: float) -> void:
+func _retarget_power(machine: GeometryInstance3D, motion: ComputeLoad, next: Vector2, immediate: bool, delay: float) -> void:
 	if not motion.retarget(next,immediate,delay): return
 	var material := machine.material_override as ShaderMaterial
 	material.set_shader_parameter("load_profile",Vector4(motion.from.x,motion.from.y,next.x,next.y))
@@ -864,48 +882,44 @@ func _set_rack_flash(index: int, strength: float) -> void:
 	towers[index].material_override.set_shader_parameter("seating_flash",strength)
 
 func _flash_rack(index: int) -> void:
-	_set_rack_flash(index,1.0)
-	var rack := towers[index]
-	var top := rack.mesh.get_aabb().end.y*rack.scale.y
-	_burst(_rack_position(index)+Vector3.UP*top,Art.ICE,20,0.46)
+	if index < DETAILED_RACKS: _set_rack_flash(index,1.0)
+	var mesh: Mesh = hardware[hardware_level].rack
+	_burst(_rack_position(index)+Vector3.UP*mesh.get_aabb().end.y,Art.ICE,20,0.46)
+
+func _flight_rack(index: int) -> MeshInstance3D:
+	if index < DETAILED_RACKS: return towers[index]
+	return flight_towers[index%RACK_WAVE_SIZE]
 
 func _schedule_racks(desired: int) -> void:
 	var first_drop := maxi(active_slots,desired-RACK_WAVE_SIZE)
-	for i in range(active_slots,first_drop):
-		towers[i].position = _rack_position(i)
-	# Reserve the tail so an upper module always lands after its support.
 	while rack_drops.size() > RACK_WAVE_SIZE-(desired-first_drop):
-		var seated := int(rack_drops.pop_front().x)
-		tower_heights[seated] = 0.0
-		towers[seated].position = _rack_position(seated)
-		towers[seated].rotation = Vector3.ZERO
-		towers[seated].visible = true
+		_finish_flight(rack_drops.pop_front().slot)
 	var after := time
 	if not rack_drops.is_empty():
-		# When more deliveries arrive before this wave has started, keep its
-		# remaining slots in order without pushing their approach into the future.
-		var waiting := maxf(0.0,rack_drops[0].y-time)
-		for i in rack_drops.size(): rack_drops[i].y -= waiting
-		after = maxf(after,rack_drops.back().y+RACK_STAGGER)
+		var waiting := maxf(0.0,rack_drops[0].at-time)
+		for i in rack_drops.size(): rack_drops[i].at -= waiting
+		after = maxf(after,rack_drops.back().at+RACK_STAGGER)
 	for i in range(first_drop,desired):
 		var launch := after+RACK_STAGGER*(i-first_drop)
-		rack_drops.append(Vector2(i,launch))
-		tower_heights[i] = _drop_height(i)
-		towers[i].position = _rack_position(i)+Vector3.UP*tower_heights[i]
-		towers[i].visible = launch <= time
+		var drop := RackCue.new(i,launch)
+		rack_drops.append(drop)
+		if i >= DETAILED_RACKS: _retarget_power(_flight_rack(i),ComputeLoad.new(),Vector2.ZERO,true,0.0)
+		_pose_flight(drop,desired)
 
 func _drop_height(index: int) -> float:
 	return 7.2+fposmod(index*0.618,1.0)*1.8
 
+func _finish_flight(index: int) -> void:
+	var rack := _flight_rack(index)
+	rack.position = _rack_position(index)
+	rack.rotation = Vector3.ZERO
+	rack.hide()
+	if index < DETAILED_RACKS: tower_heights[index] = 0.0
+
 func _reset_construction() -> void:
-	for drop in rack_drops:
-		var index := int(drop.x)
-		towers[index].position = _rack_position(index)
-		towers[index].rotation = Vector3.ZERO
+	for drop in rack_drops: _finish_flight(drop.slot)
 	rack_drops.clear()
 	rack_impacts.clear()
-	crown_slot = -1
-	rack_crown.visible = false
 	last_impact = -INF
 	last_install_sound = -INF
 	if install_sound != null: install_sound.stop()
@@ -913,40 +927,33 @@ func _reset_construction() -> void:
 	for i in towers.size():
 		if rack_flashes[i] > 0.0: _set_rack_flash(i,0.0)
 
+func _pose_flight(drop: RackCue,count: int) -> void:
+	var index := drop.slot
+	var progress := clampf((time-drop.at)/RACK_FALL,0.0,1.0)
+	var remaining := 1.0-progress*progress
+	var lift := _drop_height(index)*remaining
+	var lean := -1.0 if index%2 == 0 else 1.0
+	var rack := _flight_rack(index)
+	rack.visible = time >= drop.at and index < count
+	rack.position = _rack_position(index)+Vector3(lean*0.95*remaining,lift,0.55*remaining)
+	rack.rotation = Vector3(0.11,-lean*0.20,lean*0.15)*remaining
+	if index < DETAILED_RACKS: tower_heights[index] = lift
+
 func _advance_construction() -> void:
-	for drop in rack_drops:
-		var index := int(drop.x)
-		var at := _rack_position(index)
-		var progress := clampf((time-drop.y)/RACK_FALL,0.0,1.0)
-		var remaining := 1.0-progress*progress
-		tower_heights[index] = _drop_height(index)*remaining
-		var lean := -1.0 if index%2 == 0 else 1.0
-		var drift := Vector3(lean*0.95,0,0.55)*remaining
-		var rack := towers[index]
-		rack.visible = time >= drop.y and index < active_slots
-		rack.position = at+drift+Vector3.UP*tower_heights[index]
-		rack.rotation = Vector3(0.11,-lean*0.20,lean*0.15)*remaining
-	while not rack_drops.is_empty() and time-rack_drops[0].y >= RACK_FALL:
-		var drop: Vector2 = rack_drops.pop_front()
-		var index := int(drop.x)
-		if index < active_slots: _rack_contact(index,drop.y+RACK_FALL)
-	if crown_slot >= 0 and crown_slot < active_slots:
-		var age := time-crown_start
-		var progress := clampf(age/RACK_FALL,0.0,1.0)
-		var at := _rack_position(crown_slot)+Vector3.UP*float(towers[crown_slot].mesh.get_aabb().end.y)
-		rack_crown.position = at+Vector3.UP*6.4*(1.0-progress*progress)
-		rack_crown.rotation.y = (1.0-progress)*PI*0.54
-		rack_crown.scale = Vector3.ONE*(1.0-smoothstep(0.89,1.17,age)*0.22)
-		rack_crown.visible = age < 1.17
-		if age >= RACK_FALL and not crown_seated:
-			crown_seated = true
-			_rack_contact(crown_slot,crown_start+RACK_FALL)
-		if not rack_crown.visible: crown_slot = -1
-	while not rack_impacts.is_empty() and time-rack_impacts[0].y > 0.73: rack_impacts.pop_front()
+	var touched := false
+	while not rack_drops.is_empty() and time-rack_drops[0].at >= RACK_FALL:
+		var drop: RackCue = rack_drops.pop_front()
+		var index := drop.slot
+		_finish_flight(index)
+		if index < active_slots: _rack_contact(index,drop.at+RACK_FALL)
+		touched = true
+	if touched: _sync_seated_racks()
+	for drop in rack_drops: _pose_flight(drop,active_slots)
+	while not rack_impacts.is_empty() and time-rack_impacts[0].at > 0.73: rack_impacts.pop_front()
 
 func _rack_contact(index: int, contact: float) -> void:
 	last_impact = maxf(last_impact,contact)
-	rack_impacts.append(Vector2(index,contact))
+	rack_impacts.append(RackCue.new(index,contact))
 	_flash_rack(index)
 	_burst(_rack_position(index)+Vector3.UP*0.19,Art.GOLD,16,0.47)
 	if install_sound != null and time-last_install_sound >= 0.23:
@@ -959,9 +966,10 @@ func _equipment(dt: float) -> void:
 	if hardware_level >= 4 and active_slots > 0:
 		if array_load.advance(dt):
 			array_structure.material_override.set_shader_parameter("transfer",array_load.progress())
-		array_structure.position.y = towers[array_anchor].position.y+towers[array_anchor].mesh.get_aabb().end.y-0.125
-		array_structure.visible = towers[array_anchor].visible
-	for i in active_slots:
+		array_structure.visible = array_anchor < _seated_count()
+	if batch_load.advance(dt):
+		settled_racks.material_override.set_shader_parameter("transfer",batch_load.progress())
+	for i in mini(active_slots,towers.size()):
 		if rack_flashes[i] > 0.0:
 			_set_rack_flash(i,move_toward(rack_flashes[i],0.0,dt/RACK_FLASH_SECONDS))
 		if tower_loads[i].advance(dt):
@@ -1018,8 +1026,8 @@ func _sparks() -> void:
 func _construction_lights() -> int:
 	var count := 0
 	for drop in rack_drops:
-		var index := int(drop.x)
-		var age := time-drop.y
+		var index := drop.slot
+		var age := time-drop.at
 		if age < -0.22: continue
 		var at := _rack_position(index)
 		var ink := Art.LIGHT if fposmod(maxf(0.0,age)*8.0,1.0) < 0.62 else Art.BRASS
@@ -1029,13 +1037,13 @@ func _construction_lights() -> int:
 				count = _spark_box(count,edge-Vector3(x*0.21,0,0),Vector3(0.43,0.085,0.12),ink)
 				count = _spark_box(count,edge-Vector3(0,0,z*0.18),Vector3(0.12,0.085,0.35),ink)
 		if age >= 0.0:
-			var rack_at := towers[index].position
+			var rack_at := _flight_rack(index).position
 			for i in 3:
 				var trail := rack_at+Vector3(0.71*(i-1),1.7+i*0.41,0.63)
 				count = _spark_box(count,trail,Vector3(0.075,0.62+0.37*i,0.075),Art.ICE.lerp(Art.JADE,i*0.35))
 	for hit in rack_impacts:
-		var age := clampf((time-hit.y)/0.73,0.0,1.0)
-		var index := int(hit.x)
+		var age := clampf((time-hit.at)/0.73,0.0,1.0)
+		var index := hit.slot
 		var at := _rack_position(index)
 		var radius := 0.85+2.4*sqrt(age)
 		var ink := Art.LIGHT.lerp(Art.JADE,age)

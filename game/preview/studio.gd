@@ -1061,10 +1061,6 @@ func _refresh() -> void:
 	world_view["spending"]=spending and effect>0
 	world_view["visual_event"]=visual_event
 	world_view["visual_item"]=visual_item
-	var racks:=0
-	for row:Dictionary in live.purchases:
-		if _adds_capacity(row): racks+=int(row.count)
-	world_view["racks"]=racks
 	_display_world()
 	if released:
 		world.salute.enqueue(str(previous.evolution.id),true)
@@ -1373,11 +1369,12 @@ func _advance_argus(delta: float) -> void:
 	world.salute.advance(delta)
 	_advance_release(delta)
 	var power_changed := world.compute_load.advance(delta)
+	var installing := world.installations.advance(delta,world.compute_load.target)
 	if argus != null and argus.visible:
 		argus.advance(delta,world.salute.age,world.salute.variation,crowd_speed_scale)
 		_position_scene_actions()
 		overlay.queue_redraw()
-	elif was_saluting or power_changed:
+	elif was_saluting or power_changed or installing:
 		world.queue_redraw()
 		frame.render_target_update_mode = SubViewport.UPDATE_ONCE
 	dialogue.advance(delta,_place_salute_line)

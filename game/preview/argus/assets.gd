@@ -79,16 +79,6 @@ static func rack_conduit() -> ArrayMesh:
 	b.fill(-0.375,-0.38,-0.125,0.75,0.25,0.25,EDGE)
 	return b.mesh()
 
-static func rack_crown() -> ArrayMesh:
-	var b := Vox.new()
-	for x in [-0.93,0.68]:
-		b.fill(x,0,-0.82,0.25,0.18,1.64,STEEL)
-		for z in [-0.78,0.53]:
-			b.fill(x,0.14,z,0.25,0.36,0.25,GOLD)
-	for z in [-0.82,0.64]:
-		b.fill(-0.82,0,z,1.64,0.18,0.18,JADE)
-	return b.mesh()
-
 # A breaker hangs outside the cabinet bank, with two exposed feed rails folded
 # back over a narrow pedestal. Rust-coloured insulators break up the cool racks.
 static func rack_breaker() -> ArrayMesh:

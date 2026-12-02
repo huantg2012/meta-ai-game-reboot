@@ -204,6 +204,13 @@ func footprint() -> Vector2:
 	return Orbits.AXES*(orbits.base_radius+orbits.outer_band+1.8)
 
 func reserve_workshop(radius: float, immediate: bool) -> void:
+	if not is_equal_approx(radius,workshop_radius):
+		var reach := maxf(60.0,maxf(radius,orbits.base_radius)+Orbits.band_count+4.0)
+		var height := Arrivals.height(1.0,1.0)+5.0
+		var bounds := AABB(Vector3(-reach,-4,-reach),Vector3(reach*2,height,reach*2))
+		multimesh.custom_aabb = bounds
+		for band in distant: band.multimesh.custom_aabb = bounds
+		for pool in arrivals.pools: pool.multimesh.custom_aabb = bounds
 	workshop_radius = radius
 	if immediate: _move_procession(radius)
 

@@ -3,6 +3,7 @@ extends RefCounted
 
 const Catalog = preload("res://core/catalog.gd")
 const WorldEvents = preload("res://core/world_events.gd")
+const ComputeInstallations = preload("res://core/compute_installations.gd")
 const STATE_VERSION := 1
 const EVENTS_MAX := 16
 const MIN_REVENUE_AFTER_CHURN := 0.75
@@ -30,6 +31,7 @@ func _init(catalog: Catalog, load_override: float = 0.0, world_events := {}, see
 		"fee": 1.0, "human_fee": 1.0, "agent_fee": 1.0, "audit_load": 1.0, "audit_fee": 1.0,
 		"efficiency": 1.0, "permit": 1.0, "policy": {}, "paused": false, "bought": {}, "learned": {}, "job": {},
 	}
+	_restore_compute_installations()
 	if not world_events.is_empty():
 		_world = WorldEvents.new(world_events, seed, _world_context, _world_action, _world_contract_work)
 
@@ -62,6 +64,7 @@ func view() -> Dictionary:
 	var result := snapshot()
 	result["base_iq"] = float(stage["iq"])
 	result["pack"] = float(stage["pack"])
+	result["compute_installations"] = int(_state.compute_installations)
 	result["model"] = {
 		"id": stage["id"], "name": stage["name"], "meaning": stage.get("meaning", {}).duplicate(true),
 		"capability": stage.get("capability", ""), "power": stage.get("power", ""),
@@ -157,6 +160,7 @@ func restore(document: Variant) -> bool:
 	var old := _state
 	var previous_world := _world.state if _world != null else {}
 	_state = candidate.duplicate(true)
+	_restore_compute_installations()
 	if _world != null:
 		if not document.has("world"):
 			_world.reset(int(_world.state.seed), float(_state.time))
@@ -426,10 +430,10 @@ func _effects(operations: Array, purchase_tags := [], title := "") -> void:
 				var split := _term_value("split", purchase_tags, 1.0)
 				if delayed > 0.0:
 					var immediate := floorf(amount * split) if split < 1.0 else 0.0
-					_state["capacity"] += immediate
+					_credit_capacity(immediate)
 					_world.schedule(title, {"op":"capacity","value":1.0}, amount-immediate, float(_state.time)+delayed)
 				else:
-					_state["capacity"] += amount
+					_credit_capacity(amount)
 			"demand_fraction":
 				_recruit(float(_stage()["recruitment_base"]) * float(effect["value"]) * _term_value("acquisition", purchase_tags))
 			"demand_batch":
@@ -475,6 +479,16 @@ func _policy_event() -> float:
 
 static func _capacity_pack_amount(stage: Dictionary, packs: float) -> float:
 	return ceilf(float(stage["pack"]) * packs)
+
+func _restore_compute_installations() -> void:
+	if not _state.has("compute_installations"):
+		_state.compute_installations = ComputeInstallations.from_legacy(
+			float(_state.capacity),int(_state.level),float(_stage().pack))
+
+func _credit_capacity(amount: float) -> void:
+	if amount <= 0.0: return
+	_state.capacity += amount
+	_state.compute_installations += ComputeInstallations.delivered(amount,int(_state.level),float(_stage().pack))
 
 
 func _recruitment_count(base: float) -> int:
@@ -650,6 +664,8 @@ func _valid_state(state: Dictionary) -> bool:
 	for key in ["level", "seats", "pending"]:
 		if not _integer(state.get(key)):
 			return false
+	if state.has("compute_installations") and not _integer(state.compute_installations):
+		return false
 	var level := int(state["level"])
 	if level >= _catalog.stages.size():
 		return false
@@ -881,7 +897,7 @@ func _world_action(action: Dictionary, amount: float, baseline: Dictionary) -> V
 			_rebalance()
 			return WorldEvents.Text.outcome(action.op,amount)
 		"capacity":
-			_state.capacity += amount
+			_credit_capacity(amount)
 			_rebalance()
 			return WorldEvents.Text.outcome(action.op,amount)
 		"cash":

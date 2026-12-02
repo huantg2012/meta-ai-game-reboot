@@ -3,19 +3,25 @@ extends Node2D
 const Orbit = preload("res://preview/studio_orbit.gd")
 const CrowdSalute = preload("res://preview/crowd_salute.gd")
 const ComputeLoad = preload("res://preview/compute_load.gd")
+const OrbitalInstallations = preload("res://preview/orbital_installations.gd")
 var salute := CrowdSalute.new()
 var compute_load := ComputeLoad.new()
+var installations := OrbitalInstallations.new()
 var view: Dictionary = {}:
 	set(next):
 		var refit: bool = view.is_empty() or view.get("level") != next.get("level")
 		view = next
 		compute_load.retarget(ComputeLoad.fractions(next),refit)
+		installations.apply(next)
 var t := 0.0
 var pulse := 0.0
 var payer_heads: Array[Dictionary] = []
 var drawn_payer_count := 0
 var funds_at := Vector2.ZERO
 var payment_level := -1
+
+func _ready() -> void:
+	add_child(installations)
 
 func _draw() -> void:
 	payer_heads.clear()
