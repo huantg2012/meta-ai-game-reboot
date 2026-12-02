@@ -78,18 +78,18 @@ static func latest_slot(slots: Array[Dictionary]) -> int:
 	return id
 
 
-func open_slot(id: int, fresh := false, expected_revision := ANY_REVISION, base := SAVE_PATH, start_paused := false) -> Dictionary:
+func open_slot(id: int, fresh := false, expected_revision := ANY_REVISION, base := SAVE_PATH, start_paused := false, seed_base := "") -> Dictionary:
 	if id < 1 or id > SLOT_COUNT:
 		return {"ok": false, "reason": "invalid_slot"}
 	var mode := OpenMode.NEW_GAME if fresh else OpenMode.EXISTING
-	var result := _open_profile(DATA_PATH, _slot_path(id, base), mode, expected_revision, start_paused)
+	var result := _open_profile(DATA_PATH, _slot_path(id, base), mode, expected_revision, start_paused, seed_base)
 	if result.ok:
 		slot_id = id
 		_slot_base = base
 	return result
 
 
-func _open_profile(data_path: String, path: String, mode: OpenMode, expected_revision: int, start_paused := false) -> Dictionary:
+func _open_profile(data_path: String, path: String, mode: OpenMode, expected_revision: int, start_paused := false, seed_base := "") -> Dictionary:
 	var content := FileAccess.open(data_path, FileAccess.READ)
 	if content == null:
 		return {"ok": false, "reason": "content_unavailable"}
@@ -106,8 +106,13 @@ func _open_profile(data_path: String, path: String, mode: OpenMode, expected_rev
 	var wall := Time.get_unix_time_from_system()
 	if expected_revision != ANY_REVISION and expected_revision != store.observed_revision:
 		return {"ok": false, "reason": "save_changed"}
-	if mode == OpenMode.NEW_GAME:
+	if mode == OpenMode.NEW_GAME or (not seed_base.is_empty() and loaded.ok and not loaded.has("wall")):
 		economy = Economy.new(catalog, 0.0, _world_events, randi())
+		if not seed_base.is_empty():
+			# Import the portable save at the current time, without applying offline gains to its starting position.
+			var seed := SaveStore.new(seed_base).load_into(economy)
+			if not seed.ok or not seed.has("wall"):
+				return {"ok": false, "reason": "test_seed_invalid"}
 		var error := _write_replacement(store, economy.export_state(), wall)
 		if error != OK:
 			return {"ok": false, "reason": "save_changed" if error == ERR_ALREADY_IN_USE else "restart_save_failed"}

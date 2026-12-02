@@ -1,5 +1,17 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
+#include "res://preview/totems/eye_surface.gdshaderinc"
+
+uniform bool eye_active = false;
+uniform vec3 eye_focus;
+uniform vec3 eye_center;
+uniform vec3 eye_inv_extent;
+uniform vec3 mount_scale = vec3(1.0);
+uniform vec2 eye_load;
+uniform bool eye_use_socket = false;
+uniform vec3 eye_socket_origin;
+varying vec3 eye_position;
+varying flat float eye_light;
 
 // The mesh uses vertex alpha as the power mask. Its casing remains opaque.
 uniform vec4 load_profile;
@@ -28,6 +40,11 @@ varying flat float device_phase;
 varying flat float bank_shade;
 varying flat float startup_rack_flash;
 
+vec3 eye_local(vec3 world_offset) {
+	return vec3(dot(world_offset.xz, vec2(0.848048, -0.529919)), world_offset.y,
+			dot(world_offset.xz, vec2(0.529919, 0.848048)));
+}
+
 void vertex() {
 	equipment_position = VERTEX;
 	device_load = load_profile;
@@ -36,6 +53,18 @@ void vertex() {
 	startup_rack_flash = 0.0;
 	delivery_glow = 0.0;
 	reform_crest = 0.0;
+	eye_position = vec3(0.0);
+	eye_light = 1.0;
+	if (eye_active) {
+		vec3 origin = eye_use_socket ? eye_socket_origin : MODEL_MATRIX[3].xyz;
+		vec3 shell = eye_local(origin - eye_center) * eye_inv_extent;
+		shell.z = abs(shell.z);
+		eye_light = clamp(0.88 + dot(shell, vec3(-0.25, 0.44, 0.38)), 0.53, 1.15);
+		eye_position = (eye_local(origin - eye_focus) + VERTEX) * eye_inv_extent;
+		float flange = 1.0 - smoothstep(0.13, 0.36, VERTEX.y / rack_top);
+		VERTEX.xz *= mix(vec2(1.0), mount_scale.xz, 0.38 + 0.62 * flange);
+		VERTEX.y *= mount_scale.y;
+	}
 	if (first_batched_slot >= 0.0) {
 		float slot = float(INSTANCE_ID) + first_batched_slot;
 		device_load = clamp(load_profile * installed_units - slot, vec4(0.0), vec4(1.0));
@@ -79,7 +108,9 @@ void vertex() {
 void fragment() {
 	vec3 enamel = COLOR.rgb;
 	float laminate = 1.0 - step(0.94, COLOR.a);
-	if (laminate < 0.5) {
+	if (eye_active) {
+		ALBEDO = eye_surface(eye_position, enamel, eye_load) * eye_light;
+	} else if (laminate < 0.5) {
 		ALBEDO = enamel;
 	} else {
 		float height = clamp(equipment_position.y / 1.55, 0.0, 1.0);
@@ -121,5 +152,5 @@ void fragment() {
 		float rim = smoothstep(rack_top - 0.42, rack_top - 0.06, equipment_position.y);
 		ALBEDO = mix(ALBEDO, vec3(1.0, 0.67, 0.19), delivery_glow * (0.23 + 0.68 * max(rim, laminate)));
 	}
-	ALBEDO *= bank_shade;
+	if (!eye_active) { ALBEDO *= bank_shade; }
 }

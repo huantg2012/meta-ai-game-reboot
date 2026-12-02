@@ -417,6 +417,7 @@ func _conditions(conditions: Array, context: Dictionary) -> bool:
 
 
 func _signal_value(context: Dictionary, key: String) -> float:
+	if key in ["cash", "cash_packs"] and context.get("unlimited_cash", false): return INF
 	if key == "residence": return float(context.time) - float(state.level_at)
 	if key == "residence_limit": return float(context.residence_limit)
 	if key == "level_online": return float(state.online) - float(state.level_online)
@@ -685,7 +686,7 @@ func _choice_view(choice: Dictionary, baseline: Dictionary, context: Dictionary,
 				condition = "关窗前%s。" % requirement
 			if not condition.is_empty(): effects.append({"impact":Impact.NEUTRAL, "text":condition})
 			effects.append_array(_describe_effects(contract, baseline, "达标"))
-	if float(context.cash) < cost:
+	if _signal_value(context, "cash") < cost:
 		missing = "余额不足" if missing.is_empty() else missing+"、余额不足"
 	var lines := PackedStringArray()
 	for effect: Dictionary in effects:
@@ -786,7 +787,7 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 	for item: Dictionary in state.active:
 		if item.key == key and item.armed and option == "complete" and item.contract.has("confirm"):
 			var remaining_cost := ceilf(float(item.contract.get("cost", 0)) * float(item.baseline.pack_price))
-			if float(context.cash) < remaining_cost: return {"ok": false, "reason": "cash"}
+			if _signal_value(context, "cash") < remaining_cost: return {"ok": false, "reason": "cash"}
 			_apply.call({"op": "debit"}, remaining_cost, {})
 			_complete_contract(item, time, remaining_cost)
 			return {"ok": true}
@@ -798,7 +799,7 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 			if choice.id != option:
 				continue
 			var cost := ceilf(float(choice.get("cost", 0)) * float(item.baseline.pack_price))
-			if float(context.cash) < cost: return {"ok": false, "reason": "cash"}
+			if _signal_value(context, "cash") < cost: return {"ok": false, "reason": "cash"}
 			if not _conditions(choice.get("when", []), context): return {"ok": false, "reason": "world_condition"}
 			var work := _contract_work(choice.get("contract", {}))
 			if work < 0.0: return {"ok": false, "reason": "world_condition"}

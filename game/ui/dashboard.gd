@@ -264,7 +264,7 @@ func _refresh() -> void:
 	_model.text = "%s  %s · %s" % [stage["id"], stage["name"], meaning.get("gloss", "")]
 	_meaning.text = "%s\n%s %s" % [stage["capability"], meaning.get("connection", ""), stage["power"]]
 	_cash.text = "余额 %s  |  %s 钱/分  |  人类单客 %s 钱/分  |  智能 %s" % [
-		_number(data["cash"]), _number(data["revenue"]), _number(data["fee"]), _number(data["iq"]),
+		"∞" if data.get("unlimited_cash", false) else _number(data["cash"]), _number(data["revenue"]), _number(data["fee"]), _number(data["iq"]),
 	]
 	var pending := _number(data["pending"])
 	match data["pending_reason"]:
@@ -306,8 +306,8 @@ func _refresh() -> void:
 		var row: Dictionary = _purchase_rows[quote["id"]]
 		var cap: Variant = quote["cap"]
 		row["button"].disabled = _submitting or not quote["available"]
-		row["details"].text = "%s 钱 · 已购 %d%s%s\n%s" % [
-			_number(quote["cash"]), quote["count"], (" / %d" % cap) if cap != null else "",
+		row["details"].text = "%s · 已购 %d%s%s\n%s" % [
+			"超出计价范围" if quote.get("price_overflow", false) else "%s 钱" % _number(quote["cash"]), quote["count"], (" / %d" % cap) if cap != null else "",
 			_reason_suffix(quote), quote["description"],
 		]
 	for quote: Dictionary in data["research"]:

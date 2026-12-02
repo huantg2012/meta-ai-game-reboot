@@ -85,12 +85,12 @@ func _load_cover() -> Texture2D:
 	return null
 
 
-func show_title(can_continue: bool, can_load := true) -> void:
+func show_title(can_continue: bool, can_load := true, new_label := "新游戏") -> void:
 	_title_background = true
 	_begin("title","Model or Die")
 	if can_continue:
 		_add_action("continue","继续游戏")
-	_add_action("new","新游戏")
+	_add_action("new",new_label)
 	if not can_continue:
 		_add_action("continue","继续游戏",false)
 	_add_action("load","读取存档",can_load)

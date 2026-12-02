@@ -4,7 +4,7 @@ extends RefCounted
 const MULTIPLIERS := ["fee", "human_fee", "agent_fee", "audit_load", "audit_fee", "efficiency", "permit"]
 const EFFECTS := ["capacity_packs", "demand_fraction", "demand_batch", "multiply", "agent_ratio", "recovery"]
 
-var available_totems: Array[String] = []
+var available_totems: Array[String] = ["eye"]
 var ruleset: String
 var initial: Dictionary
 var tuning: Dictionary

@@ -750,7 +750,7 @@ func _act(item:Dictionary,kind:String) -> void:
 	var income_text := ""
 	if absf(change)>0.01:
 		income_text = "订阅收入%s ¥%s/分" % ["增加" if change>0 else "减少",_n(absf(change))]
-	var details := PackedStringArray(["支出 ¥%s" % _n(item.cash)])
+	var details := PackedStringArray(["测试档免扣款" if live.get("unlimited_cash", false) else "支出 ¥%s" % _n(item.cash)])
 	var delivered := int(live.compute_installations)-int(before.compute_installations)
 	if delivered > 0 and not str(live.active_totem).is_empty():
 		details.append("图腾交付 %d 台主设备" % delivered)
@@ -1263,7 +1263,7 @@ func _world_quote_note(item: Dictionary) -> String:
 		if term.op == "price" and float(term.value) > 1.0 and term.has("uses"):
 			detail += " · 还有 %d 笔加价" % int(term.remaining)
 		lines.append("受「%s」影响 · %s" % [term.title,detail])
-	if not lines.is_empty() and float(item.base_cash) != float(item.cash):
+	if not lines.is_empty() and not item.get("price_overflow", false) and float(item.base_cash) != float(item.cash):
 		lines.append("原价 ¥%s · 当前 ¥%s" % [_n(item.base_cash),_n(item.cash)])
 	return "\n".join(lines)
 
@@ -1603,7 +1603,7 @@ func _header() -> void:
 		_p(left+index*14,top+57,11,2,color)
 	var fraction := Startup.count_fraction(startup_age-startup_delay) if company_starting() else 1.0
 	var columns: Array = [
-		[128,"账户余额",[floorf(live.cash)],PALE,"wallet",GOLD],
+		[128,"账户余额",["∞" if live.get("unlimited_cash",false) else floorf(live.cash)],PALE,"wallet",GOLD],
 		[133,"订阅收入 / 分",[live.revenue],GOLD,"income",GOLD],
 		[100,"付费人类",[live.humans],PALE,"market",PALE],
 		[103,"付费 Agent",[live.subscribers-live.humans],LILAC,"agent",LILAC],
@@ -1627,6 +1627,7 @@ func _header() -> void:
 		start += col[0]*stretch
 
 func _header_value(values: Array, fraction: float, measure := false) -> String:
+	if values[0] is String: return values[0]
 	var value := _n(values[0],fraction,measure)
 	if values.size() > 1: return value+" / "+_n(values[1],fraction,measure)
 	return value
@@ -1767,7 +1768,7 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	var baseline := _center_baseline(action,18,heavy)
 	_text(1,baseline,level_text,14,PRINT if level>0 else DIM_INK,action.position.x-6,
 		heavy,HORIZONTAL_ALIGNMENT_CENTER,order_content)
-	var amount:="¥ "+_n(item.cash)
+	var amount := "超出计价范围" if item.get("price_overflow", false) else "¥ "+_n(item.cash)
 	if research_tab and item.has("world_terms"): amount += "  ·  临时"
 	var fill:=PRINT if active else Color("#bdaf94")
 	var recommended:bool=active and not research_tab and ((kind=="rack" and live.pending>0 and not live.paused and live.pending_reason=="capacity") or (kind=="agent" and item.count==0))
@@ -1986,6 +1987,9 @@ func _decimal(value:float) -> String:
 	return result.trim_suffix("0").trim_suffix("0").trim_suffix(".")
 
 func _counter(x:int,y:int,value:String,w:int,color:Color,target:String) -> void:
+	if value == "∞":
+		_text(x,y+20,value,29,color,w,heavy)
+		return
 	var step:=3
 	var chars:=value.length()
 	var han:=0

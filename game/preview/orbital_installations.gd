@@ -2,6 +2,8 @@ extends MultiMeshInstance2D
 ## The authored foreground banks give each generation a close view of its
 ## hardware. Additional copies occupy successive terraces or orbital tracks.
 const Layout = preload("res://preview/totems/totem_layout.gd")
+const ComputeLoad = preload("res://preview/compute_load.gd")
+const EyeShader = preload("res://preview/totems/orbital_eye.gdshader")
 const FOREGROUND := [63,73,52]
 const STAGGER := 0.048
 const FLIGHT := 0.54
@@ -13,6 +15,10 @@ const HOT := Color("#ffe7b6")
 const TOTEM_BASE := Vector2(185,137)
 const TOTEM_FLIGHT := 1.10
 const SETTLE := 0.75
+# Frontal orbital view of the eye; the depth shear still exposes the upper rows.
+const EYE_VERTICAL := 0.93
+const EYE_DEPTH := 0.16
+const EYE_GLYPH_SCALE := [Vector2(0.38,0.205),Vector2(0.26,0.225),Vector2(0.26,0.17)]
 
 var level := -1
 var count := 0
@@ -29,6 +35,8 @@ var starts := PackedFloat32Array()
 var sky := PackedByteArray()
 var moving_from := 0
 var zoom := 0.0
+var eye_material: ShaderMaterial
+var eye_load := Vector2(-1,-1)
 
 func apply(view: Dictionary) -> void:
 	var stage := int(view.get("level",-1))-7
@@ -36,6 +44,7 @@ func apply(view: Dictionary) -> void:
 		hide()
 		level = -1
 		totem = ""
+		material = null
 		return
 	var total := int(view.get("compute_installations",FOREGROUND[stage]))
 	var next_id := str(view.get("active_totem",""))
@@ -45,6 +54,7 @@ func apply(view: Dictionary) -> void:
 	var switched := next_id != totem
 	if wanted == count and not refit and not switched:
 		installed = total
+		if totem == "eye": _set_eye_load(ComputeLoad.fractions(view))
 		return
 	if refit:
 		level = stage
@@ -52,10 +62,18 @@ func apply(view: Dictionary) -> void:
 		multimesh = MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_2D
 		multimesh.use_colors = true
+		multimesh.use_custom_data = true
 	if refit or switched:
 		multimesh.mesh = _hardware(stage,not next_id.is_empty())
+		if next_id == "eye":
+			if eye_material == null:
+				eye_material = ShaderMaterial.new()
+				eye_material.shader = EyeShader
+			material = eye_material
+		else:
+			material = null
 	if next_id != "":
-		_apply_totem(next_id,wanted,refit,switched)
+		_apply_totem(next_id,wanted,refit,switched,ComputeLoad.fractions(view))
 		return
 	totem = ""
 	var previous := count
@@ -91,7 +109,7 @@ func advance(dt: float, load: Vector2) -> bool:
 	if age >= FLIGHT+(count-seated-1)*STAGGER+0.22: seated = count
 	return true
 
-func _apply_totem(id: String, total: int, refit: bool, switched: bool) -> void:
+func _apply_totem(id: String, total: int, refit: bool, switched: bool, load: Vector2) -> void:
 	var old_count := count
 	var old_total := installed
 	var old_id := totem
@@ -116,9 +134,12 @@ func _apply_totem(id: String, total: int, refit: bool, switched: bool) -> void:
 	var start := age
 	if not refit and not switched and first > moving_from:
 		start = maxf(start,starts[first-1]+interval)
+	var glyph_scale: Vector2 = EYE_GLYPH_SCALE[level] if id == "eye" else Vector2.ONE*0.215
 	for i in range(0 if reframe else first,total):
 		var local := inverse*(Layout.socket(id,i).origin-Layout.ORIGIN)
-		positions[i] = Transform2D(0,Vector2.ONE*zoom*0.215,0,_project(local))
+		var projected_y := local.z*EYE_DEPTH-local.y*EYE_VERTICAL if id == "eye" else local.z*0.45-local.y*0.85
+		var berth := TOTEM_BASE+Vector2(local.x,projected_y)*zoom
+		positions[i] = Transform2D(0,glyph_scale*zoom,0,berth)
 		if i < first: continue
 		var source := positions[i]
 		var dropping := refit or i >= old_total
@@ -135,6 +156,17 @@ func _apply_totem(id: String, total: int, refit: bool, switched: bool) -> void:
 		starts[i] = start+(i-first)*interval
 	var reallocated := total > multimesh.instance_count
 	if reallocated: multimesh.instance_count = nearest_po2(total)
+	if id == "eye":
+		var focus := inverse*(Layout.eye_focus()-Layout.ORIGIN)
+		var extent := Layout.eye_local_bounds(total).size.max(Vector3.ONE)
+		eye_material.set_shader_parameter("inverse_half_extent",Vector3.ONE*2.0/extent)
+		eye_material.set_shader_parameter("glyph_scale",glyph_scale/Vector2(1,EYE_VERTICAL))
+		# Store physical coordinates, so a growing iris can resize via its uniform.
+		# Reallocation clears the GPU buffer, including previously seated sockets.
+		for i in range(0 if reallocated else first,total):
+			var offset := inverse*(Layout.socket(id,i).origin-Layout.ORIGIN)-focus
+			offset.y -= offset.z*EYE_DEPTH/EYE_VERTICAL
+			multimesh.set_instance_custom_data(i,Color(offset.x,offset.y,offset.z,1.0))
 	count = total
 	installed = total
 	totem = id
@@ -148,13 +180,11 @@ func _apply_totem(id: String, total: int, refit: bool, switched: bool) -> void:
 		multimesh.set_instance_transform_2d(i,origins[i])
 		multimesh.set_instance_color(i,Color.WHITE)
 	visible = count > 0
-	_advance_totem(0.0,Vector2.ZERO)
-
-func _project(local: Vector3) -> Vector2:
-	return TOTEM_BASE+Vector2(local.x,local.z*0.45-local.y*0.85)*zoom
+	_advance_totem(0.0,load)
 
 func _advance_totem(dt: float, load: Vector2) -> bool:
-	if moving_from >= count: return false
+	var changed := _set_eye_load(load) if totem == "eye" else false
+	if moving_from >= count: return changed
 	age += dt
 	for i in range(moving_from,count):
 		var t := age-starts[i]
@@ -169,8 +199,18 @@ func _advance_totem(dt: float, load: Vector2) -> bool:
 				at = Transform2D(sin(p*TAU)*0.22,at.get_scale(),0,at.origin)
 		multimesh.set_instance_transform_2d(i,at)
 		var flash := 1.0-smoothstep(TOTEM_FLIGHT,TOTEM_FLIGHT+SETTLE,t) if t >= TOTEM_FLIGHT else 0.0
-		multimesh.set_instance_color(i,Color.WHITE.darkened(0.07*(1.0-load.y)).lerp(HOT,flash*0.90))
+		if totem == "eye":
+			# The shader reads the landing flash independently of the persistent load.
+			multimesh.set_instance_color(i,Color(1,1,1,1.0-flash))
+		else:
+			multimesh.set_instance_color(i,Color.WHITE.darkened(0.07*(1.0-load.y)).lerp(HOT,flash*0.90))
 		if i == moving_from and t >= TOTEM_FLIGHT+SETTLE: moving_from += 1
+	return true
+
+func _set_eye_load(load: Vector2) -> bool:
+	if eye_load.is_equal_approx(load): return false
+	eye_load = load
+	eye_material.set_shader_parameter("load_fractions",load)
 	return true
 
 func _foreground_berth(index: int) -> Transform2D:

@@ -48,7 +48,7 @@ try {
   if (result.status !== 0) {
     process.exitCode=result.status??1;
   } else {
-    for (const suite of ['world_events', 'totem_economy', 'totem_orbits', 'totem_workshop']) {
+    for (const suite of ['world_events', 'totem_economy', 'totem_orbits', 'totem_workshop', 'eye_test_save']) {
       const run = spawnSync(godot, ['--headless', '--path', game, '--script', 'res://tests/'+suite+'.gd'], {stdio:'inherit', timeout:30000});
       if (run.error) throw run.error;
       if (run.status !== 0) {

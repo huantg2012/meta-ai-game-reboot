@@ -1,17 +1,38 @@
 extends RefCounted
 ## One stable, append-only socket per delivered piece of hardware. Positions
 ## are expressed in the workshop's coordinate system, including for 2D views.
-const PITCH := Vector3(2.24,1.72,1.96)
+const SolidEye = preload("res://preview/totems/solid_eye.gd")
+const PITCH := SolidEye.PITCH
 const FRAME := Basis(Vector3.UP,32.0*PI/180.0)
 const ORIGIN := Vector3(-1.8,1.3,-5.4)
 const MACHINE := AABB(Vector3(-1.09,0,-0.935),Vector3(2.18,1.64,1.87))
+const EYE_EQUATOR := 5
+const EYE_SUSPENSION := Vector3.UP * 8.88
+const EYE_CORE_PAIRS := 110
 const IMPORTED := ["penguin","twin_towers"]
 static var layouts: Dictionary = {}
 
+# Keep a prefix entry only when the envelope changes. Most added equipment
+# fills the interior and shares the same bounds as its predecessor.
+class BoundsHistory:
+	var counts := PackedInt32Array()
+	var boxes: Array[AABB] = []
+
+	func add(count: int, box: AABB) -> void:
+		var merged := box if boxes.is_empty() else boxes[-1].merge(box)
+		if not boxes.is_empty() and merged == boxes[-1]: return
+		counts.append(count)
+		boxes.append(merged)
+
+	func bounds(count: int) -> AABB:
+		return boxes[counts.bsearch(count,false)-1]
+
 class Shape:
 	var points := PackedVector3Array()
-	var extent: Array[AABB] = []
+	var extent := BoundsHistory.new()
 	var cells: Dictionary = {}
+	var eye_extent := BoundsHistory.new()
+	var eye_builder: SolidEye
 	var core := 0
 	var layer := 0
 	var extension: Array[Vector3i] = []
@@ -20,19 +41,28 @@ class Shape:
 	func add(cell: Vector3i) -> void:
 		if cells.has(cell): return
 		cells[cell] = true
-		var position := ORIGIN + FRAME * (Vector3(cell) * PITCH)
+		append_socket(ORIGIN + FRAME * (Vector3(cell) * PITCH))
+
+	func append_socket(position: Vector3) -> void:
 		points.append(position)
 		var box := Transform3D(FRAME,position) * MACHINE
-		extent.append(box if extent.is_empty() else extent[-1].merge(box))
+		extent.add(points.size(),box)
 
 static func imported_ids() -> Array:
 	return IMPORTED.filter(available)
+
+static func eye_focus() -> Vector3:
+	return ORIGIN + EYE_SUSPENSION + Vector3.UP * (EYE_EQUATOR * PITCH.y + MACHINE.size.y * 0.5)
+
+static func eye_local_bounds(count: int) -> AABB:
+	if count <= 0: return AABB()
+	return _ensure("eye",count).eye_extent.bounds(count)
 
 static func available(id: String) -> bool:
 	return core_count(id) > 0
 
 static func core_count(id: String) -> int:
-	return _shape(id).core if id in IMPORTED else 0
+	return _shape(id).core if id == "eye" or id in IMPORTED else 0
 
 static func socket(id: String, index: int) -> Transform3D:
 	var shape := _ensure(id,index+1)
@@ -40,11 +70,17 @@ static func socket(id: String, index: int) -> Transform3D:
 
 static func bounds(id: String, count: int) -> AABB:
 	if count <= 0: return AABB(ORIGIN,Vector3.ZERO)
-	return _ensure(id,count).extent[count-1]
+	return _ensure(id,count).extent.bounds(count)
 
 static func _shape(id: String) -> Shape:
 	if layouts.has(id): return layouts[id]
 	var shape := Shape.new()
+	if id == "eye":
+		shape.eye_builder = SolidEye.new()
+		_append_eye_pairs(shape,EYE_CORE_PAIRS)
+		shape.core = EYE_CORE_PAIRS * 2
+		layouts[id] = shape
+		return shape
 	if id not in IMPORTED: return shape
 	layouts[id] = shape
 	var path := "res://data/totems/%s.json" % id
@@ -60,11 +96,25 @@ static func _shape(id: String) -> Shape:
 static func _ensure(id: String, count: int) -> Shape:
 	var shape := _shape(id)
 	assert(shape.core > 0, "No construction template for "+id)
+	if id == "eye":
+		if shape.points.size() < count:
+			_append_eye_pairs(shape,ceili(count * 0.5))
+		return shape
 	while shape.points.size() < count and shape.core > 0:
 		for cell in shape.extension:
 			shape.add(cell + shape.repeat_step * shape.layer)
 		shape.layer += 1
 	return shape
+
+# Both faces grow in mirrored pairs, in the same order at every installation size.
+static func _append_eye_pairs(shape: Shape, pairs: int) -> void:
+	for front in shape.eye_builder.extend_to(pairs):
+		for z: int in [front.z,-1-front.z]:
+			var grid := SolidEye.grid_position(Vector3i(front.x,front.y,z)) + Vector3.UP * EYE_EQUATOR
+			var offset := grid * PITCH
+			shape.append_socket(ORIGIN + FRAME * offset + EYE_SUSPENSION)
+			var box := AABB(offset + EYE_SUSPENSION + MACHINE.position,MACHINE.size)
+			shape.eye_extent.add(shape.points.size(),box)
 
 static func valid_template(doc: Variant, id: String) -> bool:
 	if id not in IMPORTED or not doc is Dictionary or doc.get("schema") != 1 or doc.get("id") != id: return false

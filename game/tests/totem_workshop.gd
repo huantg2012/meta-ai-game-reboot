@@ -1,5 +1,5 @@
 extends SceneTree
-## Exercise a baked GLB through the L04 save, title, totem menu and order sheet.
+## Exercise imported and procedural monuments through the L04 menu and order sheet.
 const Game = preload("res://ui/main.tscn")
 const Store = preload("res://local/save_store.gd")
 const Layout = preload("res://preview/totems/totem_layout.gd")
@@ -17,15 +17,21 @@ func run() -> void:
 	if template.is_empty() or not Layout.imported_ids().has(Fixture.ID):
 		check(false,"Could not load the baked model")
 	else:
-		_company(template, scratch.get_current_dir().path_join("company"))
+		_company(template.id,scratch.get_current_dir().path_join("company"),template)
+	_company("eye",scratch.get_current_dir().path_join("eye"))
 	for error in errors: push_error(error)
 	print("L04 totem construction: %d failure(s)" % errors.size())
 	quit(0 if errors.is_empty() else 1)
 
-func _company(template: Dictionary, save: String) -> void:
-	var id: String = template.id
+func _company(id: String, save: String, template := {}) -> void:
 	var core := Layout.core_count(id)
-	check(core == template.sockets.size(), "Every baked body socket is loaded")
+	var eye_origins: Array = []
+	if id == "eye":
+		var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../design/presentation/totems/eye-hover/l04-sockets.json"))
+		eye_origins = reference.slot_origins_xyz
+		check(core == 220,"eye core size")
+	else:
+		check(core == template.sockets.size(), "Every baked body socket is loaded")
 	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json")).presets.expanded.L4
 	doc.state.compute_installations = core
 	doc.state.cash = 8000000000.0
@@ -81,13 +87,20 @@ func _company(template: Dictionary, save: String) -> void:
 		launches[cue.at] = true
 		var at: Vector3 = yard._rack_position(cue.slot)
 		distinct[at] = true
-		var offset: int = cue.slot - core
-		var section: Array = template.extension[offset % template.extension.size()]
-		var step: Array = template.step
-		var repeats: int = offset / template.extension.size()
-		var cell := Vector3(section[0],section[1],section[2]) + Vector3(step[0],step[1],step[2]) * repeats
-		var expected := Layout.ORIGIN + Layout.FRAME * (cell * Layout.PITCH)
-		check(at.is_equal_approx(expected) and not original.has(at),id+" purchased machine uses its baked growth socket")
+		var expected: Vector3
+		if id == "eye":
+			var xyz: Array = eye_origins[cue.slot]
+			expected = Vector3(xyz[0],xyz[1],xyz[2])
+			var flight = yard._flight_rack(cue.slot).material_override
+			check(flight.get_shader_parameter("eye_socket_origin") == yard.to_global(at),"airborne eye material uses the landing socket")
+		else:
+			var offset: int = cue.slot - core
+			var section: Array = template.extension[offset % template.extension.size()]
+			var step: Array = template.step
+			var repeats: int = offset / template.extension.size()
+			var cell := Vector3(section[0],section[1],section[2]) + Vector3(step[0],step[1],step[2]) * repeats
+			expected = Layout.ORIGIN + Layout.FRAME * (cell * Layout.PITCH)
+		check(at.is_equal_approx(expected) and not original.has(at),id+" purchased machine uses its growth socket")
 	check(launches.size() == delta and distinct.size() == delta,id+" disjoint sockets and departure times")
 	for frame in 108:
 		desk._advance_argus(1.0/24)
@@ -111,6 +124,11 @@ func _company(template: Dictionary, save: String) -> void:
 	for i in range(core,total):
 		var pos: Vector2 = yard.camera.unproject_position(yard.to_global(yard._rack_position(i)))
 		check(Rect2(Vector2.ZERO,Vector2(yard.render_size)).has_point(pos),id+" on-screen landing "+str(i))
+	if id == "eye":
+		for i in total:
+			var xyz: Array = eye_origins[i]
+			check(yard._rack_position(i) == Vector3(xyz[0],xyz[1],xyz[2]),"eye matches the approved L04 socket "+str(i))
+		_eye_light(yard)
 	var last_at: Vector3 = yard._rack_position(total-1)
 	main.free()
 	var resume := Game.instantiate()
@@ -120,4 +138,17 @@ func _company(template: Dictionary, save: String) -> void:
 	check(resume._desk.live.active_totem == id and resume._desk.argus.active_slots == total,id+" reload")
 	check(resume._desk.argus._rack_position(total-1) == last_at,id+" reload final socket")
 	resume.free()
-	print("L04 imported fixture: %d -> %d; %d offscreen starts; %d visible flights; %d distinct berths" % [core,total,arrivals.size(),in_view.size(),distinct.size()])
+	print("L04 %s: %d -> %d; %d offscreen starts; %d visible flights; %d distinct berths" % [id,core,total,arrivals.size(),in_view.size(),distinct.size()])
+
+func _eye_light(yard) -> void:
+	for fractions: Vector2 in [Vector2.ZERO,Vector2(0.3,0.7),Vector2(0,1),Vector2.ONE]:
+		var view: Dictionary = yard.state.duplicate()
+		view.used = view.capacity * fractions.x
+		view.locked = view.capacity * (fractions.y-fractions.x)
+		yard.apply(view)
+		for i in 24: yard.advance(0.05)
+		for machine in [yard.settled_racks,yard.towers[0],yard.flight_towers[0]]:
+			var mat: ShaderMaterial = machine.material_override
+			check(mat.get_shader_parameter("eye_active") == true,"eye shader in all render paths")
+			var reading: Vector2 = mat.get_shader_parameter("eye_load")
+			check(reading.is_equal_approx(fractions),"eye load matches service and research "+str(fractions))

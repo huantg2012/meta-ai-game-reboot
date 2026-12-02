@@ -14,4 +14,4 @@ if [ ! -d "$godot_app" ]; then
     godot_app="Godot"
 fi
 
-exec /usr/bin/open -n -a "$godot_app" --args --path "$project"
+exec /usr/bin/open -n -a "$godot_app" --args --path "$project" "$@"

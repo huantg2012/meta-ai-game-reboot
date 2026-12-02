@@ -13,6 +13,10 @@ const MINT := Color("#8ce1c5")
 const GOLD := Color("#efc685")
 const RISK := Color("#f0a090")
 const BADGES := {
+	"eye": [
+		".............", "....#####....", "..##..#..##..", ".#...###...#.", "#....###....#",
+		".#...###...#.", "..##..#..##..", "....#####....", ".............",
+	],
 	"penguin": [
 		".....###.....", "....####....", "....#####....", "....##.......", "...#####.....",
 		".#######.#...", ".#.######....", "...######....", "...##..##....",
@@ -212,7 +216,7 @@ func sync(state: Dictionary) -> void:
 		elif not entry.model_ready: suffix = "　待开放"
 		button.text = entry.name + suffix
 		button.set_pressed_no_signal(entry.id == _selected)
-	_balance.text = "可用余额　¥%s　 " % _number.call(state.cash)
+	_balance.text = "可用余额　¥%s　 " % ("∞" if state.get("unlimited_cash", false) else _number.call(state.cash))
 	_title.text = row.name
 	_intent.text = row.intent
 	_benefit.text = "增益　%s\n　　　%s" % [row.effects[0], row.effects[1]]
@@ -220,6 +224,10 @@ func sync(state: Dictionary) -> void:
 	var projected := "订阅收入　¥%s / 分" % _number.call(state.revenue)
 	if not row.active:
 		projected += "　→　¥%s / 分" % _number.call(row.revenue)
+	if float(row.research_remaining) >= 0.0:
+		var left := maxf(0.0, float(state.job.ends) - float(state.time))
+		projected += "\n在研剩余　%s" % _duration.call(left)
+		if not row.active: projected += "　→　%s" % _duration.call(row.research_remaining)
 	if row.model_ready:
 		var count := int(state.compute_installations)
 		var needed := Layout.core_count(row.id)
@@ -227,6 +235,8 @@ func sync(state: Dictionary) -> void:
 			projected += "\n主设备　%d 台　·　距主体成形还需 %d 台" % [count,needed-count]
 		else:
 			projected += "\n主设备　%d 台　·　主体 %d 台，扩建 %d 台" % [count,needed,count-needed]
+	if row.id == "eye":
+		projected += "\n虹膜　金黄表示订户占用，亮紫表示研究或进化锁定，暗处表示空闲。"
 	_forecast.text = projected
 	var kind := "activate_totem" if row.owned else "buy_totem"
 	var available: bool = row.can_activate if row.owned else row.can_buy
@@ -248,7 +258,8 @@ func sync(state: Dictionary) -> void:
 			"wrong_stage": _note.text = "达到 L%02d 后开放购买。" % int(row.level)
 			"cash": _note.text = "距离购入还差 ¥%s。" % _number.call(maxf(0.0, float(row.cash) - float(state.cash)))
 			_:
-				_note.text = "支付后余额约 ¥%s。购买后可自行激活。" % _number.call(state.cash - row.cash) if _confirm == kind else "一次购买，永久拥有。激活后增益与代价同时生效。"
+				var balance: String = "∞" if state.get("unlimited_cash", false) else _number.call(state.cash - row.cash)
+				_note.text = "支付后余额约 ¥%s。购买后可自行激活。" % balance if _confirm == kind else "一次购买，永久拥有。激活后增益与代价同时生效。"
 	else:
 		_action.text = "确认激活" if _confirm == kind else "激活图腾"
 		if not available:
