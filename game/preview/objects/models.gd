@@ -194,7 +194,7 @@ static func cash_unit(generation: int) -> ArrayMesh:
 	return FundsGrowth.unit(generation)
 
 
-static func fit_socket(source: ArrayMesh, limits: Vector3) -> ArrayMesh:
+static func fit_socket(source: ArrayMesh, limits: Vector3, bake_lamps := false) -> ArrayMesh:
 	var bounds := source.get_aabb()
 	var scale := minf(1.0,minf(limits.x/bounds.size.x,minf(limits.y/bounds.size.y,limits.z/bounds.size.z)))
 	var anchor := Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
@@ -203,6 +203,7 @@ static func fit_socket(source: ArrayMesh, limits: Vector3) -> ArrayMesh:
 	for index in vertices.size():
 		vertices[index] = (vertices[index]-anchor)*scale
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	if bake_lamps: _bake_lamp_spill(arrays)
 	var fitted := ArrayMesh.new()
 	fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	return fitted
@@ -218,6 +219,52 @@ static func distant_compute(generation: int, detail: ArrayMesh, coarse_step: int
 	for i in vertices.size():
 		vertices[i] = target.position+(vertices[i]-original.position)*scale
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	_bake_lamp_spill(arrays)
 	var fitted := ArrayMesh.new()
 	fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	return fitted
+
+# The sculpt is built from axis-aligned voxel faces. Each lamp triangle's
+# bounding box describes its rectangular panel, including its opposite triangle.
+# Bake short-range light falloff into spare UVs once per mesh and detail level.
+static func _bake_lamp_spill(arrays: Array) -> void:
+	const REACH := 0.34
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var indices: PackedInt32Array
+	if arrays[Mesh.ARRAY_INDEX] != null:
+		indices = arrays[Mesh.ARRAY_INDEX]
+	var faces := {}
+	var entries := vertices.size() if indices.is_empty() else indices.size()
+	for i in range(0,entries,3):
+		var a := i if indices.is_empty() else indices[i]
+		if colors[a].a >= 0.94: continue
+		var b := i+1 if indices.is_empty() else indices[i+1]
+		var c := i+2 if indices.is_empty() else indices[i+2]
+		var box := AABB(vertices[a],Vector3.ZERO).expand(vertices[b]).expand(vertices[c])
+		faces[box] = true
+	var nearby := {}
+	for panel: AABB in faces:
+		var volumes := panel.grow(REACH)
+		var first := Vector3i((volumes.position/REACH).floor())
+		var last := Vector3i((volumes.end/REACH).floor())
+		for x in range(first.x,last.x+1):
+			for y in range(first.y,last.y+1):
+				for z in range(first.z,last.z+1):
+					var cell := Vector3i(x,y,z)
+					if not nearby.has(cell): nearby[cell] = []
+					nearby[cell].append(panel)
+	var samples: Dictionary[Vector3,float] = {}
+	var light := PackedVector2Array()
+	light.resize(vertices.size())
+	for i in vertices.size():
+		if colors[i].a < 0.94: continue
+		var point := vertices[i]
+		if not samples.has(point):
+			var squared := REACH * REACH
+			for panel: AABB in nearby.get(Vector3i((point/REACH).floor()),[]):
+				squared = minf(squared,point.distance_squared_to(point.clamp(panel.position,panel.end)))
+				if squared == 0.0: break
+			samples[point] = 1.0-smoothstep(0.0,REACH,sqrt(squared))
+		light[i].x = samples[point]
+	arrays[Mesh.ARRAY_TEX_UV2] = light

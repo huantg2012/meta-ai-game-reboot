@@ -78,7 +78,7 @@ var rack_breakers: Array[MeshInstance3D] = []
 var rack_layout := RackLayout.new()
 var rack_cells: Array[Vector3i] = rack_layout.cells
 var active_totem := ""
-var eye_materials: Array[ShaderMaterial] = []
+var rack_materials: Array[ShaderMaterial] = []
 var eye_corners := PackedVector3Array()
 var reform_sources: Array[Transform3D] = []
 var reform_started := -INF
@@ -200,7 +200,7 @@ func _build_storage() -> void:
 	batch_material.shader = ComputePower
 	batch_material.set_shader_parameter("first_batched_slot",float(DETAILED_RACKS))
 	settled_racks.material_override = batch_material
-	eye_materials.append(batch_material)
+	rack_materials.append(batch_material)
 	for i in RACK_WAVE_SIZE:
 		var rack := _piece(null,Vector3.ZERO)
 		_install_power_material(rack,fposmod(i*0.618,1.0),true)
@@ -308,7 +308,7 @@ func _equip_generation(level: int) -> void:
 	var gen := level+1
 	if not hardware.has(level):
 		var rack_height := RACK_PITCH_Y if gen in [1,2,4] else 1.6
-		var main_rack := Models.fit_socket(Models.compute(gen),Vector3(2.18,rack_height,1.87))
+		var main_rack := Models.fit_socket(Models.compute(gen),Vector3(2.18,rack_height,1.87),true)
 		hardware[level] = {
 			"rack":main_rack,
 			"distant":Models.distant_compute(gen,main_rack,4),
@@ -343,6 +343,7 @@ func _allocate_racks(count: int) -> void:
 	for i in range(towers.size(),mini(count,DETAILED_RACKS)):
 		var tower := _piece(rack,_rack_position(i))
 		_install_power_material(tower,fposmod(i*0.618,1.0),true)
+		tower.material_override.set_shader_parameter("single_slot",float(i))
 		tower.material_override.set_shader_parameter("rack_top",top)
 		towers.append(tower)
 		tower_loads.append(ComputeLoad.new())
@@ -363,7 +364,6 @@ func apply(next: Dictionary) -> void:
 	var desired := ceili(visible_volume)
 	var next_totem := str(next.get("active_totem",""))
 	if not next_totem.is_empty() and not TotemLayout.available(next_totem): next_totem = ""
-	var was_eye := active_totem == "eye"
 	var switching := next_totem != active_totem
 	if switching and not first and not changing_level:
 		for drop in rack_drops:
@@ -384,8 +384,8 @@ func apply(next: Dictionary) -> void:
 			_rebuild_footprint(desired)
 		else:
 			_rebuild_totem_footprint(desired,0 if first or switching or desired < active_slots else active_slots)
-		if active_totem == "eye" or was_eye:
-			_set_eye_style(desired)
+		if not active_totem.is_empty() or switching:
+			_set_formation_materials(desired)
 		_use_batch_mesh(desired)
 		_prepare_settled_racks(desired,switching or first)
 		if switching or first:
@@ -470,40 +470,26 @@ func apply(next: Dictionary) -> void:
 		_equipment(0.0)
 		_tickets()
 
-func _set_eye_style(count: int) -> void:
-	var active := active_totem == "eye"
-	for material in eye_materials:
-		material.set_shader_parameter("eye_active",active)
-	if not active:
-		eye_corners.clear()
-		return
-	var box := TotemLayout.eye_local_bounds(count)
-	var center := to_global(TotemLayout.ORIGIN + TotemLayout.FRAME * box.get_center())
-	var focus := to_global(TotemLayout.eye_focus())
-	var inverse_extent := 2.0 * Vector3.ONE / box.size.max(Vector3.ONE)
-	var mesh: Mesh = hardware[hardware_level].rack
-	var mount := (TotemLayout.PITCH / mesh.get_aabb().size).clamp(Vector3.ONE,Vector3(1.32,1.12,1.18))
-	for material in eye_materials:
-		material.set_shader_parameter("eye_center",center)
-		material.set_shader_parameter("eye_focus",focus)
-		material.set_shader_parameter("eye_inv_extent",inverse_extent)
+func _set_formation_materials(count: int) -> void:
+	var mount := Vector3.ONE
+	eye_corners.clear()
+	if active_totem == "eye" and count > 0:
+		var mesh: Mesh = hardware[hardware_level].rack
+		mount = (TotemLayout.PITCH / mesh.get_aabb().size).clamp(Vector3.ONE,Vector3(1.32,1.12,1.18))
+		var box := TotemLayout.eye_local_bounds(count)
+		for i in 8: eye_corners.append(TotemLayout.ORIGIN + TotemLayout.FRAME * box.get_endpoint(i))
+	for material in rack_materials:
+		material.set_shader_parameter("distribute_load",not active_totem.is_empty())
+		material.set_shader_parameter("installed_units",float(count))
 		material.set_shader_parameter("mount_scale",mount)
-	for i in mini(count,towers.size()):
-		_set_eye_socket(towers[i],i)
 	for drop in rack_drops:
-		if drop.slot < count: _set_eye_socket(_flight_rack(drop.slot),drop.slot)
-	_set_eye_load()
-	eye_corners.resize(8)
-	for i in 8:
-		eye_corners[i] = TotemLayout.ORIGIN + TotemLayout.FRAME * box.get_endpoint(i)
+		_flight_rack(drop.slot).material_override.set_shader_parameter("single_slot",float(drop.slot))
+	if not active_totem.is_empty(): _set_formation_load()
 
-func _set_eye_socket(rack: MeshInstance3D, slot: int) -> void:
-	rack.material_override.set_shader_parameter("eye_socket_origin",to_global(_rack_position(slot)))
-
-func _set_eye_load() -> void:
+func _set_formation_load() -> void:
 	var load := batch_load.from.lerp(batch_load.target,smoothstep(0.0,1.0,batch_load.progress()))
-	for material in eye_materials:
-		material.set_shader_parameter("eye_load",load)
+	for material in rack_materials:
+		material.set_shader_parameter("totem_load",load)
 
 func _rebuild_totem_footprint(count: int, first: int) -> void:
 	occupied_footings.clear()
@@ -1086,8 +1072,7 @@ func _install_power_material(machine: MeshInstance3D, phase_offset: float, rack 
 	material.set_shader_parameter("phase_offset",phase_offset)
 	machine.material_override = material
 	if rack:
-		material.set_shader_parameter("eye_use_socket",true)
-		eye_materials.append(material)
+		rack_materials.append(material)
 
 func _update_compute_load(load: Vector2, volume: float, slots: int, first: bool, refit: bool) -> void:
 	for i in mini(slots,towers.size()):
@@ -1104,7 +1089,7 @@ func _update_compute_load(load: Vector2, volume: float, slots: int, first: bool,
 	var batch := settled_racks.material_override as ShaderMaterial
 	batch.set_shader_parameter("installed_units",volume)
 	_retarget_power(settled_racks,batch_load,load,first or refit,0.02)
-	if (first or refit) and active_totem == "eye": _set_eye_load()
+	if (first or refit) and not active_totem.is_empty(): _set_formation_load()
 	if array_structure.visible:
 		if refit and not first: _retarget_power(array_structure,array_load,Vector2.ZERO,true,0.0)
 		_retarget_power(array_structure,array_load,load,first,0.10)
@@ -1157,7 +1142,7 @@ func _queue_totem_racks(first: int, desired: int) -> void:
 		var drop := RackCue.new(index,launch)
 		drop.duration = TOTEM_FALL
 		rack_drops.append(drop)
-		if active_totem == "eye": _set_eye_socket(_flight_rack(index),index)
+		_flight_rack(index).material_override.set_shader_parameter("single_slot",float(index))
 		if index >= DETAILED_RACKS: _retarget_power(_flight_rack(index),ComputeLoad.new(),Vector2.ZERO,true,0.0)
 		_pose_flight(drop,desired)
 		launch += interval
@@ -1245,7 +1230,7 @@ func _equipment(dt: float) -> void:
 			array_structure.material_override.set_shader_parameter("transfer",array_load.progress())
 		array_structure.visible = array_anchor < _seated_count()
 	if batch_load.advance(dt):
-		if active_totem == "eye": _set_eye_load()
+		if not active_totem.is_empty(): _set_formation_load()
 		settled_racks.material_override.set_shader_parameter("transfer",batch_load.progress())
 	for i in mini(active_slots,towers.size()):
 		if rack_flashes[i] > 0.0:

@@ -235,7 +235,9 @@ func sync(state: Dictionary) -> void:
 			projected += "\n主设备　%d 台　·　距主体成形还需 %d 台" % [count,needed-count]
 		else:
 			projected += "\n主设备　%d 台　·　主体 %d 台，扩建 %d 台" % [count,needed,count-needed]
-	if row.id == "eye":
+	if row.model_ready and int(state.level) < 7:
+		projected += "\n设备灯　蓝灯表示订户占用，紫灯表示研究或进化锁定，空闲设备熄灯。"
+	elif row.id == "eye":
 		projected += "\n虹膜　金黄表示订户占用，亮紫表示研究或进化锁定，暗处表示空闲。"
 	_forecast.text = projected
 	var kind := "activate_totem" if row.owned else "buy_totem"

@@ -3,6 +3,8 @@ extends SceneTree
 ## godot --path game --script ../design/presentation/totems/eye-hover/preview.gd -- --level 4
 
 const Models = preload("res://preview/objects/models.gd")
+const Power = preload("res://preview/argus/compute_power.gdshader")
+const Finish = preload("res://preview/argus/pixel_finish.gdshader")
 const Orbit = preload("res://preview/argus/orbit_camera.gd")
 const Ground = preload("res://preview/argus/ground.gdshader")
 
@@ -56,7 +58,7 @@ func _build() -> void:
 	var socket_size := _vector(data.machine_aabb.size)
 	if generation not in [1, 2, 4]:
 		socket_size.y = 1.6
-	hardware.mesh = Models.fit_socket(device, socket_size)
+	hardware.mesh = Models.fit_socket(device, socket_size, generation <= 7)
 	hardware.instance_count = int(data.base_device_count)
 	var rack_bounds := hardware.mesh.get_aabb()
 	var inverse := frame.inverse()
@@ -68,15 +70,30 @@ func _build() -> void:
 		var rack := AABB(local + rack_bounds.position, rack_bounds.size)
 		local_bounds = rack if i == 0 else local_bounds.merge(rack)
 	extent = local_bounds.size
-	var shader := Shader.new()
-	shader.code = shader_source
 	var material := ShaderMaterial.new()
-	material.shader = shader
-	material.set_shader_parameter("eye_focus", focus)
-	material.set_shader_parameter("shell_center", local_bounds.get_center())
-	material.set_shader_parameter("shell_extent", extent)
 	var machine_size := rack_bounds.size
-	material.set_shader_parameter("rack_height", machine_size.y)
+	if generation <= 7:
+		material.shader = Power
+		material.set_shader_parameter("distribute_load", true)
+		material.set_shader_parameter("first_batched_slot", 0.0)
+		material.set_shader_parameter("installed_units", float(hardware.instance_count))
+		material.set_shader_parameter("totem_load", Vector2(0.40, 0.70))
+		material.set_shader_parameter("rack_top", machine_size.y)
+		var optics := ShaderMaterial.new()
+		optics.shader = Finish
+		var plate := ColorRect.new()
+		plate.material = optics
+		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(plate)
+		plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	else:
+		var shader := Shader.new()
+		shader.code = shader_source
+		material.shader = shader
+		material.set_shader_parameter("eye_focus", focus)
+		material.set_shader_parameter("shell_center", local_bounds.get_center())
+		material.set_shader_parameter("shell_extent", extent)
+		material.set_shader_parameter("rack_height", machine_size.y)
 	var mount := (_vector(data.grid_pitch) / machine_size).clamp(Vector3.ONE, Vector3(1.32, 1.12, 1.18))
 	material.set_shader_parameter("mount_scale", mount)
 	var eye := MultiMeshInstance3D.new()

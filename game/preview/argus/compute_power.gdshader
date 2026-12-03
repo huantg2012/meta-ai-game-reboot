@@ -1,18 +1,11 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
-#include "res://preview/totems/eye_surface.gdshaderinc"
 
-uniform bool eye_active = false;
-uniform vec3 eye_focus;
-uniform vec3 eye_center;
-uniform vec3 eye_inv_extent;
+// Totem sockets share the electrical load across each layer of the monument.
+uniform bool distribute_load = false;
+uniform vec2 totem_load;
+uniform float single_slot = 0.0;
 uniform vec3 mount_scale = vec3(1.0);
-uniform vec2 eye_load;
-uniform bool eye_use_socket = false;
-uniform vec3 eye_socket_origin;
-varying vec3 eye_position;
-varying flat float eye_light;
-
 // The mesh uses vertex alpha as the power mask. Its casing remains opaque.
 uniform vec4 load_profile;
 uniform float transfer = 1.0;
@@ -40,9 +33,26 @@ varying flat float device_phase;
 varying flat float bank_shade;
 varying flat float startup_rack_flash;
 
-vec3 eye_local(vec3 world_offset) {
-	return vec3(dot(world_offset.xz, vec2(0.848048, -0.529919)), world_offset.y,
-			dot(world_offset.xz, vec2(0.529919, 0.848048)));
+// These weights are separate shares of the same lamp: subscribers and project locks.
+vec3 compute_lamp_color(vec2 weights) {
+	return vec3(0.10, 0.56, 1.0) * weights.x + vec3(0.81, 0.26, 1.0) * weights.y;
+}
+
+// Allocate the service and total busy prefixes within each group of 32 sockets.
+// Consecutive mirrored sockets usually light together. The phase changes between
+// groups, so even on the outside of a solid monument both loads remain visible.
+vec2 distributed_device_load(float slot, float count, vec2 fractions) {
+	int id = int(slot);
+	int group = id / 32;
+	int width = int(clamp(count - float(32 * group), 1.0, 32.0));
+	int lane = id % 32;
+	int rank;
+	if (width == 32) {
+		rank = 2 * ((5 * (lane / 2) + 7 * group) % 16) + lane % 2;
+	} else {
+		rank = (lane + (7 * group) % width) % width;
+	}
+	return clamp(fractions * float(width) - float(rank), vec2(0.0), vec2(1.0));
 }
 
 void vertex() {
@@ -53,20 +63,14 @@ void vertex() {
 	startup_rack_flash = 0.0;
 	delivery_glow = 0.0;
 	reform_crest = 0.0;
-	eye_position = vec3(0.0);
-	eye_light = 1.0;
-	if (eye_active) {
-		vec3 origin = eye_use_socket ? eye_socket_origin : MODEL_MATRIX[3].xyz;
-		vec3 shell = eye_local(origin - eye_center) * eye_inv_extent;
-		shell.z = abs(shell.z);
-		eye_light = clamp(0.88 + dot(shell, vec3(-0.25, 0.44, 0.38)), 0.53, 1.15);
-		eye_position = (eye_local(origin - eye_focus) + VERTEX) * eye_inv_extent;
+	float slot = single_slot;
+	if (distribute_load) {
 		float flange = 1.0 - smoothstep(0.13, 0.36, VERTEX.y / rack_top);
 		VERTEX.xz *= mix(vec2(1.0), mount_scale.xz, 0.38 + 0.62 * flange);
 		VERTEX.y *= mount_scale.y;
 	}
 	if (first_batched_slot >= 0.0) {
-		float slot = float(INSTANCE_ID) + first_batched_slot;
+		slot = float(INSTANCE_ID) + first_batched_slot;
 		device_load = clamp(load_profile * installed_units - slot, vec4(0.0), vec4(1.0));
 		device_phase = fract(slot * 0.618);
 		vec2 district = floor((MODEL_MATRIX[3].xz + vec2(5.5, 2.0)) / vec2(11.8, 8.9));
@@ -103,15 +107,21 @@ void vertex() {
 			}
 		}
 	}
+	if (distribute_load) {
+		vec2 rack = distributed_device_load(slot, installed_units, totem_load);
+		device_load = rack.xyxy;
+	}
 }
 
 void fragment() {
 	vec3 enamel = COLOR.rgb;
 	float laminate = 1.0 - step(0.94, COLOR.a);
-	if (eye_active) {
-		ALBEDO = eye_surface(eye_position, enamel, eye_load) * eye_light;
-	} else if (laminate < 0.5) {
-		ALBEDO = enamel;
+	if (laminate < 0.5) {
+		// The second UV channel stores distance falloff from authored lamp faces.
+		// It confines reflected light to the adjacent housing and metal fittings.
+		vec2 busy = mix(device_load.xy, device_load.zw, smoothstep(0.0, 1.0, transfer));
+		vec3 bounce = compute_lamp_color(vec2(busy.x, max(0.0, busy.y - busy.x)));
+		ALBEDO = enamel + bounce * (0.38 * UV2.x * release_power);
 	} else {
 		float height = clamp(equipment_position.y / 1.55, 0.0, 1.0);
 		float depth = clamp((0.85 - equipment_position.z) * 0.55, 0.0, 1.0);
@@ -127,12 +137,10 @@ void fragment() {
 		float crest = sin(PI * local) * change;
 		float travelling = fract(path * 0.7 - TIME * 0.49 + device_phase);
 		float ripple = smoothstep(0.78, 1.0, travelling) * lit.y;
-		vec3 service = mix(vec3(0.25, 0.89, 0.79), vec3(0.67, 0.98, 0.93), COLOR.a);
-		vec3 research = mix(vec3(0.56, 0.33, 0.80), vec3(0.91, 0.70, 1.0), COLOR.a);
-		vec3 charge = service * lit.x + research * max(0.0, lit.y-lit.x);
+		vec3 charge = compute_lamp_color(vec2(lit.x, max(0.0, lit.y - lit.x)));
 		vec3 off = enamel * 0.18 + vec3(0.020, 0.039, 0.053);
 		vec3 glare = mix(vec3(0.54, 0.68, 0.92), vec3(0.88, 1.0, 0.97), direction);
-		ALBEDO = mix(off, enamel * 0.32, lit.y) + charge * (0.82 + 0.20*ripple) + glare * crest * 0.59;
+		ALBEDO = mix(off, enamel * 0.09, lit.y) + charge * (0.95 + 0.14*ripple) + glare * crest * 0.59;
 		ALBEDO = mix(off, ALBEDO, release_power);
 	}
 	float contact = max(seating_flash, startup_rack_flash);
@@ -152,5 +160,5 @@ void fragment() {
 		float rim = smoothstep(rack_top - 0.42, rack_top - 0.06, equipment_position.y);
 		ALBEDO = mix(ALBEDO, vec3(1.0, 0.67, 0.19), delivery_glow * (0.23 + 0.68 * max(rim, laminate)));
 	}
-	if (!eye_active) { ALBEDO *= bank_shade; }
+	ALBEDO *= bank_shade;
 }

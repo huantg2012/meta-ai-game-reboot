@@ -87,12 +87,12 @@ func _company(id: String, save: String, template := {}) -> void:
 		launches[cue.at] = true
 		var at: Vector3 = yard._rack_position(cue.slot)
 		distinct[at] = true
+		var flight = yard._flight_rack(cue.slot).material_override
+		check(flight.get_shader_parameter("single_slot") == float(cue.slot),id+" airborne machine keeps its load identity")
 		var expected: Vector3
 		if id == "eye":
 			var xyz: Array = eye_origins[cue.slot]
 			expected = Vector3(xyz[0],xyz[1],xyz[2])
-			var flight = yard._flight_rack(cue.slot).material_override
-			check(flight.get_shader_parameter("eye_socket_origin") == yard.to_global(at),"airborne eye material uses the landing socket")
 		else:
 			var offset: int = cue.slot - core
 			var section: Array = template.extension[offset % template.extension.size()]
@@ -128,7 +128,7 @@ func _company(id: String, save: String, template := {}) -> void:
 		for i in total:
 			var xyz: Array = eye_origins[i]
 			check(yard._rack_position(i) == Vector3(xyz[0],xyz[1],xyz[2]),"eye matches the approved L04 socket "+str(i))
-		_eye_light(yard)
+	_formation_lamps(yard)
 	var last_at: Vector3 = yard._rack_position(total-1)
 	main.free()
 	var resume := Game.instantiate()
@@ -140,7 +140,7 @@ func _company(id: String, save: String, template := {}) -> void:
 	resume.free()
 	print("L04 %s: %d -> %d; %d offscreen starts; %d visible flights; %d distinct berths" % [id,core,total,arrivals.size(),in_view.size(),distinct.size()])
 
-func _eye_light(yard) -> void:
+func _formation_lamps(yard) -> void:
 	for fractions: Vector2 in [Vector2.ZERO,Vector2(0.3,0.7),Vector2(0,1),Vector2.ONE]:
 		var view: Dictionary = yard.state.duplicate()
 		view.used = view.capacity * fractions.x
@@ -149,6 +149,19 @@ func _eye_light(yard) -> void:
 		for i in 24: yard.advance(0.05)
 		for machine in [yard.settled_racks,yard.towers[0],yard.flight_towers[0]]:
 			var mat: ShaderMaterial = machine.material_override
-			check(mat.get_shader_parameter("eye_active") == true,"eye shader in all render paths")
-			var reading: Vector2 = mat.get_shader_parameter("eye_load")
-			check(reading.is_equal_approx(fractions),"eye load matches service and research "+str(fractions))
+			check(mat.get_shader_parameter("distribute_load") == true,"every render path uses the distributed rack load")
+			var reading: Vector2 = mat.get_shader_parameter("totem_load")
+			check(reading.is_equal_approx(fractions),"rack load matches service and research "+str(fractions))
+	# Refitting and mesh simplification must preserve the actual light sources.
+	for asset in [yard.hardware[yard.hardware_level].rack, yard.settled_racks.multimesh.mesh]:
+		var arrays: Array = asset.surface_get_arrays(0)
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var spill: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var emitters := 0
+		var reflecting_metal := 0
+		var bare_metal := 0
+		for i in colors.size():
+			if colors[i].a < 0.94: emitters += 1
+			elif spill[i].x > 0.01: reflecting_metal += 1
+			else: bare_metal += 1
+		check(emitters > 0 and reflecting_metal > 0 and bare_metal > 0,"rack mesh preserves lamp, nearby housing and unlit metal")
