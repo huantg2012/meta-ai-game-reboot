@@ -77,7 +77,7 @@ func _company(id: String, save: String, template := {}) -> void:
 		main.free()
 		return
 	desk._order(order_index)
-	const delta := 12
+	const delta := 4
 	var total := core+delta
 	check(yard.active_slots == total and desk.live.compute_installations == total,id+" delivered count")
 	check(yard.rack_drops.size() == delta,id+" individual flight count")

@@ -208,6 +208,7 @@ func restore(document: Variant) -> bool:
 		return false
 	if _world != null:
 		_restore_world_markers()
+		_restore_pending_installations()
 	_events.clear()
 	return true
 
@@ -538,17 +539,20 @@ func _effects(operations: Array, purchase_tags := [], title := "") -> void:
 			"capacity_packs":
 				var amount := _capacity_pack_amount(_stage(), float(effect["value"]))
 				if amount <= 0.0: continue
+				if purchase_tags.is_empty():
+					_credit_capacity(amount)
+					continue
+				var modules := ComputeInstallations.delivered(amount, int(_state.level), float(_stage().pack))
 				var delayed := _term_value("delay", purchase_tags, 0.0)
 				var split := _term_value("split", purchase_tags, 1.0)
 				if delayed > 0.0:
 					var immediate := floorf(amount * split) if split < 1.0 else 0.0
-					var modules := ComputeInstallations.delivered(amount, int(_state.level), float(_stage().pack))
 					var first_modules := roundi(modules * immediate / amount)
 					_credit_capacity(immediate, first_modules)
 					var delivery := {"op": "capacity", "value": 1.0, "installations": modules - first_modules}
 					_world.schedule(title, delivery, amount-immediate, float(_state.time)+delayed)
 				else:
-					_credit_capacity(amount)
+					_credit_capacity(amount, modules)
 			"demand_fraction":
 				_recruit(float(_stage()["recruitment_base"]) * float(effect["value"]) * acquired)
 			"demand_batch":
@@ -600,10 +604,26 @@ func _restore_compute_installations() -> void:
 		_state.compute_installations = ComputeInstallations.from_legacy(
 			float(_state.capacity),int(_state.level),float(_stage().pack))
 
+func _restore_pending_installations() -> void:
+	if _state.level >= 7: return
+	for shipment: Dictionary in _world.state.scheduled:
+		var action: Dictionary = shipment.action
+		if action.op != "capacity" or action.has("installations"): continue
+		# Old event receipts store both the pack fraction and the signed capacity,
+		# even when the originating event has since expired or the company evolved.
+		var level := int(_state.level)
+		for candidate in range(level,-1,-1):
+			if _capacity_pack_amount(_catalog.stage_at(candidate),float(action.value)) == float(shipment.amount):
+				level = candidate
+				break
+		var pack := float(_catalog.stage_at(level).pack)
+		action.installations = ComputeInstallations.legacy_delivered(shipment.amount,level,pack)
+
 func _credit_capacity(amount: float, installations := -1) -> void:
 	if amount <= 0.0: return
 	_state.capacity += amount
-	_state.compute_installations += installations if installations >= 0 else ComputeInstallations.delivered(amount,int(_state.level),float(_stage().pack))
+	# Orders carry their signed count. Free capacity awards keep their original allocation.
+	_state.compute_installations += installations if installations >= 0 else ComputeInstallations.legacy_delivered(amount,int(_state.level),float(_stage().pack))
 
 
 func _recruitment_count(base: float) -> int:

@@ -4,6 +4,7 @@ extends RefCounted
 const DATA_PATH := "res://data/world-events.json"
 const Text = preload("res://core/world_event_text.gd")
 const Totems = preload("res://core/totems.gd")
+const ComputeInstallations = preload("res://core/compute_installations.gd")
 const PREVIOUS_TITLES := {"试用第七天":"trial_day"}
 const STEP := 20.0
 const WELCOME_DISPATCH_GAP := 45.0
@@ -586,15 +587,30 @@ func _record(title: String, summary: String, time: float, notify: bool, source :
 	if state.history.size() > HISTORY_LIMIT: state.history.pop_back()
 
 
-func _run(actions: Array, item: Dictionary, time: float) -> Dictionary:
+func _run(actions: Array, item: Dictionary, time: float, purchase := false) -> Dictionary:
 	var lines := PackedStringArray()
 	var immediate := PackedStringArray()
 	var impact := Impact.NEUTRAL
+	var order_capacity := 0.0
+	var order_units := 0
+	if purchase and int(item.baseline.level) <= 7:
+		for action: Dictionary in actions:
+			if action.op == "capacity":
+				order_capacity += float(_apply.call(action, -1.0, item.baseline))
+		if order_capacity > 0.0:
+			order_units = ComputeInstallations.delivered(order_capacity, int(item.baseline.level) - 1, float(item.baseline.pack))
+	var allocated_capacity := 0.0
+	var allocated_units := 0
 	for action: Dictionary in actions:
 		var actual := action.duplicate(true)
 		var delay := float(actual.get("delay", 0.0))
 		actual.erase("delay")
 		var amount: float = _apply.call(actual, -1.0, item.baseline)
+		if order_units > 0 and actual.op == "capacity":
+			allocated_capacity += amount
+			var cumulative_units := roundi(order_units * allocated_capacity / order_capacity)
+			actual.installations = cumulative_units - allocated_units
+			allocated_units = cumulative_units
 		if delay > 0.0:
 			schedule(item.definition.title, actual, amount, time + delay, item.key)
 			if amount > 0.0:
@@ -809,7 +825,7 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 				var term := definition.duplicate(true)
 				term.remaining = int(term.get("uses", 0))
 				item.terms.append(term)
-			var result := _run(choice.actions, item, time)
+			var result := _run(choice.actions, item, time, cost > 0.0)
 			if choice.has("contract"):
 				item.armed = true
 				item.contract = choice.contract

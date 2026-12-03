@@ -32,7 +32,7 @@ func run() -> void:
 	var resume := _launch(regular,sandbox)
 	if resume._desk != null:
 		check(resume._desk.live.active_totem == "eye" and resume._desk.live.unlimited_cash
-			and int(resume._desk.live.compute_installations) == 232 and not resume._desk.live.job.is_empty(),
+			and int(resume._desk.live.compute_installations) == 224 and not resume._desk.live.job.is_empty(),
 			"relaunched sandbox retains its purchases, running research, eye and wallet")
 		resume._leave_game(false)
 		resume._menu_action("new")
@@ -77,10 +77,10 @@ func _overflowing_price(base: String) -> void:
 		check(false,"could not reload order 4097")
 		return
 	var restored := resume._economy.export_state()
-	check(restored.state.bought[RACK] == 4097 and restored.state.compute_installations == 208
+	check(restored.state.bought[RACK] == 4097 and restored.state.compute_installations == 200
 		and restored.state.unlimited_cash and is_finite(restored.state.cash)
 		and restored.world.active[0].baseline.extra_hardware_wait == 0.0,
-		"order 4097 adds twelve machines and saves finite wallet and event data")
+		"order 4097 adds four machines and saves finite wallet and event data")
 
 func _launch(regular: String, sandbox: String) -> Main:
 	var main: Main = Game.instantiate()
@@ -109,10 +109,11 @@ func _buy_and_research(main: Main) -> void:
 		check(false,"missing hardware in the shop")
 		return
 	check(desk.rows[order].cash > wallet,"purchase costs more than the underlying finite ledger")
-	for i in 3:
+	# Six orders complete the eye at 220 machines. The seventh starts its outer growth.
+	for i in 7:
 		desk._order(order)
-		check(desk.live.compute_installations == 196 + 12 * (i+1) and desk.live.cash == wallet,
-			"purchase %d delivers twelve machines without a debit" % (i+1))
+		check(desk.live.compute_installations == 196 + 4 * (i+1) and desk.live.cash == wallet,
+			"purchase %d delivers four machines without a debit" % (i+1))
 	desk.buttons.totems.pressed.emit()
 	check(desk.totem_menu._balance.text.contains("∞"),"totem menu shows the unlimited wallet")
 	desk.totem_menu.dismiss()

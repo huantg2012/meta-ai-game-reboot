@@ -16,6 +16,7 @@ func _initialize() -> void:
 	presets = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json")).presets
 	events = World.load_data()
 	_ownership_and_research()
+	_hardware_orders()
 	_delivery()
 	_retired_black_hole()
 	_imported_totem_effects()
@@ -100,6 +101,32 @@ func _ownership_and_research() -> void:
 	_check(not copy.restore(faulty) and copy.snapshot().active_totem == "penguin", "reject invalid ownership atomically")
 
 
+func _hardware_orders() -> void:
+	const STANDARD := [1,2,3,4,6,8,11]
+	const RESERVE := [0,3,5,7,10,13,18]
+	for level in range(1,8):
+		var company := _company(level)
+		var pack := float(company.view().pack)
+		for offer: String in ["rack","reserve"]:
+			if level == 1 and offer == "reserve": continue
+			var before := company.view()
+			var id := "L%d/BUY/%s" % [level,offer]
+			var price := float(company._purchase_quote(id).cash)
+			var units: int = STANDARD[level-1] if offer == "rack" else RESERVE[level-1]
+			var capacity := pack if offer == "rack" else ceilf(pack*1.65)
+			_check(_act(company,"purchase",id).ok, "purchase "+id)
+			var after := company.view()
+			_check(after.compute_installations == before.compute_installations+units and after.capacity == before.capacity+capacity
+				and after.cash == before.cash-price, "L%d %s delivers %d devices at the quoted price and capacity" % [level,offer,units])
+
+	var company := _company(4)
+	var legacy := company.export_state()
+	legacy.state.erase("compute_installations")
+	legacy.state.capacity = 10.34*float(company.view().pack)
+	_check(company.restore(legacy) and company.view().compute_installations == 168,
+		"legacy L04 capacity restores the 48 inherited cylinders and ten old twelve-cylinder packs")
+
+
 func _delivery() -> void:
 	# Exercise both shop entry points with a real hardware price modifier.
 	var imported: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")), ["penguin", "twin_towers"])
@@ -170,8 +197,8 @@ func _retired_black_hole() -> void:
 	_check(company.view().compute_installations == legacy.state.compute_installations + 8 and company.snapshot().capacity == baseline.capacity + order_amount,
 		"honor signed second shipment offline")
 	var after := company.view()
-	_check(_act(company,"purchase",rack).ok and company.view().compute_installations == after.compute_installations + 12,
-		"new L04 order delivers the standard twelve modules")
+	_check(_act(company,"purchase",rack).ok and company.view().compute_installations == after.compute_installations + 4,
+		"new L04 order delivers the standard four modules")
 	legacy.state.active_totem = "eye"
 	_check(company.restore(legacy) and company.snapshot().active_totem == "eye" and company.snapshot().totem_switch_remaining == 300.0,
 		"retire an inactive acquisition without resetting the active totem's cooldown")

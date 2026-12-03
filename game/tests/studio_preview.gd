@@ -627,14 +627,14 @@ func _prometheus_expansion() -> void:
 		view.merge(economy.view(),true)
 		yard.apply(view)
 		var flight: MeshInstance3D = yard._flight_rack(before)
-		_check(yard.active_slots-before == 12 and yard.rack_drops.size() == 12
+		_check(yard.active_slots-before == 4 and yard.rack_drops.size() == 4
 			and flight.mesh == yard.towers[0].mesh and flight.visible
 			and flight.position.y-yard._rack_position(before).y > 7.0,
-			"each real PROMETHEUS delivery launches twelve of the same complete cylinders")
+			"each real PROMETHEUS delivery launches four of the same complete cylinders")
 		yard.advance(1.3)
 		_check(yard.settled_racks.multimesh.visible_instance_count == yard.active_slots-yard.INDIVIDUAL_RACKS,
-			"all twelve cylinders become part of the permanent campus")
-	_check(yard.active_slots == first_count+108, "nine purchases accumulate 108 permanent main devices")
+			"all four cylinders become part of the permanent campus")
+	_check(yard.active_slots == first_count+36, "nine purchases accumulate 36 permanent main devices")
 	var reopened := Economy.new(studio.session.catalog)
 	_check(reopened.restore(economy.export_state()) and reopened.view().compute_installations == yard.active_slots,
 		"loading the save restores the installed fleet without replaying deliveries")
@@ -650,9 +650,9 @@ func _prometheus_expansion() -> void:
 		"the active delivery wave reveals its cylinders in flight order")
 	yard.advance(2.0)
 	var further := flooded.duplicate()
-	further.compute_installations += 12
+	further.compute_installations += 4
 	yard.apply(further)
-	_check(yard.active_slots == 2_412 and yard._flight_rack(2_400).mesh == yard.towers[0].mesh,
+	_check(yard.active_slots == 2_404 and yard._flight_rack(2_400).mesh == yard.towers[0].mesh,
 		"deliveries still add complete main devices to a campus already containing thousands")
 	yard.clear()
 	yard.use_live_resource_scale = false

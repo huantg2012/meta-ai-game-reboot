@@ -38,6 +38,7 @@ func _run() -> void:
 	_late_churn()
 	_saved_churn_terms()
 	_deliveries_and_contracts()
+	_split_hardware_order()
 	_event_copy()
 	problems.append_array(preload("res://tests/world_event_settlement.gd").new().verify(catalog, definitions, checkpoints))
 	_scope_and_timing()
@@ -217,7 +218,7 @@ func _deliveries_and_contracts() -> void:
 	_check(company.view().compute_installations == installed, "hardware in transit does not install a main device")
 	company.advance(120, false)
 	_check(company.snapshot().capacity == capacity+amount and company.view().world.deliveries.is_empty(), "offline delivery arrives exactly once")
-	_check(company.view().compute_installations == installed+3, "the offline delivery installs exactly one HERMES pack")
+	_check(company.view().compute_installations == installed+2, "the offline delivery installs exactly one HERMES pack")
 	var late := _company(8)
 	late._world.start(definitions.sun_auction, 0.0)
 	var event: Dictionary = late.view().world.active[0]
@@ -226,6 +227,38 @@ func _deliveries_and_contracts() -> void:
 	_check(late.command({"type":"world_choice","id":event.key,"choice":"complete"}).ok and late.view().world.deliveries.size() == 1,
 		"paying the remainder creates one delivery")
 	_check(not late.command({"type":"world_choice","id":event.key,"choice":"complete"}).ok, "tail payment cannot be duplicated")
+
+
+func _split_hardware_order() -> void:
+	var company := _company(7)
+	company._world.start(definitions.memory_futures,0.0)
+	var before := company.view()
+	var offer: Dictionary = before.world.active[0]
+	_check(company.command({"type":"world_choice","id":offer.key,"choice":"1"}).ok, "order the two-part THEMIS pack")
+	var signed := company.export_state()
+	_check(signed.state.compute_installations == before.compute_installations+6 and signed.state.capacity == before.capacity+before.pack/2,
+		"the first half of an eleven-device pack installs six devices")
+	_check(signed.world.scheduled.size() == 1 and signed.world.scheduled[0].action.get("installations") == 5,
+		"the remaining five devices are recorded at purchase")
+	var resumed := _company(7)
+	_check(resumed.restore(JSON.parse_string(JSON.stringify(signed,"",false,true))), "reload a split hardware order")
+	resumed.advance(180,false)
+	var after := resumed.view()
+	_check(after.compute_installations == before.compute_installations+11 and after.capacity == before.capacity+before.pack
+		and after.world.deliveries.is_empty(), "both shipments deliver exactly the purchased pack offline")
+
+	# An L04 shipment can still be in transit in an old L05 save after its event closed.
+	resumed = _company(5)
+	var legacy := resumed.export_state()
+	var pending: Dictionary = signed.world.scheduled[0].duplicate(true)
+	pending.action.erase("installations")
+	var old_half_pack := ceilf(float(catalog.stage_at(3).pack)*0.5)
+	pending.amount = old_half_pack
+	legacy.world.scheduled.append(pending)
+	_check(resumed.restore(legacy), "restore an old half pack without a saved device count")
+	resumed.advance(180,false)
+	_check(resumed.view().compute_installations == legacy.state.compute_installations+6 and resumed.snapshot().capacity == legacy.state.capacity+old_half_pack,
+		"an old half pack still delivers six PROMETHEUS devices after evolution")
 
 
 func _event_copy() -> void:
