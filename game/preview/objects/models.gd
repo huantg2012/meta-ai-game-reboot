@@ -208,25 +208,9 @@ static func fit_socket(source: ArrayMesh, limits: Vector3, bake_lamps := false) 
 	fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	return fitted
 
-static func distant_compute(generation: int, detail: ArrayMesh, coarse_step: int) -> ArrayMesh:
-	if generation < 4: return detail
-	var source := PrometheusCompute.build(coarse_step) if generation == 4 else LateCompute.build(generation,coarse_step)
-	var original := source.get_aabb()
-	var target := detail.get_aabb()
-	var arrays := source.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var scale := target.size/original.size
-	for i in vertices.size():
-		vertices[i] = target.position+(vertices[i]-original.position)*scale
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	_bake_lamp_spill(arrays)
-	var fitted := ArrayMesh.new()
-	fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	return fitted
-
 # The sculpt is built from axis-aligned voxel faces. Each lamp triangle's
 # bounding box describes its rectangular panel, including its opposite triangle.
-# Bake short-range light falloff into spare UVs once per mesh and detail level.
+# Bake short-range light falloff into spare UVs once per mesh.
 static func _bake_lamp_spill(arrays: Array) -> void:
 	const REACH := 0.34
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]

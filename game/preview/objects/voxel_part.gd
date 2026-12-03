@@ -23,28 +23,6 @@ func erase(x: int, y: int, z: int, w: int, h: int, d: int) -> void:
 				_cells.erase(Vector3i(ix,iy,iz))
 
 
-func coarse_mesh(step: int) -> ArrayMesh:
-	var blocks: Dictionary[Vector3i,Dictionary] = {}
-	for cell: Vector3i in _cells:
-		var at := Vector3i((Vector3(cell)/float(step)).floor())
-		if not blocks.has(at): blocks[at] = {}
-		var pigments := blocks[at]
-		var pigment: int = _cells[cell]
-		pigments[pigment] = int(pigments.get(pigment,0))+1
-	var coarse := new()
-	for at in blocks:
-		var pigments := blocks[at]
-		var best := -1
-		var score := 0
-		for pigment: int in pigments:
-			var light := 3 if (pigment & 255) < 240 else 1
-			var points: int = pigments[pigment]*light
-			if points > score or (points == score and pigment > best):
-				best = pigment
-				score = points
-		coarse._cells[at] = best
-	return coarse.mesh()
-
 func mesh() -> ArrayMesh:
 	if _cells.is_empty():
 		return ArrayMesh.new()

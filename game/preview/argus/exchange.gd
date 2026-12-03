@@ -21,7 +21,7 @@ const CAMERA_REFERENCE := Vector2(400,230)
 const PAYER_VIEW := Rect2(27,24,346,180)
 const DEFAULT_CROWD_SPEED_SCALE := 0.60
 const RACK_PITCH_Y := 1.64
-const DETAILED_RACKS := 24
+const INDIVIDUAL_RACKS := 24
 const RACK_FLASH_SECONDS := 0.28
 const RACK_FALL := 0.64
 const RACK_WAVE_SIZE := 24
@@ -192,14 +192,14 @@ func _build() -> void:
 	spark_pool = _build_sparks()
 
 func _build_storage() -> void:
-	rack_layout.ensure(DETAILED_RACKS)
+	rack_layout.ensure(INDIVIDUAL_RACKS)
 	foundation_meshes = [Art.rack_base(),Art.rack_base(true)]
 	foundations = _batch_mesh(foundation_meshes[0],32)
 	rack_conduits = _batch_mesh(Art.rack_conduit(),64)
 	settled_racks = _batch_mesh(null,32,true)
 	var batch_material := ShaderMaterial.new()
 	batch_material.shader = ComputePower
-	batch_material.set_shader_parameter("first_batched_slot",float(DETAILED_RACKS))
+	batch_material.set_shader_parameter("first_batched_slot",float(INDIVIDUAL_RACKS))
 	settled_racks.material_override = batch_material
 	rack_materials.append(batch_material)
 	for i in RACK_WAVE_SIZE:
@@ -218,8 +218,8 @@ func _build_storage() -> void:
 		install_sound.stream = ReleaseSound.rack_impact()
 		install_sound.volume_db = -16.0
 		add_child(install_sound)
-	tower_heights.resize(DETAILED_RACKS)
-	rack_flashes.resize(DETAILED_RACKS)
+	tower_heights.resize(INDIVIDUAL_RACKS)
+	rack_flashes.resize(INDIVIDUAL_RACKS)
 	knowledge.position = INTELLIGENCE
 	add_child(knowledge)
 	for i in VAULT_BAYS:
@@ -309,10 +309,8 @@ func _equip_generation(level: int) -> void:
 	var gen := level+1
 	if not hardware.has(level):
 		var rack_height := RACK_PITCH_Y if gen in [1,2,4] else 1.6
-		var main_rack := Models.fit_socket(Models.compute(gen),Vector3(2.18,rack_height,1.87),true)
 		hardware[level] = {
-			"rack":main_rack,
-			"distant":Models.distant_compute(gen,main_rack,4),
+			"rack":Models.fit_socket(Models.compute(gen),Vector3(2.18,rack_height,1.87),true),
 			"well":Models.fit_socket(Models.fixture(gen),Vector3(1.90,1.4,1.80)),
 			"cashier":Models.fit_socket(Models.register(gen),Vector3(1.75,1.7,1.37)),
 			"vault":Models.fit_socket(Models.storage(gen,false),Vector3(1.75,1.13,1.25)),
@@ -341,7 +339,7 @@ func _equip_generation(level: int) -> void:
 func _allocate_racks(count: int) -> void:
 	var rack: Mesh = hardware[hardware_level].rack
 	var top := rack.get_aabb().end.y
-	for i in range(towers.size(),mini(count,DETAILED_RACKS)):
+	for i in range(towers.size(),mini(count,INDIVIDUAL_RACKS)):
 		var tower := _piece(rack,_rack_position(i))
 		_install_power_material(tower,fposmod(i*0.618,1.0),true)
 		tower.material_override.set_shader_parameter("single_slot",float(i))
@@ -387,7 +385,6 @@ func apply(next: Dictionary) -> void:
 			_rebuild_totem_footprint(desired,0 if first or switching or desired < active_slots else active_slots)
 		if not active_totem.is_empty() or switching:
 			_set_formation_materials(desired)
-		_use_batch_mesh(desired)
 		_prepare_settled_racks(desired,switching or first)
 		if switching or first:
 			for i in mini(desired,towers.size()):
@@ -546,12 +543,12 @@ func _reserve_instances(batch: MultiMesh, wanted: int) -> bool:
 
 func _prepare_settled_racks(count: int, relayout: bool) -> void:
 	var batch := settled_racks.multimesh
-	var wanted := maxi(0,count-DETAILED_RACKS)
+	var wanted := maxi(0,count-INDIVIDUAL_RACKS)
 	if wanted == 0: return
 	var resized := _reserve_instances(batch,wanted)
-	var start := 0 if resized or relayout else maxi(0,active_slots-DETAILED_RACKS)
+	var start := 0 if resized or relayout else maxi(0,active_slots-INDIVIDUAL_RACKS)
 	for i in range(start,wanted):
-		var index := i + DETAILED_RACKS
+		var index := i + INDIVIDUAL_RACKS
 		var target := _rack_transform(index)
 		batch.set_instance_transform(i,target)
 		batch.set_instance_color(i,Color.WHITE)
@@ -605,15 +602,7 @@ func _end_reform() -> void:
 	reform_sources.clear()
 	reform_started = -INF
 	settled_racks.material_override.set_shader_parameter("reform_wave",Vector4(-1,0,1,0))
-	if active_slots > DETAILED_RACKS: settled_racks.multimesh.custom_aabb = rack_bounds.grow(1.5)
-
-func _use_batch_mesh(count: int) -> void:
-	var bank: Dictionary = hardware[hardware_level]
-	var mesh: Mesh = bank.distant if count >= 160 else bank.rack
-	if count >= 1_200:
-		if not bank.has("skyline"): bank.skyline = Models.distant_compute(hardware_level+1,bank.rack,6)
-		mesh = bank.skyline
-	if mesh != settled_racks.multimesh.mesh: settled_racks.multimesh.mesh = mesh
+	if active_slots > INDIVIDUAL_RACKS: settled_racks.multimesh.custom_aabb = rack_bounds.grow(1.5)
 
 func _seated_count() -> int:
 	return active_slots if rack_drops.is_empty() else mini(active_slots,rack_drops[0].slot)
@@ -622,7 +611,7 @@ func _sync_seated_racks() -> void:
 	var seated := _seated_count()
 	for i in towers.size():
 		towers[i].visible = i < seated
-	settled_racks.multimesh.visible_instance_count = maxi(0,seated-DETAILED_RACKS)
+	settled_racks.multimesh.visible_instance_count = maxi(0,seated-INDIVIDUAL_RACKS)
 	for drop in rack_drops:
 		_flight_rack(drop.slot).visible = time >= drop.at
 
@@ -908,10 +897,10 @@ func _present_startup_racks(age: float) -> void:
 		tower.position = _rack_position(i)+offset
 		tower_heights[i] = offset.y
 	var batch := settled_racks.multimesh
-	batch.visible_instance_count = maxi(0,launched-DETAILED_RACKS)
+	batch.visible_instance_count = maxi(0,launched-INDIVIDUAL_RACKS)
 	var material := settled_racks.material_override as ShaderMaterial
 	material.set_shader_parameter("startup_rack_timing",Vector4(-1.0 if ended else age,Startup.RACK,interval,flight))
-	if active_slots <= DETAILED_RACKS: return
+	if active_slots <= INDIVIDUAL_RACKS: return
 	var bounds := rack_bounds.grow(1.5)
 	if not ended:
 		var normal := global_transform.basis.transposed()*skyline.normal
@@ -1106,12 +1095,12 @@ func _set_rack_flash(index: int, strength: float) -> void:
 	towers[index].material_override.set_shader_parameter("seating_flash",strength)
 
 func _flash_rack(index: int) -> void:
-	if index < DETAILED_RACKS: _set_rack_flash(index,1.0)
+	if index < INDIVIDUAL_RACKS: _set_rack_flash(index,1.0)
 	var mesh: Mesh = hardware[hardware_level].rack
 	_burst(_rack_position(index)+Vector3.UP*mesh.get_aabb().end.y,Art.ICE,20,0.46)
 
 func _flight_rack(index: int) -> MeshInstance3D:
-	if index < DETAILED_RACKS: return towers[index]
+	if index < INDIVIDUAL_RACKS: return towers[index]
 	return flight_towers[index%RACK_WAVE_SIZE]
 
 func _schedule_racks(desired: int) -> void:
@@ -1130,7 +1119,7 @@ func _schedule_racks(desired: int) -> void:
 		var launch := after+RACK_STAGGER*(i-first_drop)
 		var drop := RackCue.new(i,launch)
 		rack_drops.append(drop)
-		if i >= DETAILED_RACKS: _retarget_power(_flight_rack(i),ComputeLoad.new(),Vector2.ZERO,true,0.0)
+		if i >= INDIVIDUAL_RACKS: _retarget_power(_flight_rack(i),ComputeLoad.new(),Vector2.ZERO,true,0.0)
 		_pose_flight(drop,desired)
 
 func _queue_totem_racks(first: int, desired: int) -> void:
@@ -1144,7 +1133,7 @@ func _queue_totem_racks(first: int, desired: int) -> void:
 		drop.duration = TOTEM_FALL
 		rack_drops.append(drop)
 		_flight_rack(index).material_override.set_shader_parameter("single_slot",float(index))
-		if index >= DETAILED_RACKS: _retarget_power(_flight_rack(index),ComputeLoad.new(),Vector2.ZERO,true,0.0)
+		if index >= INDIVIDUAL_RACKS: _retarget_power(_flight_rack(index),ComputeLoad.new(),Vector2.ZERO,true,0.0)
 		_pose_flight(drop,desired)
 		launch += interval
 
@@ -1155,7 +1144,7 @@ func _finish_flight(index: int) -> void:
 	var rack := _flight_rack(index)
 	rack.transform = _rack_transform(index)
 	rack.hide()
-	if index < DETAILED_RACKS: tower_heights[index] = 0.0
+	if index < INDIVIDUAL_RACKS: tower_heights[index] = 0.0
 
 func _reset_construction() -> void:
 	for drop in rack_drops: _flight_rack(drop.slot).hide()
@@ -1192,7 +1181,7 @@ func _pose_flight(drop: RackCue,count: int) -> void:
 		var travel := clampf((time-drop.redirect_at)/duration,0.0,1.0)
 		offset = (drop.redirect_from-target.origin)*(1.0-smoothstep(0.0,1.0,travel))+Vector3.UP*sin(PI*travel)
 	rack.transform = Transform3D(target.basis*Basis.from_euler(Vector3(0.11,-lean*0.20,lean*0.15)*remaining),target.origin+offset)
-	if index < DETAILED_RACKS: tower_heights[index] = offset.y
+	if index < INDIVIDUAL_RACKS: tower_heights[index] = offset.y
 
 func _advance_construction() -> void:
 	var touched := false

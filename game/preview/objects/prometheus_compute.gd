@@ -12,12 +12,12 @@ const COPPER := Color("#c18b5c")
 const COOLANT := Color("#84dfc8ab")
 
 
-static func build(coarse_step := 1) -> ArrayMesh:
+static func build() -> ArrayMesh:
 	var v := Part.new()
 	_cold_foot(v)
 	_core(v)
 	_cooling_cage(v)
-	return v.coarse_mesh(coarse_step) if coarse_step > 1 else v.mesh()
+	return v.mesh()
 
 
 # Octagonal cross section cut from whole voxel cells. This keeps every face

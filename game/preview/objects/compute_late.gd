@@ -13,13 +13,13 @@ const CYAN := Color("#61cfcb90")
 const LIGHT := Color("#c2f5e1bb")
 
 
-static func build(generation: int, coarse_step := 1) -> ArrayMesh:
+static func build(generation: int) -> ArrayMesh:
 	var v := Sculpt.new()
 	match generation:
 		5: _talos(v)
 		6: _hydra(v)
 		7: _themis(v)
-	return v.coarse_mesh(coarse_step) if coarse_step > 1 else v.mesh()
+	return v.mesh()
 
 
 # A stepped rounded solid has a single coherent body. The taper gives each

@@ -54,6 +54,8 @@ func _company(id: String, save: String, template := {}) -> void:
 	desk._refresh()
 	var yard = desk.argus
 	check(yard.active_slots == core and desk.live.active_totem == "",id+" initial stock")
+	var cylinder: Mesh = yard.towers[0].mesh
+	check(yard.settled_racks.multimesh.mesh == cylinder,id+" ordinary workshop uses the original cylinder for its batch")
 	desk.buttons.totems.pressed.emit()
 	var menu = desk.totem_menu
 	check(menu._buttons.has(id) and menu._buttons.has("twin_towers"),"totem catalog in the main scene")
@@ -130,6 +132,15 @@ func _company(id: String, save: String, template := {}) -> void:
 			check(yard._rack_position(i) == Vector3(xyz[0],xyz[1],xyz[2]),"eye matches the approved L04 socket "+str(i))
 	_formation_lamps(yard)
 	var last_at: Vector3 = yard._rack_position(total-1)
+	if id == "eye":
+		for layout: String in ["eye",""]:
+			var large: Dictionary = yard.state.duplicate()
+			large.compute_installations = 2_400
+			large.active_totem = layout
+			yard.clear()
+			yard.apply(large)
+			check(yard._seated_count() == 2_400 and yard.settled_racks.multimesh.mesh == cylinder,
+				"2,400 seated L04 cylinders keep their original mesh in layout '%s'" % layout)
 	main.free()
 	var resume := Game.instantiate()
 	resume.save_path = save
@@ -152,16 +163,16 @@ func _formation_lamps(yard) -> void:
 			check(mat.get_shader_parameter("distribute_load") == true,"every render path uses the distributed rack load")
 			var reading: Vector2 = mat.get_shader_parameter("totem_load")
 			check(reading.is_equal_approx(fractions),"rack load matches service and research "+str(fractions))
-	# Refitting and mesh simplification must preserve the actual light sources.
-	for asset in [yard.hardware[yard.hardware_level].rack, yard.settled_racks.multimesh.mesh]:
-		var arrays: Array = asset.surface_get_arrays(0)
-		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-		var spill: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
-		var emitters := 0
-		var reflecting_metal := 0
-		var bare_metal := 0
-		for i in colors.size():
-			if colors[i].a < 0.94: emitters += 1
-			elif spill[i].x > 0.01: reflecting_metal += 1
-			else: bare_metal += 1
-		check(emitters > 0 and reflecting_metal > 0 and bare_metal > 0,"rack mesh preserves lamp, nearby housing and unlit metal")
+	var asset: Mesh = yard.settled_racks.multimesh.mesh
+	check(asset == yard.towers[0].mesh,"assembled totem uses the same cylinder for single and batched racks")
+	var arrays: Array = asset.surface_get_arrays(0)
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var spill: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var emitters := 0
+	var reflecting_metal := 0
+	var bare_metal := 0
+	for i in colors.size():
+		if colors[i].a < 0.94: emitters += 1
+		elif spill[i].x > 0.01: reflecting_metal += 1
+		else: bare_metal += 1
+	check(emitters > 0 and reflecting_metal > 0 and bare_metal > 0,"rack mesh preserves lamp, nearby housing and unlit metal")

@@ -632,7 +632,7 @@ func _prometheus_expansion() -> void:
 			and flight.position.y-yard._rack_position(before).y > 7.0,
 			"each real PROMETHEUS delivery launches twelve of the same complete cylinders")
 		yard.advance(1.3)
-		_check(yard.settled_racks.multimesh.visible_instance_count == yard.active_slots-yard.DETAILED_RACKS,
+		_check(yard.settled_racks.multimesh.visible_instance_count == yard.active_slots-yard.INDIVIDUAL_RACKS,
 			"all twelve cylinders become part of the permanent campus")
 	_check(yard.active_slots == first_count+108, "nine purchases accumulate 108 permanent main devices")
 	var reopened := Economy.new(studio.session.catalog)

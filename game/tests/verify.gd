@@ -956,8 +956,8 @@ func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
 			"%s launches its first main device before revealing its second" % model)
 		_check(_rack_bottom_on_screen(yard,yard.towers[0].position) < 0.0,
 			"%s starts its first main device completely above the viewport" % model)
-		if racks > yard.DETAILED_RACKS+1:
-			var batch_launch := Startup.RACK+interval*float(yard.DETAILED_RACKS)
+		if racks > yard.INDIVIDUAL_RACKS+1:
+			var batch_launch := Startup.RACK+interval*float(yard.INDIVIDUAL_RACKS)
 			_advance_setup(desk,batch_launch+interval*0.45)
 			_check(yard.settled_racks.multimesh.visible_instance_count == 1 and yard.settled_racks.position == Vector3.ZERO,
 				"%s streams individual devices through the stationary render batch" % model)
@@ -966,7 +966,7 @@ func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
 			var highest := 0
 			for index in racks:
 				if yard.rack_cells[index].y > yard.rack_cells[highest].y: highest = index
-			for index in [yard.DETAILED_RACKS,highest,racks-1]:
+			for index in [yard.INDIVIDUAL_RACKS,highest,racks-1]:
 				var rest: Vector3 = yard._rack_position(index)
 				var rise: Vector3 = yard._startup_rack_offset(index,skyline)
 				var launch_y := _rack_bottom_on_screen(yard,rest+rise)
@@ -987,7 +987,7 @@ func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
 		_check(yard.towers[0].visible and yard.array_structure.visible == (level >= 5) and yard.crowd.payer_count() == 0,
 			"%s lands the actual racks and optional array before arrivals" % model)
 		_check(yard.tower_heights[0] == 0.0
-			and yard.settled_racks.multimesh.visible_instance_count == maxi(0,racks-yard.DETAILED_RACKS),
+			and yard.settled_racks.multimesh.visible_instance_count == maxi(0,racks-yard.INDIVIDUAL_RACKS),
 			"%s leaves all delivered devices installed at their own sockets" % model)
 		var delay: float = desk.startup_delay
 		_check(delay <= 1.85 and Startup.CUSTOMERS+delay > last_contact, "%s bounds the hardware arrival window" % model)
