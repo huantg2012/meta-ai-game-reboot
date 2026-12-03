@@ -8,6 +8,10 @@ const INHERITED_UNITS := [1,6,20,48,100,160,230,290,340,400]
 static func delivered(amount: float, level: int, pack: float) -> int:
 	return _delivery_count(amount,pack,UNITS_PER_PACK[level])
 
+static func after_upgrade(capacity: float, level: int, pack: float) -> int:
+	# A partial rack still takes one slot in the new generation.
+	return ceili(capacity * UNITS_PER_PACK[level] / pack)
+
 static func legacy_delivered(amount: float, level: int, pack: float) -> int:
 	return _delivery_count(amount,pack,LEGACY_UNITS_PER_PACK[level])
 

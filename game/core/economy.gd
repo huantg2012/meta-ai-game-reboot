@@ -516,6 +516,9 @@ func _finish() -> void:
 			{"op": "capacity_packs", "value": _catalog.tuning["release_capacity"]},
 			{"op": "demand_fraction", "value": _catalog.tuning["release_demand"]},
 		])
+		if int(_state.level) < 7:
+			_state.compute_installations = ComputeInstallations.after_upgrade(
+				float(_state.capacity), int(_state.level), float(_stage().pack))
 		description = "%s 发布" % _stage()["name"]
 	else:
 		var item: Dictionary = _catalog.entries(int(_state["level"]), "research")[job["id"]]

@@ -17,6 +17,7 @@ func _initialize() -> void:
 	events = World.load_data()
 	_ownership_and_research()
 	_hardware_orders()
+	_evolution_refits_capacity()
 	_delivery()
 	_retired_black_hole()
 	_imported_totem_effects()
@@ -125,6 +126,38 @@ func _hardware_orders() -> void:
 	legacy.state.capacity = 10.34*float(company.view().pack)
 	_check(company.restore(legacy) and company.view().compute_installations == 168,
 		"legacy L04 capacity restores the 48 inherited cylinders and ten old twelve-cylinder packs")
+
+
+func _evolution_refits_capacity() -> void:
+	const DESTINATION_UNITS := [2,3,4,6,8,11]
+	for level in range(1,7):
+		var company := _company(level)
+		var save := company.export_state()
+		var target_pack := float(catalog.stage_at(level).pack)
+		var remainder := level % 2
+		var capacity := target_pack - ceilf(target_pack * 0.3) + remainder
+		save.state.capacity = capacity
+		save.state.compute_installations = 100
+		save.state.points = 2.0
+		save.state.seats = 0
+		save.state.pending = 0
+		save.state.agents.fill(0)
+		var order := "L%d/EVO/L%d" % [level,level+1]
+		if not company.restore(save) or not _act(company,"evolve",order).ok:
+			_check(false, "%s starts from the stored capacity and rack count" % order)
+			continue
+		var ends: float = company.snapshot().job.ends
+		company.advance_to(ends-1.0,false)
+		var before := company.view()
+		_check(before.capacity == capacity and before.compute_installations == 100, "%s waits until release to refit" % order)
+		company.advance_to(ends,false)
+		var after := company.view()
+		_check(after.level == level and after.capacity == target_pack + remainder
+			and after.compute_installations == DESTINATION_UNITS[level-1] + remainder,
+			"%s keeps total capacity including the bonus and refits to the new rack capacity" % order)
+		var reopened := _company(level)
+		_check(reopened.restore(company.export_state()) and reopened.view().compute_installations == after.compute_installations,
+			"%s keeps the refitted count on reload" % order)
 
 
 func _delivery() -> void:
