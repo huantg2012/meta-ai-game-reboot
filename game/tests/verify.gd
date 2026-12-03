@@ -989,6 +989,7 @@ func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
 		_check(yard.tower_heights[0] == 0.0
 			and yard.settled_racks.multimesh.visible_instance_count == maxi(0,racks-yard.INDIVIDUAL_RACKS),
 			"%s leaves all delivered devices installed at their own sockets" % model)
+		_verify_rack_grid(yard, racks, "%s after opening" % model)
 		var delay: float = desk.startup_delay
 		_check(delay <= 1.85 and Startup.CUSTOMERS+delay > last_contact, "%s bounds the hardware arrival window" % model)
 		_advance_setup(desk,Startup.CUSTOMERS+delay+0.22)
@@ -1012,7 +1013,63 @@ func _verify_saved_startup(directory: String, catalog: Catalog) -> void:
 		_check(not desk.company_starting() and not main._session._clock_paused and desk.order_scroll.visible
 			and desk.live.cash == saved.cash and desk.live.job == saved.job,
 			"%s hands the exact loaded state to a running workshop" % model)
+		_verify_rack_purchase(main, model, racks)
 		main.free()
+
+func _verify_rack_grid(yard, count: int, label: String) -> void:
+	var first: Vector3i = yard.rack_cells[0]
+	var origin: Vector3 = yard._rack_position(0)
+	var step_x: Vector3 = yard._rack_position(1)-origin
+	var step_z: Vector3 = yard._rack_position(2)-origin
+	var step_y := Vector3.UP*float(yard.RACK_PITCH_Y)
+	var bases: MultiMesh = yard.foundations.multimesh
+	var base_size := bases.mesh.get_aabb().size
+	# The headless renderer does not retain MultiMesh instance transforms.
+	var read_instances := DisplayServer.get_name() != "headless"
+	_check(step_x.x+0.001 >= base_size.x and -step_z.z+0.001 >= base_size.z,
+		"%s fits the bases side by side" % label)
+	var lattice := true
+	var seated := true
+	for index in count:
+		var cell: Vector3i = yard.rack_cells[index]-first
+		var expected := origin+step_x*cell.x+step_y*cell.y+step_z*cell.z
+		var socket: Vector3 = yard._rack_position(index)
+		lattice = lattice and socket.distance_to(expected) < 0.001
+		if index < yard.INDIVIDUAL_RACKS:
+			seated = seated and yard.towers[index].position.is_equal_approx(socket)
+		elif read_instances:
+			var batch: MultiMesh = yard.settled_racks.multimesh
+			seated = seated and batch.get_instance_transform(index-yard.INDIVIDUAL_RACKS).origin.is_equal_approx(socket)
+	_check(lattice, "%s has uniform spacing across both ground axes and up each stack" % label)
+	_check(seated, "%s seats individual and batched devices exactly at their sockets" % label)
+	var bases_aligned: bool = bases.visible_instance_count == yard.occupied_footings.size()
+	if read_instances:
+		var index := 0
+		for cell: Vector2i in yard.occupied_footings:
+			var at := origin+step_x*(cell.x-first.x)+step_z*(cell.y-first.z)-step_y*first.y
+			bases_aligned = bases_aligned and bases.get_instance_transform(index).origin.distance_to(at) < 0.001
+			index += 1
+	_check(bases_aligned, "%s centers the foundations under the same grid" % label)
+
+func _verify_rack_purchase(main, model: String, previous_count: int) -> void:
+	var desk = main._desk
+	var yard = desk.argus
+	main._session.set_paused(true)
+	var order := "%s/BUY/rack" % model
+	_check(main._session.submit({"type":"purchase","id":order}).ok, "%s places an actual hardware order" % model)
+	desk._refresh()
+	var count: int = yard.active_slots
+	var drops: int = yard.rack_drops.size()
+	_check(drops > 0 and drops == count-previous_count, "%s schedules a drop for every purchased rack" % model)
+	if drops == 0: return
+	for index in range(previous_count,count):
+		var flight: MeshInstance3D = yard._flight_rack(index)
+		var landing: Vector3 = yard._rack_position(index)
+		_check(flight.mesh == yard.hardware[yard.hardware_level].rack and flight.position.y > landing.y+7.0,
+			"%s launches device %d above its landing with the generation's main model" % [model,index])
+	for i in 60: desk._advance_argus(1.0/30.0)
+	_check(yard.rack_drops.is_empty() and yard._seated_count() == count, "%s lands the whole order" % model)
+	_verify_rack_grid(yard,count,"%s after the purchase" % model)
 
 func _rack_bottom_on_screen(yard, position: Vector3) -> float:
 	var bounds: AABB = yard.towers[0].mesh.get_aabb()

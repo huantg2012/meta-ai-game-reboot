@@ -20,6 +20,8 @@ const MIN_CAMERA_DISTANCE := 2.0
 const CAMERA_REFERENCE := Vector2(400,230)
 const PAYER_VIEW := Rect2(27,24,346,180)
 const DEFAULT_CROWD_SPEED_SCALE := 0.60
+# The reinforced foundation fits within one cell on both ground axes.
+const RACK_PITCH_XZ := Vector2(2.50,2.375)
 const RACK_PITCH_Y := 1.64
 const INDIVIDUAL_RACKS := 24
 const RACK_FLASH_SECONDS := 0.28
@@ -245,10 +247,8 @@ func _vault_origin(index: int) -> Vector3:
 	return VAULT+Vector3((index/2)*1.86,0.04*(index%2),(index%2)*1.65)
 
 func _slot_position(cell: Vector3i) -> Vector3:
-	var wings := floorf((cell.x+1.0)/5.0)
-	var aisles := floorf(float(cell.z)/4.0)
-	return Vector3(-4.25+cell.x*2.36+0.82*wings,-0.825+cell.y*RACK_PITCH_Y,
-		-0.90-cell.z*2.22-0.48*maxi(0,cell.z-3)-0.58*aisles)
+	return Vector3(-4.25+cell.x*RACK_PITCH_XZ.x,-0.825+cell.y*RACK_PITCH_Y,
+		-0.90-cell.z*RACK_PITCH_XZ.y)
 
 func _block(extent: Vector3, color: Color, at: Vector3) -> MeshInstance3D:
 	var box := BoxMesh.new()
