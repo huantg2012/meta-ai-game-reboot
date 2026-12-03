@@ -428,7 +428,7 @@ func _build_camera_hint() -> void:
 	camera_hint.hide()
 	add_child(camera_hint)
 	var label := Label.new()
-	label.text = "拖动旋转  ·  滚轮缩放  ·  中键复位"
+	label.text = "拖动旋转  ·  滚轮或 +/- 缩放  ·  中键复位"
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_override("font",main_font)
 	label.add_theme_font_size_override("font_size",DETAIL_PT)
@@ -1523,13 +1523,30 @@ func _reason(q:Dictionary) -> String:
 func handles_menu_escape() -> bool:
 	return model_menu.is_visible_in_tree() or totem_menu.is_visible_in_tree()
 
+static func _camera_zoom_step(event: InputEventKey) -> int:
+	if event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return 0
+	match event.unicode:
+		0x2b, 0xff0b: return 1 # + or full-width plus
+		0x2d, 0x2014, 0x2212, 0xff0d: return -1 # hyphen, long dash or minus
+	match event.keycode:
+		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD: return 1
+		KEY_MINUS, KEY_KP_SUBTRACT: return -1
+	return 0
+
 func _input(event:InputEvent) -> void:
 	var from_key: bool = event is InputEventKey and event.pressed and not event.echo
 	var from_pointer := event is InputEventMouseButton or event is InputEventScreenTouch
 	if (from_key or from_pointer) and keyboard_navigation != from_key:
 		keyboard_navigation = from_key
 		_redraw_controls()
-	if company_starting() or not event is InputEventKey or not event.pressed or event.echo or live.is_empty() or handles_menu_escape(): return
+	if company_starting() or not event is InputEventKey or not event.pressed or live.is_empty() or handles_menu_escape(): return
+	if argus != null and argus.visible and not release.waiting_for_startup():
+		var step := _camera_zoom_step(event)
+		if step != 0:
+			argus.zoom(step)
+			get_viewport().set_input_as_handled()
+			return
+	if event.echo: return
 	match event.keycode:
 		KEY_LEFT: _jump(int(live.level)-1)
 		KEY_RIGHT: _jump(int(live.level)+1)
