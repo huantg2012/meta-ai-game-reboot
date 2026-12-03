@@ -7,8 +7,6 @@ const Models = preload("res://preview/objects/models.gd")
 const KnowledgeBay = preload("res://preview/argus/knowledge_bay.gd")
 const TotemLayout = preload("res://preview/totems/totem_layout.gd")
 const RackLayout = preload("res://preview/argus/rack_layout.gd")
-const RackPicker = preload("res://preview/argus/rack_picker.gd")
-const RackCloseup = preload("res://preview/argus/rack_closeup.gd")
 const ArrayStructure = preload("res://preview/argus/array_structure.gd")
 const Ground = preload("res://preview/argus/ground.gdshader")
 const Finish = preload("res://preview/argus/pixel_finish.gdshader")
@@ -18,7 +16,7 @@ const Release = preload("res://preview/model_release.gd")
 const ReleaseSound = preload("res://preview/model_release_sound.gd")
 const Startup = preload("res://preview/workshop_startup.gd")
 const CAMERA_HOME := OrbitCamera.HOME
-const NEAREST_OVERVIEW := 0.57
+const MIN_CAMERA_DISTANCE := 2.0
 const CAMERA_REFERENCE := Vector2(400,230)
 const PAYER_VIEW := Rect2(27,24,346,180)
 const DEFAULT_CROWD_SPEED_SCALE := 0.60
@@ -43,15 +41,8 @@ const CASH := Vector3(4.65,-1.02,2.45)
 const VAULT := Vector3(5.70,-1.65,0.90)
 const GATE := Crowd.ADMISSION
 
-signal inspection_changed(slot: int)
-
 var use_live_resource_scale := false
 var camera := Camera3D.new()
-var inspected_slot := -1
-var inspection_camera: Camera3D
-var inspection_rack: RackCloseup
-var inspection_orbit := CAMERA_HOME
-var inspection_zoom := 1.0
 var matte := StandardMaterial3D.new()
 var crowd := Crowd.new()
 var orbit := CAMERA_HOME
@@ -155,7 +146,6 @@ func _ready() -> void:
 	add_child(world)
 	add_child(camera)
 	OrbitCamera.configure(camera)
-	camera.cull_mask &= ~RackCloseup.LAYER_MASK
 	camera.current = true
 	_build()
 	_update_camera(1.0)
@@ -287,10 +277,8 @@ func resize_view(new_size: Vector2i) -> void:
 	render_size = new_size
 	viewport_plate.size = Vector2(new_size)
 	if not state.is_empty(): _update_camera(1.0)
-	if inspected_slot >= 0: _update_inspection_camera()
 
 func show_view(active: bool) -> void:
-	if not active: _leave_inspection()
 	visible = active
 	finish.visible = active
 
@@ -378,8 +366,6 @@ func apply(next: Dictionary) -> void:
 	var next_totem := str(next.get("active_totem",""))
 	if not next_totem.is_empty() and not TotemLayout.available(next_totem): next_totem = ""
 	var switching := next_totem != active_totem
-	if inspected_slot >= 0 and (changing_level or switching or inspected_slot >= desired):
-		_leave_inspection()
 	if switching and not first and not changing_level:
 		for drop in rack_drops:
 			if drop.at <= time:
@@ -714,7 +700,6 @@ func _burst(at: Vector3, color: Color, particles: int, duration: float) -> void:
 	pulses.append({"at":at,"color":color,"n":particles,"until":time+duration,"length":duration})
 
 func clear() -> void:
-	_leave_inspection()
 	_end_reform()
 	if not startup_installation.is_empty():
 		_present_startup_racks(Startup.rack_contact(maxi(0,active_slots-1),active_slots)+0.2)
@@ -736,86 +721,15 @@ func prime_startup_effects() -> void:
 	_sparks()
 
 func drag(delta: Vector2) -> void:
-	if inspected_slot >= 0:
-		inspection_orbit.x = wrapf(inspection_orbit.x-delta.x*0.38,-180.0,180.0)
-		inspection_orbit.y = clampf(inspection_orbit.y+delta.y*0.34,-82.0,82.0)
-		_update_inspection_camera()
-		return
 	target_orbit.x = fposmod(target_orbit.x-delta.x*0.38+180.0,360.0)-180.0
 	target_orbit.y = clampf(target_orbit.y+delta.y*0.34,12.0,70.0)
 
-func zoom(direction: float, pixel := Vector2.INF) -> void:
-	var step := pow(0.86,direction)
-	if inspected_slot >= 0:
-		inspection_zoom = maxf(0.55,inspection_zoom*step)
-		if inspection_zoom > 1.55:
-			_leave_inspection()
-		else:
-			_update_inspection_camera()
-		return
-	var next := target_zoom*step
-	if direction > 0 and is_equal_approx(target_zoom,NEAREST_OVERVIEW):
-		inspect_at(pixel if pixel.is_finite() else Vector2(render_size)*0.5,true)
-	target_zoom = clampf(next,NEAREST_OVERVIEW,1.65)
+func zoom(direction: float) -> void:
+	target_zoom = clampf(target_zoom*pow(0.86,direction),MIN_CAMERA_DISTANCE/fit_distance,1.65)
 
 func home() -> void:
-	_leave_inspection()
 	target_orbit = CAMERA_HOME
 	target_zoom = 1.0
-
-func _inspection_pose(slot: int) -> Transform3D:
-	if slot < towers.size(): return towers[slot].global_transform
-	var local := _reform_pose(slot) if slot < reform_sources.size() else _rack_transform(slot)
-	return global_transform*local
-
-func inspect_at(pixel: Vector2, allow_nearest := false) -> bool:
-	if inspected_slot >= 0 or hardware_level < 0 or release_age >= 0.0: return false
-	var detail: Mesh = hardware[hardware_level].rack
-	var slot := RackPicker.pick(camera,pixel,_seated_count(),detail,_inspection_pose,allow_nearest)
-	if slot < 0: return false
-	if inspection_camera == null:
-		inspection_rack = RackCloseup.new()
-		add_child(inspection_rack)
-		inspection_camera = Camera3D.new()
-		OrbitCamera.configure(inspection_camera)
-		inspection_camera.cull_mask = RackCloseup.LAYER_MASK
-		add_child(inspection_camera)
-	var batched := slot >= DETAILED_RACKS
-	var source := settled_racks.material_override if batched else towers[slot].material_override
-	inspection_rack.show_rack(detail,source,slot,batched)
-	inspection_rack.transform = global_transform.affine_inverse()*_inspection_pose(slot)
-	inspection_rack.show()
-	inspected_slot = slot
-	inspection_orbit = orbit
-	inspection_zoom = 1.0
-	_update_inspection_camera()
-	inspection_camera.make_current()
-	inspection_changed.emit(slot)
-	return true
-
-func _update_inspection_camera() -> void:
-	var bounds := inspection_rack.get_aabb()
-	var pose := inspection_rack.transform
-	var focus := pose*bounds.get_center()
-	var direction := OrbitCamera.direction(inspection_orbit)
-	var right := Vector3.UP.cross(direction).normalized()
-	var up := direction.cross(right)
-	var vertical := tan(deg_to_rad(inspection_camera.fov*0.5))*0.89
-	var horizontal := vertical*render_size.aspect()
-	var fit := 0.0
-	var front := 0.0
-	for i in 8:
-		var corner := pose*bounds.get_endpoint(i)-focus
-		fit = _distance_for(corner,direction,right,up,horizontal,vertical,fit)
-		front = maxf(front,corner.dot(direction))
-	OrbitCamera.place(inspection_camera,focus,inspection_orbit,maxf(front+inspection_camera.near*2.0,fit*inspection_zoom))
-
-func _leave_inspection() -> void:
-	if inspected_slot < 0: return
-	inspected_slot = -1
-	inspection_rack.hide()
-	camera.make_current()
-	inspection_changed.emit(-1)
 
 func _operation_position(kind: String) -> Vector3:
 	match kind:
@@ -872,7 +786,6 @@ func set_release_pose(at: float, flash: float) -> void:
 	release_age = at
 	release_flash = flash
 	if at >= 0.0 and not release_pose_applied:
-		_leave_inspection()
 		release_pose_applied = true
 		pulses.clear()
 		cash_heat = 0.0
@@ -1100,7 +1013,6 @@ func advance(dt: float, salute_age := -1.0, salute_variation := 0.0, crowd_speed
 	var model_center := rack_bounds.get_center()
 	crowd.animate(time,dt,salute_age,salute_variation,Vector2(model_center.x,model_center.z),crowd_speed_scale)
 	_equipment(dt)
-	if inspected_slot >= 0: inspection_rack.sync_load()
 	if release_pose_applied: _apply_release_pose()
 	_tickets()
 	_sparks()
@@ -1144,7 +1056,7 @@ func _update_camera(weight: float) -> void:
 	camera.far = maxf(OrbitCamera.FAR,required*2.6)
 	fit_distance = required
 	camera_focus = camera_focus.lerp(desired_focus,weight)
-	distance = lerpf(distance,required*target_zoom,weight)
+	distance = lerpf(distance,maxf(MIN_CAMERA_DISTANCE,required*target_zoom),weight)
 	var impact := time-last_impact
 	var kick := sin(impact*51.0)*exp(-impact*13.0)*0.22 if impact < 0.27 else 0.0
 	var compression := 1.0-0.035*sin(PI*clampf(impact/0.42,0.0,1.0))
