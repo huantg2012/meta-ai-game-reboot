@@ -34,6 +34,7 @@ const DETAIL_PT := 16
 const PIXEL_SCENE := Vector2i(400,230)
 const SCENE_REFERENCE := Vector2(800,460)
 const ARGUS_RENDER_LIMIT := 2560.0
+const WORKSHOP_CAMERA_HINT := "双击设备近看 · 拖动旋转 · 滚轮或 +/- 缩放 · 中键复位"
 const BG := Color("#16242b")
 const DECK := Color("#24363b")
 const EDGE := Color("#46616a")
@@ -147,6 +148,7 @@ var jump_font := FontVariation.new()
 var world_view: Dictionary = {}
 var image := TextureRect.new()
 var camera_hint := PanelContainer.new()
+var camera_controls := Label.new()
 var scene_actions := Control.new()
 var overlay := Control.new()
 var view_scale := 1.0
@@ -427,13 +429,18 @@ func _build_camera_hint() -> void:
 	camera_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	camera_hint.hide()
 	add_child(camera_hint)
-	var label := Label.new()
-	label.text = "拖动旋转  ·  滚轮或 +/- 缩放  ·  中键复位"
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font",main_font)
-	label.add_theme_font_size_override("font_size",DETAIL_PT)
-	label.add_theme_color_override("font_color",SOFT)
-	camera_hint.add_child(label)
+	camera_controls.text = WORKSHOP_CAMERA_HINT
+	camera_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camera_controls.add_theme_font_override("font",main_font)
+	camera_controls.add_theme_font_size_override("font_size",DETAIL_PT)
+	camera_controls.add_theme_color_override("font_color",SOFT)
+	camera_hint.add_child(camera_controls)
+
+func _on_inspection_changed(slot: int) -> void:
+	camera_controls.text = ("设备 %d · 拖动旋转 · 滚轮或 +/- 缩放 · 中键返回" % (slot+1)
+			if slot >= 0 else WORKSHOP_CAMERA_HINT)
+	camera_hint.reset_size()
+	_notice_geometry_changed()
 
 func _scroll_style(color: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -1295,6 +1302,7 @@ func _refresh_argus() -> void:
 	if active:
 		if argus == null:
 			argus = Argus.new()
+			argus.inspection_changed.connect(_on_inspection_changed)
 			argus.use_live_resource_scale = game_query.is_valid()
 			frame.add_child(argus)
 		argus.apply(world.view)
@@ -1441,6 +1449,7 @@ func _position_scene_actions() -> void:
 		field = field.grow_side(SIDE_TOP,-43.0)
 	var enough_room := field.size.x >= ACTION_MARKER_SIZE.x and field.size.y >= ACTION_MARKER_SIZE.y
 	var show_actions := enough_room and not company_starting() and not release.waiting_for_startup()
+	if argus != null and argus.inspected_slot >= 0: show_actions = false
 	scene_actions.visible = show_actions
 	buttons.research.visible = show_actions
 	buttons.evolve.visible = show_actions
@@ -1497,8 +1506,11 @@ func _view_input(event: InputEvent) -> void:
 		argus.drag(event.relative/view_scale)
 		image.accept_event()
 	elif event is InputEventMouseButton and event.pressed:
+		var pixel: Vector2 = event.position / image.size * Vector2(argus.render_size)
 		match event.button_index:
-			MOUSE_BUTTON_WHEEL_UP: argus.zoom(1)
+			MOUSE_BUTTON_LEFT:
+				if not event.double_click or not argus.inspect_at(pixel): return
+			MOUSE_BUTTON_WHEEL_UP: argus.zoom(1,pixel)
 			MOUSE_BUTTON_WHEEL_DOWN: argus.zoom(-1)
 			MOUSE_BUTTON_MIDDLE: argus.home()
 			_: return
@@ -2027,6 +2039,7 @@ func _counter(x:int,y:int,value:String,w:int,color:Color,target:String) -> void:
 
 func _on_overlay_draw() -> void:
 	if live.is_empty(): return
+	if argus != null and argus.inspected_slot >= 0: return
 	if release.waiting_for_startup(): return
 	var occupied: Array[Rect2] = []
 	if company_starting():
