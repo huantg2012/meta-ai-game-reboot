@@ -18,6 +18,7 @@ const ReleaseSound = preload("res://preview/model_release_sound.gd")
 const Startup = preload("res://preview/workshop_startup.gd")
 const CAMERA_HOME := OrbitCamera.HOME
 const MIN_CAMERA_DISTANCE := 2.0
+const GROUND_HEIGHT_IN_USERS := 3.0
 const CAMERA_REFERENCE := Vector2(400,230)
 const PAYER_VIEW := Rect2(27,24,346,180)
 const DEFAULT_CROWD_SPEED_SCALE := 0.60
@@ -55,6 +56,9 @@ var distance := 33.0
 var target_zoom := 1.0
 var camera_focus := Vector3.ZERO
 var fit_distance := 33.0
+var overview_pose := Transform3D.IDENTITY
+var overview_adjusted := false
+var hold_overview_pose := false
 var render_size := Vector2i(800,460)
 var viewport_plate: ColorRect
 var floor_material: ShaderMaterial
@@ -730,6 +734,8 @@ func clear() -> void:
 	startup_installation.clear()
 	crowd.show()
 	ground_camera = GroundCamera.new()
+	overview_adjusted = false
+	hold_overview_pose = false
 	OrbitCamera.configure(camera)
 	state = {}
 	pulses.clear()
@@ -746,14 +752,21 @@ func drag(delta: Vector2) -> void:
 	if ground_camera.active:
 		ground_camera.drag(delta)
 		return
+	if delta == Vector2.ZERO: return
+	overview_adjusted = true
+	hold_overview_pose = false
 	target_orbit.x = fposmod(target_orbit.x-delta.x*0.38+180.0,360.0)-180.0
 	target_orbit.y = clampf(target_orbit.y+delta.y*0.34,12.0,70.0)
 
 func zoom(direction: float) -> void:
 	if ground_camera.active: return
+	overview_adjusted = true
+	hold_overview_pose = false
 	target_zoom = clampf(target_zoom*pow(0.86,direction),MIN_CAMERA_DISTANCE/fit_distance,1.65)
 
 func home() -> void:
+	overview_adjusted = false
+	hold_overview_pose = false
 	target_orbit = CAMERA_HOME
 	target_zoom = 1.0
 
@@ -761,21 +774,30 @@ func set_ground_view(enabled: bool) -> void:
 	if enabled == ground_camera.active: return
 	ground_camera.switch(camera,enabled)
 	if not enabled: return
+	if overview_adjusted and not hold_overview_pose:
+		var direction := OrbitCamera.direction(orbit)
+		overview_pose = Transform3D(Basis.looking_at(-direction),camera_focus+direction*distance)
+	hold_overview_pose = overview_adjusted
+	if ground_camera.adjusted: return
 	var center := rack_bounds.get_center()
-	var heading := OrbitCamera.direction(Vector2(orbit.x,0.0))
-	if active_totem == "eye":
-		var face := TotemLayout.FRAME.z
-		heading = heading.lerp(face if heading.dot(face) >= 0.0 else -face,0.82).normalized()
-	var offset := Vector2(heading.x,heading.z)
-	var ring := maxf(crowd.orbits.base_radius,crowd.workshop_radius) / (offset/Crowd.Orbits.AXES).length()
-	var in_front := (offset.abs()*Vector2(rack_bounds.size.x,rack_bounds.size.z)).dot(Vector2.ONE)*0.5
-	var at := center+heading*maxf(ring*0.82,in_front+3.0)
-	at.y = Crowd.FLOOR+(Crowd.NEAR_MIN_SCALE+Crowd.NEAR_MAX_SCALE)*0.45
-	var focus := Vector3(center.x,lerpf(Crowd.FLOOR,rack_bounds.end.y,0.34),center.z)
-	ground_camera.place(_ground_limit(at),focus)
+	var facing := Basis.IDENTITY if active_totem.is_empty() else TotemLayout.FRAME
+	var heading := facing*Vector3(0.65,0.0,1.0)
+	var extent := Crowd.Orbits.AXES*(_procession_outer_radius()+0.50)
+	# Follow the front-right ray from the monument to the procession's ellipse.
+	var start := Vector2(center.x,center.z)/extent
+	var ray := (Vector2(heading.x,heading.z)/extent).normalized()
+	var projection := start.dot(ray)
+	var cross_section := sqrt(maxf(0.0,1.0-(start-ray*projection).length_squared()))
+	var p := (start+ray*(cross_section-projection))*extent
+	var height := GROUND_HEIGHT_IN_USERS*(Crowd.NEAR_MIN_SCALE+Crowd.NEAR_MAX_SCALE)*0.5
+	var focus := Vector3(center.x,lerpf(Crowd.FLOOR,rack_bounds.end.y,0.39),center.z)
+	ground_camera.place(Vector3(p.x,Crowd.FLOOR+height,p.y),focus)
+
+func _procession_outer_radius() -> float:
+	return maxf(crowd.orbits.base_radius,crowd.workshop_radius)+crowd.orbits.outer_band
 
 func _ground_limit(at: Vector3) -> Vector3:
-	var extent := crowd.footprint()+Vector2(2.0,1.6)
+	var extent := Crowd.Orbits.AXES*(_procession_outer_radius()+3.8)
 	var point := (Vector2(at.x,at.z)/extent).limit_length(0.97)*extent
 	return Vector3(point.x,at.y,point.y)
 
@@ -791,7 +813,7 @@ func _walk_ground(movement: Vector2, dt: float) -> void:
 			var current := at-origin
 			var previous := Vector2i(roundi(current.x/RACK_PITCH_XZ.x),roundi(-current.z/RACK_PITCH_XZ.y))
 			if cell != previous: return
-	ground_camera.position = next
+	ground_camera.move_to(next)
 
 func _operation_position(kind: String) -> Vector3:
 	match kind:
@@ -1085,6 +1107,11 @@ func advance(dt: float, salute_age := -1.0, salute_variation := 0.0, crowd_speed
 	_sparks()
 
 func _update_camera(weight: float) -> void:
+	if hold_overview_pose:
+		# Returning to a composed shot keeps its world-space pose even if the campus grew.
+		camera.far = maxf(OrbitCamera.FAR,(crowd.footprint().length()+rack_bounds.size.y)*2.4)
+		camera.transform = overview_pose
+		return
 	orbit.x = rad_to_deg(lerp_angle(deg_to_rad(orbit.x),deg_to_rad(target_orbit.x),weight))
 	orbit.y = lerpf(orbit.y,target_orbit.y,weight)
 	var direction := OrbitCamera.direction(orbit)
