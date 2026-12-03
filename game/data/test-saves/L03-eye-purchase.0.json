@@ -8,7 +8,8 @@
     "state": {
       "time": 0,
       "level": 2,
-      "cash": 64000000,
+      "cash": 0,
+      "unlimited_cash": true,
       "seats": 0,
       "capacity": 31667,
       "pending": 0,

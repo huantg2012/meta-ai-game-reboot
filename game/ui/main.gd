@@ -179,6 +179,7 @@ func _load_slot(id: int, fresh := false, revision := Session.ANY_REVISION) -> vo
 	if _desk != null and not _flush_current():
 		return
 	var candidate := Session.new()
+	candidate.unlimited_cash_on_load = eye_purchase_test
 	var request_setup := from_title or fresh
 	var seed := ""
 	if id == 1:

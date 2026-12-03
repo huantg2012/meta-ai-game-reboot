@@ -153,6 +153,12 @@ func export_state() -> Dictionary:
 	return document
 
 
+func enable_unlimited_cash() -> bool:
+	if _state.get("unlimited_cash", false): return false
+	_state.unlimited_cash = true
+	return true
+
+
 func supports_save(document: Variant) -> bool:
 	if not document is Dictionary or document.get("schema") != STATE_VERSION:
 		return false

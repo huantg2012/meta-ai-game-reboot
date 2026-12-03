@@ -14,6 +14,7 @@ const ANY_REVISION := -2
 enum OpenMode { RESUME_OR_CREATE, EXISTING, NEW_GAME }
 
 var slot_id := 0
+var unlimited_cash_on_load := false
 var _slot_base := SAVE_PATH
 var _catalog: Catalog
 var _economy: Economy
@@ -121,6 +122,7 @@ func _open_profile(data_path: String, path: String, mode: OpenMode, expected_rev
 		return loaded
 	elif mode == OpenMode.EXISTING and not loaded.has("wall"):
 		return {"ok": false, "reason": "missing_save"}
+	var wallet_upgraded := unlimited_cash_on_load and economy.enable_unlimited_cash()
 	_catalog = catalog
 	_economy = economy
 	_store = store
@@ -141,7 +143,7 @@ func _open_profile(data_path: String, path: String, mode: OpenMode, expected_rev
 	_last_ticks = _begin_ticks
 	_last_save_ticks = _begin_ticks
 	_opened = true
-	if elapsed > 0:
+	if elapsed > 0 or wallet_upgraded:
 		_persist(_begin_ticks)
 	return {
 		"ok": true, "is_new": not loaded.has("wall"), "offline_seconds": elapsed,
