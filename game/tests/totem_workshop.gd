@@ -212,7 +212,11 @@ func _eye_priorities(yard) -> void:
 	if DisplayServer.get_name() != "headless":
 		var batch: MultiMesh = yard.settled_racks.multimesh
 		var packed := true
+		var neutral := batch.use_colors
 		for slot in range(yard.INDIVIDUAL_RACKS,ranks.size()):
-			var value := batch.get_instance_custom_data(slot-yard.INDIVIDUAL_RACKS)
+			var instance: int = slot-yard.INDIVIDUAL_RACKS
+			var value := batch.get_instance_custom_data(instance)
 			packed = packed and ranks[slot] == int(value.r)+256*int(value.g)+65536*int(value.b)
+			neutral = neutral and batch.get_instance_color(instance).is_equal_approx(Color.WHITE)
 		check(packed,"batched ranks stay exact in the Compatibility renderer")
+		check(neutral,"all batched racks preserve their authored casing colors and lamp mask")

@@ -46,6 +46,7 @@ func _build() -> void:
 	focus = _vector(data.eye_focus_xyz)
 	var hardware := MultiMesh.new()
 	hardware.transform_format = MultiMesh.TRANSFORM_3D
+	hardware.use_colors = generation <= 7
 	hardware.use_custom_data = generation <= 7
 	var device: ArrayMesh
 	if generation == 8:
@@ -81,6 +82,7 @@ func _build() -> void:
 		material.set_shader_parameter("eye_load", Vector2(0.40, 0.70))
 		var ranks := TotemLayout.eye_load_ranks(hardware.instance_count)
 		for i in ranks.size():
+			hardware.set_instance_color(i, Color.WHITE)
 			hardware.set_instance_custom_data(i, TotemLayout.pack_eye_rank(ranks[i]))
 		material.set_shader_parameter("rack_top", machine_size.y)
 		var optics := ShaderMaterial.new()

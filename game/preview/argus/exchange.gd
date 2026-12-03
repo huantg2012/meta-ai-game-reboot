@@ -235,6 +235,8 @@ func _batch_mesh(mesh: Mesh, capacity: int, reform_data := false) -> MultiMeshIn
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = MultiMesh.new()
 	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	# Keep the authored vertex colors and lamp mask when custom instance data is used.
+	batch.multimesh.use_colors = reform_data
 	batch.multimesh.use_custom_data = reform_data
 	batch.multimesh.mesh = mesh
 	batch.multimesh.instance_count = capacity
@@ -555,6 +557,7 @@ func _prepare_settled_racks(count: int, relayout: bool) -> void:
 	for i in range(start,wanted):
 		var index := i + INDIVIDUAL_RACKS
 		batch.set_instance_transform(i,_rack_transform(index))
+		batch.set_instance_color(i,Color.WHITE)
 	if not eye_ranks.is_empty():
 		for i in wanted:
 			batch.set_instance_custom_data(i,TotemLayout.pack_eye_rank(eye_ranks[i+INDIVIDUAL_RACKS]))
