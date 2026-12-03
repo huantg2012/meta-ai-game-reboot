@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
 
-// Totem sockets share the electrical load across each layer of the monument.
-uniform bool distribute_load = false;
-uniform vec2 totem_load;
-uniform float single_slot = 0.0;
+// The same spatial rank is filled from opposite ends by the two loads.
+uniform float eye_units = 0.0;
+uniform float eye_rank = 0.0;
+uniform vec2 eye_load;
 uniform vec3 mount_scale = vec3(1.0);
 // The mesh uses vertex alpha as the power mask. Its casing remains opaque.
 uniform vec4 load_profile;
@@ -23,6 +23,7 @@ uniform vec4 startup_rack_timing = vec4(-1.0, 0.0, 1.0, 1.0);
 uniform vec4 startup_skyline = vec4(0.0);
 // elapsed, launch spread, arc duration, number of existing devices
 uniform vec4 reform_wave = vec4(-1.0, 0.0, 1.0, 0.0);
+uniform sampler2D reform_offsets : filter_nearest, repeat_disable;
 // First slot, exclusive last landed slot, intensity after a purchase.
 uniform vec3 delivery_trace = vec3(0.0);
 varying flat float delivery_glow;
@@ -38,21 +39,10 @@ vec3 compute_lamp_color(vec2 weights) {
 	return vec3(0.10, 0.56, 1.0) * weights.x + vec3(0.81, 0.26, 1.0) * weights.y;
 }
 
-// Allocate the service and total busy prefixes within each group of 32 sockets.
-// Consecutive mirrored sockets usually light together. The phase changes between
-// groups, so even on the outside of a solid monument both loads remain visible.
-vec2 distributed_device_load(float slot, float count, vec2 fractions) {
-	int id = int(slot);
-	int group = id / 32;
-	int width = int(clamp(count - float(32 * group), 1.0, 32.0));
-	int lane = id % 32;
-	int rank;
-	if (width == 32) {
-		rank = 2 * ((5 * (lane / 2) + 7 * group) % 16) + lane % 2;
-	} else {
-		rank = (lane + (7 * group) % width) % width;
-	}
-	return clamp(fractions * float(width) - float(rank), vec2(0.0), vec2(1.0));
+vec2 eye_device_load(float rank) {
+	float subscribers = clamp(eye_load.x * eye_units - rank, 0.0, 1.0);
+	float research = clamp((eye_load.y - eye_load.x) * eye_units - (eye_units - 1.0 - rank), 0.0, 1.0);
+	return vec2(subscribers, min(1.0, subscribers + research));
 }
 
 void vertex() {
@@ -63,15 +53,22 @@ void vertex() {
 	startup_rack_flash = 0.0;
 	delivery_glow = 0.0;
 	reform_crest = 0.0;
-	float slot = single_slot;
-	if (distribute_load) {
+	if (eye_units > 0.0) {
+		float rank = eye_rank;
+		if (first_batched_slot >= 0.0) {
+			rank = dot(INSTANCE_CUSTOM.xyz, vec3(1.0, 256.0, 65536.0));
+		}
+		vec2 rack = eye_device_load(rank);
+		device_load = rack.xyxy;
 		float flange = 1.0 - smoothstep(0.13, 0.36, VERTEX.y / rack_top);
 		VERTEX.xz *= mix(vec2(1.0), mount_scale.xz, 0.38 + 0.62 * flange);
 		VERTEX.y *= mount_scale.y;
 	}
 	if (first_batched_slot >= 0.0) {
-		slot = float(INSTANCE_ID) + first_batched_slot;
-		device_load = clamp(load_profile * installed_units - slot, vec4(0.0), vec4(1.0));
+		float slot = float(INSTANCE_ID) + first_batched_slot;
+		if (eye_units <= 0.0) {
+			device_load = clamp(load_profile * installed_units - slot, vec4(0.0), vec4(1.0));
+		}
 		device_phase = fract(slot * 0.618);
 		vec2 district = floor((MODEL_MATRIX[3].xz + vec2(5.5, 2.0)) / vec2(11.8, 8.9));
 		bank_shade = 0.86 + 0.14 * fract(district.x * 0.38 - district.y * 0.73);
@@ -85,9 +82,11 @@ void vertex() {
 			float t = clamp((reform_wave.x - delay) / reform_wave.z, 0.0, 1.0);
 			float prior = 1.0 - smoothstep(0.0, 1.0, t);
 			float arc = sin(PI * t);
-			float yaw = INSTANCE_CUSTOM.w * prior + arc * (seed - 0.5) * 2.8;
+			int width = textureSize(reform_offsets, 0).x;
+			vec4 source = texelFetch(reform_offsets, ivec2(INSTANCE_ID % width, INSTANCE_ID / width), 0);
+			float yaw = source.w * prior + arc * (seed - 0.5) * 2.8;
 			VERTEX.xz = mat2(vec2(cos(yaw), -sin(yaw)), vec2(sin(yaw), cos(yaw))) * VERTEX.xz;
-			VERTEX += INSTANCE_CUSTOM.xyz * prior;
+			VERTEX += source.xyz * prior;
 			VERTEX += vec3((seed - 0.5) * 6.0, 4.0 + 4.0 * seed, 2.1 * (0.5 - seed)) * arc;
 			reform_crest = arc * arc;
 		}
@@ -106,10 +105,6 @@ void vertex() {
 				startup_rack_flash = 1.0 - smoothstep(0.025, 0.19, elapsed - flight);
 			}
 		}
-	}
-	if (distribute_load) {
-		vec2 rack = distributed_device_load(slot, installed_units, totem_load);
-		device_load = rack.xyxy;
 	}
 }
 

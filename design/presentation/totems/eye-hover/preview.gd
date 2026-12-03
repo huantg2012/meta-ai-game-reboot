@@ -7,6 +7,7 @@ const Power = preload("res://preview/argus/compute_power.gdshader")
 const Finish = preload("res://preview/argus/pixel_finish.gdshader")
 const Orbit = preload("res://preview/argus/orbit_camera.gd")
 const Ground = preload("res://preview/argus/ground.gdshader")
+const TotemLayout = preload("res://preview/totems/totem_layout.gd")
 
 var camera := Camera3D.new()
 var orbit := Vector2(32, 12)
@@ -45,6 +46,7 @@ func _build() -> void:
 	focus = _vector(data.eye_focus_xyz)
 	var hardware := MultiMesh.new()
 	hardware.transform_format = MultiMesh.TRANSFORM_3D
+	hardware.use_custom_data = generation <= 7
 	var device: ArrayMesh
 	if generation == 8:
 		var mimir := load(directory.path_join("mimir_compute.gd")) as GDScript
@@ -74,10 +76,12 @@ func _build() -> void:
 	var machine_size := rack_bounds.size
 	if generation <= 7:
 		material.shader = Power
-		material.set_shader_parameter("distribute_load", true)
 		material.set_shader_parameter("first_batched_slot", 0.0)
-		material.set_shader_parameter("installed_units", float(hardware.instance_count))
-		material.set_shader_parameter("totem_load", Vector2(0.40, 0.70))
+		material.set_shader_parameter("eye_units", float(hardware.instance_count))
+		material.set_shader_parameter("eye_load", Vector2(0.40, 0.70))
+		var ranks := TotemLayout.eye_load_ranks(hardware.instance_count)
+		for i in ranks.size():
+			hardware.set_instance_custom_data(i, TotemLayout.pack_eye_rank(ranks[i]))
 		material.set_shader_parameter("rack_top", machine_size.y)
 		var optics := ShaderMaterial.new()
 		optics.shader = Finish

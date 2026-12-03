@@ -58,6 +58,37 @@ static func eye_local_bounds(count: int) -> AABB:
 	if count <= 0: return AABB()
 	return _ensure("eye",count).eye_extent.bounds(count)
 
+static func eye_load_ranks(count: int) -> PackedInt32Array:
+	var ranks := PackedInt32Array()
+	if count <= 0: return ranks
+	var shape := _ensure("eye",count)
+	var half_extent := shape.eye_extent.bounds(count).size * 0.5
+	var center := eye_focus() - Vector3.UP * MACHINE.size.y * 0.5
+	var inverse := FRAME.transposed()
+	var sockets: Array[Vector4] = []
+	sockets.resize(count)
+	for slot in count:
+		var at := (inverse * (shape.points[slot] - center)).snapped(Vector3.ONE * 0.0001)
+		var radius := eye_iris_radius_squared(at,half_extent)
+		# From the two tips to the limbus, then from the shell into the globe.
+		# Reading in reverse lights both visible faces from their optical centers.
+		sockets[slot] = Vector4(0.0, -absf(at.x), -radius, slot) if radius > 1.0 \
+			else Vector4(1.0, -radius, absf(at.z), slot)
+	sockets.sort()
+	ranks.resize(count)
+	for rank in count: ranks[int(sockets[rank].w)] = rank
+	return ranks
+
+# Carry the archived gold iris contour through the depth of the two-sided eye.
+static func eye_iris_radius_squared(at: Vector3, half_extent: Vector3) -> float:
+	var p := at / half_extent
+	return Vector2(p.x / 0.58, (p.y - 0.105 * absf(p.z)) / 0.86).length_squared()
+
+# Compatibility stores MultiMesh custom data at half precision. Keep each
+# digit exactly representable even when ranks exceed 2,048 devices.
+static func pack_eye_rank(rank: int) -> Color:
+	return Color(rank & 255, (rank >> 8) & 255, rank >> 16, 0)
+
 static func available(id: String) -> bool:
 	return core_count(id) > 0
 

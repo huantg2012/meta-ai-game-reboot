@@ -90,7 +90,8 @@ func _company(id: String, save: String, template := {}) -> void:
 		var at: Vector3 = yard._rack_position(cue.slot)
 		distinct[at] = true
 		var flight = yard._flight_rack(cue.slot).material_override
-		check(flight.get_shader_parameter("single_slot") == float(cue.slot),id+" airborne machine keeps its load identity")
+		if id == "eye":
+			check(flight.get_shader_parameter("eye_rank") == float(yard.eye_ranks[cue.slot]),"airborne rack uses the new socket's rank")
 		var expected: Vector3
 		if id == "eye":
 			var xyz: Array = eye_origins[cue.slot]
@@ -127,6 +128,8 @@ func _company(id: String, save: String, template := {}) -> void:
 		var pos: Vector2 = yard.camera.unproject_position(yard.to_global(yard._rack_position(i)))
 		check(Rect2(Vector2.ZERO,Vector2(yard.render_size)).has_point(pos),id+" on-screen landing "+str(i))
 	if id == "eye":
+		check(yard.eye_ranks.size() == total and yard.eye_ranks == Layout.eye_load_ranks(total),
+			"the new order recomputes load ranks for all installed sockets")
 		for i in total:
 			var xyz: Array = eye_origins[i]
 			check(yard._rack_position(i) == Vector3(xyz[0],xyz[1],xyz[2]),"eye matches the approved L04 socket "+str(i))
@@ -141,6 +144,7 @@ func _company(id: String, save: String, template := {}) -> void:
 			yard.apply(large)
 			check(yard._seated_count() == 2_400 and yard.settled_racks.multimesh.mesh == cylinder,
 				"2,400 seated L04 cylinders keep their original mesh in layout '%s'" % layout)
+			if layout == "eye": _eye_priorities(yard)
 	main.free()
 	var resume := Game.instantiate()
 	resume.save_path = save
@@ -160,9 +164,12 @@ func _formation_lamps(yard) -> void:
 		for i in 24: yard.advance(0.05)
 		for machine in [yard.settled_racks,yard.towers[0],yard.flight_towers[0]]:
 			var mat: ShaderMaterial = machine.material_override
-			check(mat.get_shader_parameter("distribute_load") == true,"every render path uses the distributed rack load")
-			var reading: Vector2 = mat.get_shader_parameter("totem_load")
-			check(reading.is_equal_approx(fractions),"rack load matches service and research "+str(fractions))
+			if yard.active_totem == "eye":
+				check(mat.get_shader_parameter("eye_units") == float(yard.active_slots),"every rack uses the same eye size")
+				var reading: Vector2 = mat.get_shader_parameter("eye_load")
+				check(reading.is_equal_approx(fractions),"rack load matches service and research "+str(fractions))
+			else:
+				check(mat.get_shader_parameter("eye_units") == 0.0,"imported formations use ordinary lamps")
 	var asset: Mesh = yard.settled_racks.multimesh.mesh
 	check(asset == yard.towers[0].mesh,"assembled totem uses the same cylinder for single and batched racks")
 	var arrays: Array = asset.surface_get_arrays(0)
@@ -176,3 +183,36 @@ func _formation_lamps(yard) -> void:
 		elif spill[i].x > 0.01: reflecting_metal += 1
 		else: bare_metal += 1
 	check(emitters > 0 and reflecting_metal > 0 and bare_metal > 0,"rack mesh preserves lamp, nearby housing and unlit metal")
+
+func _eye_priorities(yard) -> void:
+	var ranks: PackedInt32Array = yard.eye_ranks
+	var half_extent := Layout.eye_local_bounds(ranks.size()).size * 0.5
+	var center := Layout.eye_focus() - Vector3.UP * Layout.MACHINE.size.y * 0.5
+	var inverse := Layout.FRAME.transposed()
+	var ordered := PackedInt32Array()
+	ordered.resize(ranks.size())
+	for slot in ranks.size(): ordered[ranks[slot]] = slot
+	var found_globe := false
+	var found_sides := false
+	var horizontal := INF
+	var radius := INF
+	var contiguous := true
+	for slot in ordered:
+		var at := (inverse * (Layout.socket("eye",slot).origin - center)).snapped(Vector3.ONE * 0.0001)
+		var distance := Layout.eye_iris_radius_squared(at,half_extent)
+		if distance > 1.0:
+			contiguous = contiguous and not found_globe and absf(at.x) <= horizontal+0.0002
+			horizontal = absf(at.x)
+			found_sides = true
+		else:
+			contiguous = contiguous and distance <= radius+0.0002
+			radius = distance
+			found_globe = true
+	check(found_sides and found_globe and contiguous,"users fill from both tips before the globe, and research fills in reverse")
+	if DisplayServer.get_name() != "headless":
+		var batch: MultiMesh = yard.settled_racks.multimesh
+		var packed := true
+		for slot in range(yard.INDIVIDUAL_RACKS,ranks.size()):
+			var value := batch.get_instance_custom_data(slot-yard.INDIVIDUAL_RACKS)
+			packed = packed and ranks[slot] == int(value.r)+256*int(value.g)+65536*int(value.b)
+		check(packed,"batched ranks stay exact in the Compatibility renderer")

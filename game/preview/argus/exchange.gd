@@ -83,6 +83,7 @@ var rack_cells: Array[Vector3i] = rack_layout.cells
 var active_totem := ""
 var rack_materials: Array[ShaderMaterial] = []
 var eye_corners := PackedVector3Array()
+var eye_ranks := PackedInt32Array()
 var reform_sources: Array[Transform3D] = []
 var reform_started := -INF
 var delivery_first := -1
@@ -234,7 +235,6 @@ func _batch_mesh(mesh: Mesh, capacity: int, reform_data := false) -> MultiMeshIn
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = MultiMesh.new()
 	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	batch.multimesh.use_colors = reform_data
 	batch.multimesh.use_custom_data = reform_data
 	batch.multimesh.mesh = mesh
 	batch.multimesh.instance_count = capacity
@@ -342,7 +342,6 @@ func _allocate_racks(count: int) -> void:
 	for i in range(towers.size(),mini(count,INDIVIDUAL_RACKS)):
 		var tower := _piece(rack,_rack_position(i))
 		_install_power_material(tower,fposmod(i*0.618,1.0),true)
-		tower.material_override.set_shader_parameter("single_slot",float(i))
 		tower.material_override.set_shader_parameter("rack_top",top)
 		towers.append(tower)
 		tower_loads.append(ComputeLoad.new())
@@ -471,23 +470,29 @@ func apply(next: Dictionary) -> void:
 func _set_formation_materials(count: int) -> void:
 	var mount := Vector3.ONE
 	eye_corners.clear()
+	eye_ranks = TotemLayout.eye_load_ranks(count) if active_totem == "eye" else PackedInt32Array()
 	if active_totem == "eye" and count > 0:
 		var mesh: Mesh = hardware[hardware_level].rack
 		mount = (TotemLayout.PITCH / mesh.get_aabb().size).clamp(Vector3.ONE,Vector3(1.32,1.12,1.18))
 		var box := TotemLayout.eye_local_bounds(count)
 		for i in 8: eye_corners.append(TotemLayout.ORIGIN + TotemLayout.FRAME * box.get_endpoint(i))
 	for material in rack_materials:
-		material.set_shader_parameter("distribute_load",not active_totem.is_empty())
-		material.set_shader_parameter("installed_units",float(count))
+		material.set_shader_parameter("eye_units",float(eye_ranks.size()))
 		material.set_shader_parameter("mount_scale",mount)
+	for i in mini(towers.size(),count):
+		_set_eye_rank(towers[i],i)
 	for drop in rack_drops:
-		_flight_rack(drop.slot).material_override.set_shader_parameter("single_slot",float(drop.slot))
-	if not active_totem.is_empty(): _set_formation_load()
+		_set_eye_rank(_flight_rack(drop.slot),drop.slot)
+	if not eye_ranks.is_empty(): _set_eye_load()
 
-func _set_formation_load() -> void:
+func _set_eye_rank(rack: MeshInstance3D, slot: int) -> void:
+	if slot < eye_ranks.size():
+		rack.material_override.set_shader_parameter("eye_rank",float(eye_ranks[slot]))
+
+func _set_eye_load() -> void:
 	var load := batch_load.from.lerp(batch_load.target,smoothstep(0.0,1.0,batch_load.progress()))
 	for material in rack_materials:
-		material.set_shader_parameter("totem_load",load)
+		material.set_shader_parameter("eye_load",load)
 
 func _rebuild_totem_footprint(count: int, first: int) -> void:
 	occupied_footings.clear()
@@ -549,19 +554,38 @@ func _prepare_settled_racks(count: int, relayout: bool) -> void:
 	var start := 0 if resized or relayout else maxi(0,active_slots-INDIVIDUAL_RACKS)
 	for i in range(start,wanted):
 		var index := i + INDIVIDUAL_RACKS
-		var target := _rack_transform(index)
-		batch.set_instance_transform(i,target)
-		batch.set_instance_color(i,Color.WHITE)
-		if index < reform_sources.size():
-			var previous := reform_sources[index]
-			var local_offset := target.basis.inverse()*(previous.origin-target.origin)
-			var yaw := wrapf(previous.basis.get_euler().y-target.basis.get_euler().y,-PI,PI)
-			batch.set_instance_custom_data(i,Color(local_offset.x,local_offset.y,local_offset.z,yaw))
+		batch.set_instance_transform(i,_rack_transform(index))
+	if not eye_ranks.is_empty():
+		for i in wanted:
+			batch.set_instance_custom_data(i,TotemLayout.pack_eye_rank(eye_ranks[i+INDIVIDUAL_RACKS]))
 	var bounds := rack_bounds.grow(1.5)
 	if not reform_sources.is_empty():
+		if relayout: _prepare_reform_offsets(count)
 		for source in reform_sources: bounds = bounds.expand(source.origin)
 		bounds = bounds.grow(11.0)
 	batch.custom_aabb = bounds
+
+# Use per-instance ranks for normal drawing. Only the short reformation reads
+# the former poses from a texture, so steady rendering adds no texture lookup.
+func _prepare_reform_offsets(count: int) -> void:
+	var length := mini(reform_sources.size(),count) - INDIVIDUAL_RACKS
+	if length <= 0: return
+	const WIDTH := 256
+	var rows := ceili(float(length)/WIDTH)
+	var texels := PackedFloat32Array()
+	texels.resize(WIDTH*rows*4)
+	for i in length:
+		var slot := i + INDIVIDUAL_RACKS
+		var target := _rack_transform(slot)
+		var previous := reform_sources[slot]
+		var offset := target.basis.inverse()*(previous.origin-target.origin)
+		var at := 4*i
+		texels[at] = offset.x
+		texels[at+1] = offset.y
+		texels[at+2] = offset.z
+		texels[at+3] = wrapf(previous.basis.get_euler().y-target.basis.get_euler().y,-PI,PI)
+	var image := Image.create_from_data(WIDTH,rows,false,Image.FORMAT_RGBAF,texels.to_byte_array())
+	settled_racks.material_override.set_shader_parameter("reform_offsets",ImageTexture.create_from_image(image))
 
 # The first few detailed devices use these same wave and arc equations as the GPU bank.
 # Only a switch needs the previous transforms; ordinary play retains no second fleet.
@@ -602,6 +626,7 @@ func _end_reform() -> void:
 	reform_sources.clear()
 	reform_started = -INF
 	settled_racks.material_override.set_shader_parameter("reform_wave",Vector4(-1,0,1,0))
+	settled_racks.material_override.set_shader_parameter("reform_offsets",null)
 	if active_slots > INDIVIDUAL_RACKS: settled_racks.multimesh.custom_aabb = rack_bounds.grow(1.5)
 
 func _seated_count() -> int:
@@ -1079,7 +1104,7 @@ func _update_compute_load(load: Vector2, volume: float, slots: int, first: bool,
 	var batch := settled_racks.material_override as ShaderMaterial
 	batch.set_shader_parameter("installed_units",volume)
 	_retarget_power(settled_racks,batch_load,load,first or refit,0.02)
-	if (first or refit) and not active_totem.is_empty(): _set_formation_load()
+	if (first or refit) and not eye_ranks.is_empty(): _set_eye_load()
 	if array_structure.visible:
 		if refit and not first: _retarget_power(array_structure,array_load,Vector2.ZERO,true,0.0)
 		_retarget_power(array_structure,array_load,load,first,0.10)
@@ -1132,7 +1157,7 @@ func _queue_totem_racks(first: int, desired: int) -> void:
 		var drop := RackCue.new(index,launch)
 		drop.duration = TOTEM_FALL
 		rack_drops.append(drop)
-		_flight_rack(index).material_override.set_shader_parameter("single_slot",float(index))
+		_set_eye_rank(_flight_rack(index),index)
 		if index >= INDIVIDUAL_RACKS: _retarget_power(_flight_rack(index),ComputeLoad.new(),Vector2.ZERO,true,0.0)
 		_pose_flight(drop,desired)
 		launch += interval
@@ -1220,7 +1245,7 @@ func _equipment(dt: float) -> void:
 			array_structure.material_override.set_shader_parameter("transfer",array_load.progress())
 		array_structure.visible = array_anchor < _seated_count()
 	if batch_load.advance(dt):
-		if not active_totem.is_empty(): _set_formation_load()
+		if not eye_ranks.is_empty(): _set_eye_load()
 		settled_racks.material_override.set_shader_parameter("transfer",batch_load.progress())
 	for i in mini(active_slots,towers.size()):
 		if rack_flashes[i] > 0.0:
