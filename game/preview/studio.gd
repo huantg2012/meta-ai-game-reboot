@@ -147,6 +147,7 @@ var jump_font := FontVariation.new()
 var world_view: Dictionary = {}
 var image := TextureRect.new()
 var camera_hint := PanelContainer.new()
+var camera_hint_text := Label.new()
 var scene_actions := Control.new()
 var overlay := Control.new()
 var view_scale := 1.0
@@ -427,13 +428,12 @@ func _build_camera_hint() -> void:
 	camera_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	camera_hint.hide()
 	add_child(camera_hint)
-	var label := Label.new()
-	label.text = "拖动旋转  ·  滚轮或 +/- 缩放  ·  中键复位"
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font",main_font)
-	label.add_theme_font_size_override("font_size",DETAIL_PT)
-	label.add_theme_color_override("font_color",SOFT)
-	camera_hint.add_child(label)
+	camera_hint_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camera_hint_text.add_theme_font_override("font",main_font)
+	camera_hint_text.add_theme_font_size_override("font_size",DETAIL_PT)
+	camera_hint_text.add_theme_color_override("font_color",SOFT)
+	camera_hint.add_child(camera_hint_text)
+	_update_camera_hint()
 
 func _scroll_style(color: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -547,9 +547,10 @@ func _show_totems() -> void:
 
 func _totem_order(kind: String, id: String) -> void:
 	var result := _submit({"type":kind,"id":id})
-	if result.ok and kind == "activate_totem":
-		totem_menu.dismiss()
+	var activated: bool = result.ok and kind == "activate_totem"
+	if activated: totem_menu.dismiss()
 	_refresh()
+	if activated: _set_ground_view(true)
 	if not result.ok:
 		totem_menu.show_error(str(result.get("reason","")))
 
@@ -1277,7 +1278,7 @@ func _refresh_argus() -> void:
 	if company_starting(): _position_setup_view()
 	camera_hint.visible = active and not company_starting()
 	if active:
-		_position_camera_hint()
+		_update_camera_hint()
 	overlay.position = image.position
 	overlay.size = image.size
 	view_scale = zoom
@@ -1409,7 +1410,7 @@ func _advance_argus(delta: float) -> void:
 	var power_changed := world.compute_load.advance(delta)
 	var installing := world.installations.advance(delta,world.compute_load.target)
 	if argus != null and argus.visible:
-		argus.advance(delta,world.salute.age,world.salute.variation,crowd_speed_scale)
+		argus.advance(delta,world.salute.age,world.salute.variation,crowd_speed_scale,_ground_movement())
 		_position_scene_actions()
 		overlay.queue_redraw()
 	elif was_saluting or power_changed or installing:
@@ -1434,6 +1435,31 @@ func _position_camera_hint() -> void:
 	if Rect2(corner,hint_size).intersects(notice_area):
 		corner.x = minf(notice_area.end.x+8,scene_area.end.x-hint_size.x-12)
 	camera_hint.position = corner
+
+func _update_camera_hint() -> void:
+	var caption := "上帝 · 拖动旋转 · 滚轮缩放 · 中键复位 · 0 切凡人"
+	if argus != null and argus.ground_camera.active:
+		caption = "凡人 · WASD 移动 · 拖动转头 · 0 切上帝"
+	if camera_hint_text.text != caption:
+		camera_hint_text.text = caption
+		camera_hint.reset_size()
+	_position_camera_hint()
+
+func _set_ground_view(enabled: bool) -> void:
+	if argus == null or not argus.visible: return
+	argus.set_ground_view(enabled)
+	_update_camera_hint()
+
+func _home_camera() -> void:
+	_set_ground_view(false)
+	argus.home()
+
+func _ground_movement() -> Vector2:
+	if not argus.ground_camera.active or handles_menu_escape() or not get_window().has_focus():
+		return Vector2.ZERO
+	return Vector2(
+		float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),
+		float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 
 func _position_scene_actions() -> void:
 	var field := image.get_rect().grow(-12)
@@ -1500,7 +1526,7 @@ func _view_input(event: InputEvent) -> void:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP: argus.zoom(1)
 			MOUSE_BUTTON_WHEEL_DOWN: argus.zoom(-1)
-			MOUSE_BUTTON_MIDDLE: argus.home()
+			MOUSE_BUTTON_MIDDLE: _home_camera()
 			_: return
 		image.accept_event()
 
@@ -1539,7 +1565,13 @@ func _input(event:InputEvent) -> void:
 	if (from_key or from_pointer) and keyboard_navigation != from_key:
 		keyboard_navigation = from_key
 		_redraw_controls()
-	if company_starting() or not event is InputEventKey or not event.pressed or live.is_empty() or handles_menu_escape(): return
+	if company_starting() or not event is InputEventKey or not event.pressed or live.is_empty(): return
+	if argus != null and argus.visible and not event.echo and event.keycode in [KEY_0,KEY_KP_0] \
+			and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed):
+		_set_ground_view(not argus.ground_camera.active)
+		get_viewport().set_input_as_handled()
+		return
+	if handles_menu_escape(): return
 	if argus != null and argus.visible and not release.waiting_for_startup():
 		var step := _camera_zoom_step(event)
 		if step != 0:
@@ -1556,7 +1588,7 @@ func _input(event:InputEvent) -> void:
 		KEY_R: _quick_research()
 		KEY_T: _change_speed()
 		KEY_HOME:
-			if argus != null and argus.visible: argus.home()
+			if argus != null and argus.visible: _home_camera()
 		_: return
 	get_viewport().set_input_as_handled()
 

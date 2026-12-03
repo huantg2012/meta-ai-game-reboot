@@ -3,6 +3,7 @@ extends Node3D
 const Art = preload("res://preview/argus/assets.gd")
 const Crowd = preload("res://preview/argus/crowd.gd")
 const OrbitCamera = preload("res://preview/argus/orbit_camera.gd")
+const GroundCamera = preload("res://preview/argus/ground_camera.gd")
 const Models = preload("res://preview/objects/models.gd")
 const KnowledgeBay = preload("res://preview/argus/knowledge_bay.gd")
 const TotemLayout = preload("res://preview/totems/totem_layout.gd")
@@ -45,6 +46,7 @@ const GATE := Crowd.ADMISSION
 
 var use_live_resource_scale := false
 var camera := Camera3D.new()
+var ground_camera := GroundCamera.new()
 var matte := StandardMaterial3D.new()
 var crowd := Crowd.new()
 var orbit := CAMERA_HOME
@@ -278,7 +280,8 @@ func resize_view(new_size: Vector2i) -> void:
 	if new_size == render_size: return
 	render_size = new_size
 	viewport_plate.size = Vector2(new_size)
-	if not state.is_empty(): _update_camera(1.0)
+	if not state.is_empty() and not ground_camera.active and not ground_camera.transitioning():
+		_update_camera(1.0)
 
 func show_view(active: bool) -> void:
 	visible = active
@@ -726,6 +729,8 @@ func clear() -> void:
 			part.visible = true
 	startup_installation.clear()
 	crowd.show()
+	ground_camera = GroundCamera.new()
+	OrbitCamera.configure(camera)
 	state = {}
 	pulses.clear()
 	_reset_construction()
@@ -738,15 +743,55 @@ func prime_startup_effects() -> void:
 	_sparks()
 
 func drag(delta: Vector2) -> void:
+	if ground_camera.active:
+		ground_camera.drag(delta)
+		return
 	target_orbit.x = fposmod(target_orbit.x-delta.x*0.38+180.0,360.0)-180.0
 	target_orbit.y = clampf(target_orbit.y+delta.y*0.34,12.0,70.0)
 
 func zoom(direction: float) -> void:
+	if ground_camera.active: return
 	target_zoom = clampf(target_zoom*pow(0.86,direction),MIN_CAMERA_DISTANCE/fit_distance,1.65)
 
 func home() -> void:
 	target_orbit = CAMERA_HOME
 	target_zoom = 1.0
+
+func set_ground_view(enabled: bool) -> void:
+	if enabled == ground_camera.active: return
+	ground_camera.switch(camera,enabled)
+	if not enabled: return
+	var center := rack_bounds.get_center()
+	var heading := OrbitCamera.direction(Vector2(orbit.x,0.0))
+	if active_totem == "eye":
+		var face := TotemLayout.FRAME.z
+		heading = heading.lerp(face if heading.dot(face) >= 0.0 else -face,0.82).normalized()
+	var offset := Vector2(heading.x,heading.z)
+	var ring := maxf(crowd.orbits.base_radius,crowd.workshop_radius) / (offset/Crowd.Orbits.AXES).length()
+	var in_front := (offset.abs()*Vector2(rack_bounds.size.x,rack_bounds.size.z)).dot(Vector2.ONE)*0.5
+	var at := center+heading*maxf(ring*0.82,in_front+3.0)
+	at.y = Crowd.FLOOR+(Crowd.NEAR_MIN_SCALE+Crowd.NEAR_MAX_SCALE)*0.45
+	var focus := Vector3(center.x,lerpf(Crowd.FLOOR,rack_bounds.end.y,0.34),center.z)
+	ground_camera.place(_ground_limit(at),focus)
+
+func _ground_limit(at: Vector3) -> Vector3:
+	var extent := crowd.footprint()+Vector2(2.0,1.6)
+	var point := (Vector2(at.x,at.z)/extent).limit_length(0.97)*extent
+	return Vector3(point.x,at.y,point.y)
+
+func _walk_ground(movement: Vector2, dt: float) -> void:
+	var at := ground_camera.position
+	var next := _ground_limit(at+ground_camera.motion(movement,dt))
+	# Walk under the suspended eye. On the regular campus, stop at the plinths.
+	if active_totem.is_empty():
+		var origin := _slot_position(Vector3i.ZERO)
+		var relative := next-origin
+		var cell := Vector2i(roundi(relative.x/RACK_PITCH_XZ.x),roundi(-relative.z/RACK_PITCH_XZ.y))
+		if occupied_footings.has(cell):
+			var current := at-origin
+			var previous := Vector2i(roundi(current.x/RACK_PITCH_XZ.x),roundi(-current.z/RACK_PITCH_XZ.y))
+			if cell != previous: return
+	ground_camera.position = next
 
 func _operation_position(kind: String) -> Vector3:
 	match kind:
@@ -1013,14 +1058,19 @@ func _payer_in_view(head: Vector3) -> bool:
 	# The near half of the customer ring stays legible in front of the machinery.
 	var center := rack_bounds.get_center()
 	var view_side := Vector2(camera.position.x-center.x,camera.position.z-center.z)
-	return Vector2(head.x-center.x,head.z-center.z).dot(view_side) >= 0.0 \
+	return (ground_camera.active or Vector2(head.x-center.x,head.z-center.z).dot(view_side) >= 0.0) \
 		and not camera.is_position_behind(head) and PAYER_VIEW.has_point(project(head))
 
-func advance(dt: float, salute_age := -1.0, salute_variation := 0.0, crowd_speed_scale := DEFAULT_CROWD_SPEED_SCALE) -> void:
+func advance(dt: float, salute_age := -1.0, salute_variation := 0.0, crowd_speed_scale := DEFAULT_CROWD_SPEED_SCALE,
+		movement := Vector2.ZERO) -> void:
 	if state.is_empty(): return
 	time += dt
-	if release_age < 0.0 or release_age >= Release.WORKSHOP_SWAP:
+	if ground_camera.active:
+		if movement != Vector2.ZERO: _walk_ground(movement,dt)
+		camera.far = maxf(OrbitCamera.FAR,(crowd.footprint().length()+rack_bounds.size.y)*2.4)
+	elif release_age < 0.0 or release_age >= Release.WORKSHOP_SWAP or ground_camera.transitioning():
 		_update_camera(1.0-exp(-dt*4.6))
+	ground_camera.advance(camera,dt,Vector2(OrbitCamera.FOV,OrbitCamera.NEAR))
 	var floor_extent := crowd.footprint()+Vector2(2.0,1.6)
 	floor_material.set_shader_parameter("footprint",floor_extent)
 	ground.scale = Vector3(floor_extent.x*1.14,1.0,floor_extent.y*1.14)
@@ -1045,7 +1095,7 @@ func _update_camera(weight: float) -> void:
 		desired_focus = Vector3(center.x,lerpf(ground.position.y,rack_bounds.end.y,0.61),center.z)
 	var right := Vector3.UP.cross(direction).normalized()
 	var up := direction.cross(right)
-	var vertical := tan(deg_to_rad(camera.fov*0.5))
+	var vertical := tan(deg_to_rad(OrbitCamera.FOV*0.5))
 	var horizontal := vertical * float(render_size.x)/maxf(1,render_size.y)
 	var envelope := Crowd.Orbits.AXES*(crowd.orbits.base_radius+crowd.orbits.framing_band+1.4)
 	if active_totem == "eye":

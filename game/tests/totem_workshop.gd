@@ -62,8 +62,11 @@ func _company(id: String, save: String, template := {}) -> void:
 	menu._buttons[id].pressed.emit()
 	for i in 4: menu._action.pressed.emit() # confirm acquisition, then confirm activation
 	check(desk.live.active_totem == id and not menu.visible,id+" activation")
+	check(yard.ground_camera.active and yard.camera.position.y > yard.ground_camera.position.y,
+		id+" activation starts a descent from the overview")
 	for i in 76:
 		desk._advance_argus(1.0/24)
+	_check_ground_camera(desk,id)
 	check(yard._seated_count() == core,id+" completed core")
 	var original := PackedVector3Array()
 	for i in core:
@@ -151,9 +154,34 @@ func _company(id: String, save: String, template := {}) -> void:
 	root.add_child(resume)
 	resume._menu_action("continue")
 	check(resume._desk.live.active_totem == id and resume._desk.argus.active_slots == total,id+" reload")
+	check(not resume._desk.argus.ground_camera.active,id+" loading a saved totem defaults to overview")
 	check(resume._desk.argus._rack_position(total-1) == last_at,id+" reload final socket")
 	resume.free()
 	print("L04 %s: %d -> %d; %d offscreen starts; %d visible flights; %d distinct berths" % [id,core,total,arrivals.size(),in_view.size(),distinct.size()])
+
+func _check_ground_camera(desk, id: String) -> void:
+	var yard = desk.argus
+	var camera: Camera3D = yard.camera
+	var at := camera.position
+	var normal_min: float = yard.Crowd.FLOOR+yard.Crowd.NEAR_MIN_SCALE
+	var normal_max: float = yard.Crowd.FLOOR+yard.Crowd.NEAR_MAX_SCALE
+	check(at.y >= normal_min and at.y <= normal_max,id+" eye level matches paying users")
+	var ahead := -camera.transform.basis.z
+	yard.drag(Vector2(32,-30))
+	for i in 10: yard.advance(0.05,-1.0,0.0,0.6,Vector2(0,-1))
+	check(is_equal_approx(camera.position.y,at.y) and camera.position.distance_to(at) > 1.0
+		and not ahead.is_equal_approx(-camera.transform.basis.z),id+" walking and aiming preserve the same elevation")
+	yard.zoom(1.0)
+	yard.advance(0.05)
+	check(is_equal_approx(camera.position.y,at.y),id+" zoom cannot lift the ground camera")
+	var toggle := InputEventKey.new()
+	toggle.keycode = KEY_0
+	toggle.pressed = true
+	desk.get_viewport().push_input(toggle,true)
+	check(not yard.ground_camera.active,id+" pressing zero switches back to overview")
+	for i in 30: desk._advance_argus(1.0/24.0)
+	check(is_equal_approx(camera.fov,yard.OrbitCamera.FOV) and camera.position.y > at.y+1.0,
+		id+" overview lens and elevation return")
 
 func _formation_lamps(yard) -> void:
 	for fractions: Vector2 in [Vector2.ZERO,Vector2(0.3,0.7),Vector2(0,1),Vector2.ONE]:
