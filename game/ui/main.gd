@@ -9,14 +9,14 @@ const ReviewSnapshot = preload("res://local/review_snapshot.gd")
 const Opening = preload("res://opening/opening.gd")
 const CompanyMenu = preload("res://ui/company_menu.gd")
 const EYE_TEST_SEED := "res://data/test-saves/L04-eye"
-const CASH_TEST_SEED := "res://data/test-saves/L01-100m"
+const EYE_PURCHASE_SEED := "res://data/test-saves/L03-eye-purchase"
 
 var save_path := Session.SAVE_PATH
 var playtest_save_path := PlaytestSession.TEST_SAVE_PATH
 var eye_test := OS.get_cmdline_user_args().has("--eye-playtest")
 var eye_test_save_path := "user://eye-test-company"
-var cash_test := OS.get_cmdline_user_args().has("--cash-playtest")
-var cash_test_save_path := "user://l01-100m-company"
+var eye_purchase_test := OS.get_cmdline_user_args().has("--eye-purchase-playtest")
+var eye_purchase_save_path := "user://eye-purchase-company"
 var _menu := CompanyMenu.new()
 var _session: Session
 var _desk: Studio
@@ -40,8 +40,8 @@ func _ready() -> void:
 	_menu.action.connect(_menu_action)
 	_menu.slot_chosen.connect(_slot_chosen)
 	_menu.confirmed.connect(_confirm)
-	if eye_test or cash_test:
-		save_path = eye_test_save_path if eye_test else cash_test_save_path
+	if eye_test or eye_purchase_test:
+		save_path = eye_test_save_path if eye_test else eye_purchase_save_path
 		playtest_save_path = save_path + "-playtest"
 		_load_slot(1)
 	else:
@@ -58,7 +58,7 @@ func _show_title() -> void:
 	_on_back = Callable()
 	var new_label := "新游戏"
 	if eye_test: new_label = "重新生成巨瞳"
-	elif cash_test: new_label = "重置一亿测试档"
+	elif eye_purchase_test: new_label = "重置巨瞳购买测试"
 	_menu.show_title(Session.latest_slot(_rows) > 0, _has_saves(_rows), new_label)
 	_menu.show()
 	if DisplayServer.get_name() != "headless" and not is_instance_valid(_prepared_desk):
@@ -95,13 +95,13 @@ func _menu_action(id: String) -> void:
 
 func _new_game() -> void:
 	var slots := Session.list_slots(save_path)
-	if eye_test or cash_test:
+	if eye_test or eye_purchase_test:
 		_on_back = _show_title
 		_on_confirm = _load_slot.bind(1, true, int(slots[0].revision))
 		if eye_test:
 			_menu.show_confirm("重新生成巨瞳？", "测试档 01 将回到 L04 巨瞳的初始状态。", "重新生成")
 		else:
-			_menu.show_confirm("重置一亿测试档？", "测试档 01 将回到 L01，余额恢复为一亿。", "重置")
+			_menu.show_confirm("重置巨瞳购买测试？", "测试档 01 将回到 L03，恢复为尚未购入全知之瞳的初始状态。", "重置")
 		return
 	for slot: Dictionary in slots:
 		if not slot.occupied:
@@ -183,7 +183,7 @@ func _load_slot(id: int, fresh := false, revision := Session.ANY_REVISION) -> vo
 	var seed := ""
 	if id == 1:
 		if eye_test: seed = EYE_TEST_SEED
-		elif cash_test: seed = CASH_TEST_SEED
+		elif eye_purchase_test: seed = EYE_PURCHASE_SEED
 	var result := candidate.open_slot(id, fresh, revision, save_path, request_setup, seed)
 	if not result.ok:
 		if _desk == null:

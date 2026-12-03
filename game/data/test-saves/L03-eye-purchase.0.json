@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "revision": 1,
+  "wall": 0,
+  "payload": {
+    "schema": 1,
+    "ruleset": "round-02-v6",
+    "state": {
+      "time": 0,
+      "level": 2,
+      "cash": 64000000,
+      "seats": 0,
+      "capacity": 31667,
+      "pending": 0,
+      "agents": [0, 0, 0, 0, 0],
+      "ratios": [0, 0, 0, 0, 0],
+      "points": 0,
+      "fee": 1,
+      "human_fee": 1,
+      "agent_fee": 1,
+      "audit_load": 1,
+      "audit_fee": 1,
+      "efficiency": 1,
+      "permit": 1,
+      "paused": false,
+      "policy": {},
+      "job": {},
+      "bought": {},
+      "learned": {},
+      "compute_installations": 1,
+      "owned_totems": {},
+      "active_totem": "",
+      "totem_switch_at": 0
+    }
+  }
+}
