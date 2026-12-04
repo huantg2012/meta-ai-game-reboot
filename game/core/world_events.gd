@@ -737,13 +737,20 @@ static func _effect_impact(effects: Array, choices: Array) -> int:
 	return impact
 
 
-func _active_effects(item: Dictionary) -> Array[Dictionary]:
+func _active_effects(item: Dictionary, include_hud := false) -> Array[Dictionary]:
 	var effects: Array[Dictionary] = []
-	for term: Dictionary in item.terms:
+	for i in item.terms.size():
+		var term: Dictionary = item.terms[i]
 		if term.has("uses") and int(term.remaining) <= 0: continue
 		var impact := _term_impact(term)
 		if impact != Impact.NEUTRAL:
-			effects.append({"impact":impact, "text":Text.offer(term), "brief":Text.offer_brief(term)})
+			var line := {"impact":impact, "text":Text.offer(term), "brief":Text.offer_brief(term)}
+			if include_hud:
+				# A contract may outlive its market terms. Use the term deadline.
+				line.hud = {"slot":i, "op":term.op, "until":item.end}
+				if term.op == "split":
+					line.hud.detail = "%s，首批交付 %s" % [line.text, Text._percent(term.value)]
+			effects.append(line)
 	var actions: Array = item.definition.get("actions" if item.phase == "warning" else "default_actions", [])
 	for action: Dictionary in actions:
 		if item.claimed and item.phase != "warning": continue
@@ -1004,7 +1011,7 @@ func view(time: float, context: Dictionary) -> Dictionary:
 				summary = summary+"。"+offer_text if item.armed else offer_text
 		var deadline := float(item.get("contract_end", item.end)) if item.armed else float(item.end)
 		var started := float(item.contract_baseline.time) if item.armed else float(item.start)
-		var effect_lines := _active_effects(item)
+		var effect_lines := _active_effects(item, int(context.level) <= 7)
 		var guidance: String = event.response if not item.claimed and item.phase == "warning" else ""
 		if item.armed:
 			if item.contract.has("confirm"):

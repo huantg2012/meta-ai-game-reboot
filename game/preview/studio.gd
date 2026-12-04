@@ -7,6 +7,7 @@ signal company_setup_finished
 const Session = preload("res://preview/studio_session.gd")
 const Opening = preload("res://opening/opening.gd")
 const StudioMenu = preload("res://ui/studio_menu.gd")
+const WorldEffectStrip = preload("res://ui/world_effect_strip.gd")
 const TotemEffectStrip = preload("res://ui/totem_effect_strip.gd")
 const TotemMenu = preload("res://ui/totem_menu.gd")
 const Argus = preload("res://preview/argus/exchange.gd")
@@ -141,6 +142,7 @@ var is_capturing := false
 var keyboard_navigation := false
 var buttons: Dictionary = {}
 var model_menu := StudioMenu.new()
+var world_effects := WorldEffectStrip.new()
 var totem_effects := TotemEffectStrip.new()
 var totem_menu := TotemMenu.new()
 var main_font := SystemFont.new()
@@ -323,6 +325,10 @@ func _ready() -> void:
 	add_child(release_sound)
 	_controls()
 	_sync_company_controls()
+	world_effects.build(heavy)
+	world_effects.make_tooltip = order_content._make_custom_tooltip
+	add_child(world_effects)
+	move_child(world_effects,model_menu.get_index())
 	totem_effects.make_tooltip = order_content._make_custom_tooltip
 	add_child(totem_effects)
 	move_child(totem_effects,model_menu.get_index())
@@ -1004,6 +1010,7 @@ func _callout_fits(bounds: Rect2) -> bool:
 	var screen := Rect2(overlay.position+bounds.position,bounds.size)
 	if screen.intersects(event_strip.occupied_rect()): return false
 	if totem_effects.visible and screen.intersects(totem_effects.get_rect()): return false
+	if world_effects.visible and screen.intersects(world_effects.get_rect()): return false
 	if scene_actions.visible and (screen.intersects(research_marker) or screen.intersects(evolve_marker)): return false
 	return not camera_hint.visible or not screen.intersects(camera_hint.get_rect())
 
@@ -1021,6 +1028,8 @@ func _refresh() -> void:
 	var previous := live
 	live=game_query.call() if game_query.is_valid() else session.query()
 	totem_effects.sync(str(live.get("active_totem","")) if int(live.level) < 7 else "")
+	var active_events: Array = live.get("world", {}).get("active", []) if int(live.level) < 7 else []
+	world_effects.sync(active_events, float(live.time), scene_area, totem_effects.size.y + 5 if totem_effects.visible else 0.0)
 	if totem_menu.visible: totem_menu.sync(live)
 	if model_menu.page == "world" and live.has("world"):
 		if int(live.world.revision) != world_revision or world_tab == "calendar" and live.world.calendar_key != world_calendar_key:
@@ -1498,6 +1507,9 @@ func _position_scene_actions() -> void:
 	if camera_hint.visible and Rect2(lab_dock,ACTION_MARKER_SIZE).intersects(camera_hint.get_rect()):
 		lab_dock.y = maxf(field.position.y,camera_hint.position.y-ACTION_MARKER_SIZE.y-6)
 	var effect_area := totem_effects.get_rect().grow(5) if totem_effects.visible else Rect2()
+	if world_effects.visible:
+		var timed_area := world_effects.get_rect().grow(5)
+		effect_area = effect_area.merge(timed_area) if totem_effects.visible else timed_area
 	var evolve_dock := Vector2(lab_dock.x,field.position.y)
 	if Rect2(evolve_dock,ACTION_MARKER_SIZE).intersects(effect_area):
 		evolve_dock.y = effect_area.end.y

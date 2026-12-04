@@ -94,7 +94,35 @@ func _worship_menu(save: String) -> void:
 	desk.buttons.totems.pressed.emit()
 	check(menu._statuses.eye.text == "已购买" and menu._action.disabled,
 		"closed totem stays owned and shows the remaining cooldown")
+	menu.dismiss()
+	_world_effect_badges(main._session._economy, desk)
 	main.free()
+
+
+func _world_effect_badges(company, desk) -> void:
+	var world = company._world
+	world.start(world.catalog.open_weights, company._state.time)
+	desk._refresh()
+	var strip = desk.world_effects
+	var badges: Array = strip._badges.values()
+	check(strip.visible and badges.size() == 2, "one active event can grant both a benefit and a penalty")
+	if badges.size() != 2: return
+	var income = badges[0]
+	var coupon = badges[1]
+	var tip = income._make_custom_tooltip(income.tooltip_text)
+	check(not income.beneficial and coupon.beneficial and "人类订阅收入降低 6%" in tip.description.text
+		and "开放权重免登记" in tip.description.text and "剩余 10:00" in tip.description.text,
+		"event tooltip names the source, active effect, and term deadline")
+	company.advance(2, false)
+	desk._refresh()
+	check("剩余 09:58" in tip.description.text, "open tooltip follows game time without a second hover")
+	tip.free()
+	world.use_term(world.term("price", ["engine"]))
+	desk._refresh()
+	check(strip._badges.values() == [income], "using the last discount removes only its own badge")
+	company.advance(600, false)
+	desk._refresh()
+	check(not strip.visible, "an expired modifier leaves no event badge")
 
 
 func _solid_penguin(template: Dictionary) -> void:

@@ -9,8 +9,12 @@ func _get_tooltip(at_position: Vector2) -> String:
 	return describe.call(at_position) if describe.is_valid() else ""
 
 
+class TooltipCard extends PanelContainer:
+	var description := Label.new()
+
+
 func _make_custom_tooltip(for_text: String) -> Control:
-	var panel := PanelContainer.new()
+	var panel := TooltipCard.new()
 	var paper := StyleBoxFlat.new()
 	paper.bg_color = Color("#20343a")
 	paper.border_color = Color("#6b8b80")
@@ -19,7 +23,7 @@ func _make_custom_tooltip(for_text: String) -> Control:
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
 		paper.set_content_margin(side,10.0)
 	panel.add_theme_stylebox_override("panel",paper)
-	var description := Label.new()
+	var description := panel.description
 	description.custom_minimum_size.x = 262.0
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.add_theme_font_override("font",tooltip_font)
