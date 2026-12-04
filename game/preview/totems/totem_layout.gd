@@ -2,6 +2,8 @@ extends RefCounted
 ## One stable, append-only socket per delivered piece of hardware. Positions
 ## are expressed in the workshop's coordinate system, including for 2D views.
 const SolidEye = preload("res://preview/totems/solid_eye.gd")
+const CathedralLayout = preload("res://preview/totems/cathedral_layout.gd")
+const RackLayout = preload("res://preview/argus/rack_layout.gd")
 const PITCH := SolidEye.PITCH
 const FRAME := Basis(Vector3.UP,32.0*PI/180.0)
 const ORIGIN := Vector3(-1.8,1.3,-5.4)
@@ -9,6 +11,7 @@ const MACHINE := AABB(Vector3(-1.09,0,-0.935),Vector3(2.18,1.64,1.87))
 const EYE_EQUATOR := 5
 const EYE_SUSPENSION := Vector3.UP * 8.88
 const EYE_CORE_PAIRS := 110
+const CATHEDRAL_CORE := 2_400
 const IMPORTED := ["penguin","twin_towers"]
 static var layouts: Dictionary = {}
 
@@ -33,6 +36,8 @@ class Shape:
 	var cells: Dictionary = {}
 	var eye_extent := BoundsHistory.new()
 	var eye_builder: SolidEye
+	var cathedral: CathedralLayout
+	var facing := FRAME
 	var core := 0
 	var layer := 0
 	var offset_y := 0.0
@@ -51,7 +56,7 @@ class Shape:
 
 	func append_socket(position: Vector3) -> void:
 		points.append(position)
-		var box := Transform3D(FRAME,position) * MACHINE
+		var box := Transform3D(facing,position) * MACHINE
 		extent.add(points.size(),box)
 
 static func imported_ids() -> Array:
@@ -106,11 +111,17 @@ static func available(id: String) -> bool:
 	return core_count(id) > 0
 
 static func core_count(id: String) -> int:
+	if id == "cathedral": return CATHEDRAL_CORE
 	return _shape(id).core if id == "eye" or id in IMPORTED else 0
 
 static func socket(id: String, index: int) -> Transform3D:
 	var shape := _ensure(id,index+1)
-	return Transform3D(FRAME,shape.points[index])
+	return Transform3D(shape.facing,shape.points[index])
+
+static func cathedral_cell(index: int) -> Vector3i:
+	var shape := _shape("cathedral")
+	shape.cathedral.ensure(index+1)
+	return shape.cathedral.cells[index]
 
 static func bounds(id: String, count: int) -> AABB:
 	if count <= 0: return AABB(ORIGIN,Vector3.ZERO)
@@ -123,6 +134,12 @@ static func _shape(id: String) -> Shape:
 		shape.eye_builder = SolidEye.new()
 		_append_eye_pairs(shape,EYE_CORE_PAIRS)
 		shape.core = EYE_CORE_PAIRS * 2
+		layouts[id] = shape
+		return shape
+	if id == "cathedral":
+		shape.cathedral = CathedralLayout.new()
+		shape.facing = Basis.IDENTITY
+		shape.core = CATHEDRAL_CORE
 		layouts[id] = shape
 		return shape
 	if id not in IMPORTED: return shape
@@ -146,6 +163,11 @@ static func _ensure(id: String, count: int) -> Shape:
 	if id == "eye":
 		if shape.points.size() < count:
 			_append_eye_pairs(shape,ceili(count * 0.5))
+		return shape
+	if id == "cathedral":
+		shape.cathedral.ensure(count)
+		for index in range(shape.points.size(),count):
+			shape.append_socket(RackLayout.position(shape.cathedral.cells[index]))
 		return shape
 	while shape.points.size() < count and shape.core > 0:
 		if shape.scarf_folds:

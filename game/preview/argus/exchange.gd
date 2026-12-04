@@ -23,8 +23,8 @@ const CAMERA_REFERENCE := Vector2(400,230)
 const PAYER_VIEW := Rect2(27,24,346,180)
 const DEFAULT_CROWD_SPEED_SCALE := 0.60
 # The reinforced foundation fits within one cell on both ground axes.
-const RACK_PITCH_XZ := Vector2(2.50,2.375)
-const RACK_PITCH_Y := 1.64
+const RACK_PITCH_XZ := Vector2(RackLayout.PITCH.x,RackLayout.PITCH.z)
+const RACK_PITCH_Y := RackLayout.PITCH.y
 const INDIVIDUAL_RACKS := 24
 const RACK_FLASH_SECONDS := 0.28
 const RACK_FALL := 0.64
@@ -256,8 +256,7 @@ func _vault_origin(index: int) -> Vector3:
 	return VAULT+Vector3((index/2)*1.86,0.04*(index%2),(index%2)*1.65)
 
 func _slot_position(cell: Vector3i) -> Vector3:
-	return Vector3(-4.25+cell.x*RACK_PITCH_XZ.x,-0.825+cell.y*RACK_PITCH_Y,
-		-0.90-cell.z*RACK_PITCH_XZ.y)
+	return RackLayout.position(cell)
 
 func _block(extent: Vector3, color: Color, at: Vector3) -> MeshInstance3D:
 	var box := BoxMesh.new()
@@ -313,6 +312,12 @@ func _rack_position(index: int) -> Vector3:
 func _rack_transform(index: int) -> Transform3D:
 	if not active_totem.is_empty(): return TotemLayout.socket(active_totem,index)
 	return Transform3D(Basis.IDENTITY,_slot_position(rack_cells[index]))
+
+func _uses_grounded_grid() -> bool:
+	return active_totem.is_empty() or active_totem == "cathedral"
+
+func _grounded_cell(index: int) -> Vector3i:
+	return TotemLayout.cathedral_cell(index) if active_totem == "cathedral" else rack_cells[index]
 
 func _equip_generation(level: int) -> void:
 	if level == hardware_level: return
@@ -388,7 +393,7 @@ func apply(next: Dictionary) -> void:
 	var old_stock := visible_stock
 	visible_stock = _stock_count(float(next.cash))
 	if has_new_extent or changing_level:
-		if active_totem.is_empty():
+		if _uses_grounded_grid():
 			_rebuild_footprint(desired)
 		else:
 			_rebuild_totem_footprint(desired,0 if first or switching or desired < active_slots else active_slots)
@@ -399,7 +404,7 @@ func apply(next: Dictionary) -> void:
 			for i in mini(desired,towers.size()):
 				towers[i].transform = _rack_transform(i)
 		crowd.reserve_workshop(required_procession_radius,first or changing_level)
-		if desired > 0 and hardware_level >= 4 and active_totem.is_empty():
+		if desired > 0 and hardware_level >= 4 and _uses_grounded_grid():
 			var array_width := minf(6.0,rack_bounds.size.x)
 			var array_half_width := array_width*0.5+0.75
 			if changing_level or not is_equal_approx(array_width,array_mesh_width):
@@ -407,7 +412,7 @@ func apply(next: Dictionary) -> void:
 				array_mesh_width = array_width
 			array_anchor = 0
 			for i in desired:
-				if rack_cells[i].y > rack_cells[array_anchor].y: array_anchor = i
+				if _grounded_cell(i).y > _grounded_cell(array_anchor).y: array_anchor = i
 			var highest := _rack_position(array_anchor)
 			var top: float = highest.y+towers[0].mesh.get_aabb().end.y
 			array_structure.position = Vector3(highest.x,top-0.125,highest.z)
@@ -530,7 +535,7 @@ func _rebuild_footprint(active: int) -> void:
 	occupied_footings.clear()
 	rack_bounds = AABB(_rack_position(0)-Vector3(1.125,0.875,1.0),Vector3(2.25,0.875,2.0))
 	for i in active:
-		var cell := rack_cells[i]
+		var cell := _grounded_cell(i)
 		occupied_footings[Vector2i(cell.x,cell.z)] = cell.y+1
 		var at := _rack_position(i)
 		rack_bounds = rack_bounds.expand(at-Vector3(1.27,0,1.13))
@@ -781,7 +786,7 @@ func set_ground_view(enabled: bool) -> void:
 	hold_overview_pose = overview_adjusted
 	if ground_camera.adjusted: return
 	var center := rack_bounds.get_center()
-	var facing := Basis.IDENTITY if active_totem.is_empty() else TotemLayout.FRAME
+	var facing := Basis.IDENTITY if _uses_grounded_grid() else TotemLayout.FRAME
 	var heading := facing*Vector3(0.65,0.0,1.0)
 	var extent := Crowd.Orbits.AXES*(_procession_outer_radius()+0.50)
 	# Follow the front-right ray from the monument to the procession's ellipse.
@@ -805,8 +810,8 @@ func _ground_limit(at: Vector3) -> Vector3:
 func _walk_ground(movement: Vector2, dt: float) -> void:
 	var at := ground_camera.position
 	var next := _ground_limit(at+ground_camera.motion(movement,dt))
-	# Walk under the suspended eye. On the regular campus, stop at the plinths.
-	if active_totem.is_empty():
+	# Grounded formations stop the camera at the edge of the plinths.
+	if _uses_grounded_grid():
 		var origin := _slot_position(Vector3i.ZERO)
 		var relative := next-origin
 		var cell := Vector2i(roundi(relative.x/RACK_PITCH_XZ.x),roundi(-relative.z/RACK_PITCH_XZ.y))
@@ -883,8 +888,8 @@ func _apply_release_pose() -> void:
 	var assembling := release_age >= 0.0
 	for i in mini(active_slots,towers.size()):
 		var delay := 0.18*fposmod(i*0.618,1.0)
-		if active_totem.is_empty():
-			var cell := rack_cells[i]
+		if _uses_grounded_grid():
+			var cell := _grounded_cell(i)
 			delay = 0.027*cell.z+0.014*cell.y+0.012*absf(cell.x)
 		var amount := Release.workshop_shape(release_age,delay) if assembling else Vector3.ONE
 		var tower := towers[i]
@@ -1121,6 +1126,8 @@ func _update_camera(weight: float) -> void:
 		rack_bounds.position.z*0.15+0.35)
 	if active_totem in ["eye","penguin"]:
 		desired_focus = Vector3(center.x,lerpf(ground.position.y,rack_bounds.end.y,0.61),center.z)
+	elif active_totem.is_empty():
+		desired_focus = desired_focus.lerp(center,smoothstep(24.0,192.0,float(active_slots)))
 	var right := Vector3.UP.cross(direction).normalized()
 	var up := direction.cross(right)
 	var vertical := tan(deg_to_rad(OrbitCamera.FOV*0.5))
@@ -1177,8 +1184,8 @@ func _update_compute_load(load: Vector2, volume: float, slots: int, first: bool,
 		if not first and (refit or i>=active_slots):
 			_retarget_power(towers[i],motion,Vector2.ZERO,true,0.0)
 		var delay := 0.17*fposmod(i*0.618,1.0)
-		if active_totem.is_empty():
-			var cell := rack_cells[i]
+		if _uses_grounded_grid():
+			var cell := _grounded_cell(i)
 			delay = cell.y*0.024+absf(cell.x)*0.020
 		if next.y < motion.target.y: delay = 0.18-delay
 		_retarget_power(towers[i],motion,next,first,delay)
@@ -1328,7 +1335,7 @@ func _equipment(dt: float) -> void:
 		var fade := 1.0-smoothstep(0.65,DELIVERY_GLOW,time-last_impact)
 		settled_racks.material_override.set_shader_parameter("delivery_trace",Vector3(delivery_first,_seated_count(),fade))
 		if fade == 0.0: delivery_first = -1
-	if hardware_level >= 4 and active_slots > 0 and active_totem.is_empty():
+	if hardware_level >= 4 and active_slots > 0 and _uses_grounded_grid():
 		if array_load.advance(dt):
 			array_structure.material_override.set_shader_parameter("transfer",array_load.progress())
 		array_structure.visible = array_anchor < _seated_count()

@@ -293,6 +293,7 @@ func _totem_rows() -> Array[Dictionary]:
 	var job: Dictionary = _state.job
 	for id: String in Totems.MODELS:
 		var definition: Dictionary = Totems.MODELS[id]
+		if int(_state.level)+1 > int(definition.get("last_stage",_catalog.stages.size())): continue
 		var buy := _totem_reason(id, true)
 		var activate := _totem_reason(id, false)
 		var remaining := -1.0

@@ -6,7 +6,7 @@ const EFFECTS := ["capacity_packs", "demand_fraction", "demand_batch", "multiply
 const Totems = preload("res://core/totems.gd")
 const ComputeInstallations = preload("res://core/compute_installations.gd")
 
-var available_totems: Array[String] = ["eye"]
+var available_totems: Array[String] = ["eye","cathedral"]
 var totem_stage_limits: Dictionary
 var ruleset: String
 var initial: Dictionary
@@ -33,7 +33,9 @@ static func from_document(document: Variant, imported_totems: Array = [], stage_
 	return result
 
 func totem_model_ready(id: String, stage: int) -> bool:
-	return available_totems.has(id) and stage <= int(totem_stage_limits.get(id,stages.size()))
+	var definition: Dictionary = Totems.MODELS.get(id,{})
+	var last := mini(int(definition.get("last_stage",stages.size())),int(totem_stage_limits.get(id,stages.size())))
+	return available_totems.has(id) and stage <= last
 
 
 func stage_at(level: int) -> Dictionary:

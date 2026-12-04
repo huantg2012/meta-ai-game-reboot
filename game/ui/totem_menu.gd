@@ -25,6 +25,11 @@ const BADGES := {
 		"...#.........", "...##........", "..###....#...", "..###...##...", "..###..###...",
 		"..###..###...", "..###..###...", "..###..###...", "..###..###...",
 	],
+	"cathedral": [
+		"...#.....#...", "...#.....#...", "..###...###..", "..###...###..",
+		"..####.####..", ".###########.", ".#####.#####.", ".#####.#####.",
+		"#############",
+	],
 }
 
 var _font: Font
@@ -165,20 +170,20 @@ func _emblem(id: String) -> Texture2D:
 func open(state: Dictionary, return_focus: Control) -> void:
 	if state.get("totems", []).is_empty(): return
 	_return_focus = return_focus
-	if _buttons.is_empty():
-		for row: Dictionary in state.totems:
-			var button := Button.new()
-			button.name = row.id
-			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			button.toggle_mode = true
-			button.custom_minimum_size.y = 39
-			button.icon = _emblem(row.id)
-			button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			button.add_theme_constant_override("h_separation", 9)
-			_style_button(button)
-			button.pressed.connect(_select.bind(row.id))
-			_catalogue.add_child(button)
-			_buttons[row.id] = button
+	for row: Dictionary in state.totems:
+		if _buttons.has(row.id): continue
+		var button := Button.new()
+		button.name = row.id
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.toggle_mode = true
+		button.custom_minimum_size.y = 39
+		button.icon = _emblem(row.id)
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		button.add_theme_constant_override("h_separation", 9)
+		_style_button(button)
+		button.pressed.connect(_select.bind(row.id))
+		_catalogue.add_child(button)
+		_buttons[row.id] = button
 	_selected = str(state.active_totem)
 	if _selected.is_empty(): _selected = state.totems[0].id
 	_confirm = ""
@@ -208,7 +213,10 @@ func sync(state: Dictionary) -> void:
 	if row.is_empty():
 		dismiss()
 		return
+	for id: String in _buttons:
+		_buttons[id].visible = _state.totems.any(func(entry: Dictionary) -> bool: return entry.id == id)
 	for entry: Dictionary in _state.totems:
+		if not _buttons.has(entry.id): continue
 		var button: Button = _buttons[entry.id]
 		var suffix := ""
 		if entry.active: suffix = "　激活中"

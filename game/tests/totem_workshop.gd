@@ -3,6 +3,7 @@ extends SceneTree
 const Game = preload("res://ui/main.tscn")
 const Store = preload("res://local/save_store.gd")
 const Layout = preload("res://preview/totems/totem_layout.gd")
+const RackLayout = preload("res://preview/argus/rack_layout.gd")
 const Fixture = preload("res://tests/totem_model_fixture.gd")
 var errors: Array[String] = []
 
@@ -26,9 +27,74 @@ func run() -> void:
 	else:
 		_company(template.id,scratch.get_current_dir().path_join("company"),template)
 	_company("eye",scratch.get_current_dir().path_join("eye"))
+	_cube_and_cathedral(scratch.get_current_dir().path_join("cathedral"))
 	for error in errors: push_error(error)
 	print("Totem construction: %d failure(s)" % errors.size())
 	quit(0 if errors.is_empty() else 1)
+
+func _cube_and_cathedral(save: String) -> void:
+	var cube := RackLayout.new()
+	cube.ensure(400)
+	var installed := cube.cells.slice(0,400)
+	cube.ensure(2_400)
+	check(cube.cells.slice(0,400) == installed,"extending the cube keeps every existing berth")
+	var seen := {}
+	var low := cube.cells[0]
+	var high := low
+	var supported := true
+	for cell in cube.cells.slice(0,2_400):
+		supported = supported and (cell.y == 0 or seen.has(cell-Vector3i.UP))
+		seen[cell] = true
+		low = low.min(cell)
+		high = high.max(cell)
+	var span := Vector3(high-low+Vector3i.ONE)*RackLayout.PITCH
+	check(supported and seen.size() == 2_400 and span[span.max_axis_index()]-span[span.min_axis_index()] <= 3.0,
+		"the mature cube is compact with supported and distinct berths")
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json")).presets.expanded.L7
+	doc.state.compute_installations = 2_400
+	doc.state.capacity = 2_400*5_600_000_000.0/11.0
+	doc.state.cash = 100_000_000_000_000.0
+	if Store.new(save).save(doc,Time.get_unix_time_from_system()) != OK:
+		check(false,"could not save the cathedral fixture")
+		return
+	var main := Game.instantiate()
+	main.save_path = save
+	root.add_child(main)
+	main._menu_action("continue")
+	var desk = main._desk
+	if desk == null:
+		check(false,"could not open the cathedral fixture")
+		main.free()
+		return
+	desk.set_process(false)
+	for i in 350:
+		if not desk.company_starting(): break
+		desk._advance_company_setup(1.0/24.0)
+	main._session.set_paused(true)
+	desk._refresh()
+	var yard = desk.argus
+	check(yard._seated_count() == 2_400 and yard._rack_position(2399) == RackLayout.position(cube.cells[2399]),
+		"the unactivated L07 company seats all machines in the cube")
+	var device: Mesh = yard.settled_racks.multimesh.mesh
+	desk.buttons.totems.pressed.emit()
+	var menu = desk.totem_menu
+	menu._buttons.cathedral.pressed.emit()
+	for i in 4: menu._action.pressed.emit()
+	check(yard.active_totem == "cathedral" and yard.ground_camera.active and not yard.reform_sources.is_empty(),
+		"the main-scene purchase and activation reform the cube and descend to the ground")
+	for i in 90: desk._advance_argus(1.0/30.0)
+	check(yard.occupied_footings.get(Vector2i(-2,4)) == 28 and yard.occupied_footings.get(Vector2i(5,4)) == 28
+		and yard.settled_racks.multimesh.mesh == device and yard.array_structure.visible,
+		"the church reproduces both original spires and the native hardware")
+	var before: Vector3 = yard._rack_position(2399)
+	var index := 0
+	while index < desk.current_order_count and desk.rows[index].id != "L7/BUY/rack": index += 1
+	desk._order(index)
+	for i in 110: desk._advance_argus(1.0/30.0)
+	check(yard._seated_count() == 2411 and yard._rack_position(2399) == before,
+		"the cathedral receives a normal order without moving its existing core")
+	main.free()
+
 
 func _project_delivery(save: String) -> void:
 	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json")).presets.expanded.L6

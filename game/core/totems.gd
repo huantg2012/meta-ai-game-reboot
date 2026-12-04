@@ -22,6 +22,11 @@ const MODELS := {
 		"intent": "守住现有订户，应对世界事件引发的退订。",
 		"factors": {"event_churn": 0.55, "human_revenue": 1.12, "hardware_price": 1.20},
 	},
+	"cathedral": {
+		"name": "算力圣堂", "level": 7, "last_stage": 7, "cash": 30_000_000_000_000.0,
+		"intent": "扩建算力圣堂，以研究速度换取扩容折扣和更轻的研究负载。",
+		"factors": {"hardware_price": 0.85, "research_lock": 0.82, "research_speed": 0.90},
+	},
 }
 const LABELS := {
 	"research_speed": "普通研究推进速度", "research_price": "普通研究现金费用", "research_lock": "普通研究开工锁定算力",

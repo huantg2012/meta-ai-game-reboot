@@ -16,6 +16,7 @@ func _initialize() -> void:
 	presets = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json")).presets
 	events = World.load_data()
 	_ownership_and_research()
+	_cathedral()
 	_hardware_orders()
 	_penguin_project()
 	_evolution_refits_capacity()
@@ -48,7 +49,7 @@ func _act(company: Economy, type: String, id: String) -> Dictionary:
 func _ownership_and_research() -> void:
 	var company := _company(4)
 	var previous := company.view()
-	_check(previous.totems.map(func(row): return row.id) == ["eye","penguin","twin_towers"] and previous.active_totem == "", "remaining catalog entries")
+	_check(previous.totems.map(func(row): return row.id) == ["eye","penguin","twin_towers","cathedral"] and previous.active_totem == "", "remaining catalog entries")
 	_check(_act(_company(2), "buy_totem", "eye").get("reason") == "wrong_stage", "honor debut generation")
 	var poor := Economy.new(catalog)
 	var empty := company.export_state()
@@ -101,6 +102,26 @@ func _ownership_and_research() -> void:
 	var faulty := copy.export_state()
 	faulty.state.active_totem = "unknown"
 	_check(not copy.restore(faulty) and copy.snapshot().active_totem == "penguin", "reject invalid ownership atomically")
+
+
+func _cathedral() -> void:
+	const PRICE := 30_000_000_000_000.0
+	var early := _company(6)
+	_check(_act(early,"buy_totem","cathedral").get("reason") == "wrong_stage","the cathedral opens at THEMIS")
+	var company := _company(7)
+	var before := company.view()
+	var rack := company._purchase_quote("L7/BUY/rack")
+	var study := company._job_quote("research","L7/RES/product")
+	_check(_act(company,"buy_totem","cathedral").ok and company.snapshot().cash == before.cash-PRICE,
+		"the cathedral license charges its posted price")
+	_check(_act(company,"activate_totem","cathedral").ok,"owned cathedral can be activated")
+	var reduced := company._job_quote("research","L7/RES/product")
+	_check(company._purchase_quote("L7/BUY/rack").cash == ceilf(float(rack.cash)*0.85)
+		and reduced.capacity == ceilf(float(study.capacity)*0.82)
+		and is_equal_approx(reduced.duration*0.90,study.duration),"cathedral applies its two benefits and its research tradeoff")
+	var restored := _company(7)
+	_check(restored.restore(company.export_state()) and restored.snapshot().active_totem == "cathedral",
+		"cathedral ownership and activation survive reload")
 
 
 func _hardware_orders() -> void:
