@@ -43,6 +43,7 @@ class Shape:
 	var offset_y := 0.0
 	var last_stage := 0
 	var scarf_folds := false
+	var scarf_depths: Dictionary[Vector2i,Vector2i] = {}
 	var extension: Array[Vector3i] = []
 	var repeat_step := Vector3i.ZERO
 
@@ -51,8 +52,20 @@ class Shape:
 		cells[cell] = true
 		var local := Vector3(cell) * PITCH
 		# Break the long vertical gaps between cylindrical racks in each course.
-		if scarf_folds: local.x += (float(cell.y % 2)-0.5)*PITCH.x*0.44
+		if scarf_folds:
+			var column := Vector2i(cell.x,cell.y)
+			var span: Vector2i = scarf_depths.get(column,Vector2i(cell.z,cell.z))
+			scarf_depths[column] = Vector2i(mini(span.x,cell.z),maxi(span.y,cell.z))
+			local.x += (float(cell.y % 2)-0.5)*PITCH.x*0.44
 		append_socket(ORIGIN + FRAME * local + Vector3.UP * offset_y)
+
+	func extend_scarf_to(cell: Vector3i) -> void:
+		# Join each fold to the occupied depth at this height and width.
+		# Growing from the existing span keeps every delivery free of enclosed gaps.
+		var span: Vector2i = scarf_depths.get(Vector2i(cell.x,cell.y),Vector2i(cell.z,cell.z))
+		for z in range(span.y+1,cell.z+1): add(Vector3i(cell.x,cell.y,z))
+		for z in range(span.x-1,cell.z-1,-1): add(Vector3i(cell.x,cell.y,z))
+		add(cell)
 
 	func append_socket(position: Vector3) -> void:
 		points.append(position)
@@ -186,7 +199,7 @@ static func _append_scarf_fold(shape: Shape) -> void:
 			var outward := mini(length,2)
 			var trailing := length - outward
 			var offset := shape.repeat_step*outward + Vector3i(-trailing,3*rise+(trailing+1)/2,2*(span-length)-4*trailing)
-			for cell in shape.extension: shape.add(cell+offset)
+			for cell in shape.extension: shape.extend_scarf_to(cell+offset)
 
 # Both faces grow in mirrored pairs, in the same order at every installation size.
 static func _append_eye_pairs(shape: Shape, pairs: int) -> void:

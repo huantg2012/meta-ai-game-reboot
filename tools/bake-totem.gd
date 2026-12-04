@@ -86,6 +86,15 @@ func _collect(node: Node, parent: Transform3D, inherited: String) -> void:
 	for child in node.get_children(): _collect(child,space,role)
 
 func _sample(id: String, width: int, workshop_penguin: bool) -> Dictionary:
+	if workshop_penguin:
+		var faces := PackedVector3Array()
+		for part in parts: faces.append_array(part.faces)
+		var sculpture := PenguinProfile.refine(faces,bounds)
+		if sculpture.get("sockets",[]).size() != PenguinProfile.CORE_COUNT:
+			printerr("The penguin cannot fit its solid construction budget at this scale.")
+			return {}
+		return {"schema":1,"id":id,"last_stage":7,"offset_y":-2.50,"scarf_folds":true,
+			"sockets":sculpture.sockets.map(_xyz),"extension":sculpture.extension.map(_xyz),"step":_xyz(sculpture.step)}
 	var scale_factor := float(width-1)*Layout.PITCH.x/bounds.size.x
 	var base := Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
 	var blocked: Array[AABB] = []
@@ -113,11 +122,6 @@ func _sample(id: String, width: int, workshop_penguin: bool) -> Dictionary:
 					if blocked.any(func(box: AABB) -> bool: return box.intersects(machine)): continue
 					cells[cell] = 0 if part.role == "outline_" else 1
 	if body.is_empty(): return {}
-	if workshop_penguin:
-		var sculpture := PenguinProfile.refine(body)
-		if sculpture.sockets.size() != PenguinProfile.CORE_COUNT: return {}
-		return {"schema":1,"id":id,"last_stage":7,"offset_y":-2.50,"scarf_folds":true,
-			"sockets":sculpture.sockets.map(_xyz),"extension":sculpture.extension.map(_xyz),"step":_xyz(sculpture.step)}
 	var step := Vector3i.UP if id == "twin_towers" else Vector3i.RIGHT
 	if markers.has("growthorigin") and markers.has("growthnext"):
 		step = Vector3i(((markers.growthnext-markers.growthorigin)*scale_factor/Layout.PITCH).round())

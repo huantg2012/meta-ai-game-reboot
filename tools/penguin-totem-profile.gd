@@ -1,103 +1,139 @@
 extends RefCounted
-## Reduce the white model to a silhouette and a thick skin. Build the profile
-## before the interior, starting at the feet of each stage of construction.
-const WIDTH := 22
+## Rebuild the solid white model from continuous front and rear surfaces.
+const Layout = preload("res://preview/totems/totem_layout.gd")
+const WIDTH := 16
 const CORE_COUNT := 2400
-const NEIGHBORS := [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.UP,Vector3i.DOWN,Vector3i.FORWARD,Vector3i.BACK]
+const FIT_STEPS := 14
 
-static func refine(samples: Dictionary) -> Dictionary:
-	var columns := {}
-	var top := 0
-	for cell: Vector3i in samples:
-		var column := Vector2i(cell.x,cell.y)
-		var span: Vector2i = columns.get(column,Vector2i(cell.z,cell.z))
-		columns[column] = Vector2i(mini(span.x,cell.z),maxi(span.y,cell.z))
-		top = maxi(top,cell.y)
-	var volume := {}
-	for column: Vector2i in columns:
-		var span: Vector2i = columns[column]
-		var front := span.y
-		# Even out the face above the beak over several equipment positions.
-		if column.y >= roundi(top*0.73) and absi(column.x) < WIDTH/4:
-			var relief := PackedInt32Array()
-			for dy in range(-1,2):
-				for dx in range(-1,2):
-					var neighbor: Vector2i = columns.get(column+Vector2i(dx,dy),span)
-					relief.append(neighbor.y)
-			relief.sort()
-			front = relief[relief.size()/2]
-		for z in range(span.x,front+1):
-			volume[Vector3i(column.x,column.y,z)] = true
-	var neck := roundi(top*0.53)
-	var collar: Array[Vector3i] = []
-	for cell: Vector3i in volume:
-		if cell.y not in [neck,neck+1]: continue
-		for axis: Vector3i in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
-			if not volume.has(cell+axis):
-				collar.append(cell+axis)
-				if cell.y == neck: collar.append(cell+2*axis)
-	for cell in collar: volume[cell] = true
+static func refine(faces: PackedVector3Array, bounds: AABB) -> Dictionary:
+	var low := float(WIDTH-1)*Layout.PITCH.x/bounds.size.x*0.89
+	var high := low*1.28
+	var spans: Dictionary[Vector2i,Vector2i] = {}
+	var surface: Dictionary[Vector2i,Vector2] = {}
+	var best_error := CORE_COUNT
+	for attempt in FIT_STEPS:
+		var scale := (low+high)*0.5
+		var estimate := _sample_depths(faces,bounds,scale)
+		_refine_front(estimate)
+		var candidate: Dictionary[Vector2i,Vector2i] = {}
+		var size := 0
+		for col: Vector2i in estimate:
+			var depth := estimate[col]
+			var span := Vector2i(depth.round())
+			candidate[col] = span
+			size += span.y-span.x+1
+		if absi(size-CORE_COUNT) < absi(best_error):
+			best_error = size-CORE_COUNT
+			spans = candidate
+			surface = estimate
+		if size == CORE_COUNT: break
+		if size < CORE_COUNT: low = scale
+		else: high = scale
+	if not _fit_edges(spans,surface,best_error): return {}
 
-	var beak := roundi(top*0.66)
-	for y in range(beak-1,beak+2):
-		var half_width := 3-absi(y-beak)
-		for x in range(-half_width,half_width+1):
-			var front: Vector2i = columns[Vector2i(x,y)]
-			var reach := 12 - absi(x) - 2*absi(y-beak)
-			for z in range(front.y+1,reach+1):
-				volume[Vector3i(x,y,z)] = true
-
-	# Keep space beneath each wing tip and give the pinned part of the scarf depth.
-	for side: int in [-1,1]:
-		for y in range(6,13):
-			var span := 2 if y >= 9 else 1
-			for z in range(-span,span+1):
-				volume[Vector3i(side*(11+int(y in range(8,11))),y,z)] = true
-		for z in range(-2,3):
-			volume[Vector3i(side*11,12,z)] = true
-			volume[Vector3i(side*10,12,z)] = true
-	for y in range(neck-5,neck):
-		for x in range(-6,-3):
-			var front: Vector2i = columns[Vector2i(x,y)]
-			for z in range(front.y+1,front.y+4):
-				volume[Vector3i(x,y,z)] = true
-
-	var exposed := {}
-	for cell: Vector3i in volume:
-		var faces := 0
-		for direction: Vector3i in NEIGHBORS:
-			if not volume.has(cell+direction): faces += 1
-		if faces > 0: exposed[cell] = faces
-	var ranked: Array[Vector4] = []
-	for cell: Vector3i in volume:
-		var faces: int = exposed.get(cell,0)
-		var band := 0
-		if faces == 0:
-			band = 3
-			for direction: Vector3i in NEIGHBORS:
-				if exposed.has(cell+direction):
-					band = 2
-					break
-		elif faces == 1:
-			band = 1
-		# Include the silhouette from both sides before filling the broad surfaces.
-		var rank := float(band*100 + cell.y) + 0.002*absi(cell.x) + 0.0004*absi(cell.z)
-		ranked.append(Vector4(rank,cell.x,cell.y,cell.z))
-	ranked.sort()
-	ranked.resize(mini(CORE_COUNT,ranked.size()))
+	var columns: Array[Vector2i] = []
+	columns.assign(spans.keys())
+	columns.sort_custom(func(a: Vector2i,b: Vector2i) -> bool:
+		if a.y != b.y: return a.y < b.y
+		return a.x < b.x)
 	var sockets: Array[Vector3i] = []
-	var used := {}
-	for point: Vector4 in ranked:
-		var cell := Vector3i(int(point.y),int(point.z),int(point.w))
-		sockets.append(cell)
-		used[cell] = true
+	var occupied := {}
+	for col in columns:
+		var span := spans[col]
+		for z in range(span.x,span.y+1):
+			var cell := Vector3i(col.x,col.y,z)
+			sockets.append(cell)
+			occupied[cell] = true
 
+	var neck := roundi(columns.back().y*0.52)
 	var scarf: Array[Vector3i] = []
-	# Start at the front of the collar, then sweep outwards in overlapping folds.
-	for course in 7:
-		var shift := course/3
+	for course in 5:
+		var rise := course/3
 		for cross: Vector2i in [Vector2i(0,0),Vector2i(0,-1),Vector2i(1,0),Vector2i(-1,0),
 				Vector2i(1,-1),Vector2i(-1,-1),Vector2i(0,1),Vector2i(-1,1)]:
-			var cell := Vector3i(-7-course,neck+shift+cross.x,7-shift+cross.y)
-			if not used.has(cell): scarf.append(cell)
-	return {"sockets":sockets,"extension":scarf,"step":Vector3i(-7,2,-2)}
+			var cell := Vector3i(-5-course,neck+rise+cross.x,6-rise+cross.y)
+			if not occupied.has(cell): scarf.append(cell)
+	return {"sockets":sockets,"extension":scarf,"step":Vector3i(-5,1,-1)}
+
+
+# Intersect a depth ray through each rack center with the original triangles.
+# Sub-cell depth is retained until the build budget and the rack grid are fitted.
+static func _sample_depths(faces: PackedVector3Array, bounds: AABB, scale: float) -> Dictionary[Vector2i,Vector2]:
+	var base := Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
+	var grid := faces.duplicate()
+	for index in grid.size():
+		grid[index] = (grid[index]-base)*scale/Layout.PITCH - Vector3.UP*0.5
+	var surface: Dictionary[Vector2i,Vector2] = {}
+	for index in range(0,grid.size(),3):
+		var a := grid[index]
+		var b := grid[index+1]
+		var c := grid[index+2]
+		var ab := Vector2(b.x-a.x,b.y-a.y)
+		var ac := Vector2(c.x-a.x,c.y-a.y)
+		var determinant := ab.cross(ac)
+		if absf(determinant) <= 0.000001: continue
+		var lower := a.min(b).min(c)
+		var upper := a.max(b).max(c)
+		for y in range(maxi(0,ceili(lower.y)),floori(upper.y)+1):
+			var stagger := (float(y % 2)-0.5)*0.44
+			for x in range(ceili(lower.x-stagger),floori(upper.x-stagger)+1):
+				var delta := Vector2(x+stagger-a.x,y-a.y)
+				var u := delta.cross(ac)/determinant
+				var v := ab.cross(delta)/determinant
+				if u < -0.00001 or v < -0.00001 or u+v > 1.00001: continue
+				var z := a.z+u*(b.z-a.z)+v*(c.z-a.z)
+				var col := Vector2i(x,y)
+				var span: Vector2 = surface.get(col,Vector2(z,z))
+				surface[col] = Vector2(minf(span.x,z),maxf(span.y,z))
+	return surface
+
+
+static func _refine_front(surface: Dictionary[Vector2i,Vector2]) -> void:
+	var original: Dictionary[Vector2i,Vector2] = surface.duplicate()
+	var top := 0
+	for col: Vector2i in surface: top = maxi(top,col.y)
+	var neck := roundi(top*0.52)
+	var beak := roundi(top*0.64)
+	for col: Vector2i in original:
+		var span := original[col]
+		if col.y >= roundi(top*0.73) and absi(col.x) < WIDTH/4:
+			var relief := PackedFloat32Array()
+			for dy in range(-1,2):
+				for dx in range(-1,2):
+					var neighbor: Vector2 = original.get(col+Vector2i(dx,dy),span)
+					relief.append(neighbor.y)
+			relief.sort()
+			span.y = maxf(span.x,relief[relief.size()/2])
+		if absi(col.y-beak) <= 1 and absi(col.x) <= 2:
+			span.y = maxf(span.y,6.8-absi(col.x)*0.7-absi(col.y-beak)*0.85)
+		if col.y == neck: span.y += 0.74
+		if col.y in range(neck-3,neck) and col.x in [-4,-3]: span.y += 1.1
+		surface[col] = span
+
+
+# Resolve the remaining rounding difference on both surfaces using their
+# distance from the sampled white model. Every edit changes a span endpoint.
+static func _fit_edges(spans: Dictionary[Vector2i,Vector2i], surface: Dictionary[Vector2i,Vector2], excess: int) -> bool:
+	if excess == 0: return true
+	var edges: Array[Vector4] = []
+	for col: Vector2i in spans:
+		var span := spans[col]
+		if excess > 0 and span.y-span.x < 2: continue
+		var depth := surface[col]
+		var back := float(span.x)-depth.x
+		var front := depth.y-float(span.y)
+		if excess < 0:
+			back = 1.0-back
+			front = 1.0-front
+		edges.append(Vector4(back,col.x,col.y,-1))
+		edges.append(Vector4(front,col.x,col.y,1))
+	if absi(excess) > edges.size(): return false
+	edges.sort()
+	for index in absi(excess):
+		var edge := edges[index]
+		var col := Vector2i(int(edge.y),int(edge.z))
+		var span := spans[col]
+		if edge.w < 0: span.x += signi(excess)
+		else: span.y -= signi(excess)
+		spans[col] = span
+	return true

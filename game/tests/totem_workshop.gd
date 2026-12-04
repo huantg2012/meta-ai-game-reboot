@@ -16,6 +16,7 @@ func run() -> void:
 	var scratch := DirAccess.create_temp("totem-workshop")
 	var shipped: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/totems/penguin.json"))
 	if Layout.valid_template(shipped,"penguin"):
+		_solid_penguin(shipped)
 		_company("penguin",scratch.get_current_dir().path_join("shipped-penguin"),shipped)
 		_project_delivery(scratch.get_current_dir().path_join("penguin-project"))
 	else:
@@ -31,6 +32,32 @@ func run() -> void:
 	for error in errors: push_error(error)
 	print("Totem construction: %d failure(s)" % errors.size())
 	quit(0 if errors.is_empty() else 1)
+
+func _solid_penguin(template: Dictionary) -> void:
+	var spans: Dictionary[Vector2i,Vector2i] = {}
+	var origin := Layout.ORIGIN + Vector3.UP*float(template.offset_y)
+	var inverse := Layout.FRAME.transposed()
+	var previous_row := 0
+	var core := Layout.core_count("penguin")
+	for index in 6400:
+		var local := inverse*(Layout.socket("penguin",index).origin-origin)
+		var cell := Vector3i((local/Layout.PITCH).round())
+		var column := Vector2i(cell.x,cell.y)
+		var span: Vector2i = spans.get(column,Vector2i(cell.z,cell.z))
+		if cell.z < span.x-1 or cell.z > span.y+1 or (index < core and cell.y < previous_row):
+			check(false,"penguin construction opens a gap at device %d" % (index+1))
+			return
+		spans[column] = Vector2i(mini(span.x,cell.z),maxi(span.y,cell.z))
+		previous_row = cell.y
+		if index+1 == core:
+			var center := spans[Vector2i(0,11)]
+			check(center.x < 0 and center.y > 0,"the complete penguin fills its central volume")
+			for row in [6,9,11,13,16]:
+				var middle := spans[Vector2i(0,row)]
+				var left := spans[Vector2i(-4,row)]
+				var right := spans[Vector2i(4,row)]
+				check(middle.x < mini(left.x,right.x),"penguin rear rounds toward the center at row %d" % row)
+
 
 func _cube_and_cathedral(save: String) -> void:
 	var cube := RackLayout.new()
@@ -223,15 +250,17 @@ func _company(id: String, save: String, template := {}) -> void:
 		if id == "eye":
 			var xyz: Array = eye_origins[cue.slot]
 			expected = Vector3(xyz[0],xyz[1],xyz[2])
+		elif template.get("scarf_folds",false):
+			expected = Layout.socket(id,cue.slot).origin
+			var local := Layout.FRAME.transposed()*(expected-Layout.ORIGIN)
+			check(local.x < 0.0,"penguin additions join the scarf on the left of the body")
 		else:
 			var offset: int = cue.slot - core
 			var section: Array = template.extension[offset % template.extension.size()]
 			var step: Array = template.step
 			var repeats: int = offset / template.extension.size()
 			var cell := Vector3(section[0],section[1],section[2]) + Vector3(step[0],step[1],step[2]) * repeats
-			var local := cell * Layout.PITCH
-			if template.get("scarf_folds",false): local.x += (float(int(cell.y) % 2)-0.5)*Layout.PITCH.x*0.44
-			expected = Layout.ORIGIN + Layout.FRAME * local + Vector3.UP * float(template.get("offset_y",0.0))
+			expected = Layout.ORIGIN + Layout.FRAME * (cell*Layout.PITCH) + Vector3.UP * float(template.get("offset_y",0.0))
 		check(at.is_equal_approx(expected) and not original.has(at),id+" purchased machine uses its growth socket")
 	check(launches.size() == delta and distinct.size() == delta,id+" disjoint sockets and departure times")
 	for frame in 108:
