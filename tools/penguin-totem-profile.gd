@@ -1,82 +1,103 @@
 extends RefCounted
-## Art direction for the ten-column QQ white model. Coordinates are machine sockets,
-## with the beak along +Z and the scarf hanging on the viewer's left.
+## Reduce the white model to a silhouette and a thick skin. Build the profile
+## before the interior, starting at the feet of each stage of construction.
+const WIDTH := 22
+const CORE_COUNT := 2400
+const NEIGHBORS := [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.UP,Vector3i.DOWN,Vector3i.FORWARD,Vector3i.BACK]
 
-static func refine(body: Dictionary) -> Array[Vector3i]:
-	var feature := {}
-	var neck := 6
-	var left := {}
-	var right := {}
-	var front := {}
-	var rear := {}
-	for cell: Vector3i in body:
-		if cell.y != neck: continue
-		left[cell.z] = mini(left.get(cell.z,cell.x),cell.x)
-		right[cell.z] = maxi(right.get(cell.z,cell.x),cell.x)
-		front[cell.x] = maxi(front.get(cell.x,cell.z),cell.z)
-		rear[cell.x] = mini(rear.get(cell.x,cell.z),cell.z)
-	for z: int in left:
-		feature[Vector3i(left[z]-1,neck,z)] = true
-		feature[Vector3i(right[z]+1,neck,z)] = true
-	for x: int in front:
-		feature[Vector3i(x,neck,front[x]+1)] = true
-		feature[Vector3i(x,neck,rear[x]-1)] = true
-	for z in range(0,4):
-		body.erase(Vector3i(0,0,z))
+static func refine(samples: Dictionary) -> Dictionary:
+	var columns := {}
+	var top := 0
+	for cell: Vector3i in samples:
+		var column := Vector2i(cell.x,cell.y)
+		var span: Vector2i = columns.get(column,Vector2i(cell.z,cell.z))
+		columns[column] = Vector2i(mini(span.x,cell.z),maxi(span.y,cell.z))
+		top = maxi(top,cell.y)
+	var volume := {}
+	for column: Vector2i in columns:
+		var span: Vector2i = columns[column]
+		var front := span.y
+		# Even out the face above the beak over several equipment positions.
+		if column.y >= roundi(top*0.73) and absi(column.x) < WIDTH/4:
+			var relief := PackedInt32Array()
+			for dy in range(-1,2):
+				for dx in range(-1,2):
+					var neighbor: Vector2i = columns.get(column+Vector2i(dx,dy),span)
+					relief.append(neighbor.y)
+			relief.sort()
+			front = relief[relief.size()/2]
+		for z in range(span.x,front+1):
+			volume[Vector3i(column.x,column.y,z)] = true
+	var neck := roundi(top*0.53)
+	var collar: Array[Vector3i] = []
+	for cell: Vector3i in volume:
+		if cell.y not in [neck,neck+1]: continue
+		for axis: Vector3i in [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]:
+			if not volume.has(cell+axis):
+				collar.append(cell+axis)
+				if cell.y == neck: collar.append(cell+2*axis)
+	for cell in collar: volume[cell] = true
+
+	var beak := roundi(top*0.66)
+	for y in range(beak-2,beak+3):
+		var half_width := 4-absi(y-beak)
+		for x in range(-half_width,half_width+1):
+			var front: Vector2i = columns[Vector2i(x,y)]
+			var reach := 16 - absi(x) - 2*absi(y-beak)
+			for z in range(front.y+1,reach+1):
+				volume[Vector3i(x,y,z)] = true
+
+	# Keep space beneath each wing tip and give the pinned part of the scarf depth.
 	for side: int in [-1,1]:
-		for x: int in [1,2]:
-			feature[Vector3i(side*x,0,4)] = true
-		for y: int in [2,3,4]:
-			feature[Vector3i(side*5,y,0)] = true
-		feature[Vector3i(side*6,2,0)] = true
-		feature[Vector3i(side*2,11,3)] = true
-		feature[Vector3i(side*2,11,4)] = true
-	for x in range(-1,2):
-		feature[Vector3i(x,9,5)] = true
-		feature[Vector3i(x,8,5)] = true
-	feature[Vector3i(0,9,6)] = true
-	feature[Vector3i(-2,5,5)] = true
-	feature[Vector3i(-2,4,5)] = true
-	for cell: Vector3i in feature: body[cell] = 0
+		for y in range(6,13):
+			var span := 2 if y >= 9 else 1
+			for z in range(-span,span+1):
+				volume[Vector3i(side*(11+int(y in range(8,11))),y,z)] = true
+		for z in range(-2,3):
+			volume[Vector3i(side*11,12,z)] = true
+			volume[Vector3i(side*10,12,z)] = true
+	for y in range(neck-5,neck):
+		for x in range(-6,-3):
+			var front: Vector2i = columns[Vector2i(x,y)]
+			for z in range(front.y+1,front.y+4):
+				volume[Vector3i(x,y,z)] = true
 
-	# Build the front relief and the side contours ahead of the back of the shell.
-	var surface := {}
-	var wing := {}
-	for cell: Vector3i in body:
-		var col := Vector2i(cell.x,cell.y)
-		var profile := Vector3i(signi(cell.x),cell.y,cell.z)
-		if not surface.has(col) or cell.z > surface[col].z: surface[col] = cell
-		if not wing.has(profile) or absi(cell.x) > absi(wing[profile].x): wing[profile] = cell
-	var priority := {}
-	for cells: Array in [surface.values(),wing.values()]:
-		for cell: Vector3i in cells: priority[cell] = 1
-	for cell: Vector3i in feature: priority[cell] = 0
+	var exposed := {}
+	for cell: Vector3i in volume:
+		var faces := 0
+		for direction: Vector3i in NEIGHBORS:
+			if not volume.has(cell+direction): faces += 1
+		if faces > 0: exposed[cell] = faces
+	var ranked: Array[Vector4] = []
+	for cell: Vector3i in volume:
+		var faces: int = exposed.get(cell,0)
+		var band := 0
+		if faces == 0:
+			band = 3
+			for direction: Vector3i in NEIGHBORS:
+				if exposed.has(cell+direction):
+					band = 2
+					break
+		elif faces == 1:
+			band = 1
+		# Include the silhouette from both sides before filling the broad surfaces.
+		var rank := float(band*100 + cell.y) + 0.002*absi(cell.x) + 0.0004*absi(cell.z)
+		ranked.append(Vector4(rank,cell.x,cell.y,cell.z))
+	ranked.sort()
+	ranked.resize(mini(CORE_COUNT,ranked.size()))
 	var sockets: Array[Vector3i] = []
-	sockets.assign(body.keys())
-	sockets.sort_custom(func(a: Vector3i,b: Vector3i) -> bool:
-		var first: int = priority.get(a,2)
-		var second: int = priority.get(b,2)
-		if first != second: return first < second
-		if a.y != b.y: return a.y < b.y
-		if a.x != b.x: return a.x < b.x
-		return a.z < b.z)
-	return sockets
+	var used := {}
+	for point: Vector4 in ranked:
+		var cell := Vector3i(int(point.y),int(point.z),int(point.w))
+		sockets.append(cell)
+		used[cell] = true
 
-# Shell finishes are separate from the blue and violet capacity lamps.
-static func finish(cell: Vector3i) -> int:
-	var x := absi(cell.x)
-	if cell.y == 6 or (cell.y in [4,5] and cell.x in [-2,-1] and cell.z >= 4): return 3
-	if (cell.y in [8,9] and x <= 1 and cell.z >= 4) or (cell.y <= 1 and x in [1,2,3] and cell.z >= 1): return 4
-	if cell.y in [10,11,12] and x in [1,2] and cell.z >= 3:
-		return 5 if cell.y == 11 and x == 2 and cell.z >= 4 else 2
-	if cell.y in [2,3,4,5] and cell.z >= 1 and (x <= 2 or x == 3 and cell.y in [3,4]): return 2
-	return 1
-
-static func scarf() -> Array[Vector3i]:
-	var sockets: Array[Vector3i] = []
-	for course in 4:
-		var lift := int(course >= 2)
-		for offset: Vector2i in [Vector2i(0,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(1,1),
-				Vector2i(-1,1),Vector2i(1,0),Vector2i(0,2),Vector2i(-1,2)]:
-			sockets.append(Vector3i(-3-course,5+lift+offset.x,5+offset.y))
-	return sockets
+	var scarf: Array[Vector3i] = []
+	# Start at the front of the collar, then sweep outwards in overlapping folds.
+	for course in 7:
+		var shift := course/3
+		for cross: Vector2i in [Vector2i(0,0),Vector2i(0,-1),Vector2i(1,0),Vector2i(-1,0),
+				Vector2i(1,-1),Vector2i(-1,-1),Vector2i(0,1),Vector2i(-1,1)]:
+			var cell := Vector3i(-7-course,neck+shift+cross.x,7-shift+cross.y)
+			if not used.has(cell): scarf.append(cell)
+	return {"sockets":sockets,"extension":scarf,"step":Vector3i(-7,2,-2)}

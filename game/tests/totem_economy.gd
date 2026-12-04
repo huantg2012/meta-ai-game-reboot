@@ -17,6 +17,7 @@ func _initialize() -> void:
 	events = World.load_data()
 	_ownership_and_research()
 	_hardware_orders()
+	_penguin_project()
 	_evolution_refits_capacity()
 	_delivery()
 	_retired_black_hole()
@@ -126,6 +127,36 @@ func _hardware_orders() -> void:
 	legacy.state.capacity = 10.34*float(company.view().pack)
 	_check(company.restore(legacy) and company.view().compute_installations == 168,
 		"legacy L04 capacity restores the 48 inherited cylinders and ten old twelve-cylinder packs")
+
+
+func _penguin_project() -> void:
+	var imported := Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")),["penguin"],{"penguin":7}) as Catalog
+	var company := _company(5,false,imported)
+	_check(_act(company,"purchase","L5/BUY/penguin_works").get("reason") == "wrong_stage","project opens at L06")
+	for level in [6,7]:
+		var id := "L%d/BUY/penguin_works" % level
+		var price := 950_000_000_000.0 if level == 6 else 13_000_000_000_000.0
+		company = _company(level,false,imported)
+		_check(_act(company,"purchase",id).get("reason") == "requires_totem","project requires permanent ownership")
+		_check(not _act(company,"activate_totem","penguin").ok,"project ownership cannot be bypassed")
+		var prior := company.view()
+		_check(prior.totems[0].cash == 500_000_000.0 and prior.totems[1].cash == 50_000_000_000.0,
+			"the two permanent prices match the catalog")
+		_check(_act(company,"buy_totem","penguin").ok and company.snapshot().cash == prior.cash-50_000_000_000.0,
+			"the penguin license is debited at its new price")
+		var baseline := company.view()
+		var amount := ceilf(float(baseline.pack)*400.0/(8.0 if level == 6 else 11.0))
+		for batch in 6:
+			var offer := company._purchase_quote(id)
+			_check(offer.available and offer.count == batch and offer.cap == 6 and offer.cash == price
+				and offer.devices == 400 and offer.effects[0].amount == amount,"each batch quotes hardware, capacity and price")
+			_check(_act(company,"purchase",id).ok,"confirmed batch is delivered")
+		var delivered := company.view()
+		_check(delivered.compute_installations == baseline.compute_installations+2400 and delivered.capacity == baseline.capacity+6*amount
+			and delivered.cash == baseline.cash-6*price,"all six lots debit cash and increase physical and economic capacity")
+		var reopened := _company(level,false,imported)
+		_check(reopened.restore(company.export_state()) and reopened.view().compute_installations == delivered.compute_installations
+			and _act(reopened,"purchase",id).get("reason") == "project_cap","save and reload preserve both installations and quota")
 
 
 func _evolution_refits_capacity() -> void:

@@ -2,6 +2,10 @@ extends RefCounted
 ## Fixed cash prices are based on earnings at the totem's debut generation.
 ## Each factor applies only while that single totem is active.
 const SWITCH_SECONDS := 480.0
+const PENGUIN_BATCH_UNITS := 400
+const PENGUIN_BATCH_LIMIT := 6
+const PENGUIN_BATCH_PRICES := {"L6":950_000_000_000.0,"L7":13_000_000_000_000.0}
+const WORKSHOP_PRICES := {"eye":500_000_000.0,"penguin":50_000_000_000.0}
 const MODELS := {
 	"eye": {
 		"name": "全知之瞳", "level": 3, "cash": 64_000_000.0,
@@ -25,6 +29,19 @@ const LABELS := {
 	"recruitment_amount": "招募采购所得候补", "recruitment_price": "招募采购价格", "human_revenue": "人类订阅收入",
 	"event_churn": "世界事件实际人类退订人数",
 }
+
+static func acquisition_price(id: String, stage: int) -> float:
+	var base: float = MODELS[id].cash
+	return float(WORKSHOP_PRICES.get(id,base)) if stage <= 7 else base
+
+static func penguin_order(stage: String, standard_units: int) -> Dictionary:
+	return {
+		"id":stage+"/BUY/penguin_works", "stage":stage, "name":"企鹅工程 · 算力专列",
+		"group":"capacity", "price":PENGUIN_BATCH_PRICES[stage], "growth":1.0, "cap":PENGUIN_BATCH_LIMIT,
+		"requires_totem":"penguin", "devices":PENGUIN_BATCH_UNITS,
+		"description":"每批交付 %d 台主设备，本代开放 %d 批。需拥有企鹅帝国。" % [PENGUIN_BATCH_UNITS,PENGUIN_BATCH_LIMIT],
+		"effects":[{"op":"capacity_packs","value":float(PENGUIN_BATCH_UNITS)/standard_units}],
+	}
 
 static func factor(id: String, key: String) -> float:
 	if id.is_empty(): return 1.0

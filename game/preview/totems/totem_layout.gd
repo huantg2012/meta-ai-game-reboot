@@ -37,8 +37,6 @@ class Shape:
 	var layer := 0
 	var offset_y := 0.0
 	var last_stage := 0
-	var casing := PackedByteArray()
-	var scarf_finish := 0
 	var scarf_folds := false
 	var extension: Array[Vector3i] = []
 	var repeat_step := Vector3i.ZERO
@@ -46,7 +44,10 @@ class Shape:
 	func add(cell: Vector3i) -> void:
 		if cells.has(cell): return
 		cells[cell] = true
-		append_socket(ORIGIN + FRAME * (Vector3(cell) * PITCH) + Vector3.UP * offset_y)
+		var local := Vector3(cell) * PITCH
+		# Break the long vertical gaps between cylindrical racks in each course.
+		if scarf_folds: local.x += (float(cell.y % 2)-0.5)*PITCH.x*0.44
+		append_socket(ORIGIN + FRAME * local + Vector3.UP * offset_y)
 
 	func append_socket(position: Vector3) -> void:
 		points.append(position)
@@ -111,10 +112,6 @@ static func socket(id: String, index: int) -> Transform3D:
 	var shape := _ensure(id,index+1)
 	return Transform3D(FRAME,shape.points[index])
 
-static func penguin_finish(index: int) -> int:
-	var shape := _shape("penguin")
-	return shape.casing[index] if index < shape.casing.size() else shape.scarf_finish
-
 static func bounds(id: String, count: int) -> AABB:
 	if count <= 0: return AABB(ORIGIN,Vector3.ZERO)
 	return _ensure(id,count).extent.bounds(count)
@@ -137,9 +134,6 @@ static func _shape(id: String) -> Shape:
 			shape.offset_y = float(doc.get("offset_y",0.0))
 			shape.last_stage = int(doc.get("last_stage",0))
 			shape.scarf_folds = doc.get("scarf_folds",false)
-			if doc.has("shell_finish"):
-				shape.casing = PackedByteArray(doc.shell_finish)
-				shape.scarf_finish = int(doc.scarf_finish)
 			for row in doc.sockets: shape.add(Vector3i(row[0],row[1],row[2]))
 			for row in doc.extension: shape.extension.append(Vector3i(row[0],row[1],row[2]))
 			shape.repeat_step = Vector3i(doc.step[0],doc.step[1],doc.step[2])
@@ -202,12 +196,6 @@ static func valid_template(doc: Variant, id: String) -> bool:
 			var key := Vector3i(cell[0],cell[1],cell[2])
 			if seen.has(key): return false
 			seen[key] = true
-	if doc.has("shell_finish"):
-		if id != "penguin" or not doc.shell_finish is Array or doc.shell_finish.size() != doc.sockets.size():
-			return false
-		for finish: Variant in doc.shell_finish + [doc.get("scarf_finish")]:
-			if not (finish is int or finish is float) or finish < 0 or finish > 5 or finish != floorf(finish):
-				return false
 	return true
 
 static func _integer_cell(cell: Variant) -> bool:

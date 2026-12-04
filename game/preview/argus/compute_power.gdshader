@@ -5,8 +5,6 @@ render_mode unshaded, cull_back;
 uniform float eye_units = 0.0;
 uniform float eye_rank = 0.0;
 uniform vec2 eye_load;
-uniform bool penguin_body = false;
-uniform float shell_finish = 0.0;
 uniform vec3 mount_scale = vec3(1.0);
 // The mesh uses vertex alpha as the power mask. Its casing remains opaque.
 uniform vec4 load_profile;
@@ -35,7 +33,6 @@ varying flat vec4 device_load;
 varying flat float device_phase;
 varying flat float bank_shade;
 varying flat float startup_rack_flash;
-varying flat float device_finish;
 
 // These weights are separate shares of the same lamp: subscribers and project locks.
 vec3 compute_lamp_color(vec2 weights) {
@@ -48,16 +45,6 @@ vec2 eye_device_load(float rank) {
 	return vec2(subscribers, min(1.0, subscribers + research));
 }
 
-vec3 casing_color(vec3 enamel, float finish) {
-	float tone = dot(enamel, vec3(0.25, 0.56, 0.19));
-	if (finish == 1.0) { return mix(enamel, tone * vec3(0.41, 0.48, 0.59), 0.80); }
-	if (finish == 2.0) { return mix(enamel, vec3(0.52, 0.56, 0.57) + tone * 0.35, 0.86); }
-	if (finish == 3.0) { return mix(enamel, vec3(0.50, 0.095, 0.12) + tone * 0.29, 0.86); }
-	if (finish == 4.0) { return mix(enamel, vec3(0.68, 0.36, 0.085) + tone * 0.27, 0.86); }
-	if (finish == 5.0) { return mix(enamel, tone * vec3(0.18, 0.23, 0.29), 0.91); }
-	return enamel;
-}
-
 void vertex() {
 	equipment_position = VERTEX;
 	device_load = load_profile;
@@ -66,10 +53,6 @@ void vertex() {
 	startup_rack_flash = 0.0;
 	delivery_glow = 0.0;
 	reform_crest = 0.0;
-	device_finish = 0.0;
-	if (penguin_body) {
-		device_finish = first_batched_slot >= 0.0 ? INSTANCE_CUSTOM.w : shell_finish;
-	}
 	if (eye_units > 0.0) {
 		float rank = eye_rank;
 		if (first_batched_slot >= 0.0) {
@@ -78,7 +61,7 @@ void vertex() {
 		vec2 rack = eye_device_load(rank);
 		device_load = rack.xyxy;
 	}
-	if (eye_units > 0.0 || penguin_body) {
+	if (eye_units > 0.0) {
 		float flange = 1.0 - smoothstep(0.13, 0.36, VERTEX.y / rack_top);
 		VERTEX.xz *= mix(vec2(1.0), mount_scale.xz, 0.38 + 0.62 * flange);
 		VERTEX.y *= mount_scale.y;
@@ -135,7 +118,6 @@ void fragment() {
 		// It confines reflected light to the adjacent housing and metal fittings.
 		vec2 busy = mix(device_load.xy, device_load.zw, smoothstep(0.0, 1.0, transfer));
 		vec3 bounce = compute_lamp_color(vec2(busy.x, max(0.0, busy.y - busy.x)));
-		if (penguin_body) { enamel = casing_color(enamel, device_finish); }
 		ALBEDO = enamel + bounce * (0.38 * UV2.x * release_power);
 	} else {
 		float height = clamp(equipment_position.y / 1.55, 0.0, 1.0);

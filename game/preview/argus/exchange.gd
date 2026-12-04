@@ -93,6 +93,7 @@ var eye_ranks := PackedInt32Array()
 var reform_sources: Array[Transform3D] = []
 var reform_started := -INF
 var delivery_first := -1
+var bulk_delivery := false
 var occupied_footings: Dictionary[Vector2i,int] = {}
 var rack_bounds := AABB()
 var required_procession_radius := Crowd.Orbits.BASE_RADIUS
@@ -479,29 +480,24 @@ func apply(next: Dictionary) -> void:
 func _set_formation_materials(count: int) -> void:
 	var mount := Vector3.ONE
 	eye_corners.clear()
-	var penguin := active_totem == "penguin"
 	eye_ranks = TotemLayout.eye_load_ranks(count) if active_totem == "eye" else PackedInt32Array()
-	if (active_totem == "eye" or penguin) and count > 0:
+	if active_totem == "eye" and count > 0:
 		var mesh: Mesh = hardware[hardware_level].rack
 		mount = (TotemLayout.PITCH / mesh.get_aabb().size).clamp(Vector3.ONE,Vector3(1.32,1.12,1.18))
-	if active_totem == "eye" and count > 0:
 		var box := TotemLayout.eye_local_bounds(count)
 		for i in 8: eye_corners.append(TotemLayout.ORIGIN + TotemLayout.FRAME * box.get_endpoint(i))
 	for material in rack_materials:
 		material.set_shader_parameter("eye_units",float(eye_ranks.size()))
-		material.set_shader_parameter("penguin_body",penguin)
 		material.set_shader_parameter("mount_scale",mount)
 	for i in mini(towers.size(),count):
-		_set_totem_slot(towers[i],i)
+		_set_eye_rank(towers[i],i)
 	for drop in rack_drops:
-		_set_totem_slot(_flight_rack(drop.slot),drop.slot)
+		_set_eye_rank(_flight_rack(drop.slot),drop.slot)
 	if not eye_ranks.is_empty(): _set_eye_load()
 
-func _set_totem_slot(rack: MeshInstance3D, slot: int) -> void:
+func _set_eye_rank(rack: MeshInstance3D, slot: int) -> void:
 	if slot < eye_ranks.size():
 		rack.material_override.set_shader_parameter("eye_rank",float(eye_ranks[slot]))
-	elif active_totem == "penguin":
-		rack.material_override.set_shader_parameter("shell_finish",float(TotemLayout.penguin_finish(slot)))
 
 func _set_eye_load() -> void:
 	var load := batch_load.from.lerp(batch_load.target,smoothstep(0.0,1.0,batch_load.progress()))
@@ -573,9 +569,6 @@ func _prepare_settled_racks(count: int, relayout: bool) -> void:
 	if not eye_ranks.is_empty():
 		for i in wanted:
 			batch.set_instance_custom_data(i,TotemLayout.pack_eye_rank(eye_ranks[i+INDIVIDUAL_RACKS]))
-	elif active_totem == "penguin":
-		for i in range(start,wanted):
-			batch.set_instance_custom_data(i,Color(0,0,0,TotemLayout.penguin_finish(i+INDIVIDUAL_RACKS)))
 	var bounds := rack_bounds.grow(1.5)
 	if not reform_sources.is_empty():
 		if relayout: _prepare_reform_offsets(count)
@@ -1217,8 +1210,9 @@ func _flight_rack(index: int) -> MeshInstance3D:
 	return flight_towers[index%RACK_WAVE_SIZE]
 
 func _schedule_racks(desired: int) -> void:
-	if not active_totem.is_empty():
-		_queue_totem_racks(active_slots,desired)
+	bulk_delivery = bulk_delivery or desired-active_slots >= 2*RACK_WAVE_SIZE
+	if not active_totem.is_empty() or bulk_delivery:
+		_queue_sky_racks(active_slots,desired)
 		return
 	var first_drop := maxi(active_slots,desired-RACK_WAVE_SIZE)
 	while rack_drops.size() > RACK_WAVE_SIZE-(desired-first_drop):
@@ -1235,17 +1229,21 @@ func _schedule_racks(desired: int) -> void:
 		if i >= INDIVIDUAL_RACKS: _retarget_power(_flight_rack(i),ComputeLoad.new(),Vector2.ZERO,true,0.0)
 		_pose_flight(drop,desired)
 
-func _queue_totem_racks(first: int, desired: int) -> void:
+func _queue_sky_racks(first: int, desired: int) -> void:
 	var launch := time
 	if not rack_drops.is_empty():
 		first = rack_drops.back().slot+1
-		launch = maxf(time,rack_drops.back().at+TOTEM_STAGGER)
+	var airborne_first := first if rack_drops.is_empty() else int(rack_drops.front().slot)
+	var packed := (active_totem == "penguin" or bulk_delivery) and desired-airborne_first > RACK_WAVE_SIZE
 	var interval := TOTEM_STAGGER if desired-first <= RACK_WAVE_SIZE else TOTEM_STAGGER*0.5
+	if packed: interval = RACK_STAGGER
+	if not rack_drops.is_empty():
+		launch = maxf(launch,rack_drops.back().at+(interval if packed else TOTEM_STAGGER))
 	for index in range(first,mini(desired,first+RACK_WAVE_SIZE-rack_drops.size())):
 		var drop := RackCue.new(index,launch)
 		drop.duration = TOTEM_FALL
 		rack_drops.append(drop)
-		_set_totem_slot(_flight_rack(index),index)
+		_set_eye_rank(_flight_rack(index),index)
 		if index >= INDIVIDUAL_RACKS: _retarget_power(_flight_rack(index),ComputeLoad.new(),Vector2.ZERO,true,0.0)
 		_pose_flight(drop,desired)
 		launch += interval
@@ -1260,6 +1258,7 @@ func _finish_flight(index: int) -> void:
 	if index < INDIVIDUAL_RACKS: tower_heights[index] = 0.0
 
 func _reset_construction() -> void:
+	bulk_delivery = false
 	for drop in rack_drops: _flight_rack(drop.slot).hide()
 	rack_drops.clear()
 	for i in mini(towers.size(),mini(active_slots,rack_cells.size())):
@@ -1283,7 +1282,7 @@ func _pose_flight(drop: RackCue,count: int) -> void:
 	var target := _rack_transform(index)
 	rack.visible = time >= drop.at and index < count
 	var offset := Vector3(lean*0.95,_drop_height(index),0.55)
-	if not active_totem.is_empty() and rack.visible:
+	if drop.duration == TOTEM_FALL and rack.visible:
 		if not drop.launch_captured:
 			drop.offset = _startup_rack_offset(index,_startup_skyline())+Vector3.UP*2.0
 			drop.launch_captured = true
@@ -1303,10 +1302,11 @@ func _advance_construction() -> void:
 		var index := drop.slot
 		_finish_flight(index)
 		if index < active_slots: _rack_contact(index,drop.at+drop.duration)
-		if not active_totem.is_empty(): _queue_totem_racks(index+1,active_slots)
+		if not active_totem.is_empty() or bulk_delivery: _queue_sky_racks(index+1,active_slots)
 		touched = true
 	if touched: _sync_seated_racks()
 	for drop in rack_drops: _pose_flight(drop,active_slots)
+	if rack_drops.is_empty(): bulk_delivery = false
 	while not rack_impacts.is_empty() and time-rack_impacts[0].at > 0.73: rack_impacts.pop_front()
 
 func _rack_contact(index: int, contact: float) -> void:

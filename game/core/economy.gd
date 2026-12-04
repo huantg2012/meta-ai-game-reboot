@@ -100,7 +100,7 @@ func view() -> Dictionary:
 			context.research_names = research_names
 			for group: Array in [result.purchases, result.research, [result.evolution]]:
 				for row: Dictionary in group:
-					if row.get("reason") in ["learned", "purchase_cap", "permit_floor", "evolution_started"] or row.get("id", "") == _state.job.get("id"):
+					if row.get("reason") in ["learned", "purchase_cap", "project_cap", "requires_totem", "permit_floor", "evolution_started"] or row.get("id", "") == _state.job.get("id"):
 						continue
 					for source: Dictionary in row.get("world_terms", []):
 						if not affected.has(source.key): affected[source.key] = PackedStringArray()
@@ -279,7 +279,7 @@ func _totem_reason(id: String, buying: bool) -> String:
 	if buying and owned: return "already_owned"
 	if not _catalog.totem_model_ready(id,int(_state.level)+1): return "model_pending"
 	if int(_state.level) + 1 < int(Totems.MODELS[id].level): return "wrong_stage"
-	if buying: return "" if _afford(Totems.MODELS[id].cash) else "cash"
+	if buying: return "" if _afford(Totems.acquisition_price(id,int(_state.level)+1)) else "cash"
 	if not owned: return "not_owned"
 	if _state.active_totem == id: return "already_active"
 	if _state.time < _state.totem_switch_at: return "totem_cooldown"
@@ -300,7 +300,8 @@ func _totem_rows() -> Array[Dictionary]:
 			remaining = _remaining_work(job) / Totems.factor(id, "research_speed")
 		rows.append({
 			"id": id, "name": definition.name, "intent": definition.intent, "effects": Totems.effects(id),
-			"cash": definition.cash, "level": definition.level, "model_ready": _catalog.totem_model_ready(id,int(_state.level)+1),
+			"cash": Totems.acquisition_price(id,int(_state.level)+1),
+			"level": definition.level, "model_ready": _catalog.totem_model_ready(id,int(_state.level)+1),
 			"owned": _state.owned_totems.has(id), "active": _state.active_totem == id,
 			"can_buy": buy.is_empty(), "can_activate": activate.is_empty(), "buy_reason": buy, "activate_reason": activate,
 			"research_remaining": remaining, "revenue": _company_receipts(id, human_revenue, agent_revenue),
@@ -313,7 +314,7 @@ func _totem_command(kind: String, id: String) -> Dictionary:
 	var reason := _totem_reason(id, buying)
 	if not reason.is_empty(): return _error(reason)
 	if buying:
-		_debit(Totems.MODELS[id].cash)
+		_debit(Totems.acquisition_price(id,int(_state.level)+1))
 		_state.owned_totems[id] = true
 	else:
 		var job: Dictionary = _state.job
@@ -373,9 +374,12 @@ func _purchase_quote(id: String) -> Dictionary:
 	if "recruitment" in tags: totem_price *= _totem_factor("recruitment_price")
 	var cost := ceilf(base_cost * totem_price * float(terms.get("price", {}).get("value", 1.0)))
 	var cap: Variant = item.get("cap")
+	var required_totem := str(item.get("requires_totem",""))
 	var reason := ""
-	if cap != null and count >= int(cap):
-		reason = "purchase_cap"
+	if not required_totem.is_empty() and (not _catalog.totem_model_ready(required_totem,int(_state.level)+1) or not _state.owned_totems.has(required_totem)):
+		reason = "requires_totem"
+	elif cap != null and count >= int(cap):
+		reason = "purchase_cap" if required_totem.is_empty() else "project_cap"
 	elif _state["job"].get("kind") == "evolve" and _has_effect(item["effects"], "multiply", "permit"):
 		reason = "evolution_started"
 	elif item["effects"].size() == 1 and _has_effect(item["effects"], "multiply", "permit") \
@@ -390,6 +394,7 @@ func _purchase_quote(id: String) -> Dictionary:
 		"effects": _purchase_effect_quote(item, _stage(), true, terms),
 		"count": count, "cap": cap, "cash": cost if is_finite(cost) else 0.0, "available": reason.is_empty(), "reason": reason,
 	}
+	if not required_totem.is_empty(): quote["devices"] = item.devices
 	if not is_finite(cost): quote["price_overflow"] = true
 	_project_terms(quote, terms, ceilf(base_cost * totem_price))
 	return quote
@@ -695,6 +700,7 @@ func _future_orders(current_level: int) -> Dictionary:
 					"available": false, "reason": "model_locked",
 				}
 				if kind == "purchase":
+					if item.has("devices"): row["devices"] = item.devices
 					var effects := _purchase_effect_quote(item, model, false)
 					for effect: Dictionary in effects: effect.make_read_only()
 					effects.make_read_only()

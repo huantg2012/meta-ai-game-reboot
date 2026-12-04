@@ -56,7 +56,7 @@ const RESEARCH_ACTION := Color("#c7aac9")
 const EVOLVE_ACTION := Color("#dfb77e")
 const SPEEDS := [1,10,60,600,3600]
 const FOCUS_BUYS := ["market","egg","strike","meter","agent1","agent2","charter","audit","census","agent5"]
-const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智能不足","learned":"已完成","slot_busy":"实验席占用","purchase_cap":"事件次数用尽","policy_active":"恢复或退订处理中","evolution_started":"进化已启动","permit_floor":"已达本代减免上限","world_quote_changed":"条款刚刚更新，请核对报价后再操作","world_unavailable":"窗口已结束","world_condition":"条件尚未满足"}
+const REASONS := {"cash":"余额不足","capacity":"算力不足","intelligence":"智能不足","learned":"已完成","slot_busy":"实验席占用","purchase_cap":"事件次数用尽","project_cap":"本代配额已用完","requires_totem":"需拥有企鹅帝国","policy_active":"恢复或退订处理中","evolution_started":"进化已启动","permit_floor":"已达本代减免上限","world_quote_changed":"条款刚刚更新，请核对报价后再操作","world_unavailable":"窗口已结束","world_condition":"条件尚未满足"}
 const UI_MARGIN := 14.0
 const PANEL_GAP := 8.0
 const PANEL_RIM := 3.0
@@ -1058,7 +1058,7 @@ func _refresh() -> void:
 		speed = SPEEDS.find(live.playtest_speed)
 	var source:Array=live.research if research_tab else live.purchases
 	rows=[]
-	var focus:Array=["product","signal","reason"] if research_tab else ["stellar" if live.level==9 else "rack",FOCUS_BUYS[int(live.level)],"fee"]
+	var focus:Array=["product","signal","reason"] if research_tab else ["penguin_works","stellar" if live.level==9 else "rack",FOCUS_BUYS[int(live.level)],"fee"]
 	for key:String in focus:
 		for row:Dictionary in source:
 			if str(row.id).ends_with("/"+key) and not rows.has(row): rows.append(row)
@@ -1177,7 +1177,7 @@ func _pin_limited_orders() -> void:
 			"event_key":event.key, "event_title":event.title, "limited_until":float(live.time)+float(event.remaining)})
 	var standard: Array = []
 	for row: Dictionary in rows:
-		if row.has("world_terms") and row.reason not in ["purchase_cap", "permit_floor", "evolution_started"]:
+		if row.has("world_terms") and row.reason not in ["purchase_cap", "project_cap", "requires_totem", "permit_floor", "evolution_started"]:
 			var until := INF
 			for term: Dictionary in row.world_terms:
 				until = minf(until, float(term.until))
@@ -1234,6 +1234,8 @@ func _order_tooltip(at_position: Vector2) -> String:
 		if not purchase.missing.is_empty(): tooltip += "\n未满足 · "+str(purchase.missing)
 		return tooltip
 	var lines := PackedStringArray([str(item.description)])
+	if item.has("devices") and item.has("cap"):
+		lines.append("本代还可采购 %d 批" % maxi(0,int(item.cap)-int(item.count)))
 	var note := _reason(item)
 	if item.reason == "model_locked":
 		note = "需 L%02d %s 解锁" % [item.required_level,item.required_model]
@@ -1808,7 +1810,7 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	else:
 		_draw_purchase_effects(item,false)
 	var level := _order_level(item)
-	var level_text := "%d级" % level
+	var level_text := "%d/%d" % [item.count,item.cap] if item.has("devices") else "%d级" % level
 	var level_width := ceilf(heavy.get_string_size(level_text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
 	# Large levels can borrow space from the price row without moving the effects.
 	var extra_width := maxf(0.0,level_width+8.0-action.position.x)
@@ -1820,7 +1822,7 @@ func _draw_current_order(index: int, item: Dictionary) -> void:
 	var amount := "超出计价范围" if item.get("price_overflow", false) else "¥ "+_n(item.cash)
 	if research_tab and item.has("world_terms"): amount += "  ·  临时"
 	var fill:=PRINT if active else Color("#bdaf94")
-	var recommended:bool=active and not research_tab and ((kind=="rack" and live.pending>0 and not live.paused and live.pending_reason=="capacity") or (kind=="agent" and item.count==0))
+	var recommended:bool=active and not research_tab and not item.has("devices") and ((kind=="rack" and live.pending>0 and not live.paused and live.pending_reason=="capacity") or (kind=="agent" and item.count==0))
 	if recommended: fill=Color("#f0bb72")
 	order_content.draw_rect(action,fill)
 	order_content.draw_rect(Rect2(action.position.x,action.end.y-2,action.size.x,2),GOLD if active and over else Color("#867c66"))
@@ -1878,6 +1880,7 @@ func _purchase_effects(item: Dictionary) -> Array:
 		match effect.op:
 			"capacity_packs":
 				output.append(["扩容",_n(effect.amount),false])
+				if item.has("devices"): output.append(["交付主设备","%d 台" % item.devices,false])
 			"demand_fraction":
 				var amount := "%s 人" % _n(effect.amount) if effect.has("amount") else "基数的 "+_decimal(effect.value*100.0)+"%"
 				output.append(["招募候补",amount,false])

@@ -20,8 +20,8 @@ func _initialize() -> void:
 		_fail("Width must be between 6 and 80 machines.")
 		return
 	var workshop_penguin := args.size() == 5
-	if workshop_penguin and (args[4] != "--workshop-penguin" or args[0] != "penguin" or width != 10):
-		_fail("The workshop penguin profile requires the penguin model at width 10.")
+	if workshop_penguin and (args[4] != "--workshop-penguin" or args[0] != "penguin" or width != PenguinProfile.WIDTH):
+		_fail("The workshop penguin profile requires the penguin model at width %d." % PenguinProfile.WIDTH)
 		return
 	var gltf := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -114,10 +114,10 @@ func _sample(id: String, width: int, workshop_penguin: bool) -> Dictionary:
 					cells[cell] = 0 if part.role == "outline_" else 1
 	if body.is_empty(): return {}
 	if workshop_penguin:
-		var sockets := PenguinProfile.refine(body)
-		return {"schema":1,"id":id,"last_stage":7,"offset_y":-2.50,
-			"sockets":sockets.map(_xyz),"shell_finish":sockets.map(PenguinProfile.finish),"scarf_finish":3,"scarf_folds":true,
-			"extension":PenguinProfile.scarf().map(_xyz),"step":[-4,1,-1]}
+		var sculpture := PenguinProfile.refine(body)
+		if sculpture.sockets.size() != PenguinProfile.CORE_COUNT: return {}
+		return {"schema":1,"id":id,"last_stage":7,"offset_y":-2.50,"scarf_folds":true,
+			"sockets":sculpture.sockets.map(_xyz),"extension":sculpture.extension.map(_xyz),"step":_xyz(sculpture.step)}
 	var step := Vector3i.UP if id == "twin_towers" else Vector3i.RIGHT
 	if markers.has("growthorigin") and markers.has("growthnext"):
 		step = Vector3i(((markers.growthnext-markers.growthorigin)*scale_factor/Layout.PITCH).round())

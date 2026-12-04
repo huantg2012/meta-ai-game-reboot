@@ -3,6 +3,8 @@ extends RefCounted
 
 const MULTIPLIERS := ["fee", "human_fee", "agent_fee", "audit_load", "audit_fee", "efficiency", "permit"]
 const EFFECTS := ["capacity_packs", "demand_fraction", "demand_batch", "multiply", "agent_ratio", "recovery"]
+const Totems = preload("res://core/totems.gd")
+const ComputeInstallations = preload("res://core/compute_installations.gd")
 
 var available_totems: Array[String] = ["eye"]
 var totem_stage_limits: Dictionary
@@ -22,6 +24,12 @@ static func from_document(document: Variant, imported_totems: Array = [], stage_
 		return null
 	result.available_totems.append_array(imported_totems)
 	result.totem_stage_limits = stage_limits.duplicate()
+	for stage_id: String in Totems.PENGUIN_BATCH_PRICES:
+		if not result._purchases.has(stage_id): continue
+		var level: int = result.level_of(stage_id)
+		if level not in [5,6]: continue
+		var order := Totems.penguin_order(stage_id,ComputeInstallations.UNITS_PER_PACK[level])
+		result._purchases[stage_id][order.id] = order
 	return result
 
 func totem_model_ready(id: String, stage: int) -> bool:

@@ -15,6 +15,8 @@ const REASONS := {
 	"permit_floor": "已达本代减免上限",
 	"learned": "本代已完成",
 	"purchase_cap": "事件次数已用完",
+	"project_cap": "本代工程配额已用完",
+	"requires_totem": "需拥有企鹅帝国",
 	"policy_active": "上一次事件仍在结算",
 	"wrong_stage": "当前代际不可用",
 	"invalid_command": "无效操作",

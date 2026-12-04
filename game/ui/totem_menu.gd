@@ -235,6 +235,8 @@ func sync(state: Dictionary) -> void:
 			projected += "\n主设备　%d 台　·　距主体成形还需 %d 台" % [count,needed-count]
 		else:
 			projected += "\n主设备　%d 台　·　主体 %d 台，扩建 %d 台" % [count,needed,count-needed]
+		if row.id == "penguin":
+			projected += "\n企鹅工程　L06、L07 可在采购单订购算力专列。"
 	if row.model_ready and int(state.level) < 7:
 		projected += "\n设备灯　蓝灯表示订户占用，紫灯表示研究或进化锁定，空闲设备熄灯。"
 	elif row.id == "eye":

@@ -16,6 +16,7 @@ func run() -> void:
 	var shipped: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/totems/penguin.json"))
 	if Layout.valid_template(shipped,"penguin"):
 		_company("penguin",scratch.get_current_dir().path_join("shipped-penguin"),shipped)
+		_project_delivery(scratch.get_current_dir().path_join("penguin-project"))
 	else:
 		check(false,"Could not load the shipped penguin")
 	var template := Fixture.mount(scratch)
@@ -26,8 +27,49 @@ func run() -> void:
 		_company(template.id,scratch.get_current_dir().path_join("company"),template)
 	_company("eye",scratch.get_current_dir().path_join("eye"))
 	for error in errors: push_error(error)
-	print("L04 totem construction: %d failure(s)" % errors.size())
+	print("Totem construction: %d failure(s)" % errors.size())
 	quit(0 if errors.is_empty() else 1)
+
+func _project_delivery(save: String) -> void:
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json")).presets.expanded.L6
+	var stock := Layout.core_count("penguin")
+	doc.state.compute_installations = stock
+	doc.state.capacity = stock*80_000_000.0
+	doc.state.cash = 10_000_000_000_000.0
+	doc.state.owned_totems = {"penguin":true}
+	doc.state.active_totem = "penguin"
+	doc.state.totem_switch_at = 0.0
+	if Store.new(save).save(doc,Time.get_unix_time_from_system()) != OK:
+		check(false,"could not save the L06 project fixture")
+		return
+	var main := Game.instantiate()
+	main.save_path = save
+	root.add_child(main)
+	main._menu_action("continue")
+	var desk = main._desk
+	if desk == null:
+		check(false,"could not open the L06 project fixture")
+		main.free()
+		return
+	desk.set_process(false)
+	for i in 350:
+		if not desk.company_starting(): break
+		desk._advance_company_setup(1.0/24.0)
+	main._session.set_paused(true)
+	desk._refresh()
+	var yard = desk.argus
+	var index := 0
+	while index < desk.current_order_count and desk.rows[index].id != "L6/BUY/penguin_works": index += 1
+	desk._order(index)
+	var airborne := {}
+	for frame in 1320:
+		desk._advance_argus(1.0/60.0)
+		for drop in yard.rack_drops:
+			if drop.launch_captured: airborne[drop.slot] = true
+		if yard._seated_count() == stock+400: break
+	check(desk.live.compute_installations == stock+400 and airborne.size() == 400 and yard._seated_count() == stock+400,
+		"all 400 machines fly through the bounded pool and settle in the L06 workshop")
+	main.free()
 
 func _company(id: String, save: String, template := {}) -> void:
 	var core := Layout.core_count(id)
@@ -40,7 +82,10 @@ func _company(id: String, save: String, template := {}) -> void:
 		check(core == template.sockets.size(), "Every baked body socket is loaded")
 	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json")).presets.expanded.L4
 	doc.state.compute_installations = core
-	doc.state.cash = 8000000000.0
+	if template.get("scarf_folds",false):
+		doc.state.capacity = core * 412500.0
+		check(core == 2400,"penguin core size")
+	doc.state.cash = 80000000000.0
 	if Store.new(save).save(doc,Time.get_unix_time_from_system()) != OK:
 		check(false,"Could not create isolated L04 fixture")
 		return
@@ -118,10 +163,9 @@ func _company(id: String, save: String, template := {}) -> void:
 			var step: Array = template.step
 			var repeats: int = offset / template.extension.size()
 			var cell := Vector3(section[0],section[1],section[2]) + Vector3(step[0],step[1],step[2]) * repeats
-			expected = Layout.ORIGIN + Layout.FRAME * (cell * Layout.PITCH) + Vector3.UP * float(template.get("offset_y",0.0))
-			if template.has("shell_finish"):
-				check(flight.get_shader_parameter("shell_finish") == float(template.scarf_finish),
-					"flying scarf segment preserves its shell finish")
+			var local := cell * Layout.PITCH
+			if template.get("scarf_folds",false): local.x += (float(int(cell.y) % 2)-0.5)*Layout.PITCH.x*0.44
+			expected = Layout.ORIGIN + Layout.FRAME * local + Vector3.UP * float(template.get("offset_y",0.0))
 		check(at.is_equal_approx(expected) and not original.has(at),id+" purchased machine uses its growth socket")
 	check(launches.size() == delta and distinct.size() == delta,id+" disjoint sockets and departure times")
 	for frame in 108:
@@ -152,14 +196,15 @@ func _company(id: String, save: String, template := {}) -> void:
 		for i in total:
 			var xyz: Array = eye_origins[i]
 			check(yard._rack_position(i) == Vector3(xyz[0],xyz[1],xyz[2]),"eye matches the approved L04 socket "+str(i))
-	elif template.has("shell_finish"):
+	elif template.get("scarf_folds",false):
 		var ports := {}
 		for i in core+template.extension.size()*3: ports[Layout.socket(id,i).origin] = true
 		check(ports.size() == core+template.extension.size()*3,"three scarf sections never overlap the body or each other")
 		if DisplayServer.get_name() != "headless":
 			var batch: MultiMesh = yard.settled_racks.multimesh
-			var finish := batch.get_instance_custom_data(total-1-int(yard.INDIVIDUAL_RACKS)).a
-			check(finish == float(template.scarf_finish),"scarf finish survives the handoff from flying to seated racks")
+			var material: ShaderMaterial = yard.settled_racks.material_override
+			check(batch.get_instance_color(total-1-int(yard.INDIVIDUAL_RACKS)).is_equal_approx(Color.WHITE)
+				and material.get_shader_parameter("mount_scale") == Vector3.ONE,"penguin keeps the original cylinder finish and size")
 	_formation_lamps(yard)
 	var last_at: Vector3 = yard._rack_position(total-1)
 	if id == "eye":
