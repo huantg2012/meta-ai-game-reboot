@@ -13,7 +13,13 @@ func check(ok: bool, message: String) -> void:
 
 func run() -> void:
 	var scratch := DirAccess.create_temp("totem-workshop")
+	var shipped: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/totems/penguin.json"))
+	if Layout.valid_template(shipped,"penguin"):
+		_company("penguin",scratch.get_current_dir().path_join("shipped-penguin"),shipped)
+	else:
+		check(false,"Could not load the shipped penguin")
 	var template := Fixture.mount(scratch)
+	Layout.layouts.erase(Fixture.ID)
 	if template.is_empty() or not Layout.imported_ids().has(Fixture.ID):
 		check(false,"Could not load the baked model")
 	else:
@@ -51,6 +57,7 @@ func _company(id: String, save: String, template := {}) -> void:
 	for i in 270:
 		if not desk.company_starting(): break
 		desk._advance_company_setup(1.0/24.0)
+	main._session.set_paused(true)
 	desk._refresh()
 	var yard = desk.argus
 	check(yard.active_slots == core and desk.live.active_totem == "",id+" initial stock")
@@ -60,7 +67,12 @@ func _company(id: String, save: String, template := {}) -> void:
 	var menu = desk.totem_menu
 	check(menu._buttons.has(id) and menu._buttons.has("twin_towers"),"totem catalog in the main scene")
 	menu._buttons[id].pressed.emit()
-	for i in 4: menu._action.pressed.emit() # confirm acquisition, then confirm activation
+	var wallet: float = desk.live.cash
+	var price: float = menu._row().cash
+	check(not menu._action.disabled,id+" purchase offered in L04")
+	for i in 2: menu._action.pressed.emit()
+	check(desk.live.cash == wallet-price and desk.live.active_totem == "" and menu._row().owned,id+" charged and owned")
+	for i in 2: menu._action.pressed.emit()
 	check(desk.live.active_totem == id and not menu.visible,id+" activation")
 	check(yard.ground_camera.active and yard.camera.position.y > yard.ground_camera.position.y,
 		id+" activation starts a descent from the overview")
@@ -106,7 +118,10 @@ func _company(id: String, save: String, template := {}) -> void:
 			var step: Array = template.step
 			var repeats: int = offset / template.extension.size()
 			var cell := Vector3(section[0],section[1],section[2]) + Vector3(step[0],step[1],step[2]) * repeats
-			expected = Layout.ORIGIN + Layout.FRAME * (cell * Layout.PITCH)
+			expected = Layout.ORIGIN + Layout.FRAME * (cell * Layout.PITCH) + Vector3.UP * float(template.get("offset_y",0.0))
+			if template.has("shell_finish"):
+				check(flight.get_shader_parameter("shell_finish") == float(template.scarf_finish),
+					"flying scarf segment preserves its shell finish")
 		check(at.is_equal_approx(expected) and not original.has(at),id+" purchased machine uses its growth socket")
 	check(launches.size() == delta and distinct.size() == delta,id+" disjoint sockets and departure times")
 	for frame in 108:
@@ -137,6 +152,14 @@ func _company(id: String, save: String, template := {}) -> void:
 		for i in total:
 			var xyz: Array = eye_origins[i]
 			check(yard._rack_position(i) == Vector3(xyz[0],xyz[1],xyz[2]),"eye matches the approved L04 socket "+str(i))
+	elif template.has("shell_finish"):
+		var ports := {}
+		for i in core+template.extension.size()*3: ports[Layout.socket(id,i).origin] = true
+		check(ports.size() == core+template.extension.size()*3,"three scarf sections never overlap the body or each other")
+		if DisplayServer.get_name() != "headless":
+			var batch: MultiMesh = yard.settled_racks.multimesh
+			var finish := batch.get_instance_custom_data(total-1-int(yard.INDIVIDUAL_RACKS)).a
+			check(finish == float(template.scarf_finish),"scarf finish survives the handoff from flying to seated racks")
 	_formation_lamps(yard)
 	var last_at: Vector3 = yard._rack_position(total-1)
 	if id == "eye":

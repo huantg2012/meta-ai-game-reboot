@@ -5,6 +5,7 @@ const MULTIPLIERS := ["fee", "human_fee", "agent_fee", "audit_load", "audit_fee"
 const EFFECTS := ["capacity_packs", "demand_fraction", "demand_batch", "multiply", "agent_ratio", "recovery"]
 
 var available_totems: Array[String] = ["eye"]
+var totem_stage_limits: Dictionary
 var ruleset: String
 var initial: Dictionary
 var tuning: Dictionary
@@ -15,12 +16,16 @@ var _research: Dictionary = {}
 var _levels: Dictionary = {}
 
 
-static func from_document(document: Variant, imported_totems: Array = []):
+static func from_document(document: Variant, imported_totems: Array = [], stage_limits := {}):
 	var result = new()
 	if not result._load_document(document):
 		return null
 	result.available_totems.append_array(imported_totems)
+	result.totem_stage_limits = stage_limits.duplicate()
 	return result
+
+func totem_model_ready(id: String, stage: int) -> bool:
+	return available_totems.has(id) and stage <= int(totem_stage_limits.get(id,stages.size()))
 
 
 func stage_at(level: int) -> Dictionary:

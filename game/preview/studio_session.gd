@@ -11,7 +11,8 @@ var _visited: Dictionary = {}
 
 
 func open() -> bool:
-	catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")),TotemLayout.imported_ids())
+	catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")),
+		TotemLayout.imported_ids(),TotemLayout.imported_stage_limits())
 	var document = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json"))
 	if catalog == null or not document is Dictionary or document.get("ruleset") != catalog.ruleset:
 		return false

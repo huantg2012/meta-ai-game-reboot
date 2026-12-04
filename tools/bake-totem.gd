@@ -1,6 +1,7 @@
 extends SceneTree
 ## Offline GLB surface sampler. Run with the project's Godot executable.
 const Layout = preload("res://preview/totems/totem_layout.gd")
+const PenguinProfile = preload("penguin-totem-profile.gd")
 var parts: Array[Dictionary] = []
 var markers := {}
 var bounds := AABB()
@@ -8,15 +9,19 @@ var first := true
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() not in [3,4] or args[0] not in Layout.IMPORTED:
-		_fail("Usage: -- penguin|twin_towers source.glb destination.json [width_in_machines]")
+	if args.size() not in [3,4,5] or args[0] not in Layout.IMPORTED:
+		_fail("Usage: -- penguin|twin_towers source.glb destination.json [width_in_machines] [--workshop-penguin]")
 		return
 	if args[2].get_extension().to_lower() != "json":
 		_fail("The destination must be a JSON template.")
 		return
-	var width := int(args[3]) if args.size() == 4 else 20
-	if (args.size() == 4 and not args[3].is_valid_int()) or width < 6 or width > 80:
+	var width := int(args[3]) if args.size() >= 4 else 20
+	if (args.size() >= 4 and not args[3].is_valid_int()) or width < 6 or width > 80:
 		_fail("Width must be between 6 and 80 machines.")
+		return
+	var workshop_penguin := args.size() == 5
+	if workshop_penguin and (args[4] != "--workshop-penguin" or args[0] != "penguin" or width != 10):
+		_fail("The workshop penguin profile requires the penguin model at width 10.")
 		return
 	var gltf := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -32,10 +37,13 @@ func _initialize() -> void:
 	if first or bounds.size.x < 0.00001:
 		_fail("The body needs a non-empty triangle mesh.")
 		return
+	if workshop_penguin and (not markers.is_empty() or parts.any(func(part: Dictionary) -> bool: return part.role != "")):
+		_fail("The workshop penguin profile expects the unmarked reference mesh.")
+		return
 	if markers.has("growthorigin") != markers.has("growthnext"):
 		_fail("A growth direction needs both GrowthOrigin and GrowthNext.")
 		return
-	var result := _sample(args[0],width)
+	var result := _sample(args[0],width,workshop_penguin)
 	if not Layout.valid_template(result,args[0]):
 		_fail("The model produced no usable body or scalable growth section.")
 		return
@@ -77,7 +85,7 @@ func _collect(node: Node, parent: Transform3D, inherited: String) -> void:
 				first = false
 	for child in node.get_children(): _collect(child,space,role)
 
-func _sample(id: String, width: int) -> Dictionary:
+func _sample(id: String, width: int, workshop_penguin: bool) -> Dictionary:
 	var scale_factor := float(width-1)*Layout.PITCH.x/bounds.size.x
 	var base := Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
 	var blocked: Array[AABB] = []
@@ -105,6 +113,11 @@ func _sample(id: String, width: int) -> Dictionary:
 					if blocked.any(func(box: AABB) -> bool: return box.intersects(machine)): continue
 					cells[cell] = 0 if part.role == "outline_" else 1
 	if body.is_empty(): return {}
+	if workshop_penguin:
+		var sockets := PenguinProfile.refine(body)
+		return {"schema":1,"id":id,"last_stage":7,"offset_y":-2.50,
+			"sockets":sockets.map(_xyz),"shell_finish":sockets.map(PenguinProfile.finish),"scarf_finish":3,"scarf_folds":true,
+			"extension":PenguinProfile.scarf().map(_xyz),"step":[-4,1,-1]}
 	var step := Vector3i.UP if id == "twin_towers" else Vector3i.RIGHT
 	if markers.has("growthorigin") and markers.has("growthnext"):
 		step = Vector3i(((markers.growthnext-markers.growthorigin)*scale_factor/Layout.PITCH).round())

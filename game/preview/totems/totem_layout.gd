@@ -35,13 +35,18 @@ class Shape:
 	var eye_builder: SolidEye
 	var core := 0
 	var layer := 0
+	var offset_y := 0.0
+	var last_stage := 0
+	var casing := PackedByteArray()
+	var scarf_finish := 0
+	var scarf_folds := false
 	var extension: Array[Vector3i] = []
 	var repeat_step := Vector3i.ZERO
 
 	func add(cell: Vector3i) -> void:
 		if cells.has(cell): return
 		cells[cell] = true
-		append_socket(ORIGIN + FRAME * (Vector3(cell) * PITCH))
+		append_socket(ORIGIN + FRAME * (Vector3(cell) * PITCH) + Vector3.UP * offset_y)
 
 	func append_socket(position: Vector3) -> void:
 		points.append(position)
@@ -50,6 +55,13 @@ class Shape:
 
 static func imported_ids() -> Array:
 	return IMPORTED.filter(available)
+
+static func imported_stage_limits() -> Dictionary:
+	var limits := {}
+	for id in IMPORTED:
+		var last := _shape(id).last_stage
+		if last > 0: limits[id] = last
+	return limits
 
 static func eye_focus() -> Vector3:
 	return ORIGIN + EYE_SUSPENSION + Vector3.UP * (EYE_EQUATOR * PITCH.y + MACHINE.size.y * 0.5)
@@ -99,6 +111,10 @@ static func socket(id: String, index: int) -> Transform3D:
 	var shape := _ensure(id,index+1)
 	return Transform3D(FRAME,shape.points[index])
 
+static func penguin_finish(index: int) -> int:
+	var shape := _shape("penguin")
+	return shape.casing[index] if index < shape.casing.size() else shape.scarf_finish
+
 static func bounds(id: String, count: int) -> AABB:
 	if count <= 0: return AABB(ORIGIN,Vector3.ZERO)
 	return _ensure(id,count).extent.bounds(count)
@@ -118,6 +134,12 @@ static func _shape(id: String) -> Shape:
 	if FileAccess.file_exists(path):
 		var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if valid_template(doc,id):
+			shape.offset_y = float(doc.get("offset_y",0.0))
+			shape.last_stage = int(doc.get("last_stage",0))
+			shape.scarf_folds = doc.get("scarf_folds",false)
+			if doc.has("shell_finish"):
+				shape.casing = PackedByteArray(doc.shell_finish)
+				shape.scarf_finish = int(doc.scarf_finish)
 			for row in doc.sockets: shape.add(Vector3i(row[0],row[1],row[2]))
 			for row in doc.extension: shape.extension.append(Vector3i(row[0],row[1],row[2]))
 			shape.repeat_step = Vector3i(doc.step[0],doc.step[1],doc.step[2])
@@ -132,10 +154,23 @@ static func _ensure(id: String, count: int) -> Shape:
 			_append_eye_pairs(shape,ceili(count * 0.5))
 		return shape
 	while shape.points.size() < count and shape.core > 0:
-		for cell in shape.extension:
-			shape.add(cell + shape.repeat_step * shape.layer)
+		if shape.scarf_folds:
+			_append_scarf_fold(shape)
+		else:
+			for cell in shape.extension:
+				shape.add(cell + shape.repeat_step * shape.layer)
 		shape.layer += 1
 	return shape
+
+static func _append_scarf_fold(shape: Shape) -> void:
+	# The first folds clear the left flipper, then the loose end sweeps back.
+	for rise in range(shape.layer / 2 + 1):
+		var span := shape.layer - 2*rise
+		for length in range(span,-1,-1):
+			var outward := mini(length,2)
+			var trailing := length - outward
+			var offset := shape.repeat_step*outward + Vector3i(-trailing,3*rise+(trailing+1)/2,2*(span-length)-4*trailing)
+			for cell in shape.extension: shape.add(cell+offset)
 
 # Both faces grow in mirrored pairs, in the same order at every installation size.
 static func _append_eye_pairs(shape: Shape, pairs: int) -> void:
@@ -149,6 +184,13 @@ static func _append_eye_pairs(shape: Shape, pairs: int) -> void:
 
 static func valid_template(doc: Variant, id: String) -> bool:
 	if id not in IMPORTED or not doc is Dictionary or doc.get("schema") != 1 or doc.get("id") != id: return false
+	if doc.has("offset_y"):
+		var rise: Variant = doc.offset_y
+		if not (rise is float or rise is int) or not is_finite(rise) or absf(rise) > 200.0: return false
+	if doc.has("last_stage"):
+		var last: Variant = doc.last_stage
+		if not (last is float or last is int) or last < 1 or last > 10 or last != floorf(last): return false
+	if doc.has("scarf_folds") and (id != "penguin" or not doc.scarf_folds is bool): return false
 	if not _integer_cell(doc.get("step")): return false
 	var step: Array = doc.step
 	if Vector3i(step[0],step[1],step[2]) == Vector3i.ZERO or step[1] < 0: return false
@@ -160,6 +202,12 @@ static func valid_template(doc: Variant, id: String) -> bool:
 			var key := Vector3i(cell[0],cell[1],cell[2])
 			if seen.has(key): return false
 			seen[key] = true
+	if doc.has("shell_finish"):
+		if id != "penguin" or not doc.shell_finish is Array or doc.shell_finish.size() != doc.sockets.size():
+			return false
+		for finish: Variant in doc.shell_finish + [doc.get("scarf_finish")]:
+			if not (finish is int or finish is float) or finish < 0 or finish > 5 or finish != floorf(finish):
+				return false
 	return true
 
 static func _integer_cell(cell: Variant) -> bool:

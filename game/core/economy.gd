@@ -190,7 +190,7 @@ func restore(document: Variant) -> bool:
 	_restore_compute_installations()
 	# A missing optional art pack must not invalidate the company's economy or
 	# its permanent ownership. Restore the regular formation until it is available.
-	if not _state.active_totem.is_empty() and not _catalog.available_totems.has(_state.active_totem):
+	if not _state.active_totem.is_empty() and not _catalog.totem_model_ready(_state.active_totem,int(_state.level)+1):
 		if _state.job.get("kind") == "research":
 			_state.job.work = _project_work(_state.job)
 			_state.job.ends = float(_state.time) + _remaining_work(_state.job)
@@ -277,7 +277,7 @@ func _totem_reason(id: String, buying: bool) -> String:
 	if not Totems.MODELS.has(id): return "invalid_command"
 	var owned: bool = _state.owned_totems.has(id)
 	if buying and owned: return "already_owned"
-	if not _catalog.available_totems.has(id): return "model_pending"
+	if not _catalog.totem_model_ready(id,int(_state.level)+1): return "model_pending"
 	if int(_state.level) + 1 < int(Totems.MODELS[id].level): return "wrong_stage"
 	if buying: return "" if _afford(Totems.MODELS[id].cash) else "cash"
 	if not owned: return "not_owned"
@@ -300,7 +300,7 @@ func _totem_rows() -> Array[Dictionary]:
 			remaining = _remaining_work(job) / Totems.factor(id, "research_speed")
 		rows.append({
 			"id": id, "name": definition.name, "intent": definition.intent, "effects": Totems.effects(id),
-			"cash": definition.cash, "level": definition.level, "model_ready": _catalog.available_totems.has(id),
+			"cash": definition.cash, "level": definition.level, "model_ready": _catalog.totem_model_ready(id,int(_state.level)+1),
 			"owned": _state.owned_totems.has(id), "active": _state.active_totem == id,
 			"can_buy": buy.is_empty(), "can_activate": activate.is_empty(), "buy_reason": buy, "activate_reason": activate,
 			"research_remaining": remaining, "revenue": _company_receipts(id, human_revenue, agent_revenue),
@@ -507,6 +507,9 @@ func _finish() -> void:
 	var description: String = job["name"]
 	if job["kind"] == "evolve":
 		_state["level"] = int(_state["level"]) + 1
+		if not _state.active_totem.is_empty() and not _catalog.totem_model_ready(_state.active_totem,int(_state.level)+1):
+			_state.active_totem = ""
+			_state.totem_switch_at = 0.0
 		if _world != null: _world.change_level(float(_state.time))
 		_state["points"] = 0.0
 		_state["permit"] = 1.0

@@ -479,24 +479,29 @@ func apply(next: Dictionary) -> void:
 func _set_formation_materials(count: int) -> void:
 	var mount := Vector3.ONE
 	eye_corners.clear()
+	var penguin := active_totem == "penguin"
 	eye_ranks = TotemLayout.eye_load_ranks(count) if active_totem == "eye" else PackedInt32Array()
-	if active_totem == "eye" and count > 0:
+	if (active_totem == "eye" or penguin) and count > 0:
 		var mesh: Mesh = hardware[hardware_level].rack
 		mount = (TotemLayout.PITCH / mesh.get_aabb().size).clamp(Vector3.ONE,Vector3(1.32,1.12,1.18))
+	if active_totem == "eye" and count > 0:
 		var box := TotemLayout.eye_local_bounds(count)
 		for i in 8: eye_corners.append(TotemLayout.ORIGIN + TotemLayout.FRAME * box.get_endpoint(i))
 	for material in rack_materials:
 		material.set_shader_parameter("eye_units",float(eye_ranks.size()))
+		material.set_shader_parameter("penguin_body",penguin)
 		material.set_shader_parameter("mount_scale",mount)
 	for i in mini(towers.size(),count):
-		_set_eye_rank(towers[i],i)
+		_set_totem_slot(towers[i],i)
 	for drop in rack_drops:
-		_set_eye_rank(_flight_rack(drop.slot),drop.slot)
+		_set_totem_slot(_flight_rack(drop.slot),drop.slot)
 	if not eye_ranks.is_empty(): _set_eye_load()
 
-func _set_eye_rank(rack: MeshInstance3D, slot: int) -> void:
+func _set_totem_slot(rack: MeshInstance3D, slot: int) -> void:
 	if slot < eye_ranks.size():
 		rack.material_override.set_shader_parameter("eye_rank",float(eye_ranks[slot]))
+	elif active_totem == "penguin":
+		rack.material_override.set_shader_parameter("shell_finish",float(TotemLayout.penguin_finish(slot)))
 
 func _set_eye_load() -> void:
 	var load := batch_load.from.lerp(batch_load.target,smoothstep(0.0,1.0,batch_load.progress()))
@@ -568,6 +573,9 @@ func _prepare_settled_racks(count: int, relayout: bool) -> void:
 	if not eye_ranks.is_empty():
 		for i in wanted:
 			batch.set_instance_custom_data(i,TotemLayout.pack_eye_rank(eye_ranks[i+INDIVIDUAL_RACKS]))
+	elif active_totem == "penguin":
+		for i in range(start,wanted):
+			batch.set_instance_custom_data(i,Color(0,0,0,TotemLayout.penguin_finish(i+INDIVIDUAL_RACKS)))
 	var bounds := rack_bounds.grow(1.5)
 	if not reform_sources.is_empty():
 		if relayout: _prepare_reform_offsets(count)
@@ -1118,7 +1126,7 @@ func _update_camera(weight: float) -> void:
 	var center := rack_bounds.get_center()
 	var desired_focus := Vector3(lerpf(0.20,center.x,0.32),(rack_bounds.end.y-2.7)*0.27-1.05,
 		rack_bounds.position.z*0.15+0.35)
-	if active_totem == "eye":
+	if active_totem in ["eye","penguin"]:
 		desired_focus = Vector3(center.x,lerpf(ground.position.y,rack_bounds.end.y,0.61),center.z)
 	var right := Vector3.UP.cross(direction).normalized()
 	var up := direction.cross(right)
@@ -1237,7 +1245,7 @@ func _queue_totem_racks(first: int, desired: int) -> void:
 		var drop := RackCue.new(index,launch)
 		drop.duration = TOTEM_FALL
 		rack_drops.append(drop)
-		_set_eye_rank(_flight_rack(index),index)
+		_set_totem_slot(_flight_rack(index),index)
 		if index >= INDIVIDUAL_RACKS: _retarget_power(_flight_rack(index),ComputeLoad.new(),Vector2.ZERO,true,0.0)
 		_pose_flight(drop,desired)
 		launch += interval
