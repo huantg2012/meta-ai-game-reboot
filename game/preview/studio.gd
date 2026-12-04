@@ -95,6 +95,8 @@ const PAYOUT_INK := Color("#ffe564")
 const PAYOUT_TAG_INK := Color("#ffc986")
 const MURMUR_MIN_QUIET := 4.0
 const MURMUR_MAX_QUIET := 6.0
+const MURMUR_HALF_RATE_MODELS := 160.0
+const MURMUR_MAX_RATE := 2.5
 const MURMUR_FULL_CROWD := Argus.Crowd.MAX_PAID + Argus.Crowd.MAX_DISTANT
 const MURMUR_LIFETIME := 3.15
 const SPEECH_PT := 20
@@ -194,8 +196,9 @@ var pending_income := 0.0
 var next_payout := 0.0
 var murmur_pool := Murmurs.new()
 var murmur: Dictionary = {}
+var previous_murmur: Dictionary = {}
 var last_murmur_speaker := -1
-# Remaining quiet time at the pace of a single speaker.
+# Time until the next attempt, measured at a single speaker’s pace.
 var murmur_quiet_left := randf_range(MURMUR_MIN_QUIET,MURMUR_MAX_QUIET)
 var dialogue := Dialogue.new()
 var popup := ""
@@ -844,6 +847,7 @@ func _on_crowd_salute_started(id: String) -> void:
 
 func _reset_murmur() -> void:
 	murmur.clear()
+	previous_murmur.clear()
 	murmur_quiet_left = randf_range(MURMUR_MIN_QUIET,MURMUR_MAX_QUIET)
 	overlay.queue_redraw()
 
@@ -853,31 +857,46 @@ func _murmur_crowd_size() -> int:
 	if world.payment_level != int(live.level) or world.payer_heads.is_empty(): return 0
 	return world.drawn_payer_count
 
-static func _murmur_clock_rate(models: int) -> float:
+func _murmur_clock_rate(models: int) -> float:
 	if models <= 0: return 0.0
+	if int(live.level) < 7:
+		var others := float(mini(models, MURMUR_FULL_CROWD) - 1)
+		return 1.0 + (MURMUR_MAX_RATE - 1.0) * others / (others + MURMUR_HALF_RATE_MODELS)
 	return 1.0 + clampf(float(models-1)/float(MURMUR_FULL_CROWD-1),0.0,1.0)
 
 func _advance_murmur(delta: float) -> void:
 	if release.active() or world.salute.age >= 0.0: return
+	var workshop := int(live.level) < 7
+	if not previous_murmur.is_empty(): _age_murmur(previous_murmur, delta)
 	if not murmur.is_empty():
-		murmur.age += delta
-		if murmur.age >= MURMUR_LIFETIME: murmur.clear()
-		overlay.queue_redraw()
-		return
+		_age_murmur(murmur, delta)
+		if not workshop: return
 	var count := _murmur_crowd_size()
 	if count == 0: return
 	murmur_quiet_left -= delta * _murmur_clock_rate(count)
-	if murmur_quiet_left > 0.0: return
+	if murmur_quiet_left > 0.0 or not previous_murmur.is_empty(): return
 	# Try again once the crowd or camera has moved if no head has room for the line.
-	murmur_quiet_left = randf_range(MURMUR_MIN_QUIET,MURMUR_MAX_QUIET) if _launch_murmur() else 2.0
+	if _launch_murmur():
+		murmur_quiet_left = randf_range(MURMUR_MIN_QUIET,MURMUR_MAX_QUIET)
+	else:
+		murmur_quiet_left = 1.2 if workshop else 2.0
+
+func _age_murmur(line: Dictionary, delta: float) -> void:
+	line.age += delta
+	if line.age >= MURMUR_LIFETIME: line.clear()
+	overlay.queue_redraw()
 
 func _launch_murmur() -> bool:
 	var value := murmur_pool.peek(int(live.level))
 	var layout := _speech_layout(value)
 	var occupied: Array[Rect2] = []
 	if payout_age > 0.0 and payout_occupied.has_area(): occupied.append(payout_occupied.grow(4))
-	var placement := _murmur_placement(layout.size,occupied,_speech_payers(-1,true),last_murmur_speaker)
+	if not murmur.is_empty():
+		var bounds := _speech_bounds(_scene_pixel(murmur.head), murmur.layout.size, murmur.offset)
+		if bounds.position.is_finite(): occupied.append(_jump_reservation(bounds).grow(4))
+	var placement := _murmur_placement(layout.size,occupied,_speech_payers(-1,true),last_murmur_speaker,murmur.is_empty())
 	if placement.is_empty(): return false
+	previous_murmur = murmur
 	murmur = {"head":placement.head,"offset":placement.offset,"text":value,"layout":layout,"age":0.0}
 	last_murmur_speaker = placement.id
 	murmur_pool.consume()
@@ -892,11 +911,12 @@ func _speech_payers(actor: int, across_crowd := false) -> Array[Dictionary]:
 	candidates.shuffle()
 	return candidates
 
-func _murmur_placement(size: Vector2, occupied: Array[Rect2], candidates: Array[Dictionary], previous: int) -> Dictionary:
+func _murmur_placement(size: Vector2, occupied: Array[Rect2], candidates: Array[Dictionary], previous: int, allow_repeat := true) -> Dictionary:
 	var offsets := _speech_offsets(size)
 	var fallback := {}
 	for i in mini(48,candidates.size()):
 		var speaker := candidates[i]
+		if not allow_repeat and speaker.id == previous: continue
 		var head := _scene_pixel(speaker.head)
 		for offset in offsets:
 			var bounds := _speech_bounds(head,size,offset)
@@ -2091,6 +2111,8 @@ func _on_overlay_draw() -> void:
 		if not entrance_line.is_empty():
 			_draw_speech(entrance_line,startup_age-entrance_line.started,Startup.REACTION_DURATION,ENTRANCE_INK,occupied)
 		return
+	if not previous_murmur.is_empty():
+		_draw_speech(previous_murmur,previous_murmur.age,MURMUR_LIFETIME,SPEECH_INK,occupied)
 	if not murmur.is_empty():
 		_draw_speech(murmur,murmur.age,MURMUR_LIFETIME,SPEECH_INK,occupied)
 	for line: Dictionary in dialogue.lines:

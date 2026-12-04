@@ -353,6 +353,26 @@ func _murmur_pool() -> void:
 			and murmurs.peek(stage) != last, "each stage shuffles all its murmurs without repeating across the seam")
 
 
+func _workshop_murmur_overlap() -> void:
+	var last_speaker := -1
+	var overlaps := 0
+	for tick in 180:
+		studio._advance_argus(0.1)
+		var line: Dictionary = studio.murmur
+		if line.is_empty() or line.age > 0: continue
+		var previous: Dictionary = studio.previous_murmur
+		if not previous.is_empty():
+			overlaps += 1
+			var old_bounds: Rect2 = studio._speech_bounds(studio._scene_pixel(previous.head), previous.layout.size, previous.offset)
+			var new_bounds: Rect2 = studio._speech_bounds(studio._scene_pixel(line.head), line.layout.size, line.offset)
+			_check(studio.last_murmur_speaker != last_speaker and not studio._jump_reservation(old_bounds).intersects(studio._jump_reservation(new_bounds)),
+				"simultaneous murmurs come from different speakers and leave room for the jump")
+		last_speaker = studio.last_murmur_speaker
+	_check(overlaps > 0, "a busy procession can answer before the previous line has faded")
+	studio._reset_murmur()
+	_check(studio.murmur.is_empty() and studio.previous_murmur.is_empty(), "interruptions clear both ambient lines")
+
+
 func _idle_murmur() -> void:
 	studio._jump(3)
 	var crowd: Crowd = studio.argus.crowd
@@ -371,7 +391,9 @@ func _idle_murmur() -> void:
 	_check(studio._murmur_crowd_size() == 12_013 and remaining-studio.murmur_quiet_left > 4.0-remaining,
 		"new models accelerate the pending countdown without discarding elapsed progress")
 	_check(studio._murmur_clock_rate(1) == 1.0 and studio._murmur_clock_rate(3_500) < studio._murmur_clock_rate(12_013)
-		and studio._murmur_clock_rate(20_000) == 2.0, "the quiet clock grows with drawn models and has a hard ceiling")
+		and studio._murmur_clock_rate(200) > 1.7 and studio._murmur_clock_rate(20_000) <= studio.MURMUR_MAX_RATE,
+		"workshop chatter picks up within a few hundred drawn models and has a hard ceiling")
+	_workshop_murmur_overlap()
 	studio._jump(7)
 	# A rendered MIMIR frame registers its visible representatives in this list.
 	studio.world.payment_level = 7
