@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { initial, parameters as config, stages, purchases, research, agentRules, routes, scenarios, purchaseEffects, researchEffects, ratioEffect, evolutionPermit } from './economy.mjs';
+import { initial, parameters as config, stages, purchases, research, agentRules, routes, scenarios, purchaseEffects, researchEffects, ratioEffect, evolutionPermit, purchasePrice } from './economy.mjs';
 
 const epsilon = value => Math.max(1e-8, Math.abs(value) * 1e-12);
 const effectFields = {human_fee:'humanFee',agent_fee:'agentFee',audit_fee:'auditFee',audit_load:'auditLoad'};
@@ -67,7 +67,7 @@ export function createEconomy(loadStep = config.loadStep) {
     if (effects?.length===1 && effects[0].op==='multiply' && effects[0].field==='permit'
       && evolutionPermit(s.permit,effects[0].value)===s.permit) return null;
     if (s.policy && effects?.some(effect=>effect.op==='recovery')) return null;
-    return {...item, cash:Math.ceil(item.price*item.growth**count)};
+    return {...item, cash:purchasePrice(item,count)};
   }
   function afford(cash) {return Number.isFinite(cash)&&s.cash+epsilon(cash)>=cash;}
   function buy(key) {

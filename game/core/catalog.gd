@@ -129,6 +129,7 @@ func _index(rows: Array, index: Dictionary, purchase: bool) -> bool:
 		if stage_entries.has(row["id"]) or not row.get("effects") is Array:
 			return false
 		if purchase:
+			if row.has("growth_after_third") and not _number(row.growth_after_third, 1): return false
 			if not _number(row.get("price"), 0) or not _number(row.get("growth"), 1):
 				return false
 			var event: Variant = row.get("event", false)

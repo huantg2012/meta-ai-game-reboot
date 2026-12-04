@@ -215,7 +215,7 @@ function purchaseAudit(catalog, simulator) {
       prices:[0, 1, 2, 5].map(n => {
         const capped = item.cap !== null && n >= item.cap;
         const atFloor = item.key === 'permit' && operations[0].value ** n <= (catalog.parameters.permitFloor ?? 0);
-        return capped || atFloor ? null : Math.ceil(item.price * item.growth ** n);
+        return capped || atFloor ? null : rules.purchasePrice(item,n);
       }),
       release:probe('release'), supplied:probe('supplied'), saturated:probe('saturated'),
     };

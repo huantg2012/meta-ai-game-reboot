@@ -34,7 +34,8 @@ const directory=catalog.purchases.map((row,index)=>{
   const stage=models[level];
   const kind=row.generation?'Agent派生':row.event?'政策事件':'直接购买';
   const count=key==='permit'?'买至本代减免上限':row.cap==null?'可持续购买':'本代限 '+row.cap+' 次';
-  const next=row.cap===1?count:'涨价 ×'+row.growth+' · '+count;
+  const growth = row.growth_after_third ? '第 2、3 笔各涨 '+n((row.growth-1)*100)+'%，此后每笔涨 '+n((row.growth_after_third-1)*100)+'%' : '涨价 ×'+row.growth;
+  const next=row.cap===1?count:growth+' · '+count;
   const spec=row.effects.map(effect=>{
     if(effect.op==='capacity_packs')return ' · 每次 +'+n(Math.ceil(stage.pack*effect.value))+' 算力';
     if(effect.op==='agent_ratio')return ' · A'+effect.generation+' 派生比 +'+n(effect.value);

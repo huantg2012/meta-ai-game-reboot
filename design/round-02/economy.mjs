@@ -80,6 +80,18 @@ const rackPrices = [.070, .072, .080, .100, .100, .090, .080, .070, .070, .070];
 const reservePrices = [.12, .12, .14, .19, .19, .16, .14, .12, .12, .12];
 const rackPriceGrowth = [1.27, 1.27, 1.25, 1.20, 1.18, 1.19, 1.20, 1.15, 1.15, 1.15];
 const reservePriceGrowth = [1.64, 1.64, 1.54, 1.40, 1.37, 1.38, 1.40, 1.22, 1.22, 1.22];
+// Calibrated by the service load one standard recruitment order adds per hardware pack.
+// The first three quotes retain their opening prices; subsequent orders use the stage rate.
+const repeatRecruitmentGrowth = {
+  market: [1.34, 1.25, 1.26, 1.17, 1.20, 1.15, 1.06],
+  civic:  [1.49, 1.39, 1.40, 1.30, 1.34, 1.24, 1.11],
+};
+
+export function purchasePrice(item, count) {
+  if (item.growthAfterThird === undefined || count <= 2) return Math.ceil(item.price * item.growth ** count);
+  return Math.ceil(item.price * item.growth ** 2 * item.growthAfterThird ** (count - 2));
+}
+
 const targetsHours = [[.08,.16],[.45,.85],[1.9,3.6],[7,11],[15,23],[34,48],[72,102],[123,158],[185,223]];
 const historicalAnchors = [
   'https://openai.com/index/language-models-are-few-shot-learners/',
@@ -156,6 +168,7 @@ export const purchases = stages.flatMap((stage, level) => {
   const normal = upgradeRules.flatMap(([key, group, price, growth, target, effect]) => upgradeNames[key][level]
     ? [{ id: stage.id + '/BUY/' + key, key, level, name: upgradeNames[key][level], group, price: Math.ceil(stage.scale * (key === 'rack' ? rackPrices[level] : key === 'reserve' ? reservePrices[level] : price)),
       growth: key === 'rack' ? rackPriceGrowth[level] : key === 'reserve' ? reservePriceGrowth[level] : key === 'stellar' ? 1.15 : growth, cap:null, target,
+      ...(repeatRecruitmentGrowth[key]?.[level] !== undefined ? {growthAfterThird:repeatRecruitmentGrowth[key][level]} : {}),
       effect: level >= 2 && key === 'fee' ? '人类与 Agent 单客订阅费永久提高 5%。' : effect,
       operations: level >= 2 && key === 'fee' ? [multiplier('fee',1.05)] : purchaseEffects[key],
     }] : []);

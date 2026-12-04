@@ -38,6 +38,7 @@ func _verify() -> void:
 	_save_slots(catalog, args[1].path_join("slots"))
 	_uncapped_recruitment(catalog)
 	_verify_purchase_limits(catalog)
+	_verify_repeat_recruitment(catalog)
 	_verify_service_scaled_compute(catalog)
 	_verify_evolution_discounts(catalog)
 	_verify_multi_use_event()
@@ -247,6 +248,25 @@ func _verify_purchase_limits(catalog: Catalog) -> void:
 	_check(economy.restore(discounted), "load a legacy discount below the new multiplier floor")
 	_check(economy.view().evolution.cash == ceilf(catalog.stages[0].evolution.cash * 0.51), "preserve the accumulated legacy discount")
 	_check(economy.command({"type": "purchase", "id": "L1/BUY/permit"}).get("reason") == "permit_floor", "legacy discounts cannot stack further")
+
+
+func _verify_repeat_recruitment(catalog: Catalog) -> void:
+	var economy := Economy.new(catalog)
+	var save := economy.export_state()
+	var id := "L4/BUY/market"
+	save.state.merge({"level": 3, "cash": 1e10, "capacity": 1e9}, true)
+	# The third purchase still has two opening increases. The fourth starts the repeat curve.
+	for prior: int in [2, 3, 22]:
+		save.state.bought[id] = prior
+		_check(economy.restore(save), "restore the existing recruitment count")
+		var quote := economy._purchase_quote(id)
+		var expected := ceilf(9_216_000 * pow(1.52, 2) * pow(1.17, prior - 2))
+		_check(quote.cash == expected, "L04 recruitment quote after %d orders" % prior)
+		var before := economy.snapshot()
+		_check(economy.command({"type": "purchase", "id": id}).ok, "purchase at the repeat quote")
+		var after := economy.snapshot()
+		_check(before.cash - after.cash == expected and after.humans - before.humans == quote.effects[0].amount,
+			"the quoted payment admits the recruited humans into free capacity")
 
 
 func _verify_service_scaled_compute(catalog: Catalog) -> void:

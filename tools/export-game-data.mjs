@@ -28,10 +28,10 @@ const data = {
       cash:evolution.cash, iq_bonus:evolution.iqBonus, capacity:evolution.capacity, service_share:evolution.serviceShare, seconds:evolution.seconds,
     },
   })),
-  purchases:purchases.map(({id,level,key,name,group,event=false,price,growth,cap,effect,generation,ratio:increment,operations})=>{
+  purchases:purchases.map(({id,level,key,name,group,event=false,price,growth,growthAfterThird,cap,effect,generation,ratio:increment,operations})=>{
     const effects = generation ? [ratioEffect(generation,increment)] : (operations ?? purchaseEffects[key]);
     assert(effects, 'Missing purchase effects for '+id);
-    return {id,stage:stages[level].id,name,group,event,price,growth,cap,description:effect,generation:generation??0,effects};
+    return {id,stage:stages[level].id,name,group,event,price,growth,...(growthAfterThird === undefined ? {} : {growth_after_third:growthAfterThird}),cap,description:effect,generation:generation??0,effects};
   }),
   research:research.map(({id,level,key,name,group,points,cash,duration,capacity,serviceShare,demand:interest,effect,operations})=>({
     id,stage:stages[level].id,name,group,points,cash,seconds:duration,capacity,service_share:serviceShare,description:effect,

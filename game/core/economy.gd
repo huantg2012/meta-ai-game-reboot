@@ -374,7 +374,11 @@ func _purchase_quote(id: String) -> Dictionary:
 	if item.is_empty():
 		return {"available": false, "reason": "wrong_stage"}
 	var count := int(_state["bought"].get(id, 0))
-	var base_cost := ceilf(float(item["price"]) * pow(float(item["growth"]), count))
+	var base_cost: float
+	if count > 2 and item.has("growth_after_third"):
+		base_cost = ceilf(float(item.price) * pow(float(item.growth), 2) * pow(float(item.growth_after_third), count - 2))
+	else:
+		base_cost = ceilf(float(item.price) * pow(float(item.growth), count))
 	var tags := _purchase_tags(item)
 	var terms := _world_terms(["price","acquisition","delay","split"], tags)
 	var totem_price := 1.0
