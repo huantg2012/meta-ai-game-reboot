@@ -67,10 +67,15 @@ func _worship_menu(save: String) -> void:
 	check(menu._statuses.eye.text == "已激活" and menu._statuses.penguin.text == "余额不足"
 		and menu._statuses.twin_towers.text == "待开放" and menu._statuses.cathedral.text == "等级不足",
 		"each ownership, availability and lock state has a visible label")
+	check(menu._window.player.stream == menu._window.VIEWS.eye.near,"owned eye opens at the fogged low angle")
 	for id in ["penguin","twin_towers","cathedral","eye"]:
 		menu._buttons[id].pressed.emit()
 		await process_frame
 		check(menu._panel.get_global_rect() == panel,"selection cannot resize or move the worship dialog")
+		if id == "twin_towers":
+			menu._action.pressed.emit()
+			check(menu._action.disabled and menu._window.player.stream == menu._window.VIEWS.twin_towers.wide,
+				"the provisional towers remain a locked silhouette")
 	menu._action.pressed.emit()
 	await process_frame
 	check(menu._action.text == "确认关闭" and menu._panel.get_global_rect() == panel,
@@ -78,6 +83,7 @@ func _worship_menu(save: String) -> void:
 	menu._action.pressed.emit()
 	check(not menu.visible and desk.live.active_totem == "" and desk.argus.active_totem == "",
 		"confirming closure returns the company to ordinary placement")
+	check(menu._window.player.stream == null,"closing the menu releases the showcase stream")
 	desk.buttons.totems.pressed.emit()
 	check(menu._statuses.eye.text == "已购买" and menu._action.disabled,
 		"closed totem stays owned and shows the remaining cooldown")
@@ -259,8 +265,18 @@ func _company(id: String, save: String, template := {}) -> void:
 	var wallet: float = desk.live.cash
 	var price: float = menu._row().cash
 	check(not menu._action.disabled,id+" purchase offered in L04")
+	menu._action.pressed.emit()
+	check(menu._window.player.stream == menu._window.VIEWS[id].wide,id+" purchase quote holds the distant view")
+	menu._back.pressed.emit()
+	check(desk.live.cash == wallet and menu._window.player.stream == menu._window.VIEWS[id].wide,
+		id+" cancelling payment leaves the showcase and wallet untouched")
 	for i in 2: menu._action.pressed.emit()
 	check(desk.live.cash == wallet-price and desk.live.active_totem == "" and menu._row().owned,id+" charged and owned")
+	desk._refresh()
+	check(menu._window.player.stream == menu._window.VIEWS[id].approach,id+" the approach survives a live refresh")
+	menu._buttons.twin_towers.pressed.emit()
+	menu._buttons[id].pressed.emit()
+	check(menu._window.player.stream == menu._window.VIEWS[id].near,id+" reselecting a purchase restores its low angle")
 	for i in 2: menu._action.pressed.emit()
 	check(desk.live.active_totem == id and not menu.visible,id+" activation")
 	check(yard.ground_camera.active and yard.camera.position.y > yard.ground_camera.position.y,

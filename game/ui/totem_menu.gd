@@ -1,6 +1,8 @@
 extends Control
 ## The catalogue reads the same offers that execute the purchase and activation.
 const Layout = preload("res://preview/totems/totem_layout.gd")
+const Totems = preload("res://core/totems.gd")
+const ProcessionWindow = preload("res://ui/procession_window.gd")
 
 signal ordered(kind: String, id: String)
 
@@ -43,7 +45,13 @@ var _confirm := ""
 var _error := ""
 var _return_focus: Control
 var _panel := PanelContainer.new()
-var _catalogue := VBoxContainer.new()
+var _body := VBoxContainer.new()
+var _columns := HBoxContainer.new()
+var _list_scroll := ScrollContainer.new()
+var _catalogue := BoxContainer.new()
+var _case := PanelContainer.new()
+var _window := ProcessionWindow.new()
+var _procession := false
 var _detail_scroll := ScrollContainer.new()
 var _buttons := {}
 var _statuses := {}
@@ -52,6 +60,13 @@ var _title: Label
 var _intent: Label
 var _benefit: Label
 var _cost: Label
+var _effects := GridContainer.new()
+var _effect_names: Array[Label] = []
+var _effect_values: Array[Label] = []
+var _income_heading: Label
+var _equipment: Label
+var _extra: Label
+var _effect_rule: Control
 var _forecast: Label
 var _note: Label
 var _action := Button.new()
@@ -72,11 +87,10 @@ func build(font: Font, heavy: Font, number: Callable, duration: Callable) -> voi
 	center.add_child(_panel)
 	_panel.custom_minimum_size = PANEL_SIZE
 	_panel.add_theme_stylebox_override("panel", _box(PANEL, LINE, 18, 15))
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 11)
-	_panel.add_child(body)
+	_body.add_theme_constant_override("separation", 11)
+	_panel.add_child(_body)
 	var header := HBoxContainer.new()
-	body.add_child(header)
+	_body.add_child(header)
 	var heading := _label(header, 24, PAPER, true)
 	heading.text = "硅基崇拜"
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -85,22 +99,26 @@ func build(font: Font, heavy: Font, number: Callable, duration: Callable) -> voi
 	header.add_child(_close)
 	_close.text = "关闭"
 	_close.pressed.connect(dismiss)
-	_divider(body)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 18)
-	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(columns)
-	var list_scroll := ScrollContainer.new()
-	list_scroll.custom_minimum_size.x = 226
-	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	list_scroll.follow_focus = true
-	columns.add_child(list_scroll)
+	_divider(_body)
+	_columns.add_theme_constant_override("separation", 18)
+	_columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(_columns)
+	_list_scroll.custom_minimum_size.x = 226
+	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list_scroll.follow_focus = true
+	_columns.add_child(_list_scroll)
+	_catalogue.vertical = true
 	_catalogue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_catalogue.add_theme_constant_override("separation", 5)
-	list_scroll.add_child(_catalogue)
+	_list_scroll.add_child(_catalogue)
+	_case.custom_minimum_size.x = 378
+	_case.add_theme_stylebox_override("panel", _box(INK, LINE, 2, 2))
+	_columns.add_child(_case)
+	_case.add_child(_window)
+	_case.hide()
 	_detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	columns.add_child(_detail_scroll)
+	_columns.add_child(_detail_scroll)
 	var detail := VBoxContainer.new()
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail.add_theme_constant_override("separation", 5)
@@ -108,17 +126,41 @@ func build(font: Font, heavy: Font, number: Callable, duration: Callable) -> voi
 	_title = _label(detail, 23, GOLD, true)
 	_intent = _label(detail, 15, SOFT)
 	_intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_effect_rule = _divider(detail)
+	_effect_rule.hide()
+	_effects.columns = 3
+	_effects.add_theme_constant_override("h_separation", 7)
+	_effects.add_theme_constant_override("v_separation", 1)
+	detail.add_child(_effects)
+	_effects.hide()
+	for caption: String in ["增益", "", "代价"]:
+		var tone := RISK if caption == "代价" else MINT
+		var role := _label(_effects, 12, tone, true)
+		role.text = caption
+		role.custom_minimum_size.x = 29
+		var attribute := _label(_effects, 14, PAPER)
+		attribute.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_effect_names.append(attribute)
+		var change := _label(_effects, 15, tone, true)
+		change.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_effect_values.append(change)
 	_benefit = _label(detail, 16, MINT)
 	_cost = _label(detail, 16, RISK)
 	_divider(detail)
+	_income_heading = _label(detail, 13, SOFT)
+	_income_heading.hide()
 	_forecast = _label(detail, 15, PAPER)
-	for label: Label in [_benefit,_cost,_forecast]:
+	_equipment = _label(detail, 12, SOFT)
+	_equipment.hide()
+	_extra = _label(detail, 13, SOFT)
+	_extra.hide()
+	for label: Label in [_benefit,_cost,_forecast,_equipment,_extra]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_divider(body)
+	_divider(_body)
 	var footer := HBoxContainer.new()
 	footer.custom_minimum_size.y = 45
 	footer.add_theme_constant_override("separation", 8)
-	body.add_child(footer)
+	_body.add_child(footer)
 	_note = _label(footer, 15, SOFT)
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -145,16 +187,18 @@ func _box(fill: Color, edge: Color, x: int, y: int) -> StyleBoxFlat:
 	for side in [SIDE_TOP, SIDE_BOTTOM]: box.set_content_margin(side, y)
 	return box
 
-func _style_button(button: Button, primary := false) -> void:
+func _style_button(button: Button, primary := false, compact := false) -> void:
 	button.add_theme_font_override("font", _heavy)
-	button.add_theme_font_size_override("font_size", 16)
+	button.add_theme_font_size_override("font_size", 15 if compact else 16)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var normal := _box(Color("#403e33") if primary else INK, Color("#a98a57") if primary else LINE, 12, 6)
-	var select := _box(Color("#37544e"), MINT, 12, 6)
+	var x := 8 if compact else 12
+	var y := 4 if compact else 6
+	var normal := _box(Color("#403e33") if primary else INK, Color("#a98a57") if primary else LINE, x, y)
+	var select := _box(Color("#37544e"), MINT, x, y)
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", select)
 	button.add_theme_stylebox_override("pressed", select)
-	button.add_theme_stylebox_override("disabled", _box(INK, LINE, 12, 6))
+	button.add_theme_stylebox_override("disabled", _box(INK, LINE, x, y))
 	var focus := _box(Color.TRANSPARENT, GOLD, 0, 0)
 	focus.draw_center = false
 	button.add_theme_stylebox_override("focus", focus)
@@ -169,12 +213,13 @@ func _label(parent: Control, points: int, color: Color, bold := false) -> Label:
 	parent.add_child(label)
 	return label
 
-func _divider(parent: Control) -> void:
+func _divider(parent: Control) -> Control:
 	var rule := ColorRect.new()
 	rule.color = LINE
 	rule.custom_minimum_size.y = 1
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(rule)
+	return rule
 
 func _emblem(id: String) -> Texture2D:
 	var image := Image.create_empty(28, 24, false, Image.FORMAT_RGBA8)
@@ -195,24 +240,19 @@ func open(state: Dictionary, return_focus: Control) -> void:
 		button.name = row.id
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.toggle_mode = true
-		button.custom_minimum_size.y = 39
 		button.icon = _emblem(row.id)
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		button.add_theme_constant_override("h_separation", 9)
-		_style_button(button)
 		button.pressed.connect(_select.bind(row.id))
 		_catalogue.add_child(button)
 		_buttons[row.id] = button
 		var status := _label(button, 13, SOFT, true)
 		status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-		status.offset_left = -88.0
-		status.offset_right = -10.0
 		status.offset_top = -11.0
 		status.offset_bottom = 11.0
-		status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_statuses[row.id] = status
+		_style_tab(row.id)
 	_selected = str(state.active_totem)
 	if _selected.is_empty(): _selected = state.totems[0].id
 	_confirm = ""
@@ -221,6 +261,52 @@ func open(state: Dictionary, return_focus: Control) -> void:
 	show()
 	sync(state)
 	_buttons[_selected].grab_focus()
+
+func _style_tab(id: String) -> void:
+	var button: Button = _buttons[id]
+	var status: Label = _statuses[id]
+	_style_button(button, false, _procession)
+	button.custom_minimum_size.y = 31 if _procession else 39
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _procession else Control.SIZE_FILL
+	button.add_theme_constant_override("h_separation", 6 if _procession else 9)
+	button.add_theme_constant_override("icon_max_width", 19 if _procession else 0)
+	status.add_theme_font_size_override("font_size", 12 if _procession else 13)
+	status.offset_left = -61 if _procession else -88
+	status.offset_right = -5 if _procession else -10
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if _procession else HORIZONTAL_ALIGNMENT_CENTER
+
+func _set_procession(enabled: bool) -> void:
+	if enabled == _procession: return
+	_procession = enabled
+	_title.text = ""
+	_catalogue.vertical = not enabled
+	if enabled:
+		_catalogue.reparent(_body, false)
+		_body.move_child(_catalogue, _columns.get_index())
+	else:
+		_catalogue.reparent(_list_scroll, false)
+	_list_scroll.visible = not enabled
+	_case.visible = enabled
+	_effect_rule.visible = enabled
+	_effects.visible = enabled
+	_income_heading.visible = enabled
+	_equipment.visible = enabled
+	_extra.visible = enabled
+	_benefit.visible = not enabled
+	_cost.visible = not enabled
+	_body.add_theme_constant_override("separation", 8 if enabled else 11)
+	_columns.add_theme_constant_override("separation", 17 if enabled else 18)
+	_title.add_theme_font_size_override("font_size", 24 if enabled else 23)
+	_intent.add_theme_font_size_override("font_size", 14 if enabled else 15)
+	var scroll := _detail_scroll.get_v_scroll_bar()
+	if enabled:
+		scroll.add_theme_stylebox_override("scroll", _box(INK, INK, 1, 1))
+		for part in ["grabber", "grabber_highlight", "grabber_pressed"]:
+			scroll.add_theme_stylebox_override(part, _box(LINE, LINE, 2, 2))
+	else:
+		for part in ["scroll", "grabber", "grabber_highlight", "grabber_pressed"]:
+			scroll.remove_theme_stylebox_override(part)
+	for id: String in _buttons: _style_tab(id)
 
 func _select(id: String) -> void:
 	_selected = id
@@ -258,6 +344,7 @@ func sync(state: Dictionary) -> void:
 	if row.is_empty():
 		dismiss()
 		return
+	_set_procession(int(state.level) < 7)
 	for id: String in _buttons:
 		_buttons[id].visible = _state.totems.any(func(entry: Dictionary) -> bool: return entry.id == id)
 	for entry: Dictionary in _state.totems:
@@ -272,31 +359,7 @@ func sync(state: Dictionary) -> void:
 		button.tooltip_text = str(status.text)
 		button.set_pressed_no_signal(entry.id == _selected)
 	_balance.text = "可用余额　¥%s　 " % ("∞" if state.get("unlimited_cash", false) else _number.call(state.cash))
-	_title.text = row.name
-	_intent.text = row.intent
-	_benefit.text = "增益　%s\n　　　%s" % [row.effects[0], row.effects[1]]
-	_cost.text = "代价　%s" % row.effects[2]
-	var projected := "订阅收入　¥%s / 分" % _number.call(state.revenue)
-	if not row.active:
-		projected += "　→　¥%s / 分" % _number.call(row.revenue)
-	if float(row.research_remaining) >= 0.0:
-		var left := maxf(0.0, float(state.job.ends) - float(state.time))
-		projected += "\n在研剩余　%s" % _duration.call(left)
-		if not row.active: projected += "　→　%s" % _duration.call(row.research_remaining)
-	if row.model_ready:
-		var count := int(state.compute_installations)
-		var needed := Layout.core_count(row.id)
-		if count < needed:
-			projected += "\n主设备　%d 台　·　距主体成形还需 %d 台" % [count,needed-count]
-		else:
-			projected += "\n主设备　%d 台　·　主体 %d 台，扩建 %d 台" % [count,needed,count-needed]
-		if row.id == "penguin":
-			projected += "\n企鹅工程　L06、L07 可在采购单订购算力专列。"
-	if row.model_ready and int(state.level) < 7:
-		projected += "\n设备灯　蓝色为订户占用，紫色为研究或进化锁定，空闲熄灯。"
-	elif row.id == "eye":
-		projected += "\n虹膜　金黄表示订户占用，亮紫表示研究或进化锁定，暗处表示空闲。"
-	_forecast.text = projected
+	_sync_details(state, row)
 	var kind := _operation(row)
 	var available: bool = kind == "deactivate_totem" or (row.can_activate if row.owned else row.can_buy)
 	if not available or _confirm != kind: _confirm = ""
@@ -327,6 +390,55 @@ func sync(state: Dictionary) -> void:
 				if entry.active: active = entry.name
 			_note.text = ("将替换%s。"%active if not active.is_empty() else "") + "激活后，需等待 8 分钟才能再次切换。"
 	if not _error.is_empty(): _note.text = _error
+
+func _sync_details(state: Dictionary, row: Dictionary) -> void:
+	if _title.text != row.name:
+		_title.text = row.name
+		_intent.text = row.intent
+		if _procession:
+			var keys: Array = Totems.MODELS[row.id].factors.keys()
+			for i in keys.size():
+				_effect_names[i].text = Totems.LABELS[keys[i]]
+				_effect_values[i].text = Totems.effect_change(row.id, keys[i])
+		else:
+			_benefit.text = "增益　%s\n　　　%s" % [row.effects[0], row.effects[1]]
+			_cost.text = "代价　%s" % row.effects[2]
+
+	var income := "¥%s / 分" % _number.call(state.revenue)
+	if not row.active:
+		var next := "¥%s / 分" % _number.call(row.revenue)
+		income = "¥%s　→　%s" % [_number.call(state.revenue), next] if _procession else income + "　→　" + next
+	var notes := PackedStringArray()
+	if float(row.research_remaining) >= 0.0:
+		var remaining := maxf(0.0, float(state.job.ends) - float(state.time))
+		var research := "在研剩余　%s" % _duration.call(remaining)
+		if not row.active: research += "　→　%s" % _duration.call(row.research_remaining)
+		notes.append(research)
+	var stock := ""
+	if row.model_ready:
+		var count := int(state.compute_installations)
+		var needed := Layout.core_count(row.id)
+		if count < needed:
+			stock = "主设备　%d 台　·　距主体成形还需 %d 台" % [count, needed-count]
+		else:
+			stock = "主设备　%d 台　·　主体 %d 台，扩建 %d 台" % [count, needed, count-needed]
+		if not _procession: notes.append(stock)
+		if row.id == "penguin": notes.append("企鹅工程　L06、L07 可在采购单订购算力专列。")
+	elif _procession and row.id == "twin_towers":
+		stock = "暂定剪影　·　正式模型待交付"
+	if row.model_ready and _procession:
+		notes.append("设备灯　蓝色为订户占用，紫色为研究或进化锁定，空闲熄灯。")
+	elif row.id == "eye":
+		notes.append("虹膜　金黄表示订户占用，亮紫表示研究或进化锁定，暗处表示空闲。")
+	if _procession:
+		_window.present(row.id, row.owned)
+		_income_heading.text = "当前订阅收入" if row.active else "激活后订阅收入"
+		_forecast.text = income
+		_equipment.text = stock
+		_extra.text = "\n".join(notes)
+	else:
+		notes.insert(0, "订阅收入　" + income)
+		_forecast.text = "\n".join(notes)
 
 func _pressed() -> void:
 	if _action.disabled: return

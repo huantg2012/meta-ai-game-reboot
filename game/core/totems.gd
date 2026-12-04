@@ -53,9 +53,12 @@ static func factor(id: String, key: String) -> float:
 	return float(MODELS[id].factors.get(key, 1.0))
 
 
+static func effect_change(id: String, key: String) -> String:
+	var multiplier := factor(id, key)
+	return "%s %d%%" % ["提高" if multiplier > 1.0 else "降低", roundi(absf(multiplier - 1.0) * 100.0)]
+
 static func effects(id: String) -> Array[String]:
 	var result: Array[String] = []
 	for key: String in MODELS[id].factors:
-		var multiplier := factor(id, key)
-		result.append("%s%s %d%%" % [LABELS[key], "提高" if multiplier > 1.0 else "降低", roundi(absf(multiplier - 1.0) * 100.0)])
+		result.append(LABELS[key] + effect_change(id, key))
 	return result
