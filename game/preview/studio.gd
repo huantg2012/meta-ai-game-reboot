@@ -635,7 +635,7 @@ func _load_playtest_level(level: int, preset: String) -> void:
 func _reset_view() -> void:
 	if totem_menu.visible: totem_menu.dismiss()
 	event_feed.clear()
-	event_strip.sync(event_feed,float(live.get("time",0.0)))
+	event_strip.sync(event_feed,float(live.get("time",0.0)),int(live.get("level",0)) < 7)
 	world.salute.clear()
 	dialogue.clear()
 	last_murmur_speaker = -1
@@ -1041,7 +1041,7 @@ func _refresh() -> void:
 	event_strip.visible = not company_starting()
 	if not company_starting():
 		completions = event_feed.sync(live,_n)
-		event_strip.sync(event_feed,float(live.time))
+		event_strip.sync(event_feed,float(live.time),int(live.level) < 7)
 	# A command or resize can be the first query to observe a completed evolution.
 	# Loading a profile or a test preset clears world.view before refreshing.
 	var released: bool = not world.view.is_empty() and int(live.level) == int(previous.level)+1

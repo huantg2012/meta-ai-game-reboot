@@ -58,6 +58,7 @@ var _expanded := true
 var _occupied := Rect2()
 var _revision := -1
 var _generation := -1
+var _actions_only := true
 var _game_time := 0.0
 var _cards: Dictionary = {}
 var _open_card := ""
@@ -131,7 +132,10 @@ func _set_expanded(expanded: bool) -> void:
 	_fit()
 
 
-func sync(feed: Feed, game_time: float) -> void:
+func sync(feed: Feed, game_time: float, actions_only := true) -> void:
+	if actions_only != _actions_only:
+		_actions_only = actions_only
+		_revision = -1
 	_game_time = game_time
 	var play_effects := _generation == feed.generation and is_visible_in_tree()
 	if _generation != feed.generation:
@@ -386,6 +390,7 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 		var losses := _label("", 12, Palette.ACCENTS[Palette.Tone.RISK], _heavy, true)
 		var gains := _label("", 12, Palette.ACCENTS[Palette.Tone.OPPORTUNITY], _heavy, true)
 		var story := _label("", 12, Color("#a7bab6"), _font, true)
+		var action_hint := _label("", 12, CARD_COPY, _font, true)
 		var guidance := _label("", 13, CARD_COPY, _font, true)
 		var progress_text := _label("", 13, Color("#ffce87"), _heavy, true)
 		var receipts := _label("", 13, CARD_COPY, _font, true)
@@ -400,12 +405,12 @@ func _card(notice: Dictionary, feed: Feed) -> Dictionary:
 		options.add_theme_constant_override("separation", 6)
 		var response := _label("", 13, CARD_COPY, _font, true)
 		var error := _label("", 13, Palette.ACCENTS[Palette.Tone.RISK], _font, true)
-		for control: Control in [losses, gains, progress_text, brief_receipt, brief_delivery, guidance, response, options, receipts, deliveries, story, error]:
+		for control: Control in [action_hint, losses, gains, progress_text, brief_receipt, brief_delivery, guidance, response, options, receipts, deliveries, story, error]:
 			control.hide()
 			copy.add_child(control)
 		entry.merge({"contract_progress":progress_text, "receipts":receipts, "deliveries":deliveries,
 			"offer":offer, "details":details, "options":options, "response":response, "error":error, "choices":{}, "scheduled":[],
-			"losses":losses, "gains":gains, "story":story, "guidance":guidance, "preview_lines":[],
+			"losses":losses, "gains":gains, "story":story, "action_hint":action_hint, "guidance":guidance, "preview_lines":[],
 			"brief_receipt":brief_receipt, "brief_delivery":brief_delivery})
 	entry.flash = _make_flash(card)
 	return entry
@@ -430,27 +435,33 @@ func _set_card_visibility(key: String, entry: Dictionary) -> void:
 	entry.options.visible = expanded and has_choices
 	entry.offer.visible = has_choices
 	entry.offer.text = "收起 ▴" if expanded else "报价 ▾"
+	if _actions_only and not expanded:
+		entry.offer.text = "选择方案 ▾" if entry.choices.size() > 1 else "查看报价 ▾"
 	entry.details.visible = not has_choices and _has_details(entry)
 	entry.details.text = "收起 ▴" if expanded else "详情 ▾"
-	var effects: Array = entry.effect_lines
-	if not expanded: effects = effects + entry.preview_lines
-	_set_effect_group(entry.losses, "减益", effects, Impact.RISK, not expanded)
-	_set_effect_group(entry.gains, "增益", effects, Impact.OPPORTUNITY, not expanded)
-	for label: Label in [entry.title, entry.detail, entry.losses, entry.gains, entry.contract_progress, entry.guidance]:
-		_limit(label, not expanded)
-	for effect: Label in [entry.losses, entry.gains, entry.contract_progress]:
-		if expanded:
-			effect.remove_theme_stylebox_override("normal")
+	var brief := not expanded and not _actions_only
+	var effects: Array = entry.effect_lines + entry.preview_lines if brief else entry.effect_lines
+	_set_effect_group(entry.losses, "减益", effects, Impact.RISK, brief)
+	_set_effect_group(entry.gains, "增益", effects, Impact.OPPORTUNITY, brief)
+	_limit(entry.title, brief)
+	for label: Label in [entry.detail, entry.losses, entry.gains, entry.contract_progress, entry.guidance]:
+		_limit(label, brief)
+	for label: Label in [entry.losses, entry.gains, entry.contract_progress]:
+		if brief:
+			label.add_theme_stylebox_override("normal", _effect_inset)
 		else:
-			effect.add_theme_stylebox_override("normal", _effect_inset)
-	if not expanded and entry.contract_progress.visible:
-		entry.gains.hide()
-	entry.detail.visible = effects.is_empty() and entry.receipts.text.is_empty() and not entry.detail.text.is_empty() \
-		and (not expanded or not has_choices)
-	entry.guidance.visible = not entry.guidance.text.is_empty() and (expanded or entry.purchase_only)
+			label.remove_theme_stylebox_override("normal")
+	entry.contract_progress.visible = (expanded or brief) and not entry.contract_progress.text.is_empty()
+	entry.losses.visible = (expanded or brief) and not entry.losses.text.is_empty()
+	entry.gains.visible = (expanded or brief and not entry.contract_progress.visible) and not entry.gains.text.is_empty()
+	entry.detail.visible = (brief or expanded and not has_choices) and effects.is_empty() \
+		and entry.receipts.text.is_empty() and not entry.detail.text.is_empty()
+	entry.guidance.visible = (expanded or brief and entry.purchase_only) and not entry.guidance.text.is_empty()
+	entry.action_hint.visible = _actions_only and not expanded and not entry.action_hint.text.is_empty()
 	entry.story.visible = expanded and not entry.story.text.is_empty()
 	entry.response.visible = expanded and not entry.response.text.is_empty() and entry.response.text != entry.guidance.text
 	entry.receipts.visible = expanded and not entry.receipts.text.is_empty()
+	if _actions_only and not expanded: entry.error.hide()
 	_show_delivery(entry)
 
 
@@ -460,17 +471,17 @@ static func _has_details(entry: Dictionary) -> bool:
 	return not entry.scheduled.is_empty() or not entry.effect_lines.is_empty()
 
 
-static func _show_delivery(entry: Dictionary) -> void:
+func _show_delivery(entry: Dictionary) -> void:
 	var en_route: bool = not entry.scheduled.is_empty()
 	entry.deliveries.visible = entry.expanded and en_route
-	entry.brief_delivery.visible = not entry.expanded and en_route
-	entry.brief_receipt.visible = not entry.expanded and not en_route and not entry.contract_progress.visible \
+	entry.brief_delivery.visible = not _actions_only and not entry.expanded and en_route
+	entry.brief_receipt.visible = not _actions_only and not entry.expanded and not en_route and not entry.contract_progress.visible \
 		and not entry.brief_receipt.text.is_empty()
 
 
 func _sync_world_card(key: String, entry: Dictionary, world: Dictionary) -> void:
 	entry.purchase_only = world.get("purchase_only", false)
-	if entry.has("clock"): entry.clock.visible = not entry.purchase_only
+	if entry.has("clock"): entry.clock.visible = _actions_only or not entry.purchase_only
 	_set_text(entry.contract_progress, world.get("progress", ""))
 	var receipts: PackedStringArray = world.get("receipts", PackedStringArray())
 	_set_text(entry.receipts, "\n".join(receipts))
@@ -486,8 +497,16 @@ func _sync_world_card(key: String, entry: Dictionary, world: Dictionary) -> void
 	_set_text(entry.story, "背景 · "+story if not story.is_empty() else "")
 	_set_text(entry.guidance, world.get("guidance", ""))
 	entry.effect_lines = world.get("effect_lines", [])
+	if _actions_only and entry.purchase_only:
+		entry.effect_lines = entry.effect_lines.duplicate()
+		for effect: Dictionary in world.get("purchase_effects", []):
+			entry.effect_lines.append({"impact":effect.impact, "text":"购入后，" + str(effect.text)})
 	entry.preview_lines = []
 	var options: Array = world.get("choices", [])
+	var hint: String = world.get("action_hint", "")
+	if entry.purchase_only: hint = "前往采购单顶部购买"
+	elif options.size() == 1: hint = options[0].title
+	_set_text(entry.action_hint, hint)
 	var removed: Array = entry.choices.keys()
 	for option: Dictionary in options:
 		var id: String = option.id
@@ -515,12 +534,13 @@ func _sync_world_card(key: String, entry: Dictionary, world: Dictionary) -> void
 		_set_effect_group(choice.losses, "减益", lines, Impact.RISK)
 		_set_effect_group(choice.gains, "增益", lines, Impact.OPPORTUNITY)
 		_set_text(choice.effects, EventText.effect_group(lines, Impact.NEUTRAL))
-		var first_gain := lines.find_custom(func(line: Dictionary) -> bool: return line.impact == Impact.OPPORTUNITY)
-		if first_gain >= 0:
-			entry.preview_lines.append(lines[first_gain])
-		for line: Dictionary in lines:
-			if line.impact == Impact.RISK:
-				entry.preview_lines.append(line)
+		if not _actions_only:
+			var first_gain := lines.find_custom(func(line: Dictionary) -> bool: return line.impact == Impact.OPPORTUNITY)
+			if first_gain >= 0:
+				entry.preview_lines.append(lines[first_gain])
+			for line: Dictionary in lines:
+				if line.impact == Impact.RISK:
+					entry.preview_lines.append(line)
 		_set_text(choice.reason, "未满足 · " + option.missing if not option.missing.is_empty() else "")
 	for id: String in removed:
 		var group: Control = entry.choices[id].group
@@ -653,7 +673,7 @@ func _dismiss_button(key: String, color: Color, feed: Feed) -> Button:
 	button.add_theme_stylebox_override("focus", _focus_box(color))
 	button.pressed.connect(func() -> void:
 		feed.dismiss(key)
-		sync(feed, _game_time))
+		sync(feed, _game_time, _actions_only))
 	return button
 
 

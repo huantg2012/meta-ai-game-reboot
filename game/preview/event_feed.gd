@@ -134,7 +134,8 @@ func _sync_world(world: Dictionary, time: float) -> void:
 			{"choices":[] if purchase_only else row.get("choices", []), "progress":row.get("contract_progress", ""),
 			"response":row.get("response", ""), "receipts":card.receipts, "deliveries":card.deliveries,
 			"story":row.get("story", ""), "effect_lines":row.get("effect_lines", []),
-			"guidance":"\n".join(guidance), "purchase_only":purchase_only,
+			"guidance":"\n".join(guidance), "action_hint":row.get("action_hint", ""), "purchase_only":purchase_only,
+			"purchase_effects":row.get("purchase", {}).get("effect_lines", []),
 			"receipt_key":card.get("receipt_key", ""), "status":card.get("status", "")})
 	_active_world = ongoing
 

@@ -933,10 +933,12 @@ func _notice_layout() -> void:
 		and mixed.gains.text.contains("降低 12%") and mixed.story.text.begins_with("背景"),
 		"mixed events keep their risk label and separate impacts from story")
 	var compact_height: float = mixed.panel.size.y
-	_check(compact_height < 82 and not mixed.story.visible, "world events fit a compact row without story by default")
+	_check(compact_height < 82 and mixed.clock.visible and not mixed.story.visible
+		and not mixed.losses.visible and not mixed.gains.visible and not mixed.detail.visible,
+		"collapsed world cards keep the clock and reserve economic effects for details")
 	mixed.details.pressed.emit()
 	for frame in 4: await process_frame
-	_check(mixed.story.visible and mixed.panel.size.y > compact_height, "expansion reveals background and the full effects")
+	_check(mixed.story.visible and mixed.losses.visible and mixed.gains.visible and mixed.panel.size.y > compact_height, "expansion reveals background and the full effects")
 	mixed.details.pressed.emit()
 	for frame in 4: await process_frame
 	_check(toggle.text.contains("2") and strip.occupied_rect().size.y > toggle.size.y, "expanded label counts both cards")

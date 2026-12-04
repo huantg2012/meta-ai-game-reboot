@@ -1019,11 +1019,24 @@ func view(time: float, context: Dictionary) -> Dictionary:
 			else:
 				effect_lines.append_array(_describe_effects(item.contract, item.baseline, "达标"))
 				guidance = _describe_requirements(item.contract.when, item.contract_baseline, false, context.get("research_names", {}))
+		var action_hint := ""
+		if int(context.level) <= 7:
+			if item.phase == "warning":
+				var responses := PackedStringArray()
+				for action: Dictionary in event.get("actions", []):
+					if action.op == "churn" and action.has("mitigated") and context.research_done <= int(item.baseline.get("research_done", 0)):
+						responses.append("完成一项研究")
+					elif action.op == "queue_loss":
+						responses.append("扩容或降低单客算力")
+				if event.get("cancel_on_evolution", false): responses.append("完成进化")
+				action_hint = "可" + "，或".join(responses) if not responses.is_empty() else ""
+			elif item.armed:
+				action_hint = guidance
 		var impact := _effect_impact(effect_lines, choices)
 		active.append({"key": item.key, "id": event.id, "title": event.title, "story": event.story,
 			"summary": summary, "result":result, "response": event.response if not item.claimed else "", "purchase":purchase,
 			"contract_progress": _contract_progress(item, context),
-			"effect_lines": effect_lines, "guidance":guidance,
+			"effect_lines": effect_lines, "guidance":guidance, "action_hint":action_hint,
 			"kind": event.kind, "group": event.group, "phase": item.phase,
 			"remaining": maxf(0.0, deadline - clock), "choices": choices,
 			"duration": deadline - started, "ongoing": ongoing,
