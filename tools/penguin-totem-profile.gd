@@ -39,11 +39,11 @@ static func refine(samples: Dictionary) -> Dictionary:
 	for cell in collar: volume[cell] = true
 
 	var beak := roundi(top*0.66)
-	for y in range(beak-2,beak+3):
-		var half_width := 4-absi(y-beak)
+	for y in range(beak-1,beak+2):
+		var half_width := 3-absi(y-beak)
 		for x in range(-half_width,half_width+1):
 			var front: Vector2i = columns[Vector2i(x,y)]
-			var reach := 16 - absi(x) - 2*absi(y-beak)
+			var reach := 12 - absi(x) - 2*absi(y-beak)
 			for z in range(front.y+1,reach+1):
 				volume[Vector3i(x,y,z)] = true
 
