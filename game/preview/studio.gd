@@ -382,7 +382,7 @@ func _controls() -> void:
 	else:
 		_hit("speed",Rect2(),_change_speed,"切换本次试演的时间倍率")
 	_hit("admission",Rect2(),_admission,"")
-	_hit("totems",Rect2(),_show_totems,"查看公司图腾，购买或激活其经营效果。")
+	_hit("totems",Rect2(),_show_totems,"打开硅基崇拜，查看、购买、激活或关闭图腾。")
 	_hit("research",Rect2(),_quick_research,"")
 	_hit("evolve",Rect2(),_evolve,"")
 	for id in ["research","evolve"]:
@@ -548,7 +548,7 @@ func _show_totems() -> void:
 func _totem_order(kind: String, id: String) -> void:
 	var result := _submit({"type":kind,"id":id})
 	var activated: bool = result.ok and kind == "activate_totem"
-	if activated: totem_menu.dismiss()
+	if result.ok and kind != "buy_totem": totem_menu.dismiss()
 	_refresh()
 	if activated: _set_ground_view(true)
 	if not result.ok:
@@ -1721,7 +1721,7 @@ func _status(offset: float) -> void:
 	var detail_x := status_area.position.x+21
 	var detail_ink := GOLD if receipt_life>0 else (CLAY if live.pending>0 else SOFT)
 	_text(detail_x,baseline,_status_text(),DETAIL_PT,detail_ink,totems.position.x-detail_x-9)
-	var caption := "公司图腾  ▸"
+	var caption := "硅基崇拜  ▸"
 	for row: Dictionary in live.get("totems",[]):
 		if row.active:
 			caption = "图腾 · "+str(row.name)

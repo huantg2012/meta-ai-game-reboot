@@ -16,6 +16,7 @@ func _initialize() -> void:
 	presets = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json")).presets
 	events = World.load_data()
 	_ownership_and_research()
+	_deactivate()
 	_cathedral()
 	_hardware_orders()
 	_penguin_project()
@@ -102,6 +103,30 @@ func _ownership_and_research() -> void:
 	var faulty := copy.export_state()
 	faulty.state.active_totem = "unknown"
 	_check(not copy.restore(faulty) and copy.snapshot().active_totem == "penguin", "reject invalid ownership atomically")
+
+
+func _deactivate() -> void:
+	var company := _company(4)
+	_check(_act(company,"buy_totem","eye").ok and _act(company,"activate_totem","eye").ok,"prepare a running totem")
+	_check(_act(company,"research","L4/RES/product").ok,"start research under the eye")
+	company.advance(30.0,false)
+	var before := company.snapshot()
+	_check(_act(company,"deactivate_totem","penguin").get("reason") == "not_active",
+		"a stale row cannot close another totem")
+	_check(company.view().totems[0].can_deactivate and _act(company,"deactivate_totem","eye").ok,
+		"close the current totem immediately during cooldown")
+	var after := company.snapshot()
+	_check(after.active_totem == "" and after.cash == before.cash and after.locked == before.locked
+		and after.totem_switch_remaining == before.totem_switch_remaining,"deactivation keeps the receipt and activation cooldown")
+	_check(is_equal_approx(after.job.progress,before.job.progress)
+		and is_equal_approx(after.job.ends-after.time,1.35*(before.job.ends-before.time)),
+		"the remaining work returns to ordinary speed with signed research intact")
+	var restored := _company(4)
+	_check(restored.restore(company.export_state()) and restored.snapshot().active_totem == ""
+		and restored.view().totems[0].owned,"reloading preserves deactivation and ownership")
+	_check(_act(restored,"activate_totem","eye").get("reason") == "totem_cooldown","closure cannot bypass activation cooldown")
+	restored.advance(after.totem_switch_remaining,false)
+	_check(_act(restored,"activate_totem","eye").ok,"the owner can activate again after cooldown")
 
 
 func _cathedral() -> void:

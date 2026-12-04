@@ -46,7 +46,7 @@ func command(request: Dictionary) -> Dictionary:
 	if not identifier is String:
 		return _error("invalid_command")
 	match request.get("type"):
-		"buy_totem", "activate_totem":
+		"buy_totem", "activate_totem", "deactivate_totem":
 			return _totem_command(str(request.type), identifier)
 		"purchase":
 			return _purchase(identifier, request.get("quote"))
@@ -305,6 +305,7 @@ func _totem_rows() -> Array[Dictionary]:
 			"level": definition.level, "model_ready": _catalog.totem_model_ready(id,int(_state.level)+1),
 			"owned": _state.owned_totems.has(id), "active": _state.active_totem == id,
 			"can_buy": buy.is_empty(), "can_activate": activate.is_empty(), "buy_reason": buy, "activate_reason": activate,
+			"can_deactivate": int(_state.level) < 7 and _state.active_totem == id,
 			"research_remaining": remaining, "revenue": _company_receipts(id, human_revenue, agent_revenue),
 		})
 	return rows
@@ -312,20 +313,26 @@ func _totem_rows() -> Array[Dictionary]:
 
 func _totem_command(kind: String, id: String) -> Dictionary:
 	var buying := kind == "buy_totem"
-	var reason := _totem_reason(id, buying)
-	if not reason.is_empty(): return _error(reason)
+	var stopping := kind == "deactivate_totem"
+	if stopping:
+		if int(_state.level) >= 7: return _error("wrong_stage")
+		if id.is_empty() or id != _state.active_totem: return _error("not_active")
+	else:
+		var reason := _totem_reason(id, buying)
+		if not reason.is_empty(): return _error(reason)
 	if buying:
 		_debit(Totems.acquisition_price(id,int(_state.level)+1))
 		_state.owned_totems[id] = true
 	else:
+		var next := "" if stopping else id
 		var job: Dictionary = _state.job
 		if job.get("kind") == "research":
 			# The purchase price and locked capacity were signed at the start.
 			# Only the remaining work takes on the new totem's speed.
 			job.work = _project_work(job)
-			job.ends = float(_state.time) + _remaining_work(job) / Totems.factor(id, "research_speed")
-		_state.active_totem = id
-		_state.totem_switch_at = float(_state.time) + Totems.SWITCH_SECONDS
+			job.ends = float(_state.time) + _remaining_work(job) / Totems.factor(next, "research_speed")
+		_state.active_totem = next
+		if not stopping: _state.totem_switch_at = float(_state.time) + Totems.SWITCH_SECONDS
 	_log(kind, id, Totems.MODELS[id].name)
 	if _world != null: _world.check_contracts(float(_state.time))
 	return {"ok": true}

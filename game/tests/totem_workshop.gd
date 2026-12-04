@@ -29,9 +29,60 @@ func run() -> void:
 		_company(template.id,scratch.get_current_dir().path_join("company"),template)
 	_company("eye",scratch.get_current_dir().path_join("eye"))
 	_cube_and_cathedral(scratch.get_current_dir().path_join("cathedral"))
+	await _worship_menu(scratch.get_current_dir().path_join("worship-menu"))
 	for error in errors: push_error(error)
 	print("Totem construction: %d failure(s)" % errors.size())
 	quit(0 if errors.is_empty() else 1)
+
+func _worship_menu(save: String) -> void:
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json")).presets.expanded.L4
+	doc.state.cash = 100_000_000.0
+	doc.state.owned_totems = {"eye":true}
+	doc.state.active_totem = "eye"
+	doc.state.totem_switch_at = 480.0
+	if Store.new(save).save(doc,Time.get_unix_time_from_system()) != OK:
+		check(false,"could not save the worship menu fixture")
+		return
+	var main := Game.instantiate()
+	main.save_path = save
+	root.add_child(main)
+	main._menu_action("continue")
+	var desk = main._desk
+	if desk == null:
+		check(false,"could not open the worship menu fixture")
+		main.free()
+		return
+	desk.set_process(false)
+	for i in 350:
+		if not desk.company_starting(): break
+		desk._advance_company_setup(1.0/24.0)
+	main._session.set_paused(true)
+	desk._refresh()
+	desk.buttons.totems.pressed.emit()
+	var menu = desk.totem_menu
+	await process_frame
+	await process_frame
+	var panel: Rect2 = menu._panel.get_global_rect()
+	check(panel.size == menu.PANEL_SIZE,"worship dialog uses a fixed-size frame")
+	check(menu._statuses.eye.text == "已激活" and menu._statuses.penguin.text == "余额不足"
+		and menu._statuses.twin_towers.text == "待开放" and menu._statuses.cathedral.text == "等级不足",
+		"each ownership, availability and lock state has a visible label")
+	for id in ["penguin","twin_towers","cathedral","eye"]:
+		menu._buttons[id].pressed.emit()
+		await process_frame
+		check(menu._panel.get_global_rect() == panel,"selection cannot resize or move the worship dialog")
+	menu._action.pressed.emit()
+	await process_frame
+	check(menu._action.text == "确认关闭" and menu._panel.get_global_rect() == panel,
+		"the confirmation fits the same panel")
+	menu._action.pressed.emit()
+	check(not menu.visible and desk.live.active_totem == "" and desk.argus.active_totem == "",
+		"confirming closure returns the company to ordinary placement")
+	desk.buttons.totems.pressed.emit()
+	check(menu._statuses.eye.text == "已购买" and menu._action.disabled,
+		"closed totem stays owned and shows the remaining cooldown")
+	main.free()
+
 
 func _solid_penguin(template: Dictionary) -> void:
 	var spans: Dictionary[Vector2i,Vector2i] = {}

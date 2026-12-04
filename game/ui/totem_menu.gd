@@ -12,6 +12,7 @@ const SOFT := Color("#a7bebc")
 const MINT := Color("#8ce1c5")
 const GOLD := Color("#efc685")
 const RISK := Color("#f0a090")
+const PANEL_SIZE := Vector2(748,414)
 const BADGES := {
 	"eye": [
 		".............", "....#####....", "..##..#..##..", ".#...###...#.", "#....###....#",
@@ -43,7 +44,9 @@ var _error := ""
 var _return_focus: Control
 var _panel := PanelContainer.new()
 var _catalogue := VBoxContainer.new()
+var _detail_scroll := ScrollContainer.new()
 var _buttons := {}
+var _statuses := {}
 var _balance: Label
 var _title: Label
 var _intent: Label
@@ -67,7 +70,7 @@ func build(font: Font, heavy: Font, number: Callable, duration: Callable) -> voi
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(_panel)
-	_panel.custom_minimum_size = Vector2(748, 0)
+	_panel.custom_minimum_size = PANEL_SIZE
 	_panel.add_theme_stylebox_override("panel", _box(PANEL, LINE, 18, 15))
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 11)
@@ -75,7 +78,7 @@ func build(font: Font, heavy: Font, number: Callable, duration: Callable) -> voi
 	var header := HBoxContainer.new()
 	body.add_child(header)
 	var heading := _label(header, 24, PAPER, true)
-	heading.text = "公司图腾"
+	heading.text = "硅基崇拜"
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_balance = _label(header, 15, SOFT)
 	_style_button(_close)
@@ -85,14 +88,23 @@ func build(font: Font, heavy: Font, number: Callable, duration: Callable) -> voi
 	_divider(body)
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 18)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(columns)
-	_catalogue.custom_minimum_size.x = 188
+	var list_scroll := ScrollContainer.new()
+	list_scroll.custom_minimum_size.x = 226
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list_scroll.follow_focus = true
+	columns.add_child(list_scroll)
+	_catalogue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_catalogue.add_theme_constant_override("separation", 5)
-	columns.add_child(_catalogue)
+	list_scroll.add_child(_catalogue)
+	_detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	columns.add_child(_detail_scroll)
 	var detail := VBoxContainer.new()
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail.add_theme_constant_override("separation", 5)
-	columns.add_child(detail)
+	_detail_scroll.add_child(detail)
 	_title = _label(detail, 23, GOLD, true)
 	_intent = _label(detail, 15, SOFT)
 	_intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -100,19 +112,26 @@ func build(font: Font, heavy: Font, number: Callable, duration: Callable) -> voi
 	_cost = _label(detail, 16, RISK)
 	_divider(detail)
 	_forecast = _label(detail, 15, PAPER)
+	for label: Label in [_benefit,_cost,_forecast]:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_divider(body)
 	var footer := HBoxContainer.new()
+	footer.custom_minimum_size.y = 45
 	footer.add_theme_constant_override("separation", 8)
 	body.add_child(footer)
 	_note = _label(footer, 15, SOFT)
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_note.max_lines_visible = 2
 	_style_button(_back)
 	_back.text = "取消"
+	_back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_back.pressed.connect(_cancel)
 	footer.add_child(_back)
 	_style_button(_action, true)
 	_action.custom_minimum_size.x = 136
+	_action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_action.pressed.connect(_pressed)
 	footer.add_child(_action)
 	hide()
@@ -184,16 +203,28 @@ func open(state: Dictionary, return_focus: Control) -> void:
 		button.pressed.connect(_select.bind(row.id))
 		_catalogue.add_child(button)
 		_buttons[row.id] = button
+		var status := _label(button, 13, SOFT, true)
+		status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+		status.offset_left = -88.0
+		status.offset_right = -10.0
+		status.offset_top = -11.0
+		status.offset_bottom = 11.0
+		status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_statuses[row.id] = status
 	_selected = str(state.active_totem)
 	if _selected.is_empty(): _selected = state.totems[0].id
 	_confirm = ""
 	_error = ""
+	_detail_scroll.scroll_vertical = 0
 	show()
 	sync(state)
 	_buttons[_selected].grab_focus()
 
 func _select(id: String) -> void:
 	_selected = id
+	_detail_scroll.scroll_vertical = 0
 	_cancel()
 
 func _cancel() -> void:
@@ -205,6 +236,20 @@ func _row() -> Dictionary:
 	for row: Dictionary in _state.get("totems", []):
 		if row.id == _selected: return row
 	return {}
+
+func _status(row: Dictionary) -> Array:
+	if row.active: return ["已激活",MINT]
+	if row.owned: return ["已购买",PAPER]
+	if row.can_buy: return ["可购买",GOLD]
+	match row.buy_reason:
+		"cash": return ["余额不足",RISK]
+		"wrong_stage": return ["等级不足",SOFT]
+		"model_pending": return ["待开放",SOFT]
+	return ["购买受限",SOFT]
+
+func _operation(row: Dictionary) -> String:
+	if row.active: return "deactivate_totem" if row.get("can_deactivate",false) else ""
+	return "activate_totem" if row.owned else "buy_totem"
 
 func sync(state: Dictionary) -> void:
 	if not visible: return
@@ -218,11 +263,13 @@ func sync(state: Dictionary) -> void:
 	for entry: Dictionary in _state.totems:
 		if not _buttons.has(entry.id): continue
 		var button: Button = _buttons[entry.id]
-		var suffix := ""
-		if entry.active: suffix = "　激活中"
-		elif entry.owned: suffix = "　已购"
-		elif not entry.model_ready: suffix = "　待开放"
-		button.text = entry.name + suffix
+		var status: Label = _statuses[entry.id]
+		var appearance := _status(entry)
+		if status.text != appearance[0]:
+			status.text = appearance[0]
+			status.add_theme_color_override("font_color",appearance[1])
+		button.text = entry.name
+		button.tooltip_text = str(status.text)
 		button.set_pressed_no_signal(entry.id == _selected)
 	_balance.text = "可用余额　¥%s　 " % ("∞" if state.get("unlimited_cash", false) else _number.call(state.cash))
 	_title.text = row.name
@@ -246,21 +293,19 @@ func sync(state: Dictionary) -> void:
 		if row.id == "penguin":
 			projected += "\n企鹅工程　L06、L07 可在采购单订购算力专列。"
 	if row.model_ready and int(state.level) < 7:
-		projected += "\n设备灯　蓝灯表示订户占用，紫灯表示研究或进化锁定，空闲设备熄灯。"
+		projected += "\n设备灯　蓝色为订户占用，紫色为研究或进化锁定，空闲熄灯。"
 	elif row.id == "eye":
 		projected += "\n虹膜　金黄表示订户占用，亮紫表示研究或进化锁定，暗处表示空闲。"
 	_forecast.text = projected
-	var kind := "activate_totem" if row.owned else "buy_totem"
-	var available: bool = row.can_activate if row.owned else row.can_buy
+	var kind := _operation(row)
+	var available: bool = kind == "deactivate_totem" or (row.can_activate if row.owned else row.can_buy)
 	if not available or _confirm != kind: _confirm = ""
 	_back.visible = not _confirm.is_empty()
 	_action.disabled = not available
 	var price := "¥%s" % _number.call(row.cash)
 	if row.active:
-		_action.text = "已激活"
-		_note.text = "本图腾的增益与代价正在生效。"
-		if state.totems.any(func(other: Dictionary) -> bool: return other.owned and other.model_ready and not other.active):
-			_note.text = "可切换至其他已购图腾" if state.totem_switch_remaining <= 0 else "距离可切换还剩 %s" % _duration.call(state.totem_switch_remaining)
+		_action.text = "确认关闭" if _confirm == "deactivate_totem" else ("关闭图腾" if available else "已激活")
+		_note.text = "关闭后，设备回到普通机阵，图腾的增益与代价立即结束。" if _confirm == "deactivate_totem" else "本图腾的增益与代价正在生效。"
 	elif not row.model_ready:
 		_action.text = "待开放"
 		_note.text = "模型待交付，暂未开放购买。"
@@ -275,7 +320,7 @@ func sync(state: Dictionary) -> void:
 	else:
 		_action.text = "确认激活" if _confirm == kind else "激活图腾"
 		if not available:
-			_note.text = "距离可切换还剩 %s" % _duration.call(state.totem_switch_remaining)
+			_note.text = "距离可激活还剩 %s" % _duration.call(state.totem_switch_remaining)
 		else:
 			var active := ""
 			for entry: Dictionary in state.totems:
@@ -286,7 +331,7 @@ func sync(state: Dictionary) -> void:
 func _pressed() -> void:
 	if _action.disabled: return
 	var row := _row()
-	var kind := "activate_totem" if row.owned else "buy_totem"
+	var kind := _operation(row)
 	if _confirm == kind:
 		_confirm = ""
 		ordered.emit(kind, _selected)
@@ -297,7 +342,8 @@ func _pressed() -> void:
 
 func show_error(reason: String) -> void:
 	var messages := {"cash":"余额不足", "totem_cooldown":"尚在切换冷却中", "wrong_stage":"当前代际尚未开放",
-		"model_pending":"模型待交付", "already_owned":"已拥有这尊图腾", "not_owned":"请先购买这尊图腾", "already_active":"这尊图腾已激活"}
+		"model_pending":"模型待交付", "already_owned":"已拥有这尊图腾", "not_owned":"请先购买这尊图腾",
+		"already_active":"这尊图腾已激活", "not_active":"这尊图腾当前未激活"}
 	_error = str(messages.get(reason, "当前无法执行操作"))
 	sync(_state)
 
@@ -316,7 +362,7 @@ func _input(event: InputEvent) -> void:
 		else: _cancel()
 	elif event.keycode in [KEY_TAB, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
 		get_viewport().set_input_as_handled()
-		var keys := _buttons.values()
+		var keys := _buttons.values().filter(func(button: Button) -> bool: return button.visible)
 		if _back.visible: keys.append(_back)
 		if not _action.disabled: keys.append(_action)
 		keys.append(_close)
