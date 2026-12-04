@@ -7,6 +7,7 @@ signal company_setup_finished
 const Session = preload("res://preview/studio_session.gd")
 const Opening = preload("res://opening/opening.gd")
 const StudioMenu = preload("res://ui/studio_menu.gd")
+const TotemEffectStrip = preload("res://ui/totem_effect_strip.gd")
 const TotemMenu = preload("res://ui/totem_menu.gd")
 const Argus = preload("res://preview/argus/exchange.gd")
 const ArgusCapture = preload("res://preview/argus/replay.gd")
@@ -140,6 +141,7 @@ var is_capturing := false
 var keyboard_navigation := false
 var buttons: Dictionary = {}
 var model_menu := StudioMenu.new()
+var totem_effects := TotemEffectStrip.new()
 var totem_menu := TotemMenu.new()
 var main_font := SystemFont.new()
 var heavy := SystemFont.new()
@@ -321,6 +323,9 @@ func _ready() -> void:
 	add_child(release_sound)
 	_controls()
 	_sync_company_controls()
+	totem_effects.make_tooltip = order_content._make_custom_tooltip
+	add_child(totem_effects)
+	move_child(totem_effects,model_menu.get_index())
 	add_child(event_strip)
 	move_child(event_strip,model_menu.get_index())
 	event_strip.build(main_font,heavy)
@@ -493,6 +498,7 @@ func _layout() -> void:
 	scene_panel = Rect2(UI_MARGIN,scene_top,scene_width,status_top-PANEL_GAP-scene_top)
 	scene_area = scene_panel.grow(-PANEL_RIM)
 	event_strip.layout(scene_area)
+	totem_effects.layout(scene_area)
 	var shop_bottom := status_top-PANEL_GAP if preview_only else bottom
 	shop_area = Rect2(shop_x,scene_top,SHOP_WIDTH,shop_bottom-scene_top)
 	status_panel = Rect2(UI_MARGIN,status_top,scene_width,bottom-status_top)
@@ -997,6 +1003,7 @@ func _callout_fits(bounds: Rect2) -> bool:
 		return false
 	var screen := Rect2(overlay.position+bounds.position,bounds.size)
 	if screen.intersects(event_strip.occupied_rect()): return false
+	if totem_effects.visible and screen.intersects(totem_effects.get_rect()): return false
 	if scene_actions.visible and (screen.intersects(research_marker) or screen.intersects(evolve_marker)): return false
 	return not camera_hint.visible or not screen.intersects(camera_hint.get_rect())
 
@@ -1013,6 +1020,7 @@ func _scene_pixel(source: Variant) -> Vector2:
 func _refresh() -> void:
 	var previous := live
 	live=game_query.call() if game_query.is_valid() else session.query()
+	totem_effects.sync(str(live.get("active_totem","")) if int(live.level) < 7 else "")
 	if totem_menu.visible: totem_menu.sync(live)
 	if model_menu.page == "world" and live.has("world"):
 		if int(live.world.revision) != world_revision or world_tab == "calendar" and live.world.calendar_key != world_calendar_key:
@@ -1489,17 +1497,20 @@ func _position_scene_actions() -> void:
 	var lab_dock := field.end-ACTION_MARKER_SIZE
 	if camera_hint.visible and Rect2(lab_dock,ACTION_MARKER_SIZE).intersects(camera_hint.get_rect()):
 		lab_dock.y = maxf(field.position.y,camera_hint.position.y-ACTION_MARKER_SIZE.y-6)
+	var effect_area := totem_effects.get_rect().grow(5) if totem_effects.visible else Rect2()
 	var evolve_dock := Vector2(lab_dock.x,field.position.y)
+	if Rect2(evolve_dock,ACTION_MARKER_SIZE).intersects(effect_area):
+		evolve_dock.y = effect_area.end.y
 	if Rect2(evolve_dock,ACTION_MARKER_SIZE).grow(6).intersects(notice_area):
 		evolve_dock.y = minf(notice_area.end.y+10,lab_dock.y-ACTION_MARKER_SIZE.y-6)
 	var lab_offset := Vector2(-39,22) if rank < 7 else Vector2(-160,25)
 	var next_lab := _scene_marker(image.position+lab_point*scale_to_image,field,lab_offset,lab_dock)
 	var next_evolve := _scene_marker(image.position+model_point*scale_to_image,field,Vector2(-32,-ACTION_MARKER_SIZE.y-7),evolve_dock)
 	if (camera_hint.visible and next_evolve.intersects(camera_hint.get_rect())) \
-			or next_evolve.intersects(notice_area):
+			or next_evolve.intersects(notice_area) or next_evolve.intersects(effect_area):
 		next_evolve.position = evolve_dock
 	if next_lab.grow(5).intersects(next_evolve) or (camera_hint.visible and next_lab.intersects(camera_hint.get_rect())) \
-			or next_lab.intersects(notice_area):
+			or next_lab.intersects(notice_area) or next_lab.intersects(effect_area):
 		next_lab.position = lab_dock
 	if next_lab.grow(5).intersects(next_evolve):
 		next_evolve.position = evolve_dock

@@ -62,6 +62,12 @@ func _worship_menu(save: String) -> void:
 	var menu = desk.totem_menu
 	await process_frame
 	await process_frame
+	var buffs = desk.totem_effects
+	check(buffs.visible and buffs.get_child_count() == 3 and desk.scene_area.encloses(buffs.get_rect()),
+		"active save restores the effect badges inside the workshop")
+	check(buffs.get_node("research_price").beneficial and not buffs.get_node("research_lock").beneficial
+		and buffs.get_node("research_lock").tooltip_text == "全知之瞳 · 减益\n普通研究开工锁定算力提高 25%",
+		"badges distinguish lower costs from higher locks and report the active modifier")
 	var panel: Rect2 = menu._panel.get_global_rect()
 	check(panel.size == menu.PANEL_SIZE,"worship dialog uses a fixed-size frame")
 	check(menu._statuses.eye.text == "已激活" and menu._statuses.penguin.text == "余额不足"
@@ -83,6 +89,7 @@ func _worship_menu(save: String) -> void:
 	menu._action.pressed.emit()
 	check(not menu.visible and desk.live.active_totem == "" and desk.argus.active_totem == "",
 		"confirming closure returns the company to ordinary placement")
+	check(not buffs.visible and buffs.get_child_count() == 0,"deactivation clears every effect badge")
 	check(menu._window.player.stream == null,"closing the menu releases the showcase stream")
 	desk.buttons.totems.pressed.emit()
 	check(menu._statuses.eye.text == "已购买" and menu._action.disabled,
@@ -273,12 +280,13 @@ func _company(id: String, save: String, template := {}) -> void:
 	for i in 2: menu._action.pressed.emit()
 	check(desk.live.cash == wallet-price and desk.live.active_totem == "" and menu._row().owned,id+" charged and owned")
 	desk._refresh()
+	check(not desk.totem_effects.visible,id+" purchase alone grants no HUD effects")
 	check(menu._window.player.stream == menu._window.VIEWS[id].approach,id+" the approach survives a live refresh")
 	menu._buttons.twin_towers.pressed.emit()
 	menu._buttons[id].pressed.emit()
 	check(menu._window.player.stream == menu._window.VIEWS[id].near,id+" reselecting a purchase restores its low angle")
 	for i in 2: menu._action.pressed.emit()
-	check(desk.live.active_totem == id and not menu.visible,id+" activation")
+	check(desk.live.active_totem == id and not menu.visible and desk.totem_effects.get_child_count() == 3,id+" activation")
 	check(yard.ground_camera.active and yard.camera.position.y > yard.ground_camera.position.y,
 		id+" activation starts a descent from the overview")
 	var ring_at_activation: float = yard._procession_outer_radius()

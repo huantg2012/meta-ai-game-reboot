@@ -1,6 +1,8 @@
 extends RefCounted
 ## Each glyph has a cut silhouette and one spot colour on the shop's printed paper.
 const PIXELS := {
+	"price_tag":["      +++++++ ","     +ooo###+ ","    +oooo#.#+ ","   +oooooo##+ ","  +ooo##ooo+  "," +ooo##ooo+   ","+o##oo#oo+    ","+oo##ooo+     "," +ooooo+      ","  +ooo+       ","   +++        "],
+	"departure":["   ++++       ","  +oooo+      ","  +oooo+      ","   ++++   +   ","  +####+  ++  "," +######+++++ "," +###oo#ooooo+"," +######+++++ ","  +####+  ++  ","  ++  ++  +   ","  ++  ++      "],
 	"event_risk":["       ++       ","      +oo+      ","     +oooo+     ","    +oo##oo+    ","   +ooo##ooo+   ","  +oooo##oooo+  "," +ooooo##ooooo+ "," +oooooooooooo+ ","+oooooo##oooooo+","++++++++++++++++"],
 	"event_clock":["     ++++++     ","    +oooooo+    ","   +oo##oooo+   ","  +ooo##ooooo+  ","  +ooo####ooo+  ","  +oooooooooo+  ","  +oooooooooo+  ","   +oooooooo+   ","    +oooooo+    ","     ++++++     "],
 	"system":["      +++       ","   +++   +++    ","  ++  ooo  ++   "," ++ oo   oo ++  "," + o   +   o +  ","   o  +++  o    ","      #+#       ","     +###+      ","    +#####+     "],
