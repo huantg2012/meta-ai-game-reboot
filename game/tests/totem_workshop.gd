@@ -1,6 +1,7 @@
 extends SceneTree
 ## Exercise imported and procedural monuments through the L04 menu and order sheet.
 const Game = preload("res://ui/main.tscn")
+const Session = preload("res://local/session.gd")
 const Store = preload("res://local/save_store.gd")
 const Layout = preload("res://preview/totems/totem_layout.gd")
 const RackLayout = preload("res://preview/argus/rack_layout.gd")
@@ -40,7 +41,12 @@ func _worship_menu(save: String) -> void:
 	doc.state.owned_totems = {"eye":true}
 	doc.state.active_totem = "eye"
 	doc.state.totem_switch_at = 480.0
-	if Store.new(save).save(doc,Time.get_unix_time_from_system()) != OK:
+	var rules: Session.Catalog = Session.Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string(Session.DATA_PATH)))
+	var events := Session.WorldEvents.load_data()
+	var company := Session.Economy.new(rules, 0.0, events)
+	check(company.restore(doc), "restore the L04 fixture before recording its event")
+	company._world.start(events.open_weights, company._state.time)
+	if Store.new(save).save(company.export_state(),Time.get_unix_time_from_system()) != OK:
 		check(false,"could not save the worship menu fixture")
 		return
 	var main := Game.instantiate()
@@ -53,9 +59,23 @@ func _worship_menu(save: String) -> void:
 		main.free()
 		return
 	desk.set_process(false)
+	var totem = desk.totem_effects
+	var timed = desk.world_effects
+	check(totem.visible and timed.visible and not totem.is_visible_in_tree() and not timed.is_visible_in_tree(),
+		"the loaded effects are populated but hidden on the first workshop frame")
+	var saw_slide := false
+	var synchronized := true
 	for i in 350:
 		if not desk.company_starting(): break
 		desk._advance_company_setup(1.0/24.0)
+		synchronized = synchronized and (totem.is_visible_in_tree() == desk.order_scroll.visible) \
+			and (timed.is_visible_in_tree() == desk.order_scroll.visible)
+		if desk.company_starting() and desk.order_scroll.visible:
+			saw_slide = true
+			var slide: float = desk.order_scroll.position.x - desk.shop_area.position.x - desk.ORDER_INSET.x
+			synchronized = synchronized and is_equal_approx(slide,desk.effect_layer.position.x)
+	check(saw_slide and synchronized and desk.effect_layer.position == Vector2.ZERO and desk.effect_layer.modulate.a == 1.0,
+		"both groups enter with the purchase drawer and settle at the workshop edge")
 	main._session.set_paused(true)
 	desk._refresh()
 	desk.buttons.totems.pressed.emit()
@@ -101,7 +121,6 @@ func _worship_menu(save: String) -> void:
 
 func _world_effect_badges(company, desk) -> void:
 	var world = company._world
-	world.start(world.catalog.open_weights, company._state.time)
 	desk._refresh()
 	var strip = desk.world_effects
 	var badges: Array = strip._badges.values()
@@ -109,13 +128,14 @@ func _world_effect_badges(company, desk) -> void:
 	if badges.size() != 2: return
 	var income = badges[0]
 	var coupon = badges[1]
+	var deadline: float = world.term("human_revenue", ["revenue"]).until
 	var tip = income._make_custom_tooltip(income.tooltip_text)
 	check(not income.beneficial and coupon.beneficial and "人类订阅收入降低 6%" in tip.description.text
-		and "开放权重免登记" in tip.description.text and "剩余 10:00" in tip.description.text,
+		and "开放权重免登记" in tip.description.text and ("剩余 " + world.Text.clock(deadline - desk.live.time)) in tip.description.text,
 		"event tooltip names the source, active effect, and term deadline")
 	company.advance(2, false)
 	desk._refresh()
-	check("剩余 09:58" in tip.description.text, "open tooltip follows game time without a second hover")
+	check(("剩余 " + world.Text.clock(deadline - desk.live.time)) in tip.description.text, "open tooltip follows game time without a second hover")
 	tip.free()
 	world.use_term(world.term("price", ["engine"]))
 	desk._refresh()

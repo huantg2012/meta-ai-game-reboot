@@ -144,6 +144,7 @@ var is_capturing := false
 var keyboard_navigation := false
 var buttons: Dictionary = {}
 var model_menu := StudioMenu.new()
+var effect_layer := Control.new()
 var world_effects := WorldEffectStrip.new()
 var totem_effects := TotemEffectStrip.new()
 var totem_menu := TotemMenu.new()
@@ -327,14 +328,16 @@ func _ready() -> void:
 	release_sound.volume_db = -12.0
 	add_child(release_sound)
 	_controls()
-	_sync_company_controls()
+	effect_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(effect_layer)
+	move_child(effect_layer,model_menu.get_index())
+	effect_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	world_effects.build(heavy)
 	world_effects.make_tooltip = order_content._make_custom_tooltip
-	add_child(world_effects)
-	move_child(world_effects,model_menu.get_index())
+	effect_layer.add_child(world_effects)
 	totem_effects.make_tooltip = order_content._make_custom_tooltip
-	add_child(totem_effects)
-	move_child(totem_effects,model_menu.get_index())
+	effect_layer.add_child(totem_effects)
+	_sync_company_controls()
 	add_child(event_strip)
 	move_child(event_strip,model_menu.get_index())
 	event_strip.build(main_font,heavy)
@@ -1029,8 +1032,10 @@ func _callout_fits(bounds: Rect2) -> bool:
 		return false
 	var screen := Rect2(overlay.position+bounds.position,bounds.size)
 	if screen.intersects(event_strip.occupied_rect()): return false
-	if totem_effects.visible and screen.intersects(totem_effects.get_rect()): return false
-	if world_effects.visible and screen.intersects(world_effects.get_rect()): return false
+	if effect_layer.visible:
+		var local_screen := Rect2(screen.position-effect_layer.position,screen.size)
+		if totem_effects.visible and local_screen.intersects(totem_effects.get_rect()): return false
+		if world_effects.visible and local_screen.intersects(world_effects.get_rect()): return false
 	if scene_actions.visible and (screen.intersects(research_marker) or screen.intersects(evolve_marker)): return false
 	return not camera_hint.visible or not screen.intersects(camera_hint.get_rect())
 
@@ -1358,10 +1363,18 @@ func _sync_viewport_activity() -> void:
 
 func _sync_company_controls() -> void:
 	var ready := not company_starting()
-	order_scroll.visible = ready
+	_present_console(ready,0.0)
+	effect_layer.modulate.a = 1.0 if ready else 0.0
+	effect_layer.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED if ready else Control.MOUSE_BEHAVIOR_DISABLED
 	order_scroll.process_mode = Node.PROCESS_MODE_INHERIT if ready else Node.PROCESS_MODE_DISABLED
 	for id in ["model","buytab","labtab","admission","totems"]:
 		if buttons.has(id): buttons[id].visible = ready
+
+func _present_console(revealed: bool, slide_x: float) -> void:
+	order_scroll.visible = revealed
+	order_scroll.position.x = shop_area.position.x+ORDER_INSET.x+slide_x
+	effect_layer.visible = revealed
+	effect_layer.position.x = slide_x
 
 func _setup_panel_offset() -> Vector2:
 	var travel := Vector2(shop_area.end.x-scene_panel.end.x,size.floor().y-status_panel.position.y)
@@ -1376,8 +1389,8 @@ func _position_setup_view() -> void:
 	# Keep the render target at its final size while the surrounding panel closes in.
 	image.position = scene_area.position+(growth*0.5).round()
 	overlay.position = image.position
-	order_scroll.position.x = shop_area.position.x+ORDER_INSET.x+offset.x
-	order_scroll.visible = startup_age > Startup.CONSOLE_REVEAL+startup_delay
+	_present_console(startup_age > Startup.CONSOLE_REVEAL+startup_delay,offset.x)
+	effect_layer.modulate.a = Startup.console_fraction(startup_age-startup_delay)
 	# Blend both axes while the fixed render is surrounded by a wider frame.
 	startup_filter.set_shader_parameter("feather",Vector2(smoothstep(0.0,16.0,growth.x),smoothstep(0.0,12.0,growth.y)))
 
@@ -1675,7 +1688,7 @@ func _draw() -> void:
 	var offset := _setup_panel_offset() if opening else Vector2.ZERO
 	var field := Rect2(scene_panel.position,scene_panel.size+_setup_scene_growth(offset))
 	_draw_console_panel(field,Color("#14202b") if opening else Color("#122027"))
-	if not opening or startup_age > Startup.CONSOLE_REVEAL+startup_delay:
+	if order_scroll.visible:
 		draw_set_transform(Vector2(0,offset.y),0.0)
 		_draw_console_rail(status_panel.grow_side(SIDE_RIGHT,offset.x),Vector2(0.84,0.11))
 		_status(offset.x)
