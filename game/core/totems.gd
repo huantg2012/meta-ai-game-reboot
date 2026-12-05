@@ -1,6 +1,19 @@
 extends RefCounted
 ## Fixed cash prices are based on earnings at the totem's debut generation.
 ## Each factor applies only while that single totem is active.
+const EYE_CORE := 220
+const CATHEDRAL_CORE := 2400
+const HIGHER_IS_BETTER := ["research_speed", "recruitment_amount", "human_revenue"]
+
+# Strength scales the signed bonus, never the entire economic multiplier.
+static func strength(progress: float) -> float:
+	if progress <= 1.0: return progress / (2.0 - progress)
+	return 1.0 + 0.2 * (1.0 - 1.0 / progress)
+
+static func percent(fraction: float) -> String:
+	# Truncate construction percentages so unfinished bodies never read as 100%.
+	return String.num(floorf(fraction * 1000.0 + 0.0000001) / 10.0, 1).trim_suffix(".0") + "%"
+
 const SWITCH_SECONDS := 480.0
 const PENGUIN_BATCH_UNITS := 400
 const PENGUIN_BATCH_LIMIT := 6
@@ -48,17 +61,22 @@ static func penguin_order(stage: String, standard_units: int) -> Dictionary:
 		"effects":[{"op":"capacity_packs","value":float(PENGUIN_BATCH_UNITS)/standard_units}],
 	}
 
-static func factor(id: String, key: String) -> float:
+static func factor(id: String, key: String, bonus_strength := 1.0) -> float:
 	if id.is_empty(): return 1.0
-	return float(MODELS[id].factors.get(key, 1.0))
+	var base := float(MODELS[id].factors.get(key, 1.0))
+	if base == 1.0 or bonus_strength == 1.0: return base
+	if (base > 1.0) == (key in HIGHER_IS_BETTER): return 1.0 + (base - 1.0) * bonus_strength
+	return base
 
 
-static func effect_change(id: String, key: String) -> String:
-	var multiplier := factor(id, key)
-	return "%s %d%%" % ["提高" if multiplier > 1.0 else "降低", roundi(absf(multiplier - 1.0) * 100.0)]
+static func effect_change(id: String, key: String, bonus_strength := 1.0) -> String:
+	var multiplier := factor(id, key, bonus_strength)
+	var change := absf(multiplier - 1.0) * 100.0
+	var value := "不足 0.1%" if change > 0.0 and change < 0.1 else String.num(change, 1).trim_suffix(".0") + "%"
+	return ("提高 " if factor(id, key) > 1.0 else "降低 ") + value
 
-static func effects(id: String) -> Array[String]:
+static func effects(id: String, bonus_strength := 1.0) -> Array[String]:
 	var result: Array[String] = []
 	for key: String in MODELS[id].factors:
-		result.append(LABELS[key] + effect_change(id, key))
+		result.append(LABELS[key] + effect_change(id, key, bonus_strength))
 	return result

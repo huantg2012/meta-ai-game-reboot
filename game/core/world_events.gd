@@ -816,7 +816,7 @@ func claim(key: String, option: String, time: float, context: Dictionary) -> Dic
 			return {"ok": true}
 		if item.key != key or item.claimed or item.phase != "active":
 			continue
-		var purchase := _purchase_choice(item.definition, context.get("active_totem", ""))
+		var purchase := _purchase_choice(item.definition, context.get("active_totem", ""), context.get("totem_strength", 1.0))
 		for choice: Dictionary in item.definition.get("choices", []):
 			if not purchase.is_empty(): choice = purchase
 			if choice.id != option:
@@ -920,7 +920,7 @@ func _event_choices(item: Dictionary, context: Dictionary) -> Array[Dictionary]:
 	var event: Dictionary = item.definition
 	var choices: Array[Dictionary] = []
 	if not item.claimed and item.phase == "active":
-		var purchase := _purchase_choice(event, context.get("active_totem", ""))
+		var purchase := _purchase_choice(event, context.get("active_totem", ""), context.get("totem_strength", 1.0))
 		for choice: Dictionary in event.get("choices", []):
 			if not purchase.is_empty(): choice = purchase
 			var stage_rules: Array = choice.get("when", []).filter(func(rule: Array) -> bool: return rule[0] == "level")
@@ -933,7 +933,7 @@ func _event_choices(item: Dictionary, context: Dictionary) -> Array[Dictionary]:
 	return choices
 
 
-static func _purchase_choice(event: Dictionary, active_totem := "") -> Dictionary:
+static func _purchase_choice(event: Dictionary, active_totem := "", strength := 1.0) -> Dictionary:
 	var choices: Array = event.get("choices", [])
 	if choices.size() != 1 or not event.get("default_actions", []).is_empty(): return {}
 	var choice: Dictionary = choices[0]
@@ -951,9 +951,9 @@ static func _purchase_choice(event: Dictionary, active_totem := "") -> Dictionar
 	for action: Dictionary in order.actions:
 		var category := "hardware" if action.op == "capacity" else "recruitment"
 		categories[category] = true
-		if action.op == "recruit": action.value *= Totems.factor(active_totem, "recruitment_amount")
+		if action.op == "recruit": action.value *= Totems.factor(active_totem, "recruitment_amount", strength)
 	for category: String in categories:
-		order.cost *= Totems.factor(active_totem, category + "_price")
+		order.cost *= Totems.factor(active_totem, category + "_price", strength)
 	return order
 
 
@@ -982,7 +982,7 @@ func view(time: float, context: Dictionary) -> Dictionary:
 		var choices := _event_choices(item, context)
 		var purchase := {}
 		if choices.size() == 1 and not item.claimed:
-			var direct := _purchase_choice(event, context.get("active_totem", ""))
+			var direct := _purchase_choice(event, context.get("active_totem", ""), context.get("totem_strength", 1.0))
 			if not direct.is_empty():
 				purchase = choices[0].duplicate()
 				purchase.summary = _purchase_summary(direct, item.baseline)

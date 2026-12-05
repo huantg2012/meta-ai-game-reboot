@@ -8,6 +8,7 @@ const Session = preload("res://preview/studio_session.gd")
 const Opening = preload("res://opening/opening.gd")
 const StudioMenu = preload("res://ui/studio_menu.gd")
 const WorldEffectStrip = preload("res://ui/world_effect_strip.gd")
+const Dedication = preload("res://preview/totems/dedication.gd")
 const TotemEffectStrip = preload("res://ui/totem_effect_strip.gd")
 const TotemMenu = preload("res://ui/totem_menu.gd")
 const Argus = preload("res://preview/argus/exchange.gd")
@@ -146,6 +147,8 @@ var buttons: Dictionary = {}
 var model_menu := StudioMenu.new()
 var effect_layer := Control.new()
 var world_effects := WorldEffectStrip.new()
+var dedication := Dedication.new()
+var active_monument: Dictionary
 var totem_effects := TotemEffectStrip.new()
 var totem_menu := TotemMenu.new()
 var main_font := SystemFont.new()
@@ -639,6 +642,7 @@ func _load_playtest_level(level: int, preset: String) -> void:
 	_refresh()
 
 func _reset_view() -> void:
+	dedication.clear()
 	if totem_menu.visible: totem_menu.dismiss()
 	event_feed.clear()
 	event_strip.sync(event_feed,float(live.get("time",0.0)),int(live.get("level",0)) < 7)
@@ -1052,7 +1056,15 @@ func _scene_pixel(source: Variant) -> Vector2:
 func _refresh() -> void:
 	var previous := live
 	live=game_query.call() if game_query.is_valid() else session.query()
-	totem_effects.sync(str(live.get("active_totem","")) if int(live.level) < 7 else "")
+	active_monument = {}
+	if int(live.level) < 7 and not str(live.active_totem).is_empty():
+		for row: Dictionary in live.totems:
+			if row.active:
+				active_monument = row
+				break
+	if dedication.id != str(active_monument.get("id", "")) or live.level != previous.get("level", -1):
+		dedication.clear()
+	totem_effects.sync(active_monument, int(live.compute_installations))
 	var active_events: Array = live.get("world", {}).get("active", []) if int(live.level) < 7 else []
 	world_effects.sync(active_events, float(live.time), scene_area, totem_effects.size.y + 5 if totem_effects.visible else 0.0)
 	if totem_menu.visible: totem_menu.sync(live)
@@ -1462,7 +1474,9 @@ func _advance_argus(delta: float) -> void:
 	var power_changed := world.compute_load.advance(delta)
 	var installing := world.installations.advance(delta,world.compute_load.target)
 	if argus != null and argus.visible:
-		argus.advance(delta,world.salute.age,world.salute.variation,crowd_speed_scale,_ground_movement())
+		var salute_age := dedication.age if dedication.playing() else world.salute.age
+		argus.advance(delta,salute_age,world.salute.variation,crowd_speed_scale,_ground_movement())
+		if not publishing: _advance_dedication(delta)
 		_position_scene_actions()
 		overlay.queue_redraw()
 	elif was_saluting or power_changed or installing:
@@ -1471,6 +1485,17 @@ func _advance_argus(delta: float) -> void:
 	dialogue.advance(delta,_place_salute_line)
 	if was_speaking or dialogue.busy(): overlay.queue_redraw()
 	if not publishing and not was_saluting and not was_speaking and not dialogue.busy(): _advance_murmur(delta)
+
+func _advance_dedication(delta: float) -> void:
+	dedication.advance(delta)
+	if not active_monument.get("awaits_dedication", false) or handles_menu_escape(): return
+	if not argus.monument_seated(active_monument.id, active_monument.core_target): return
+	if _submit({"type":"dedicate_totem", "id":active_monument.id}).ok:
+		active_monument.awaits_dedication = false
+		dedication.start(active_monument)
+		if DisplayServer.get_name() != "headless":
+			release_sound.stream = Dedication.CHIME
+			release_sound.play()
 
 func _notice_geometry_changed() -> void:
 	if not is_node_ready() or live.is_empty() or image.size.x <= 0.0: return
@@ -2123,6 +2148,9 @@ func _on_overlay_draw() -> void:
 	if company_starting():
 		if not entrance_line.is_empty():
 			_draw_speech(entrance_line,startup_age-entrance_line.started,Startup.REACTION_DURATION,ENTRANCE_INK,occupied)
+		return
+	if dedication.playing():
+		dedication.draw(overlay, heavy, view_scale, argus, _scene_pixel)
 		return
 	if not previous_murmur.is_empty():
 		_draw_speech(previous_murmur,previous_murmur.age,MURMUR_LIFETIME,SPEECH_INK,occupied)

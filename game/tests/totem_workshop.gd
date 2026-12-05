@@ -83,7 +83,7 @@ func _worship_menu(save: String) -> void:
 	await process_frame
 	await process_frame
 	var buffs = desk.totem_effects
-	check(buffs.visible and buffs.get_child_count() == 3 and desk.scene_area.encloses(buffs.get_rect()),
+	check(buffs.visible and buffs.get_child_count() == 4 and desk.scene_area.encloses(buffs.get_rect()),
 		"active save restores the effect badges inside the workshop")
 	check(buffs.get_node("research_price").beneficial and not buffs.get_node("research_lock").beneficial
 		and buffs.get_node("research_lock").tooltip_text == "全知之瞳 · 减益\n普通研究开工锁定算力提高 25%",
@@ -334,12 +334,13 @@ func _company(id: String, save: String, template := {}) -> void:
 	menu._buttons[id].pressed.emit()
 	check(menu._window.player.stream == menu._window.VIEWS[id].near,id+" reselecting a purchase restores its low angle")
 	for i in 2: menu._action.pressed.emit()
-	check(desk.live.active_totem == id and not menu.visible and desk.totem_effects.get_child_count() == 3,id+" activation")
+	check(desk.live.active_totem == id and not menu.visible and desk.totem_effects.get_child_count() == 4,id+" activation")
 	check(yard.ground_camera.active and yard.camera.position.y > yard.ground_camera.position.y,
 		id+" activation starts a descent from the overview")
 	var ring_at_activation: float = yard._procession_outer_radius()
 	for i in 76:
 		desk._advance_argus(1.0/24)
+	check(desk.dedication.playing() and desk.dedication.id == id, id+" dedication follows reformation")
 	_check_ground_camera(desk,id,ring_at_activation)
 	check(yard._seated_count() == core,id+" completed core")
 	var original := PackedVector3Array()

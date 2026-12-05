@@ -33,7 +33,7 @@ func _init(catalog: Catalog, load_override: float = 0.0, world_events := {}, see
 		"seats": int(catalog.initial["humans"]), "capacity": float(catalog.initial["capacity"]),
 		"pending": 0, "agents": zeroes.duplicate(), "ratios": zeroes.duplicate(), "points": 0.0,
 		"fee": 1.0, "human_fee": 1.0, "agent_fee": 1.0, "audit_load": 1.0, "audit_fee": 1.0,
-		"owned_totems": {}, "active_totem": "", "totem_switch_at": 0.0,
+		"owned_totems": {}, "active_totem": "", "totem_switch_at": 0.0, "dedicated_totems": {},
 		"efficiency": 1.0, "permit": 1.0, "policy": {}, "paused": false, "bought": {}, "learned": {}, "job": {},
 	}
 	_restore_compute_installations()
@@ -48,6 +48,11 @@ func command(request: Dictionary) -> Dictionary:
 	match request.get("type"):
 		"buy_totem", "activate_totem", "deactivate_totem":
 			return _totem_command(str(request.type), identifier)
+		"dedicate_totem":
+			if identifier.is_empty() or identifier != _state.active_totem or not _awaits_dedication(identifier):
+				return _error("invalid_command")
+			_state.dedicated_totems[identifier] = true
+			return {"ok":true}
 		"purchase":
 			return _purchase(identifier, request.get("quote"))
 		"research", "evolve":
@@ -188,12 +193,18 @@ func restore(document: Variant) -> bool:
 			_state.active_totem = ""
 			_state.totem_switch_at = 0.0
 	_restore_compute_installations()
+	if not _state.has("dedicated_totems"):
+		_state.dedicated_totems = {}
+		# An old save that already shows a finished monument resumes quietly.
+		if _awaits_dedication(_state.active_totem): _state.dedicated_totems[_state.active_totem] = true
+	if _state.job.get("kind") == "research" and int(_state.level) < 7:
+		var old_speed := float(_state.job.get("totem_speed", Totems.factor(_state.active_totem, "research_speed")))
+		_retime_research(old_speed, _totem_factor("research_speed"))
 	# A missing optional art pack must not invalidate the company's economy or
 	# its permanent ownership. Restore the regular formation until it is available.
 	if not _state.active_totem.is_empty() and not _catalog.totem_model_ready(_state.active_totem,int(_state.level)+1):
 		if _state.job.get("kind") == "research":
-			_state.job.work = _project_work(_state.job)
-			_state.job.ends = float(_state.time) + _remaining_work(_state.job)
+			_retime_research(_totem_factor("research_speed"), 1.0)
 		_state.active_totem = ""
 		_state.totem_switch_at = 0.0
 	if _world != null:
@@ -269,8 +280,27 @@ func advance_to(end: float, online := true) -> void:
 	_accrue(end, online)
 
 
+func _core_target(id: String) -> int:
+	return int(_catalog.totem_core_counts.get(id, 0)) if int(_state.level) < 7 else 0
+
+func _strength(id: String) -> float:
+	var target := _core_target(id)
+	return Totems.strength(float(_state.compute_installations) / target) if target > 0 else 1.0
+
+func _awaits_dedication(id: String) -> bool:
+	var target := _core_target(id)
+	return target > 0 and _state.compute_installations >= target and not _state.dedicated_totems.has(id)
+
 func _totem_factor(key: String) -> float:
-	return Totems.factor(_state.active_totem, key)
+	return Totems.factor(_state.active_totem, key, _strength(_state.active_totem))
+
+func _retime_research(old_speed: float, new_speed: float) -> void:
+	var job: Dictionary = _state.job
+	if job.get("kind") != "research": return
+	job.work = _project_work(job)
+	if old_speed != new_speed:
+		job.ends = float(_state.time) + maxf(0.0, float(job.ends) - float(_state.time)) * old_speed / new_speed
+	if int(_state.level) < 7: job.totem_speed = new_speed
 
 
 func _totem_reason(id: String, buying: bool) -> String:
@@ -296,11 +326,14 @@ func _totem_rows() -> Array[Dictionary]:
 		if int(_state.level)+1 > int(definition.get("last_stage",_catalog.stages.size())): continue
 		var buy := _totem_reason(id, true)
 		var activate := _totem_reason(id, false)
+		var strength := _strength(id)
 		var remaining := -1.0
 		if job.get("kind") == "research":
-			remaining = _remaining_work(job) / Totems.factor(id, "research_speed")
+			remaining = _remaining_work(job) / Totems.factor(id, "research_speed", strength)
 		rows.append({
-			"id": id, "name": definition.name, "intent": definition.intent, "effects": Totems.effects(id),
+			"id": id, "name": definition.name, "intent": definition.intent, "effects": Totems.effects(id, strength),
+			"core_target": _core_target(id), "strength": strength,
+			"awaits_dedication": _state.active_totem == id and _awaits_dedication(id),
 			"cash": Totems.acquisition_price(id,int(_state.level)+1),
 			"level": definition.level, "model_ready": _catalog.totem_model_ready(id,int(_state.level)+1),
 			"owned": _state.owned_totems.has(id), "active": _state.active_totem == id,
@@ -329,8 +362,7 @@ func _totem_command(kind: String, id: String) -> Dictionary:
 		if job.get("kind") == "research":
 			# The purchase price and locked capacity were signed at the start.
 			# Only the remaining work takes on the new totem's speed.
-			job.work = _project_work(job)
-			job.ends = float(_state.time) + _remaining_work(job) / Totems.factor(next, "research_speed")
+			_retime_research(_totem_factor("research_speed"), Totems.factor(next, "research_speed", _strength(next)))
 		_state.active_totem = next
 		if not stopping: _state.totem_switch_at = float(_state.time) + Totems.SWITCH_SECONDS
 	_log(kind, id, Totems.MODELS[id].name)
@@ -511,6 +543,7 @@ func _start(kind: String, id: String, expected_quote: Variant) -> Dictionary:
 		"work": float(quote.duration) * (_totem_factor("research_speed") if kind == "research" else 1.0),
 		"points": quote["points"], "efficiency": quote["efficiency"],
 	}
+	if kind == "research" and int(_state.level) < 7: _state.job.totem_speed = _totem_factor("research_speed")
 	_state["paused"] = false
 	_rebalance()
 	if _world != null: _world.check_contracts(float(_state.time))
@@ -650,9 +683,11 @@ func _restore_pending_installations() -> void:
 
 func _credit_capacity(amount: float, installations := -1) -> void:
 	if amount <= 0.0: return
+	var speed := _totem_factor("research_speed")
 	_state.capacity += amount
 	# Orders carry their signed count. Free capacity awards keep their original allocation.
 	_state.compute_installations += installations if installations >= 0 else ComputeInstallations.legacy_delivered(amount,int(_state.level),float(_stage().pack))
+	if int(_state.level) < 7: _retime_research(speed, _totem_factor("research_speed"))
 
 
 func _recruitment_count(base: float) -> int:
@@ -799,8 +834,8 @@ func _agent_receipts() -> float:
 	return amount
 
 
-static func _company_receipts(id: String, human: float, agent: float) -> float:
-	return human * Totems.factor(id, "human_revenue") + agent
+func _company_receipts(id: String, human: float, agent: float) -> float:
+	return human * Totems.factor(id, "human_revenue", _strength(id)) + agent
 
 
 func _revenue() -> float:
@@ -889,7 +924,7 @@ func _valid_state(state: Dictionary) -> bool:
 
 func _valid_totems(state: Dictionary, level: int) -> bool:
 	if not state.has("owned_totems"):
-		return not state.has("active_totem") and not state.has("totem_switch_at")
+		return not state.has("active_totem") and not state.has("totem_switch_at") and not state.has("dedicated_totems")
 	if not state.owned_totems is Dictionary or not state.get("active_totem") is String: return false
 	if not Catalog._number(state.get("totem_switch_at"), 0.0): return false
 	if state.totem_switch_at > float(state.time) + Totems.SWITCH_SECONDS + _epsilon(state.time): return false
@@ -899,6 +934,10 @@ func _valid_totems(state: Dictionary, level: int) -> bool:
 			if level + 1 < 4: return false
 		elif not Totems.MODELS.has(id) or int(Totems.MODELS[id].level) > level + 1:
 			return false
+	var dedicated: Variant = state.get("dedicated_totems", {})
+	if not dedicated is Dictionary: return false
+	for id: Variant in dedicated:
+		if not state.owned_totems.has(id) or not is_same(dedicated[id], true): return false
 	return state.active_totem.is_empty() or state.owned_totems.has(state.active_totem)
 
 
@@ -908,6 +947,7 @@ func _valid_job(job: Dictionary, level: int, time: float) -> bool:
 	for key in ["started", "ends", "capacity", "points", "efficiency"]:
 		if not Catalog._number(job.get(key), 0):
 			return false
+	if job.has("totem_speed") and (not Catalog._number(job.totem_speed, 0.0) or job.totem_speed <= 0.0): return false
 	if job.has("work") and (not Catalog._number(job.work, 0.0) or job.work <= 0.0):
 		return false
 	if not job.get("name") is String or job["started"] > time or job["ends"] <= time or job["efficiency"] <= 0:
@@ -1020,7 +1060,7 @@ func _world_context(for_dispatch := false) -> Dictionary:
 	var recruitment_base := float(stage.recruitment_base) * float(stage.acquisition) \
 		* pow(1.0 + float(_state.points), float(_catalog.tuning.acquisition_power))
 	const RESIDENCE := [0, 2700, 9000, 21600, 46800, 93600, 165600, 273600, 406800, 0]
-	var context := {"time": _state.time, "active_totem": _state.active_totem, "level": level + 1, "cash": _state.cash, "pack_price": maxf(1.0, pack_price),
+	var context := {"time": _state.time, "totem_strength": _strength(_state.active_totem), "active_totem": _state.active_totem, "level": level + 1, "cash": _state.cash, "pack_price": maxf(1.0, pack_price),
 		"unlimited_cash": _state.get("unlimited_cash", false),
 		"humans": humans, "pending": _state.pending, "load_ratio": load / maxf(1.0, _state.capacity),
 		"pending_ratio": float(_state.pending) / maxf(1.0, humans), "free_ratio": maxf(0.0, 1.0-load/maxf(1.0,_state.capacity)),

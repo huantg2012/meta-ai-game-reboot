@@ -16,6 +16,7 @@ func _initialize() -> void:
 	presets = JSON.parse_string(FileAccess.get_file_as_string("res://data/playtest-checkpoints.json")).presets
 	events = World.load_data()
 	_ownership_and_research()
+	_construction()
 	_deactivate()
 	_cathedral()
 	_hardware_orders()
@@ -38,6 +39,8 @@ func _company(level: int, with_events := false, rules: Catalog = null) -> Econom
 	var economy := Economy.new(rules if rules != null else catalog, 0.0, events if with_events else {}, 51)
 	var save: Dictionary = presets.release["L%d" % level].duplicate(true)
 	save.state.cash = 1.0e14
+	if level == 4: save.state.compute_installations = 220
+	if level in [5,7]: save.state.compute_installations = 2400
 	save.state.capacity *= 20.0
 	_check(economy.restore(save), "old save restores without totems")
 	return economy
@@ -103,6 +106,43 @@ func _ownership_and_research() -> void:
 	var faulty := copy.export_state()
 	faulty.state.active_totem = "unknown"
 	_check(not copy.restore(faulty) and copy.snapshot().active_totem == "penguin", "reject invalid ownership atomically")
+
+
+func _construction() -> void:
+	var company := _company(4)
+	var save := company.export_state()
+	save.state.compute_installations = 110
+	_check(company.restore(save), "half-built L04 save")
+	var study := "L4/RES/product"
+	var base := company._job_quote("research", study)
+	_act(company, "buy_totem", "eye")
+	_act(company, "activate_totem", "eye")
+	var half := company._job_quote("research", study)
+	_check(is_equal_approx(half.duration * (1.0 + 0.35/3.0), base.duration)
+		and half.cash == ceilf(base.cash * 0.95) and half.capacity == ceilf(base.capacity * 1.25),
+		"half the core gives one third of both benefits and the full tradeoff")
+	_act(company, "research", study)
+	company.advance(30.0,false)
+	var before := company.snapshot()
+	company._credit_capacity(100.0, 110)
+	var full := company.snapshot()
+	_check(full.job.ends < before.job.ends and is_equal_approx(full.job.progress,before.job.progress)
+		and full.cash == before.cash and full.locked == before.locked, "delivery retimes only remaining work")
+	_check(company.view().totems[0].awaits_dedication and _act(company,"dedicate_totem","eye").ok,
+		"the first complete core earns its dedication")
+	company._credit_capacity(200.0, 220)
+	_check(is_equal_approx(company._totem_factor("research_speed"), 1.385)
+		and not _act(company,"dedicate_totem","eye").ok, "double stock gives ten percent extra bonus without another dedication")
+	var copy := _company(4)
+	_check(copy.restore(company.export_state()) and not copy.view().totems[0].awaits_dedication
+		and is_equal_approx(copy.snapshot().job.ends,company.snapshot().job.ends), "reload preserves the deadline and milestone")
+	var legacy := company.export_state()
+	legacy.state.job.erase("totem_speed")
+	legacy.state.erase("dedicated_totems")
+	legacy.state.compute_installations = 110
+	var old_remaining := float(legacy.state.job.ends) - float(legacy.state.time)
+	_check(copy.restore(legacy) and is_equal_approx(copy.snapshot().job.ends-copy.snapshot().time,
+		old_remaining*1.35/(1.0+0.35/3.0)), "old active research retains its remaining work on migration")
 
 
 func _deactivate() -> void:
@@ -239,7 +279,7 @@ func _evolution_refits_capacity() -> void:
 
 func _delivery() -> void:
 	# Exercise both shop entry points with a real hardware price modifier.
-	var imported: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")), ["penguin", "twin_towers"])
+	var imported: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")), ["penguin", "twin_towers"], {}, {"penguin":2400, "twin_towers":2400})
 	var company := _company(5, true, imported)
 	var rack := "L5/BUY/rack"
 	var original := company._purchase_quote(rack)
@@ -318,7 +358,7 @@ func _retired_black_hole() -> void:
 
 func _imported_totem_effects() -> void:
 	# Use the same two available-template IDs supplied by the asset loader on import.
-	var imported := Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")), ["penguin", "twin_towers"]) as Catalog
+	var imported := Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string("res://data/round-02.json")), ["penguin", "twin_towers"], {}, {"penguin":2400, "twin_towers":2400}) as Catalog
 	var company := _company(5, true, imported)
 	company.command({"type":"set_admission_paused","paused":true})
 	var original := company.snapshot()

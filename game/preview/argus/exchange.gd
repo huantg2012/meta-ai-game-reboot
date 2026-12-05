@@ -645,6 +645,9 @@ func _end_reform() -> void:
 	settled_racks.material_override.set_shader_parameter("reform_offsets",null)
 	if active_slots > INDIVIDUAL_RACKS: settled_racks.multimesh.custom_aabb = rack_bounds.grow(1.5)
 
+func monument_seated(id: String, target: int) -> bool:
+	return active_totem == id and target > 0 and reform_sources.is_empty() and _seated_count() >= target
+
 func _seated_count() -> int:
 	return active_slots if rack_drops.is_empty() else mini(active_slots,rack_drops[0].slot)
 

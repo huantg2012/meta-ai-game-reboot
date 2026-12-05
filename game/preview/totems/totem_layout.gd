@@ -10,8 +10,9 @@ const ORIGIN := Vector3(-1.8,1.3,-5.4)
 const MACHINE := AABB(Vector3(-1.09,0,-0.935),Vector3(2.18,1.64,1.87))
 const EYE_EQUATOR := 5
 const EYE_SUSPENSION := Vector3.UP * 8.88
-const EYE_CORE_PAIRS := 110
-const CATHEDRAL_CORE := 2_400
+const Totems = preload("res://core/totems.gd")
+const EYE_CORE_PAIRS := Totems.EYE_CORE >> 1
+const CATHEDRAL_CORE := Totems.CATHEDRAL_CORE
 const IMPORTED := ["penguin","twin_towers"]
 static var layouts: Dictionary = {}
 
@@ -74,6 +75,11 @@ class Shape:
 
 static func imported_ids() -> Array:
 	return IMPORTED.filter(available)
+
+static func imported_core_counts() -> Dictionary:
+	var counts := {}
+	for id: String in imported_ids(): counts[id] = core_count(id)
+	return counts
 
 static func imported_stage_limits() -> Dictionary:
 	var limits := {}

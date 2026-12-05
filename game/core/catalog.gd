@@ -7,6 +7,7 @@ const Totems = preload("res://core/totems.gd")
 const ComputeInstallations = preload("res://core/compute_installations.gd")
 
 var available_totems: Array[String] = ["eye","cathedral"]
+var totem_core_counts := {"eye": Totems.EYE_CORE, "cathedral": Totems.CATHEDRAL_CORE}
 var totem_stage_limits: Dictionary
 var ruleset: String
 var initial: Dictionary
@@ -18,11 +19,12 @@ var _research: Dictionary = {}
 var _levels: Dictionary = {}
 
 
-static func from_document(document: Variant, imported_totems: Array = [], stage_limits := {}):
+static func from_document(document: Variant, imported_totems: Array = [], stage_limits := {}, imported_counts := {}):
 	var result = new()
 	if not result._load_document(document):
 		return null
 	result.available_totems.append_array(imported_totems)
+	result.totem_core_counts.merge(imported_counts)
 	result.totem_stage_limits = stage_limits.duplicate()
 	for stage_id: String in Totems.PENGUIN_BATCH_PRICES:
 		if not result._purchases.has(stage_id): continue

@@ -64,6 +64,7 @@ var _effects := GridContainer.new()
 var _effect_names: Array[Label] = []
 var _effect_values: Array[Label] = []
 var _income_heading: Label
+var _construction_bar := ProgressBar.new()
 var _equipment: Label
 var _extra: Label
 var _effect_rule: Control
@@ -126,6 +127,15 @@ func build(font: Font, heavy: Font, number: Callable, duration: Callable) -> voi
 	_title = _label(detail, 23, GOLD, true)
 	_intent = _label(detail, 15, SOFT)
 	_intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_equipment = _label(detail, 12, SOFT)
+	_equipment.hide()
+	_construction_bar.show_percentage = false
+	_construction_bar.custom_minimum_size.y = 5
+	_construction_bar.add_theme_stylebox_override("background", _box(INK, INK, 0, 0))
+	_construction_bar.add_theme_stylebox_override("fill", _box(GOLD, GOLD, 0, 0))
+	_construction_bar.hide()
+	_construction_bar.tooltip_text = "越接近落成，增益增长越快。主体建成后可继续扩建，额外增益最高为额定增益的两成。代价固定。"
+	detail.add_child(_construction_bar)
 	_effect_rule = _divider(detail)
 	_effect_rule.hide()
 	_effects.columns = 3
@@ -150,8 +160,6 @@ func build(font: Font, heavy: Font, number: Callable, duration: Callable) -> voi
 	_income_heading = _label(detail, 13, SOFT)
 	_income_heading.hide()
 	_forecast = _label(detail, 15, PAPER)
-	_equipment = _label(detail, 12, SOFT)
-	_equipment.hide()
 	_extra = _label(detail, 13, SOFT)
 	_extra.hide()
 	for label: Label in [_benefit,_cost,_forecast,_equipment,_extra]:
@@ -395,14 +403,16 @@ func _sync_details(state: Dictionary, row: Dictionary) -> void:
 	if _title.text != row.name:
 		_title.text = row.name
 		_intent.text = row.intent
-		if _procession:
-			var keys: Array = Totems.MODELS[row.id].factors.keys()
-			for i in keys.size():
-				_effect_names[i].text = Totems.LABELS[keys[i]]
-				_effect_values[i].text = Totems.effect_change(row.id, keys[i])
-		else:
-			_benefit.text = "增益　%s\n　　　%s" % [row.effects[0], row.effects[1]]
-			_cost.text = "代价　%s" % row.effects[2]
+	if _procession:
+		var keys: Array = Totems.MODELS[row.id].factors.keys()
+		for i in keys.size():
+			_effect_names[i].text = Totems.LABELS[keys[i]]
+			_effect_values[i].text = Totems.effect_change(row.id, keys[i], row.strength)
+			_effect_values[i].mouse_filter = Control.MOUSE_FILTER_STOP
+			_effect_values[i].tooltip_text = "主体建成时　" + Totems.effect_change(row.id, keys[i])
+	else:
+		_benefit.text = "增益　%s\n　　　%s" % [row.effects[0], row.effects[1]]
+		_cost.text = "代价　%s" % row.effects[2]
 
 	var income := "¥%s / 分" % _number.call(state.revenue)
 	if not row.active:
@@ -415,7 +425,17 @@ func _sync_details(state: Dictionary, row: Dictionary) -> void:
 		if not row.active: research += "　→　%s" % _duration.call(row.research_remaining)
 		notes.append(research)
 	var stock := ""
-	if row.model_ready:
+	_construction_bar.visible = _procession and row.model_ready and row.core_target > 0
+	if _construction_bar.visible:
+		var count := int(state.compute_installations)
+		var target := int(row.core_target)
+		var progress := float(count) / target
+		_construction_bar.value = minf(100.0, progress * 100.0)
+		stock = "%s　%s　·　%d / %d 台" % ["构建" if row.active else "激活后构建", Totems.percent(progress), count, target]
+		stock += "\n主体还需 %d 台" % (target-count) if count < target else "\n主体落成　·　扩建 %d 台" % (count-target)
+		stock += "　·　增益发挥 " + Totems.percent(row.strength)
+		if row.id == "penguin": notes.append("企鹅工程　L06、L07 可在采购单订购算力专列。")
+	elif row.model_ready:
 		var count := int(state.compute_installations)
 		var needed := Layout.core_count(row.id)
 		if count < needed:

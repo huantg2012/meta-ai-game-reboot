@@ -39,14 +39,14 @@ static func _slot_path(id: int, base: String) -> String:
 
 static func initial_view() -> Dictionary:
 	var catalog: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH)),
-		TotemLayout.imported_ids(),TotemLayout.imported_stage_limits())
+		TotemLayout.imported_ids(),TotemLayout.imported_stage_limits(), TotemLayout.imported_core_counts())
 	return Economy.new(catalog).view() if catalog != null else {}
 
 
 static func list_slots(base: String = SAVE_PATH) -> Array[Dictionary]:
 	var slots: Array[Dictionary] = []
 	var catalog: Catalog = Catalog.from_document(JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH)),
-		TotemLayout.imported_ids(),TotemLayout.imported_stage_limits())
+		TotemLayout.imported_ids(),TotemLayout.imported_stage_limits(), TotemLayout.imported_core_counts())
 	var events := WorldEvents.load_data()
 	for id in range(1, SLOT_COUNT + 1):
 		var store := SaveStore.new(_slot_path(id, base))
@@ -98,7 +98,7 @@ func _open_profile(data_path: String, path: String, mode: OpenMode, expected_rev
 		return {"ok": false, "reason": "content_unavailable"}
 	var rules := content.get_as_text()
 	var catalog: Catalog = Catalog.from_document(JSON.parse_string(rules),
-		TotemLayout.imported_ids(),TotemLayout.imported_stage_limits())
+		TotemLayout.imported_ids(),TotemLayout.imported_stage_limits(), TotemLayout.imported_core_counts())
 	if catalog == null:
 		return {"ok": false, "reason": "content_invalid"}
 	_world_events = WorldEvents.load_data() if data_path == DATA_PATH else {}
