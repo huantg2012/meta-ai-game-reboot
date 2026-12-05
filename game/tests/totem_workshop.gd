@@ -13,7 +13,17 @@ func _initialize() -> void: run.call_deferred()
 func check(ok: bool, message: String) -> void:
 	if not ok: errors.append(message)
 
+func _construction_gauge() -> void:
+	var gauge := preload("res://ui/totem_construction.gd").new()
+	var row := {"id":"penguin","name":"企鹅帝国","active":true,"core_target":2400,"strength":1.0}
+	for sample: Array in [[2399,"99%","主体构建"], [2400,"100%","主体落成"], [2401,"100%","图腾扩建"], [3600,"150%","图腾扩建"]]:
+		gauge.present(row, sample[0])
+		check(gauge._percent == sample[1] and gauge._phase == sample[2],
+			"whole percentages and construction phase at %d installations" % sample[0])
+	gauge.free()
+
 func run() -> void:
+	_construction_gauge()
 	var scratch := DirAccess.create_temp("totem-workshop")
 	var shipped: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/totems/penguin.json"))
 	if Layout.valid_template(shipped,"penguin"):

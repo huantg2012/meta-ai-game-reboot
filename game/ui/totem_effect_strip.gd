@@ -10,7 +10,10 @@ const ATTRIBUTE_ICONS := {
 
 var _active := ""
 var _count := -1
-var _readout: Label
+const Gauge = preload("res://ui/totem_construction.gd")
+var _readout: Gauge
+var text_font: Font
+var display_font: Font
 var _area := Rect2()
 var make_tooltip: Callable
 
@@ -34,10 +37,8 @@ func sync(row: Dictionary, count: int) -> void:
 		_active = active
 		visible = not row.is_empty()
 		if visible:
-			_readout = Label.new()
-			_readout.mouse_filter = Control.MOUSE_FILTER_STOP
-			_readout.add_theme_color_override("font_color", Color("#efc685"))
-			_readout.add_theme_constant_override("outline_size", 4)
+			_readout = Gauge.new()
+			_readout.configure(false, text_font, display_font)
 			add_child(_readout)
 			for key: String in Totems.MODELS[active].factors:
 				var badge := Badge.new()
@@ -51,8 +52,7 @@ func sync(row: Dictionary, count: int) -> void:
 	var target := int(row.core_target)
 	_readout.visible = target > 0
 	if target > 0:
-		_readout.text = ("构建 " if count < target else "落成 " if count == target else "扩建 ") + Totems.percent(float(count) / target)
-		_readout.tooltip_text = "%s　%d / %d 台\n增益发挥 %s　·　代价固定" % [row.name, count, target, Totems.percent(row.strength)]
+		_readout.present(row, count)
 	for key: String in Totems.MODELS[active].factors:
 		var badge := get_node(key) as Badge
 		badge.tooltip_text = "%s · %s\n%s%s" % [row.name, "增益" if badge.beneficial else "减益",

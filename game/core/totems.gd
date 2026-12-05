@@ -11,7 +11,7 @@ static func strength(progress: float) -> float:
 	return 1.0 + 0.2 * (1.0 - 1.0 / progress)
 
 static func percent(fraction: float) -> String:
-	# Truncate construction percentages so unfinished bodies never read as 100%.
+	# Bonus strength is shown separately from the whole-number construction gauge.
 	return String.num(floorf(fraction * 1000.0 + 0.0000001) / 10.0, 1).trim_suffix(".0") + "%"
 
 const SWITCH_SECONDS := 480.0

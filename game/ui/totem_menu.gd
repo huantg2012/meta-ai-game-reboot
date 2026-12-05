@@ -15,25 +15,8 @@ const MINT := Color("#8ce1c5")
 const GOLD := Color("#efc685")
 const RISK := Color("#f0a090")
 const PANEL_SIZE := Vector2(748,414)
-const BADGES := {
-	"eye": [
-		".............", "....#####....", "..##..#..##..", ".#...###...#.", "#....###....#",
-		".#...###...#.", "..##..#..##..", "....#####....", ".............",
-	],
-	"penguin": [
-		".....###.....", "....####....", "....#####....", "....##.......", "...#####.....",
-		".#######.#...", ".#.######....", "...######....", "...##..##....",
-	],
-	"twin_towers": [
-		"...#.........", "...##........", "..###....#...", "..###...##...", "..###..###...",
-		"..###..###...", "..###..###...", "..###..###...", "..###..###...",
-	],
-	"cathedral": [
-		"...#.....#...", "...#.....#...", "..###...###..", "..###...###..",
-		"..####.####..", ".###########.", ".#####.#####.", ".#####.#####.",
-		"#############",
-	],
-}
+const Gauge = preload("res://ui/totem_construction.gd")
+const Insignia = preload("res://ui/totem_insignia.gd")
 
 var _font: Font
 var _heavy: Font
@@ -64,7 +47,7 @@ var _effects := GridContainer.new()
 var _effect_names: Array[Label] = []
 var _effect_values: Array[Label] = []
 var _income_heading: Label
-var _construction_bar := ProgressBar.new()
+var _gauge := Gauge.new()
 var _equipment: Label
 var _extra: Label
 var _effect_rule: Control
@@ -129,13 +112,9 @@ func build(font: Font, heavy: Font, number: Callable, duration: Callable) -> voi
 	_intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_equipment = _label(detail, 12, SOFT)
 	_equipment.hide()
-	_construction_bar.show_percentage = false
-	_construction_bar.custom_minimum_size.y = 5
-	_construction_bar.add_theme_stylebox_override("background", _box(INK, INK, 0, 0))
-	_construction_bar.add_theme_stylebox_override("fill", _box(GOLD, GOLD, 0, 0))
-	_construction_bar.hide()
-	_construction_bar.tooltip_text = "越接近落成，增益增长越快。主体建成后可继续扩建，额外增益最高为额定增益的两成。代价固定。"
-	detail.add_child(_construction_bar)
+	_gauge.configure(true, font, heavy)
+	_gauge.hide()
+	detail.add_child(_gauge)
 	_effect_rule = _divider(detail)
 	_effect_rule.hide()
 	_effects.columns = 3
@@ -229,15 +208,6 @@ func _divider(parent: Control) -> Control:
 	parent.add_child(rule)
 	return rule
 
-func _emblem(id: String) -> Texture2D:
-	var image := Image.create_empty(28, 24, false, Image.FORMAT_RGBA8)
-	image.fill(Color.TRANSPARENT)
-	var rows: Array = BADGES.get(id, [])
-	for y in rows.size():
-		for x in rows[y].length():
-			if rows[y][x] == "#":
-				image.fill_rect(Rect2i(x * 2, 3 + y * 2, 2, 2), Color.WHITE)
-	return ImageTexture.create_from_image(image)
 
 func open(state: Dictionary, return_focus: Control) -> void:
 	if state.get("totems", []).is_empty(): return
@@ -248,7 +218,7 @@ func open(state: Dictionary, return_focus: Control) -> void:
 		button.name = row.id
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.toggle_mode = true
-		button.icon = _emblem(row.id)
+		button.icon = Insignia.emblem(row.id)
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		button.pressed.connect(_select.bind(row.id))
 		_catalogue.add_child(button)
@@ -425,15 +395,9 @@ func _sync_details(state: Dictionary, row: Dictionary) -> void:
 		if not row.active: research += "　→　%s" % _duration.call(row.research_remaining)
 		notes.append(research)
 	var stock := ""
-	_construction_bar.visible = _procession and row.model_ready and row.core_target > 0
-	if _construction_bar.visible:
-		var count := int(state.compute_installations)
-		var target := int(row.core_target)
-		var progress := float(count) / target
-		_construction_bar.value = minf(100.0, progress * 100.0)
-		stock = "%s　%s　·　%d / %d 台" % ["构建" if row.active else "激活后构建", Totems.percent(progress), count, target]
-		stock += "\n主体还需 %d 台" % (target-count) if count < target else "\n主体落成　·　扩建 %d 台" % (count-target)
-		stock += "　·　增益发挥 " + Totems.percent(row.strength)
+	_gauge.visible = _procession and row.model_ready and row.core_target > 0
+	if _gauge.visible:
+		_gauge.present(row, int(state.compute_installations))
 		if row.id == "penguin": notes.append("企鹅工程　L06、L07 可在采购单订购算力专列。")
 	elif row.model_ready:
 		var count := int(state.compute_installations)
@@ -454,6 +418,7 @@ func _sync_details(state: Dictionary, row: Dictionary) -> void:
 		_window.present(row.id, row.owned)
 		_income_heading.text = "当前订阅收入" if row.active else "激活后订阅收入"
 		_forecast.text = income
+		_equipment.visible = not stock.is_empty()
 		_equipment.text = stock
 		_extra.text = "\n".join(notes)
 	else:

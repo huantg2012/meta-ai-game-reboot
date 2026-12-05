@@ -338,6 +338,8 @@ func _ready() -> void:
 	world_effects.build(heavy)
 	world_effects.make_tooltip = order_content._make_custom_tooltip
 	effect_layer.add_child(world_effects)
+	totem_effects.text_font = main_font
+	totem_effects.display_font = heavy
 	totem_effects.make_tooltip = order_content._make_custom_tooltip
 	effect_layer.add_child(totem_effects)
 	_sync_company_controls()
@@ -1487,12 +1489,12 @@ func _advance_argus(delta: float) -> void:
 	if not publishing and not was_saluting and not was_speaking and not dialogue.busy(): _advance_murmur(delta)
 
 func _advance_dedication(delta: float) -> void:
-	dedication.advance(delta)
+	dedication.advance(delta, argus)
 	if not active_monument.get("awaits_dedication", false) or handles_menu_escape(): return
 	if not argus.monument_seated(active_monument.id, active_monument.core_target): return
 	if _submit({"type":"dedicate_totem", "id":active_monument.id}).ok:
 		active_monument.awaits_dedication = false
-		dedication.start(active_monument)
+		dedication.start(active_monument, argus)
 		if DisplayServer.get_name() != "headless":
 			release_sound.stream = Dedication.CHIME
 			release_sound.play()
@@ -1543,7 +1545,7 @@ func _position_scene_actions() -> void:
 	if release.active() and release.title_strength() > 0.0:
 		field = field.grow_side(SIDE_TOP,-43.0)
 	var enough_room := field.size.x >= ACTION_MARKER_SIZE.x and field.size.y >= ACTION_MARKER_SIZE.y
-	var show_actions := enough_room and not company_starting() and not release.waiting_for_startup()
+	var show_actions := enough_room and not company_starting() and not release.waiting_for_startup() and not dedication.playing()
 	scene_actions.visible = show_actions
 	buttons.research.visible = show_actions
 	buttons.evolve.visible = show_actions
