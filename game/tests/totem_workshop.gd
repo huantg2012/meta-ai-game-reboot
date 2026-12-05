@@ -235,6 +235,14 @@ func _cube_and_cathedral(save: String) -> void:
 	check(yard.occupied_footings.get(Vector2i(-2,4)) == 28 and yard.occupied_footings.get(Vector2i(5,4)) == 28
 		and yard.settled_racks.multimesh.mesh == device and yard.array_structure.visible,
 		"the church reproduces both original spires and the native hardware")
+	var ceremony = desk.dedication
+	check(ceremony.playing() and ceremony._spires != null and ceremony._halo == null
+		and ceremony.sound() == ceremony.BELLS,"cathedral starts its own two-bell performance")
+	if ceremony._spires != null:
+		for i in 2:
+			var top := Vector3i(-2 if i == 0 else 5,27,4)
+			check(ceremony._spires.peaks[i].is_equal_approx(RackLayout.position(top)+Vector3.UP*Layout.MACHINE.size.y),
+				"the bell lights the topmost actual machine of spire %d" % i)
 	var before: Vector3 = yard._rack_position(2399)
 	var index := 0
 	while index < desk.current_order_count and desk.rows[index].id != "L7/BUY/rack": index += 1
@@ -351,6 +359,15 @@ func _company(id: String, save: String, template := {}) -> void:
 	for i in 76:
 		desk._advance_argus(1.0/24)
 	check(desk.dedication.playing() and desk.dedication.id == id, id+" dedication follows reformation")
+	if id == "penguin":
+		check(desk.dedication._scarf != null and desk.dedication._halo == null
+			and desk.dedication.sound() == desk.dedication.CLASP, "the sash has its own geometry and clasp")
+		if desk.dedication._scarf != null:
+			check(desk.dedication._scarf.berth.is_equal_approx(Layout.socket(id,core).origin+Vector3.UP*Layout.MACHINE.size.y),
+				"the seam ends at the first actual expansion berth")
+	elif id == "eye":
+		check(desk.dedication._halo != null and desk.dedication.sound() == desk.dedication.CHIME,
+			"the eye keeps its aureole and original chime")
 	_check_ground_camera(desk,id,ring_at_activation)
 	check(yard._seated_count() == core,id+" completed core")
 	var original := PackedVector3Array()

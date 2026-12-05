@@ -1476,7 +1476,7 @@ func _advance_argus(delta: float) -> void:
 	var power_changed := world.compute_load.advance(delta)
 	var installing := world.installations.advance(delta,world.compute_load.target)
 	if argus != null and argus.visible:
-		var salute_age := dedication.age if dedication.playing() else world.salute.age
+		var salute_age := dedication.crowd_age() if dedication.playing() else world.salute.age
 		argus.advance(delta,salute_age,world.salute.variation,crowd_speed_scale,_ground_movement())
 		if not publishing: _advance_dedication(delta)
 		_position_scene_actions()
@@ -1495,9 +1495,6 @@ func _advance_dedication(delta: float) -> void:
 	if _submit({"type":"dedicate_totem", "id":active_monument.id}).ok:
 		active_monument.awaits_dedication = false
 		dedication.start(active_monument, argus)
-		if DisplayServer.get_name() != "headless":
-			release_sound.stream = Dedication.CHIME
-			release_sound.play()
 
 func _notice_geometry_changed() -> void:
 	if not is_node_ready() or live.is_empty() or image.size.x <= 0.0: return

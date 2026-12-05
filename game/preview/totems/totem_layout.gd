@@ -137,6 +137,9 @@ static func socket(id: String, index: int) -> Transform3D:
 	var shape := _ensure(id,index+1)
 	return Transform3D(shape.facing,shape.points[index])
 
+static func scarf_growth_direction() -> Vector3:
+	return (FRAME * (Vector3(_shape("penguin").repeat_step) * PITCH)).normalized()
+
 static func cathedral_cell(index: int) -> Vector3i:
 	var shape := _shape("cathedral")
 	shape.cathedral.ensure(index+1)

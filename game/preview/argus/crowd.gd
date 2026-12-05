@@ -447,6 +447,10 @@ func _seat_distant(kind: int, first: int, count: int) -> void:
 			pool.set_instance_custom_data(i,Color(orbit_buffer[at],encoded,orbit_buffer[at+2],orbit_buffer[at+3]))
 	if bulk: pool.buffer = band_buffers[kind]
 
+func set_bow_wave(wave: Vector3) -> void:
+	material_override.set_shader_parameter("bell_wave",wave)
+	for material in distant_materials: material.set_shader_parameter("bell_wave",wave)
+
 func _update_salute(material: ShaderMaterial, age: float, variation: float, target: Vector2) -> void:
 	material.set_shader_parameter("salute_age",age)
 	material.set_shader_parameter("salute_target",target)
