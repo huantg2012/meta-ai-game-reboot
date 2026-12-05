@@ -2,6 +2,7 @@ extends "res://preview/totems/dedication_geometry.gd"
 
 # The two bell strikes in spire_bells.wav coincide with the arrival of the traces.
 const STRIKES := [0.96,1.78]
+const PERIODS := [0.58,0.48]
 const SoundWave = preload("res://preview/totems/spire_sound_wave.gdshader")
 const COLORS := [Color("#bda4ff"),Color("#a7e6ff")]
 var ridges: Array[Curve3D] = []
@@ -40,14 +41,16 @@ func prepare(count: int) -> void:
 	# A view-facing section of each spherical wavefront keeps the circles
 	# readable from the crowd as well as from above. Their origins stay in 3D.
 	var disc := QuadMesh.new()
-	disc.size = Vector2.ONE * peaks[0].distance_to(peaks[1]) * 2.36
+	var radius := peaks[0].distance_to(peaks[1]) * 1.48
+	disc.size = Vector2.ONE * 2.0 * radius
 	for side in 2:
 		var emitter := MeshInstance3D.new()
 		var material := ShaderMaterial.new()
 		material.shader = SoundWave
 		material.render_priority = 1
 		material.set_shader_parameter("bell_color",COLORS[side])
-		material.set_shader_parameter("period",0.58 if side == 0 else 0.48)
+		material.set_shader_parameter("periods",Vector2(PERIODS[side],PERIODS[1-side]))
+		material.set_shader_parameter("inverse_radius",1.0/radius)
 		emitter.mesh = disc
 		emitter.material_override = material
 		emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -66,7 +69,8 @@ func pose(age: float,camera: Camera3D) -> void:
 		if emitter.visible:
 			emitter.basis = camera.basis.orthonormalized()
 			var material := emitter.material_override as ShaderMaterial
-			material.set_shader_parameter("elapsed",elapsed)
+			material.set_shader_parameter("other_tip",emitters[1-side].global_position)
+			material.set_shader_parameter("clocks",Vector2(elapsed,age-float(STRIKES[1-side])))
 			material.set_shader_parameter("tail",fade)
 	if fade <= 0.0: return
 	surface.surface_begin(Mesh.PRIMITIVE_TRIANGLES,ink)
