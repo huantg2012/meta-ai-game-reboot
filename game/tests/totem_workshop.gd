@@ -243,6 +243,14 @@ func _cube_and_cathedral(save: String) -> void:
 			var top := Vector3i(-2 if i == 0 else 5,27,4)
 			check(ceremony._spires.peaks[i].is_equal_approx(RackLayout.position(top)+Vector3.UP*Layout.MACHINE.size.y),
 				"the bell lights the topmost actual machine of spire %d" % i)
+			check(ceremony._spires.emitters[i].position.is_equal_approx(ceremony._spires.peaks[i]),
+				"each resonance wave expands from its own spire")
+		var spires = ceremony._spires
+		spires.pose(spires.STRIKES[0],yard.camera)
+		check(spires.emitters[0].visible and not spires.emitters[1].visible,"the low bell emits first")
+		spires.pose(spires.STRIKES[1],yard.camera)
+		check(spires.emitters[0].visible and spires.emitters[1].visible,"both wave trains overlap at the second strike")
+		spires.pose(ceremony.age,yard.camera)
 	var before: Vector3 = yard._rack_position(2399)
 	var index := 0
 	while index < desk.current_order_count and desk.rows[index].id != "L7/BUY/rack": index += 1
